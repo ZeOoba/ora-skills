@@ -33,4 +33,4 @@ Buy one current **Marshall Valuation Service Section 14** page set or an **RSMea
 
 ## First application
 
-[figure: private] Circle: PEMB, [figure: private] SF, multiplier 0.90. Maryland/Baltimore-DC POINT [figure: private] x 0.90 + $12 conditioned adder = $244.97; LOW $220.47. Basis walk moved from [figure: private] to about [figure: private].
+[figure: private] Circle: PEMB, [figure: private] SF, multiplier 0.90. Penn Corridor POINT [figure: private] (same value as Maryland/Baltimore-DC) x 0.90 + $12 conditioned adder = $244.97; LOW $220.47. Basis walk moved from [figure: private] to about [figure: private].
