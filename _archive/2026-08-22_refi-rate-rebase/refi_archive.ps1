@@ -2,10 +2,10 @@ $ErrorActionPreference = "Stop"
 $ROOT = "C:\Users\Owner\OneDrive - Oxford Capital Partners\Business"
 $stamp = "2026-08-22_refi-rebase-6.50"
 $targets = @(
- "Investment Candidates -- 2026\20260610_470-REDACTED-148_Model_v03.xlsx",
+ "Investment Candidates -- 2026\20260610_GS-F_Model_v03.xlsx",
  "Investment Candidates -- 2026\[figure: private] IRR Model.xlsx",
  "Investment Candidates -- 2026\[figure: private] IRR Model.xlsx",
- "Investment Candidates -- 2026\808 REDACTED-165 Columbus IRR Model.xlsx",
+ "Investment Candidates -- 2026\[deal] Columbus IRR Model.xlsx",
  "Investment Candidates -- 2026\IRR Model [figure: private] Indy Car Dealerships 7.27.2026.xlsx",
  "Investment Candidates -- 2026\ORA_UnderwritingModel_[figure: private]_v2.0.xlsx",
  "Investment Candidates -- 2026\ORA_Underwriting_[figure: private]-Dr-NW_v1.0.xlsx",
