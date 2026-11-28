@@ -205,7 +205,7 @@ the `SKILL.md` is authoritative. Expand a group to browse it.
 </details>
 
 <details>
-<summary><strong>Communications and documents</strong> (8)</summary>
+<summary><strong>Communications and documents</strong> (9)</summary>
 
 | Skill | Purpose |
 |---|---|
@@ -217,6 +217,7 @@ the `SKILL.md` is authoritative. Expand a group to browse it.
 | `daily-brief` | Daily CRE news, markets, portfolio watch and competitive intelligence brief |
 | `outlook-calendar-sync` | Adds or refreshes dated items on the Outlook calendar via desktop Outlook COM |
 | `ora-brand-fonts` | Installs the ORA brand fonts before any PDF render and verifies the embedded faces |
+| `ora-business-search` | Searches the OneDrive Business folder's full-text index first, then Microsoft 365 search |
 
 </details>
 
