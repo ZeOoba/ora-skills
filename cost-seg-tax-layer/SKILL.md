@@ -5,7 +5,7 @@ description: "Use when an ORA underwrite needs after-tax returns: cost-segregati
 
 # Cost-Seg & State Tax Layer for ORA Underwrites
 
-v1.4.1 (2026-11-28): Landed the runtime-cache-only v1.3 District of Columbia row and DC notes into the repo (verbatim except the source pursuit is no longer named). No rate, rule or constant changed.
+v1.4.1 (2026-11-28): Landed the runtime-cache-only v1.3 District of Columbia row and DC notes into the repo (verbatim except the source pursuit is no longer named and the owner locality is removed). No rate, rule or constant changed.
 
 v1.4 (2026-11-24): Multifamily / residential rental case added (27.5-yr residential, mid-month). No standing MF allocation existed, so two Columbus-area MF pursuits (P-05 and P-04, 18% each) each improvised one. Ohio municipal rule clarified (Dublin 2.0%). Ratified by Gabriel in-turn 2026-11-24 with acquisition-underwriting v4.60 (v1.3, a District of Columbia row from 2026-11-20, was runtime-cache-only; v1.4.1 lands it). Allocation defaults only: no governor constant changed.
 
