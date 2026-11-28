@@ -1078,7 +1078,75 @@ def package(skill: str, outdir: Path, allow_dirty_shared: bool = False) -> Path:
     return dest
 
 
-def write_staging_manifest(outdir: Path, packaged: list[Path]) -> Path:
+def _git_out(repo: Path, *args: str) -> str | None:
+    try:
+        r = subprocess.run(['git', '-C', str(repo), *args], capture_output=True, text=True)
+    except (OSError, ValueError):
+        return None
+    return r.stdout.strip() if r.returncode == 0 else None
+
+
+def source_provenance(repo: Path, skills: list[str]) -> dict:
+    """The commit this tree is at, and per skill whether its source dir has uncommitted
+    changes (then the commit does not describe what was packaged). Recorded in _STAGED.ok
+    and copied by stage_transfer.py emit into HANDOFF.sha256.json, so Entry point B precheck
+    can tell a checkout BEHIND the build from a stale package (2026-11-28 purge-repackage:
+    the primary checkout one commit behind #310 read two correct packages as stale)."""
+    head = _git_out(repo, 'rev-parse', 'HEAD')
+    sha = head.lower() if head and re.fullmatch(r'[0-9a-fA-F]{40}', head) else None
+    dirty = {}
+    for s in skills:
+        # The skill dir AND its SHARED_ROOT_DEPS sources (--allow-dirty-shared ships a dirty
+        # one); merge-gate review 2026-11-28, C6. Private deps are not in git at all.
+        paths = [s] + [_dep_pair(d)[0] for d in SHARED_ROOT_DEPS.get(s, [])]
+        st = _git_out(repo, 'status', '--porcelain', '--', *paths) if sha else None
+        dirty[s] = bool(st) if st is not None else True
+    return {'sha': sha, 'dirty': dirty}
+
+
+def _primary_of(repo: Path) -> Path:
+    """The primary checkout `repo` shares its git dir with (repo itself when it is, or when
+    git cannot say). Same rule as pending_reimport._primary_checkout, which imports this
+    module and so cannot be imported here."""
+    common = _git_out(repo, 'rev-parse', '--git-common-dir')
+    if not common or len(common.splitlines()) != 1:
+        return repo
+    c = Path(common)
+    c = (c if c.is_absolute() else repo / c).resolve()
+    return c.parent if c.name == '.git' and c.is_dir() else repo
+
+
+def primary_checkout_warning(repo: Path, sha: str | None) -> str | None:
+    """A loud warning when the PRIMARY checkout is not at the commit being packaged: Entry
+    point B prechecks run there compare against that checkout and fail until it is
+    fast-forwarded. A warning only; never pulls."""
+    if not sha:
+        return None
+    primary = _primary_of(repo)
+    head = _git_out(primary, 'rev-parse', 'HEAD')
+    if not head or head.lower() == sha:
+        return None
+    try:
+        r = subprocess.run(['git', '-C', str(primary), 'merge-base', '--is-ancestor', sha,
+                            'origin/main'], capture_output=True, text=True)
+        on_main = {0: True, 1: False}.get(r.returncode)
+    except (OSError, ValueError):
+        on_main = None
+    if on_main is False:
+        return (f'WARNING: the packaged commit {sha[:12]} is NOT on origin/main (an unmerged '
+                f'branch build?), and the primary checkout {primary} is at {head[:12]}. A '
+                f'fast-forward will not reach {sha[:12]}: Entry point B prechecks there compare '
+                f'against main and pass only if the shipped paths are identical; otherwise they '
+                f'FAIL CHECKOUT-BEHIND or PROVENANCE-UNRESOLVED. Package from origin/main, or '
+                f'land the branch first.')
+    return (f'WARNING: the primary checkout {primary} is at {head[:12]}, not the packaged '
+            f'commit {sha[:12]}. Entry point B prechecks run there will FAIL with '
+            f'CHECKOUT-BEHIND unless the shipped paths are identical, until it is fast-forwarded: '
+            f'git -C "{primary}" fetch, then git -C "{primary}" merge --ff-only origin/main '
+            f'(this script does not pull).')
+
+
+def write_staging_manifest(outdir: Path, packaged: list[Path], provenance: dict | None = None) -> Path:
     """Write a completion sentinel into outdir after a packaging batch finishes, so a
     downstream consumer (e.g. package-and-stage-skill, or a Cowork remediation pass
     reading a handoff folder cold) can tell "nothing has been staged here yet" apart
@@ -1131,6 +1199,10 @@ def write_staging_manifest(outdir: Path, packaged: list[Path]) -> Path:
         {'skill': p.stem, 'file': p.name, 'bytes': p.stat().st_size}
         for p in packaged
     ]
+    if provenance is not None:
+        for entry in this_batch:
+            entry['source_sha'] = provenance.get('sha')
+            entry['source_dirty'] = bool(provenance.get('dirty', {}).get(entry['skill'], True))
     for entry in this_batch:
         existing_packages[entry['skill']] = entry
     manifest = {
@@ -1139,6 +1211,8 @@ def write_staging_manifest(outdir: Path, packaged: list[Path]) -> Path:
         'packages': list(existing_packages.values()),
         'last_batch': [entry['skill'] for entry in this_batch],
     }
+    if provenance is not None:
+        manifest['source_sha'] = provenance.get('sha')   # this batch's build commit
     sentinel.write_text(json.dumps(manifest, indent=2) + '\n', encoding='utf-8')
     return sentinel
 
@@ -1178,8 +1252,18 @@ def main() -> None:
         d.name for d in REPO.iterdir() if d.is_dir() and is_skill_dir(d.name)
     ]
     packaged = [package(s, outdir, allow_dirty_shared) for s in skills]
-    sentinel = write_staging_manifest(outdir, packaged)
+    # Read AFTER packaging, so an edit made while packaging still marks the skill dirty.
+    provenance = source_provenance(REPO, skills)
+    print(f'source commit: {provenance["sha"] or "UNKNOWN (not a git checkout)"} ({REPO})')
+    dirty = sorted(s for s, d in provenance['dirty'].items() if d)
+    if dirty:
+        print(f'WARNING: uncommitted changes in {", ".join(dirty)}: the source commit does not '
+              f'describe those packages, so Entry point B precheck will not trust it for them.')
+    sentinel = write_staging_manifest(outdir, packaged, provenance)
     print(f'staged {len(packaged)} package(s); manifest: {sentinel.name}')
+    warning = primary_checkout_warning(REPO, provenance['sha'])
+    if warning:
+        print(f'\n!! {warning}\n')
 
 
 if __name__ == '__main__':

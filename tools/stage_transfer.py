@@ -125,6 +125,37 @@ def _normalise_prefix(prefix: str) -> str | None:
 
 
 # ---------------------------------------------------------------- emit ----
+STAGED_SENTINEL = "_STAGED.ok"
+
+
+def _staged_provenance(d: Path) -> dict[str, tuple[str, bool]]:
+    """{package file name: (build commit, built dirty)} from package_skills.py's _STAGED.ok
+    sentinel in the handoff folder. Missing or malformed -> {} (emit then WARNs)."""
+    f = d / STAGED_SENTINEL
+    try:
+        data = json.loads(f.read_text(encoding="utf-8")) if f.is_file() else None
+    except (OSError, ValueError, UnicodeDecodeError):
+        return {}
+    out: dict[str, tuple[str, bool]] = {}
+    rows = data.get("packages") if isinstance(data, dict) else None
+    for e in rows if isinstance(rows, list) else []:
+        if not isinstance(e, dict):
+            continue
+        name, sha = e.get("file"), e.get("source_sha")
+        if not (isinstance(name, str) and isinstance(sha, str) and len(sha.strip()) == 40):
+            continue
+        # Tie the entry to the bytes on disk, as precheck does: a package rebuilt after
+        # package_skills.py wrote _STAGED.ok keeps a stale entry (merge-gate round 2, C1b').
+        try:
+            size = (d / name).stat().st_size
+        except OSError:
+            continue
+        if "bytes" in e and e.get("bytes") != size:
+            continue
+        out[name] = (sha.strip().lower(), bool(e.get("source_dirty", False)))
+    return out
+
+
 def cmd_emit(args: argparse.Namespace) -> int:
     d = Path(args.dir)
     if not d.is_dir():
@@ -134,26 +165,43 @@ def cmd_emit(args: argparse.Namespace) -> int:
     if not files:
         print(f"FAIL  no .skill files in {d}")
         return 1
+    prov = _staged_provenance(d)
     entries, failed = [], False
     for f in files:
         digest = sha256_file(f)
         probs = zip_problems(f)
         failed |= bool(probs)
-        entries.append({
+        entry = {
             "name": f.name,
             "sha256": digest,
             "prefix16": digest[:16],
             "bytes": f.stat().st_size,
             "zip_ok": not probs,
-        })
+        }
+        if f.name in prov:
+            entry["source_sha"], entry["source_dirty"] = prov[f.name]
+        entries.append(entry)
         status = "OK  " if not probs else "FAIL"
         print(f"{status}  {f.name}  {digest[:16]}  {f.stat().st_size} B"
               + ("" if not probs else "  -> " + "; ".join(probs)))
+    shas = {e.get("source_sha") for e in entries}
     manifest = {
         "created_utc": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
         "folder": str(d),
         "files": entries,
     }
+    if prov:
+        # Build provenance for Entry point B precheck (2026-11-28): one commit for the whole
+        # handoff is the normal case; per-file values always win in precheck.
+        manifest["source_sha"] = next(iter(shas)) if len(shas) == 1 else None
+        if len(shas) == 1:
+            print(f"source commit: {manifest['source_sha']}")
+        else:
+            print("WARN  packages come from more than one source commit (or some have none); "
+                  "per-file source_sha recorded, no top-level source_sha")
+    else:
+        print(f"WARN  no build provenance: no {STAGED_SENTINEL} with source_sha beside the "
+              f"packages, so Entry point B precheck cannot check the build commit")
     out = Path(args.out) if args.out else d / MANIFEST_NAME
     out.write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
     print(f"wrote {out}")
