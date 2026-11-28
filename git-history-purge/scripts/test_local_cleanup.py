@@ -1479,7 +1479,14 @@ class Step6UndoTest(unittest.TestCase):
         live, roots = undo_fixture(d)
         before, state = snapshot(roots), git_state(live)
         arch, _r, _inv, cmds, undo = step6(live, d)
-        holder = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(120)"], cwd=live)
+        # Make the new clone's own move fail. On Windows a process whose working directory is inside the folder
+        # blocks the rename; POSIX allows that rename, so there the folder's parent is made read-only instead
+        # (the worktrees sit under <d>/wts, so their moves still succeed).
+        holder = None
+        if os.name == "nt":
+            holder = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(120)"], cwd=live)
+        else:
+            os.chmod(d, 0o555)
         try:
             time.sleep(1)
             res = follow_until_refused(undo["B"])                               # the new clone's own move fails
@@ -1488,8 +1495,11 @@ class Step6UndoTest(unittest.TestCase):
             aside = os.path.join(arch, "new-clone-aside", "worktrees")
             self.assertEqual(sorted(os.listdir(aside)), ["0-a", "1-c-Проект"])   # its worktrees were set aside
         finally:
-            holder.kill()
-            holder.wait()
+            if holder is not None:
+                holder.kill()
+                holder.wait()
+            else:
+                os.chmod(d, 0o755)
         follow(undo["B"])                                                       # run again, every line as printed
         self.assertEqual(snapshot_diff(before, snapshot(roots)), [])
         self.assertEqual(git_state(live), state)
