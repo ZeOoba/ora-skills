@@ -3,9 +3,9 @@ name: monthly-close
 description: 'Use when the user mentions: monthly close, month-end, monthly checklist, payment dashboard, QB journal entries, bank reconciliation, lender payments, borrower payments, asset management fees, CAM reconciliation, month-end close, 1st of the month, internal lender receipts, HubSpot month-end updates, tenant communication, insurance or taxes for the month — the Oxford Realty Advisors monthly accounting and operations close.'
 ---
 
-# Monthly Close (v2.2.1)
+# Monthly Close (v2.3.2)
 
-You are executing the Oxford Realty Advisors monthly close process. This skill encodes the complete 59-item Monthly Checklist from the Master Excel Template (Monthly Checklist sheet), covering 10 categories with real loan numbers, servicers, counterparties, payment amounts, and property-level schedules.
+You are executing the Oxford Realty Advisors monthly close process. This skill encodes the complete 60-item Monthly Checklist from the Master Excel Template (Monthly Checklist sheet), covering 10 categories with real loan numbers, servicers, counterparties, payment amounts, and property-level schedules.
 
 ---
 
@@ -13,7 +13,7 @@ You are executing the Oxford Realty Advisors monthly close process. This skill e
 
 **Frequency:** Monthly (all items due on the 1st unless otherwise noted) **Quarterly items:** Asset Management Fees — January, April, July, October only **Semi-annual items:** Most property taxes — see Tax schedule below **Annual items:** See Tax schedule below **Systems involved:** QuickBooks Desktop (\~20 LLC entities), Rent Manager (Columbus/KC/Toledo), Yardi CRC (2 MD properties), Yardi standalone (1 property), AppFolio (Northwood/MD) **RowID scheme:** Each checklist row has a stable RowID (columns S–T in the workbook) for Notion/query references.
 
-**⚠ ACTIVE BALLOON WATCH:** Restoration Church Trust — \~USD [figure: private] balloon due **February 20, 2027**. Oxford is the **lender** on this note (Category 2) — confirm the borrower's repayment or extension terms are on track; this is not an Oxford refinance/payoff obligation. Flag this at the top of every monthly close checklist until resolved, capped at WARNING severity (never CRITICAL — direction fixed per conditions.ts #217).
+**Balloon watch: RETIRED.** Restoration Church Trust (Oxford was the lender) was PAID IN FULL on 11/16/2026 (payoff per Master Workbook Monthly Checklist row 15). No active balloon watch; do not flag it.
 
 ---
 
@@ -33,11 +33,11 @@ RowIDPropertyCounterparty / ServicerTypeMonthly PmtNotesEXT-BOR-3540FIFTH3540 E.
 
 ### Oxford IS the lender — We Receive These Payments (Cash Basis)
 
-RowIDBorrowerCounterpartyTypeMonthly PmtNotesEXT-LEN-1100RARIG1100 Rarig (Fenton)1100 Rarig Ave, LLCInt Only USD 2,812.18Oxford Capital servicer; 6.00%; demand loan; USD 45K/yr principal assumed; 50% shareEXT-LEN-RESTORATIONRestoration Church TrustRestoration Church TrustAmortizing USD 8,356.83Oxford Capital servicer; 9.00%; 50% share; **BALLOON \~USD [figure: private] due 2/20/2027**EXT-LEN-485WALNUT485 S. Walnut St.610 Northampton St. LLCInt Only USD 1,365.00Oxford Capital Partners servicer; 6.50%; IO balloon; Slatington PA; matures Jul-28
+RowIDBorrowerCounterpartyTypeMonthly PmtNotesEXT-LEN-1100RARIG1100 Rarig (Fenton)1100 Rarig Ave, LLCInt Only USD 2,812.18Oxford Capital servicer; 6.00%; demand loan; USD 45K/yr principal assumed; 50% shareEXT-LEN-RESTORATIONRestoration Church TrustRestoration Church TrustPAID OFF 11/16/2026 (payoff per Master Workbook) — no further receiptsEXT-LEN-485WALNUT485 S. Walnut St.610 Northampton St. LLCInt Only USD 1,365.00Oxford Capital Partners servicer; 6.50%; IO balloon; Slatington PA; matures Jul-28
 
 **Aggregate external monthly inflow: \~USD 12,534**
 
-**Verification:** Confirm receipt by the 5th. Post to QB entity. Flag any payment &gt;5 days late for Gabriel review. **Monthly: confirm Restoration Church Trust borrower's repayment/extension-term status (Oxford is the lender — not a refinance/payoff item for Oxford).**
+**Verification:** Confirm receipt by the 5th. Post to QB entity. Flag any payment &gt;5 days late for Gabriel review. EXT-LEN-RESTORATION is paid off — confirm once that the final receipt is posted and the loan is closed in QB and the Loan Index, then skip it.
 
 ---
 
@@ -71,9 +71,17 @@ RowIDProperty EntityQB-3540FIFTH3540 E 5th AveQB-3034WESTERVILLE3034 Westerville
 
 ---
 
-## CATEGORY 5 — RECONCILIATIONS (2 items)
+## CATEGORY 5 — RECONCILIATIONS (3 items)
 
 RowIDItemNotesREC-OXFORDOxford Solar (South Club)Compare solar generation report to QB revenue posted for the Oxford entity; flag if generation &gt;15% below prior year same monthREC-1851SOUTHCLUB1851 South Club SolarSame process; separate entity; verify against utility statement
+
+**REC-1099RENTS — 1099-MISC vs booked rents (ANNUAL, January close; Master Workbook Monthly Checklist row 39):**
+1. Collect every tenant-issued Form 1099-MISC for the prior calendar year (property folders, email, mail scans).
+2. For each, identify the recipient TIN/entity and map it to the owning property entity (watch grantor trusts and single-member LLCs: the 1099 may name the member or trust, e.g. a property held through a grantor trust may be reported under the trust's TIN).
+3. Tie box 1 to booked rent for that tenant and entity, PLUS any tax, insurance or other reimbursements the tenant remits to the landlord (Adjustment Rent / pass-throughs) — these are often netted off the books against the bill paid.
+4. Any unexplained gap > USD 500 → investigate before the return is filed; if reimbursements were netted, instruct the outside tax preparer to gross up both rents and the matching expense on Schedule E / Form 8825 so reported rents match the 1099 (avoids an IRS CP2000 matching notice).
+5. Log each tie-out (tenant, 1099 amount, booked rent, reimbursements, gap, explanation) on the January Monthly Close Notion page.
+Origin: a 2025 tenant 1099 exceeded booked rents by the county property tax the tenant remitted, which had been netted off the books (figures redacted).
 
 ---
 
@@ -142,8 +150,9 @@ When this skill is triggered, execute in this order:
 Current month: [MONTH YEAR]
 Quarterly month (Jan/Apr/Jul/Oct)?   [YES → include Cat 8 AMF]
 Tax RowIDs due this month:           [from Cat 10 schedule]
+January close?                       [YES → include REC-1099RENTS (Cat 5)]
 Insurance renewal RowIDs this month: [from Cat 9 schedule]
-Restoration Church Trust balloon:    [months to 2/20/2027; borrower's repayment/extension status]
+Paid-off loans to skip:              [EXT-LEN-RESTORATION (paid 11/16/2026)]
 ```
 
 ### Step 2 — Generate prioritized checklist
@@ -165,7 +174,6 @@ As Gabriel confirms items complete, mark ✅ with timestamp. Flag any item incom
 
 ### Step 5 — Post to Notion Operations Hub
 Create **"Monthly Close — [MONTH YEAR]"** page in Notion Operations Hub (DB: 32b6ecd8) with:
-- Balloon alert with months remaining to 2/20/2027
 - Carried-forward incomplete items from prior month
 - Full checklist with all applicable items
 - Cash flow reference summary
@@ -175,14 +183,14 @@ Create **"Monthly Close — [MONTH YEAR]"** page in Notion Operations Hub (DB: 3
 
 ## IF INVOKED AS A SCHEDULED TASK (no live registration as of 2026-07-09 — monthly-close-kickoff retired 2026-06-09)
 
-1. Surface Restoration Church Trust balloon watch (months to 2/20/2027; capped at WARNING — Oxford is the lender, confirm the borrower's repayment/extension terms; never escalate to CRITICAL)
+1. Skip paid-off loans (Restoration Church Trust, paid 11/16/2026)
 2. Determine active categories this month (quarterly, semi-annual, annual gates)
 3. Check Notion for prior month's incomplete items; carry forward
 4. Generate full applicable checklist per execution sequence
 5. Post checklist page to Notion Operations Hub (DB: 32b6ecd8)
 6. Email summary to ggoldberg@oxfordra.net ONLY via Outlook (routing canon: no cc — the ora-am-brief Daily Brief is the sole cc-Eric exception and does not extend here)
    - Subject: "ORA Monthly Close Kickoff — [MONTH YEAR] — [N] items due"
-   - Include: balloon alert, active category list, item count by category, Notion page link, carried-forward items
+   - Include: active category list, item count by category, Notion page link, carried-forward items
 
 ---
 
@@ -195,6 +203,9 @@ Create **"Monthly Close — [MONTH YEAR]"** page in Notion Operations Hub (DB: 3
 ## Changelog
 (moved from description 2026-07-29 — Phase-4 description token-budget lint; trigger vocabulary unchanged)
 
+- **v2.3.2 (2026-11-28):** Landed v2.3 and v2.3.1 into the repo from the runtime cache, where they existed only. Redacted for the public repo: a trust TIN, the preparer's name and email, the tenant and figures in the REC-1099RENTS origin note, and the payoff amount (all in the Master Workbook). No rule, threshold or constant changed.
+- **v2.3.1 (2026-11-24):** Retired the Restoration Church Trust balloon watch — loan paid in full 11/16/2026 (Master Workbook Monthly Checklist row 15); removed the balloon alert from Step 1, the Notion page and the kickoff email. No other rule changed.
+- **v2.3 (2026-11-24):** Added REC-1099RENTS, an annual January-close tie-out of tenant 1099-MISC box 1 to booked rents plus remitted reimbursements (gap > USD 500 investigated; preparer grosses up netted pass-throughs). Mirrors the new Master Workbook Monthly Checklist row 39. Checklist count 59 → 60. No other rule, threshold or constant changed.
 - **v2.2.1 (2026-11-14):** Wording only: dollar figures in the body now read "USD n" with no dollar sign before a digit, because a skill invoked with arguments has every dollar-digit sequence in its body replaced by an argument token (`tools/lint_skill_dollar_args.py`). No value, rule, threshold or constant changed.
 - **v2.2 (2026-07-24):** fixed Restoration Church Trust balloon direction-trap — Oxford is the LENDER, not borrower; capped at WARNING, matches conditions.ts #217.
 - **v2.1:** routing corrected to ggoldberg-only.
