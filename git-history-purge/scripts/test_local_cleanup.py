@@ -872,6 +872,31 @@ class InventoryInputTest(unittest.TestCase):
         self.assertEqual(git(live, "rev-parse", "refs/heads/main-fix"), S.new_main)
         self.assertEqual(git(live, "rev-parse", "refs/tags/v1-rc"), S.new_main)
 
+    def test_carried_tag_that_is_a_prefix_of_a_remote_tag_refused(self):     # R9-04, NC03
+        d = fresh("df-conflict-prefix")
+        remote = os.path.join(d, "remote.git")
+        subprocess.run(["git", "clone", "-q", "--mirror", "--no-local", S.purged, remote], check=True, env=ENV)
+        git(remote, "tag", "v1/x", S.new_main)                                  # git clone makes refs/tags/v1/x
+        live = S.live(os.path.join(d, "live"))
+        git(live, "tag", "v1", S.new_main)                                      # so +refs/tags/v1 cannot be fetched
+        r = run("inventory", live, S.old, "--out", os.path.join(d, "inv.json"), "--archive",
+                os.path.join(d, "arch"), "--clone-url", remote)
+        self.assertEqual(r.returncode, 2, r.stdout)
+        self.assertIn("REFUSED %s: carried ref refs/tags/v1 cannot sit beside refs/tags/v1/x" % live, r.stdout)
+        self.assertNotIn(BEGIN, r.stdout)
+
+    def test_carried_branch_beside_a_non_default_remote_branch_accepted(self):   # R9-09, NC05
+        d = fresh("df-no-conflict")
+        remote = os.path.join(d, "remote.git")
+        subprocess.run(["git", "clone", "-q", "--mirror", "--no-local", S.purged, remote], check=True, env=ENV)
+        git(remote, "update-ref", "refs/heads/feature/x", S.new_main)           # only origin/feature/x is made
+        live = S.live(os.path.join(d, "live"))
+        git(live, "branch", "feature", S.new_main)
+        arch, r, _inv, cmds, _undo = step6(live, d, url=remote)                 # accepted; every line exits 0
+        self.assertNotIn("REFUSED", r.stdout)
+        self.assertEqual(git(live, "rev-parse", "refs/heads/feature"), S.new_main)
+        self.assertEqual(git(live, "rev-parse", "refs/remotes/origin/feature/x"), S.new_main)
+
     def test_relative_clone_url_resolved_against_the_working_directory(self):  # R7-06, N25
         d = fresh("rel-clone-url")
         live = S.live(os.path.join(d, "live"))
@@ -1753,6 +1778,179 @@ class NewCloneGuardTest(unittest.TestCase):
         self.assertEqual(res.returncode, 2, res.stdout)
         self.assertIn("inv.json", res.stdout)
 
+    # ---- R9-03: each SHA comparison pinned (CR09, CR05, CR10)
+    def test_carried_branch_not_checked_out_moved_to_a_new_commit_refused(self):   # R9-03 (a), CR09
+        def work(live, d):
+            git(live, "update-ref", "refs/heads/newmain", commit_on(live, S.new_main, "session work on newmain"))
+        out = self.worked_in("ncg-r9-branch", work)
+        self.assertIn("ref refs/heads/newmain at ", out)
+
+    def test_remote_tag_re_pointed_with_tag_f_refused(self):                  # R9-03 (b), CR05
+        d = fresh("ncg-r9-tag")
+        remote = os.path.join(d, "remote.git")
+        subprocess.run(["git", "clone", "-q", "--mirror", "--no-local", S.purged, remote], check=True, env=ENV)
+        git(remote, "tag", "lt-remote", S.new_main)
+        live, roots = undo_fixture(d)
+        arch, _r, _inv, cmds, undo = step6(live, d, url=remote)
+        check = undo_b_check(undo)[1]
+        self.assertEqual(sh(check).returncode, 0)
+        git(live, "tag", "-f", "lt-remote", commit_on(live, S.new_main, "session release"))
+        res = sh(check)
+        self.assertEqual(res.returncode, 1, res.stdout)
+        self.assertIn("CHANGED", res.stdout)
+        self.assertIn("ref refs/tags/lt-remote at ", res.stdout)
+
+    def test_kept_stash_entry_dropped_and_another_stashed_refused(self):       # R9-03 (c), CR10
+        def work(live, d):
+            git(live, "stash", "drop", "-q")
+            write(os.path.join(live, "README.md"), "session work\n")
+            git(live, "stash", "-q")
+            self.assertEqual(len(reflog(live, "refs/stash")), 1)                 # the same count as kept
+        out = self.worked_in("ncg-r9-stash", work)
+        self.assertIn("stash entries differ from the kept ones (1 now)", out)
+
+    # ---- R9-09: the remaining check-new-clone cases (IG08, RL05, RL03, IG04)
+    def test_ignored_file_in_a_kept_linked_worktree_copied_back_passes(self):  # R9-09, IG08
+        d = fresh("ncg-r9-ign-linked")
+        live, roots = undo_fixture(d)
+        a = os.path.join(d, "wts", "a")
+        write(os.path.join(a, "build.log"), "local build log\n")                 # ignored by .gitignore (*.log)
+        arch, _r, inv, cmds, undo = step6(live, d)
+        self.assertEqual([w["ignored"] for w in inv["worktrees"] if norm(w["path"]) == norm(a)], [["build.log"]])
+        shutil.copy2(os.path.join(find_archived(arch, "-a"), "build.log"), os.path.join(a, "build.log"))   # item 5
+        res = sh(undo_b_check(undo)[1])
+        self.assertEqual(res.returncode, 0, res.stdout)
+        write(os.path.join(a, "build.log"), "local build log, edited\n")
+        self.assertEqual(sh(undo_b_check(undo)[1]).returncode, 1)
+
+    def test_fetch_moving_origin_past_the_clones_own_head_entry_passes(self):  # R9-09, RL05
+        d = fresh("ncg-r9-fetch")
+        remote = os.path.join(d, "remote.git")
+        subprocess.run(["git", "clone", "-q", "--mirror", "--no-local", S.purged, remote], check=True, env=ENV)
+        live = S.live(os.path.join(d, "live"))
+        git(live, "commit", "-q", "--allow-empty", "-m", "local kept work on main")   # main ahead of the remote
+        git(live, "branch", "-D", "newmain")                                     # no carried ref at the remote's main
+        arch, _r, _inv, cmds, undo = step6(live, d, url=remote)
+        check = undo_b_check(undo)[1]
+        self.assertIn(S.new_main, reflog(live, "HEAD"))                          # git clone's own HEAD entry
+        res = sh(check)
+        self.assertEqual(res.returncode, 0, res.stdout)
+        git(remote, "update-ref", "refs/heads/main", commit_on(remote, S.new_main, "pushed later by someone else"))
+        git(live, "fetch", "-q", "origin")                                       # origin/main leaves that entry
+        self.assertNotIn(S.new_main, refs(live).values())
+        res = sh(check)
+        self.assertEqual(res.returncode, 0, res.stdout)
+
+    def test_recreated_worktree_head_away_and_back_refused(self):              # R9-09, RL03
+        def work(live, d):
+            c = os.path.join(d, "wts", "c-Проект")
+            git(c, "checkout", "-q", "--detach", git(live, "rev-parse", "refs/heads/a-br"))
+            git(c, "checkout", "-q", "--detach", S.new_main)
+            self.assertEqual(git(c, "status", "--porcelain"), "")
+        out = self.worked_in("ncg-r9-away", work)
+        self.assertIn("has 3 entries; the 6.4 lines write at most 2", out)
+
+    def test_ignored_file_edited_to_the_same_size_and_mtime_refused(self):     # R9-09, IG04
+        d = fresh("ncg-r9-same-size")
+        live, roots = undo_fixture(d)
+        write(os.path.join(live, ".git", "info", "exclude"), "_staging/\n")
+        write(os.path.join(live, "_staging", "PENDING.md"), "pending: x\n")
+        arch, _r, inv, cmds, undo = step6(live, d)
+        shutil.copytree(os.path.join(arch, "repo", "_staging"), os.path.join(live, "_staging"))   # item 5
+        check = undo_b_check(undo)[1]
+        self.assertEqual(sh(check).returncode, 0)
+        f = os.path.join(live, "_staging", "PENDING.md")
+        st = os.stat(f)
+        write(f, "pending: y\n")                                                 # other bytes, the same size
+        os.utime(f, ns=(st.st_atime_ns, st.st_mtime_ns))                         # and the same mtime (cp -p)
+        self.assertEqual((os.stat(f).st_size, os.stat(f).st_mtime_ns), (st.st_size, st.st_mtime_ns))
+        res = sh(check)
+        self.assertEqual(res.returncode, 1, res.stdout)
+        self.assertIn("uncommitted, untracked or new ignored files in", res.stdout)
+
+
+class ScriptLocationTest(unittest.TestCase):
+    """R9-01: the printed lines call the script by its absolute path, so a script inside the checkout Step 6 moves
+    is gone (or the new clone's) when Undo B needs it. inventory, check-unchanged and check-new-clone refuse to run
+    from inside <repo> or any of its worktrees; a copy outside every checkout works through the undo."""
+
+    def copy_script(self, folder):
+        os.makedirs(folder, exist_ok=True)
+        shutil.copy2(SCRIPT, os.path.join(folder, "local_cleanup.py"))
+        return os.path.join(folder, "local_cleanup.py")
+
+    def run_copy(self, script, *args):
+        return subprocess.run([sys.executable, "-I", script] + list(args), capture_output=True, encoding="utf-8",
+                              errors="strict", env=ENV)
+
+    def test_inside_the_checkout_or_a_worktree_refused_outside_copy_undone_byte_for_byte(self):
+        d = fresh("self-inside")
+        live, roots = undo_fixture(d)
+        write(os.path.join(live, ".git", "info", "exclude"), "/tools/\n")      # an ignored copy (~/.claude/skills)
+        inside = [self.copy_script(os.path.join(live, "tools", "scripts")),
+                  self.copy_script(os.path.join(d, "wts", "a", "tools", "scripts"))]      # in a linked worktree
+        if os.name == "nt":                                                     # Windows paths ignore case
+            inside.append(inside[0].upper())
+        arch = os.path.join(d, "arch")
+        inv_args = ["inventory", live, S.old, "--out", os.path.join(d, "inv.json"), "--archive", arch,
+                    "--clone-url", S.purged]
+        for script in inside:
+            r = self.run_copy(script, *inv_args)
+            self.assertEqual(r.returncode, 2, (script, r.stdout))
+            self.assertTrue(r.stdout.startswith("REFUSED: this script ("), r.stdout)
+            self.assertIn("copy scripts/ to a folder outside the checkout", r.stdout)
+            self.assertNotIn(BEGIN, r.stdout)
+            for mode, extra in (("check-unchanged", ["0" * 20]), ("check-new-clone", [os.path.join(d, "x.json"),
+                                                                                       "0" * 20])):
+                r = self.run_copy(script, mode, live, *extra)
+                self.assertEqual(r.returncode, 2, (mode, r.stdout))
+                self.assertIn("REFUSED: this script (", r.stdout)
+        self.assertFalse(os.path.exists(arch))
+        before, state = snapshot(roots), git_state(live)
+        outside = self.copy_script(os.path.join(d, "B", "scripts"))
+        r = self.run_copy(outside, *inv_args)
+        self.assertEqual(r.returncode, 0, r.stdout)
+        cmds = [l for l in block(r.stdout, BEGIN, UNDO_A) if not l.startswith("#")]
+        undo_b = block(r.stdout, UNDO_B, END)
+        own = "%s -I %s " % (shlex.quote(sys.executable), shlex.quote(outside))
+        self.assertTrue(cmds[0].startswith(own + "check-unchanged "), cmds[0])
+        self.assertEqual(len([l for l in undo_b if l.startswith(own + "check-new-clone ")]), 1, undo_b)
+        clone_at = [i for i, l in enumerate(cmds) if l.startswith("git clone")][0]
+        follow(cmds[:clone_at + 1])                                             # 6.3 moved it all, then the clone
+        self.assertFalse(os.path.exists(inside[0]))                             # the inside copy is in the archive
+        follow(undo_b)
+        self.assertEqual(snapshot_diff(before, snapshot(roots)), [])
+        self.assertEqual(git_state(live), state)
+        self.assertFalse(os.path.exists(os.path.join(arch, "repo")))
+
+
+@unittest.skipUnless(os.name == "nt" and shutil.which("powershell"), "Windows PowerShell step")
+class PowerShellStepTest(unittest.TestCase):
+    """R9-09 (SL01): SKILL.md Step 6 item 1's capture-process check, run as written in `powershell -Command`: its
+    own process (whose command line holds the pattern) is filtered out by $PID; a real match is still printed."""
+
+    def test_capture_process_check_ignores_itself_and_finds_a_real_run(self):
+        with open(SKILL_MD, encoding="utf-8") as fh:
+            lines = [l.strip() for l in fh if "Get-CimInstance Win32_Process" in l and "capture_runtime_cache.py" in l]
+        self.assertEqual(len(lines), 1, lines)
+        check = lines[0].split("   #", 1)[0].strip()                            # without the trailing comment
+        token = "gate-sl01-%d-capture.py" % os.getpid()                         # never a real capture run's name
+        check = check.replace("capture_runtime_cache.py", token)
+
+        def ps():
+            return subprocess.run(["powershell", "-NoProfile", "-NonInteractive", "-Command", check],
+                                  capture_output=True, encoding="utf-8", errors="replace")
+        res = ps()
+        self.assertEqual((res.returncode, res.stdout.strip()), (0, ""), res.stdout + res.stderr)
+        run_ = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(60)", token])
+        try:
+            time.sleep(1)
+            res = ps()
+            self.assertIn(str(run_.pid), res.stdout, res.stdout + res.stderr)
+        finally:
+            run_.kill()
+            run_.wait()
+
 
 class CheckUnchangedTest(unittest.TestCase):
     """R7-04 (race 1): the first 6.3 line re-checks the digest inventory printed; any change to worktrees, refs,
@@ -2289,6 +2487,50 @@ class FreezeRecipeTest(unittest.TestCase):
         self.assertEqual(res.returncode, 0, res.stdout + res.stderr)
         self.assertEqual(sorted(git(live, "config", "--get-regexp", keys).splitlines()), sorted(before.splitlines()))
         self.assertEqual(git(live, "config", "--get-all", "remote.origin.pushurl", check=False), "")
+
+    def test_push_default_url_in_global_config_still_reported(self):          # R9-05, F06
+        freeze = self.recipes()[0].replace("<clone>", "live")
+        d = fresh("freeze-global")
+        B, up = d.replace(os.sep, "/"), os.path.join(d, "up.git")
+        glob = os.path.join(d, "global.gitconfig")
+        url = up.replace(os.sep, "/")
+        write(glob, "[remote]\n\tpushDefault = %s\n" % url)                     # outside the repo-level unset's reach
+        env = dict(ENV, GIT_CONFIG_GLOBAL=glob)
+        subprocess.run(["git", "init", "-q", "--bare", up], check=True, env=env)
+        live = os.path.join(d, "live")
+        subprocess.run(["git", "init", "-q", "-b", "main", live], check=True, env=env)
+        subprocess.run(["git", "-C", live, "remote", "add", "origin", up], check=True, env=env)
+        res = subprocess.run([SH, "-c", freeze.replace("<B>", B).replace("<date>", "2026-11-28")], cwd=live,
+                             capture_output=True, encoding="utf-8", errors="replace", env=env)
+        out = res.stdout.strip().splitlines()
+        self.assertNotEqual(out[-1:], ["every push URL is frozen"], res.stdout + res.stderr)
+        self.assertIn("remote.pushdefault %s (push target, not a remote)" % url, out)
+        self.assertEqual(subprocess.run(["git", "-C", live, "config", "--global", "remote.pushDefault"],
+                                        capture_output=True, encoding="utf-8", env=env).stdout.strip(), url)
+
+    def test_item_8_leaves_exactly_the_recorded_branch_remote(self):          # R9-06 (correctness C2)
+        freeze, unfreeze = (b.replace("<clone>", "live") for b in self.recipes())
+        d = fresh("freeze-branch-remote")
+        B, up = d.replace(os.sep, "/"), os.path.join(d, "up.git")
+        subprocess.run(["git", "init", "-q", "--bare", "-b", "main", up], check=True, env=ENV)
+        seed = os.path.join(d, "seed")
+        subprocess.run(["git", "init", "-q", "-b", "main", seed], check=True, env=ENV)
+        git(seed, "commit", "-q", "--allow-empty", "-m", "a")
+        git(seed, "push", "-q", up, "main")
+        live = os.path.join(d, "live")
+        subprocess.run(["git", "clone", "-q", up, live], check=True, env=ENV)
+        url = up.replace(os.sep, "/")
+        git(live, "config", "branch.main.remote", url)                          # the default branch's remote by URL
+        res = sh(freeze.replace("<B>", B).replace("<date>", "2026-11-28"), cwd=live)
+        self.assertEqual(res.stdout.strip().splitlines()[-1], "every push URL is frozen", res.stdout + res.stderr)
+        new = os.path.join(d, "new")                                            # 6.4: git clone sets it to origin
+        subprocess.run(["git", "clone", "-q", "--config", "remote.origin.pushurl=" + MARK, up, new], check=True,
+                       env=ENV)
+        self.assertEqual(git(new, "config", "--get-all", "branch.main.remote"), "origin")
+        res = sh(unfreeze.replace("<B>", B), cwd=new)
+        self.assertEqual(res.returncode, 0, res.stdout + res.stderr)
+        self.assertEqual(git(new, "config", "--get-all", "branch.main.remote").splitlines(), [url])
+        self.assertEqual(git(new, "config", "--get-all", "remote.origin.pushurl", check=False), "")
 
     def test_freeze_then_unfreeze_on_three_remote_shapes(self):
         freeze, unfreeze = self.recipes()

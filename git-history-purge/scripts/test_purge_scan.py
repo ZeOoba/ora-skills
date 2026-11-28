@@ -1417,6 +1417,78 @@ class PurgeScanTest(unittest.TestCase):
         self.assertIn("opaque blobs (NOT searched inside): 3", v.stdout)
         self.assertEqual(v.stdout.count(self.REMAP), 3, v.stdout)
 
+    # R9-02: the digit rule and the glyph-name suffix rule, each at a high code (200). A ToUnicode
+    # code to "00" (0 is a digit too), to "7," (one digit among other text is enough) and the glyph
+    # /nine.tf.ss01 (the name is cut at its FIRST dot, so it is a nine) all draw a configured figure
+    # in codes the bytes do not show.
+    R10_HIDDEN = {
+        "zero.pdf": b"begincmap 1 beginbfchar <C8> <00300030> endbfchar endcmap",
+        "comma.pdf": b"begincmap 1 beginbfchar <C8> <0037002C> endbfchar endcmap",
+        "suffix.pdf": b"<< /Encoding << /Differences [200 /nine.tf.ss01 /eight.tf.ss01 /seven.tf.ss01 "
+                      b"/six.tf.ss01 /five.tf.ss01 /three.tf.ss01] >> >>",
+    }
+
+    def _r10_hidden_pdf(self, name):
+        obj = self.R10_HIDDEN[name]
+        return self._font_pdf(obj if obj.startswith(b"<<") else self._stream(obj))
+
+    def test_round10_digit_rule_and_glyph_suffix_fonts_are_opaque(self):
+        for name in self.R10_HIDDEN:
+            parts, why = purge_scan.expand(self._r10_hidden_pdf(name))
+            self.assertEqual(why, {self.REMAP}, name)
+            self.assertFalse(any(f in p for p in parts for f in (b"100200", b"987653", b"987,653")), name)
+        self.assertEqual(purge_scan.glyph_text("nine.tf.ss01"), ("9", False))
+        for text in ("00", "7,", "0", "a0"):
+            self.assertFalse(purge_scan.plain_code(200, text), text)
+
+    def test_round10_verify_lists_digit_rule_and_glyph_suffix_pdfs_as_opaque(self):
+        self.config(values=[100200, 987653], phones=False)
+        self.r.commit({"a.md": "x\n"})
+        self.r.commit({name: self._r10_hidden_pdf(name) for name in self.R10_HIDDEN})
+        self.r.commit(delete=list(self.R10_HIDDEN))
+        self._empty_rules()
+        v = self.verify()
+        self.assertEqual(v.returncode, 0, v.stdout)
+        self.assertIn("opaque blobs (NOT searched inside): 3", v.stdout)
+        lines = [l for l in v.stdout.splitlines() if l.startswith("OPAQUE ")]
+        self.assertEqual(len(lines), 3, v.stdout)
+        for name in self.R10_HIDDEN:
+            line = [l for l in lines if "path=%s " % name in l]
+            self.assertEqual(len(line), 1, (name, v.stdout))
+            self.assertIn("reason=" + self.REMAP, line[0])
+
+    # R9-07: a ToUnicode CMap that maps codes to <0000> (ReportLab, non-default setting) says those
+    # codes show no text: that hides nothing, so the PDF is read (the figure in its strings is
+    # found) and is not listed as opaque.
+    R10_NUL_CMAP = (b"begincmap 2 beginbfchar <01> <0000> <20> <0000> endbfchar "
+                    b"1 beginbfrange <02> <03> [<0000> <00000000>] endbfrange 1 beginbfchar <C8> <0000> endbfchar endcmap")
+
+    def _r10_nul_pdf(self):
+        content = self._stream(b"BT /F1 12 Tf (NOI 987,653) Tj ET")
+        return self._pdf_objs(content, b"<< /Type /Font /Subtype /TrueType /ToUnicode 3 0 R >>",
+                              self._stream(zlib.compress(self.R10_NUL_CMAP), b" /Filter /FlateDecode"))
+
+    def test_round10_tounicode_to_u0000_is_plain(self):
+        parts, why = purge_scan.expand(self._r10_nul_pdf())
+        self.assertEqual(why, set())
+        self.assertTrue(any(b"987,653" in p for p in parts))
+        self.assertFalse(purge_scan.remapped_font_codes(self.R10_NUL_CMAP))
+        # a code to U+0000 next to a real re-map is still re-mapped
+        self.assertTrue(purge_scan.remapped_font_codes(
+            b"beginbfchar <01> <0000> <02> <0039> endbfchar"))
+
+    def test_round10_verify_finds_figure_in_pdf_with_tounicode_to_u0000_and_does_not_list_it_opaque(self):
+        self.config(values=[987653], phones=False)
+        self.r.commit({"a.md": "x\n"})
+        self.r.commit({"reportlab.pdf": self._r10_nul_pdf()})
+        self.r.commit(delete=["reportlab.pdf"])
+        self._empty_rules()
+        v = self.verify()
+        self.assertEqual(v.returncode, 1, v.stdout)
+        self.assertIn("opaque blobs (NOT searched inside): 0", v.stdout)
+        self.assertNotIn(self.REMAP, v.stdout)
+        self.assertNotIn("987653", v.stdout + v.stderr)
+
     def test_round8_font_code_scan_reads_a_run_of_unclosed_blocks_once(self):
         # A run of block starts with no end (damaged or hostile PDF) is read once, not once per
         # start: a rescan per start took minutes on 2 MB and verify looked hung.

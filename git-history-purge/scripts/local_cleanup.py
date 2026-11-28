@@ -35,6 +35,10 @@ check-new-clone  READ-ONLY. Exit 0 when <repo> is the new clone as the 6.4 lines
            new clone aside. Exit 2 when <inv.json> is not the one the undo was printed with, or when
            <archive>/clone-refs.txt is missing (cannot verify).
 
+inventory, check-unchanged and check-new-clone refuse (exit 2) when this file is inside <repo> or one of its
+worktrees: the printed lines call it by its absolute path, and 6.3 moves that path. Run a copy of scripts/ from
+outside every checkout.
+
 Prints counts, ref names and paths only, never file contents.
 Exit codes: 0 ok, 1 work left/found, 2 bad input or REFUSED.
 """
@@ -543,6 +547,22 @@ def self_command():
     return "%s -I %s" % (q(sys.executable), q(os.path.abspath(__file__)))
 
 
+def real(path):
+    """The resolved path (links followed), case-folded where the file system ignores case (Windows)."""
+    return os.path.normcase(os.path.realpath(os.path.abspath(path)))
+
+
+def refuse_if_script_inside(repo):
+    """The printed lines call this file by its absolute path (self_command). Inside <repo> or one of its worktrees
+    it moves with 6.3, so Undo B's check-new-clone line would find no script (or the new clone's): refuse."""
+    me = real(__file__)
+    for w in [repo] + [w["path"] for w in list_worktrees(repo)]:
+        if me.startswith(real(w).rstrip(os.sep) + os.sep):
+            raise Refuse("this script (%s) is inside %s, which Step 6 moves: copy scripts/ to a folder outside the "
+                         "checkout (`mkdir -p <B>/scripts && cp \"$S\"/*.py <B>/scripts/`, then `S=<B>/scripts`) and "
+                         "re-run from there" % (os.path.abspath(__file__), w))
+
+
 def archive_moves(inv, archive):
     """[(linked worktree, its folder in the archive)], in the order 6.3 moves them."""
     linked = sorted((w for w in inv["worktrees"] if not w["main"]), key=lambda w: norm(w["path"]))
@@ -706,6 +726,7 @@ def local_url(url, base):
 
 def cmd_inventory(a):
     require_repo(a.repo)
+    refuse_if_script_inside(a.repo)
     old = read_old(a.old_commits)
     check_main(a.repo)
     first = state_digest(a.repo)
@@ -745,6 +766,7 @@ def cmd_inventory(a):
 
 def cmd_check_unchanged(a):
     require_repo(a.repo)
+    refuse_if_script_inside(a.repo)
     if not DIGEST_RE.match(a.digest):
         raise Refuse("not a digest printed by inventory: %s" % a.digest)
     now = state_digest(a.repo)
@@ -863,6 +885,7 @@ def new_clone_problems(repo, exp):
 
 def cmd_check_new_clone(a):
     require_repo(a.repo)
+    refuse_if_script_inside(a.repo)
     try:
         with open(a.inv, encoding="utf-8") as fh:
             exp = json.load(fh).get("new_clone")

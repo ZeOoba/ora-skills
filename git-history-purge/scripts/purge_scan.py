@@ -475,7 +475,8 @@ def differences_plain(body):
 
 def tounicode_plain(block, body):
     """True if a ToUnicode beginbfchar / beginbfrange block maps each one-byte code to the text it
-    reads as (plain_code); a two-byte code or an entry it cannot read is not plain."""
+    reads as (plain_code); a code to U+0000 only (ReportLab's unused codes) shows no text and is
+    plain; a two-byte code or an entry it cannot read is not plain."""
     toks = [(m.group(1), m.group(0)) for m in BF_TOKEN.finditer(body)]
 
     def hexval(t):
@@ -517,6 +518,8 @@ def tounicode_plain(block, body):
                     i += 3
             for code, dst in pairs:
                 text = dst.decode("utf-16-be", "replace")
+                if text.strip("\x00") == "" and text:   # R9-07: to U+0000 (ReportLab): shows no
+                    continue                            # text, hides none, so plain at any code
                 if text != chr(code) and not plain_code(code, text):
                     return False
     except (ValueError, IndexError):
