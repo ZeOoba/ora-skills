@@ -1359,6 +1359,64 @@ class PurgeScanTest(unittest.TestCase):
         self.assertEqual(purge_scan.expand(self._font_pdf(b"<< /Subtype /Type0 /Encoding /Identity-H >>"))[1],
                          {"PDF text in font glyph codes (Identity-H/V)"})
 
+    def test_round9_cidchar_cmap_u_names_and_hash_escaped_names_are_opaque(self):
+        # R8-03 (P08, P13, P14): an embedded CMap with only begincidchar, a uXXXX[XX] glyph name and
+        # a #xx-escaped glyph name each draw "987653" at codes the bytes do not show as "987653".
+        opaque = {
+            "embedded CMap, begincidchar only": self._stream(zlib.compress(
+                b"/CIDInit /ProcSet findresource begin begincmap 1 begincidchar <01> 57 endcidchar endcmap"),
+                b" /Type /CMap /Filter /FlateDecode"),
+            "embedded CMap, begincidchar only, outside a stream": b"<< /Type /CMap >> 1 begincidchar <01> 57 endcidchar",
+            "Differences, uXXXX digits at high codes":
+                b"<< /Encoding << /Differences [200 /u0039 /u0038 /u0037 /u0036 /u0035 /u0033] >> >>",
+            "Differences, uXXXXXX digit at a high code": b"<< /Encoding << /Differences [200 /u000039] >> >>",
+            "Differences, #xx-escaped digits at high codes":
+                b"<< /Encoding << /Differences [200 /n#69ne /e#69ght /s#65ven /s#69x /f#69ve /th#72ee] >> >>",
+            "Differences, #xx-escaped uniXXXX at a high code": b"<< /Encoding << /Differences [200 /uni#30039] >> >>",
+            "Differences, lower-case #xx escape at a high code": b"<< /Encoding << /Differences [200 /#6eine] >> >>",
+            # Adobe Glyph List forms of the same digits: a .suffix variant (tabular figures, as a
+            # statement font names them), a ligature of digits, a multi-code-point uniXXXXYYYY
+            "Differences, .suffix digits at high codes":
+                b"<< /Encoding << /Differences [200 /nine.tf /eight.tf /seven.tf /six.tf /five.tf /three.tf] >> >>",
+            "Differences, .suffix uniXXXX at a high code": b"<< /Encoding << /Differences [200 /uni0039.alt] >> >>",
+            "Differences, uniXXXXYYYY at a high code": b"<< /Encoding << /Differences [200 /uni00390038] >> >>",
+            "Differences, ligature of digits at a high code": b"<< /Encoding << /Differences [200 /nine_eight] >> >>",
+            "Differences, ligature of uXXXX digits at a high code": b"<< /Encoding << /Differences [200 /u0039_u0038] >> >>",
+            "ToUnicode high code to two digits": self._stream(b"begincmap 1 beginbfchar <C8> <00390038> endbfchar endcmap"),
+        }
+        for name, obj in opaque.items():
+            blob = self._font_pdf(obj)
+            parts, why = purge_scan.expand(blob)
+            self.assertEqual(why, {self.REMAP}, name)
+            self.assertFalse(any(b"987653" in p for p in parts), name)
+        plain = {
+            "Differences, uXXXX at its own code": b"<< /Encoding << /Differences [57 /u0039 48 /u0030] >> >>",
+            "Differences, #xx-escaped names at their own codes": b"<< /Encoding << /Differences [57 /n#69ne 48 /z#65ro] >> >>",
+            "Differences, .suffix digits at their own codes": b"<< /Encoding << /Differences [57 /nine.tf 48 /zero.sc] >> >>",
+            "Differences, letter ligatures and .suffix accents at high codes":
+                b"<< /Encoding << /Differences [174 /f_i /f_f_l 233 /eacute.sc 240 /uni00660069 /.null] >> >>",
+            "Differences, code points past Unicode and surrogates at high codes":
+                b"<< /Encoding << /Differences [200 /u110000 /uFFFFFF /uniD800 /uniDFFF0041] >> >>",
+        }
+        for name, obj in plain.items():
+            self.assertEqual(purge_scan.expand(self._font_pdf(obj))[1], set(), name)
+
+    def test_round9_verify_lists_cidchar_u_name_and_hash_name_pdfs_as_opaque(self):
+        self.config(values=[987653], phones=False)
+        self.r.commit({"a.md": "x\n"})
+        self.r.commit({
+            "cid.pdf": self._font_pdf(b"<< /Type /Font /Subtype /Type0 >> " + self._stream(
+                b"begincmap 1 begincidchar <01> 57 endcidchar endcmap", b" /Type /CMap")),
+            "u.pdf": self._font_pdf(b"<< /Encoding << /Differences [200 /u0039 /u0038 /u0037 /u0036 /u0035 /u0033] >> >>"),
+            "hash.pdf": self._font_pdf(b"<< /Encoding << /Differences [200 /n#69ne /e#69ght /s#65ven /s#69x /f#69ve /th#72ee] >> >>"),
+        })
+        self.r.commit(delete=["cid.pdf", "u.pdf", "hash.pdf"])
+        self._empty_rules()
+        v = self.verify()
+        self.assertEqual(v.returncode, 0, v.stdout)
+        self.assertIn("opaque blobs (NOT searched inside): 3", v.stdout)
+        self.assertEqual(v.stdout.count(self.REMAP), 3, v.stdout)
+
     def test_round8_font_code_scan_reads_a_run_of_unclosed_blocks_once(self):
         # A run of block starts with no end (damaged or hostile PDF) is read once, not once per
         # start: a rescan per start took minutes on 2 MB and verify looked hung.
