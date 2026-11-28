@@ -424,7 +424,10 @@ class PrecheckUsesThePackagersDepLists(PrecheckTests):
         _make_pkg(self.pkg, 'demo-skill', self._entries())
         code, out = self._run(rc.cmd_precheck, [str(self.pkg)])
         self.assertEqual(code, 0, out)
-        self.assertNotIn('WARN', out)
+        # Only the unrelated no-provenance WARN (no handoff manifest in this fixture).
+        self.assertNotIn('in repo, not in package', out)
+        self.assertEqual([l for l in out.splitlines() if 'WARN' in l
+                          and 'provenance not checked' not in l], [])
 
     def test_real_packager_lists_are_what_precheck_reads(self):
         # Not mocked: the production helper must return the packager's own entries.
@@ -2616,6 +2619,338 @@ class RpmStorePluginInstalls(FixtureTestCase):
                '2026-11-23 20:37:10 [info] [RemotePluginManager] Sync complete: 2 downloaded, 0 removed\n')
         events = list(rc._sync_events(self.local_log))
         self.assertEqual([(e[0].second, e[1], e[2]) for e in events], [(9, 3, 3), (10, 0, 2)])
+
+
+class PrecheckBuildProvenance(PrecheckTests):
+    """Build-SHA provenance (2026-11-28): a checkout BEHIND the commit the package was built
+    from must never read as a "stale package". On the purge-repackage handoff the primary
+    checkout sat one commit behind the build (#310), and precheck reported two correct
+    packages as "content MISMATCH vs repo (stale package)" and a skill new in that commit as
+    "no repo counterpart". The fixture is a real git repo, so HEAD/ancestry are git's own."""
+
+    NEW_MD = '---\nname: demo-skill\ndescription: A demo skill, revised.\n---\nbody v2\n'
+
+    def setUp(self):
+        super().setUp()
+        _git(self.repo, 'init', '-q', '-b', 'main')
+        _git(self.repo, 'config', 'user.email', 't@example.invalid')
+        _git(self.repo, 'config', 'user.name', 'test')
+        _git(self.repo, 'config', 'core.autocrlf', 'false')
+        _git(self.repo, 'add', '-A')
+        _git(self.repo, 'commit', '-q', '-m', 'c1')
+        self.c1 = self._head()
+
+    def _head(self) -> str:
+        return subprocess.run(['git', '-C', str(self.repo), 'rev-parse', 'HEAD'],
+                              capture_output=True, text=True, check=True).stdout.strip()
+
+    def _commit_revision(self) -> str:
+        _write(self.repo / 'demo-skill' / 'SKILL.md', self.NEW_MD)
+        _git(self.repo, 'commit', '-q', '-am', 'c2')
+        return self._head()
+
+    @staticmethod
+    def _digest(pkg):
+        import hashlib
+        return hashlib.sha256(pkg.read_bytes()).hexdigest()
+
+    def _manifest(self, sha, dirty=False, where='handoff', pkg=None, **extra):
+        pkg = pkg or self.pkg
+        if where == 'handoff':
+            data = {'files': [{'name': pkg.name, 'sha256': self._digest(pkg),
+                               'source_sha': sha, 'source_dirty': dirty}], **extra}
+            _write(self.tmp / rc.HANDOFF_MANIFEST, json.dumps(data))
+        else:
+            data = {'packages': [{'skill': pkg.stem, 'file': pkg.name,
+                                  'bytes': pkg.stat().st_size,
+                                  'source_sha': sha, 'source_dirty': dirty}], **extra}
+            _write(self.tmp / rc.STAGED_SENTINEL, json.dumps(data))
+
+    def _entries_v2(self):
+        e = self._good_entries()
+        e['demo-skill/SKILL.md'] = self.NEW_MD.encode()
+        return e
+
+    # case 1: HEAD == build
+    def test_head_equal_to_build_passes(self):
+        _make_pkg(self.pkg, 'demo-skill', self._good_entries())
+        self._manifest(self.c1)
+        code, out = self._run(rc.cmd_precheck, [str(self.pkg)])
+        self.assertEqual(code, 0, out)
+        self.assertIn('PRECHECK OK', out)
+        self.assertNotIn('provenance not checked', out)
+
+    # case 2: checkout behind the build
+    def test_checkout_behind_build_is_checkout_behind_not_stale(self):
+        c2 = self._commit_revision()
+        _make_pkg(self.pkg, 'demo-skill', self._entries_v2())     # built at c2
+        self._manifest(c2)
+        _git(self.repo, 'checkout', '-q', self.c1)                # checkout left behind
+        code, out = self._run(rc.cmd_precheck, [str(self.pkg)])
+        self.assertEqual(code, 1, out)
+        self.assertIn(f'CHECKOUT-BEHIND: HEAD {self.c1} is 1 commit(s) behind build {c2}', out)
+        self.assertIn('git merge --ff-only', out)
+        self.assertNotIn('stale package', out)
+        self.assertNotIn('no repo counterpart', out)
+        self.assertNotIn('repo skill dir not found', out)
+
+    def test_checkout_behind_for_a_skill_new_in_the_build(self):
+        # The ora-business-search shape: the skill dir does not exist at HEAD at all.
+        _write(self.repo / 'new-skill' / 'SKILL.md',
+               '---\nname: new-skill\ndescription: New.\n---\nb\n')
+        _git(self.repo, 'add', '-A')
+        _git(self.repo, 'commit', '-q', '-m', 'add new-skill')
+        c2 = self._head()
+        pkg = self.tmp / 'new-skill.skill'
+        _make_pkg(pkg, 'new-skill',
+                  {'new-skill/SKILL.md': b'---\nname: new-skill\ndescription: New.\n---\nb\n'})
+        self._manifest(c2, pkg=pkg)
+        _git(self.repo, 'checkout', '-q', self.c1)
+        code, out = self._run(rc.cmd_precheck, [str(pkg)])
+        self.assertEqual(code, 1, out)
+        self.assertIn('CHECKOUT-BEHIND', out)
+        self.assertNotIn('no repo counterpart', out)
+        self.assertNotIn('repo skill dir not found', out)
+
+    def test_checkout_behind_takes_no_claim(self):
+        fake = FakeLib()
+        c2 = self._commit_revision()
+        _make_pkg(self.pkg, 'demo-skill', self._entries_v2())
+        self._manifest(c2)
+        _git(self.repo, 'checkout', '-q', self.c1)
+        with unittest.mock.patch.object(claims, 'load_lib', lambda: fake):
+            code, _ = self._run(rc.cmd_precheck, [str(self.pkg)])
+        self.assertEqual(code, 1)
+        self.assertIsNone(fake.find_claim(claims.slug('demo-skill')))
+
+    # case 3: package older than the checkout -- today's per-entry comparison decides
+    def test_package_older_than_checkout_with_changed_content_is_stale(self):
+        _make_pkg(self.pkg, 'demo-skill', self._good_entries())   # built at c1
+        self._manifest(self.c1)
+        self._commit_revision()                                  # HEAD moves on
+        code, out = self._run(rc.cmd_precheck, [str(self.pkg)])
+        self.assertEqual(code, 1, out)
+        self.assertIn('stale package', out)
+        self.assertNotIn('CHECKOUT-BEHIND', out)
+
+    def test_package_older_than_checkout_with_same_content_passes(self):
+        _make_pkg(self.pkg, 'demo-skill', self._good_entries())
+        self._manifest(self.c1)
+        _write(self.repo / 'unrelated.txt', 'x\n')
+        _git(self.repo, 'add', '-A')
+        _git(self.repo, 'commit', '-q', '-m', 'unrelated')
+        code, out = self._run(rc.cmd_precheck, [str(self.pkg)])
+        self.assertEqual(code, 0, out)
+        self.assertIn('every shipped path is identical', out)
+
+    def test_package_older_than_checkout_reports_distance_when_paths_differ(self):
+        # The skill changed after the build: compare entries (genuinely stale here) and say how
+        # far back the build was.
+        _make_pkg(self.pkg, 'demo-skill', self._good_entries())
+        self._manifest(self.c1)
+        self._commit_revision()
+        code, out = self._run(rc.cmd_precheck, [str(self.pkg)])
+        self.assertEqual(code, 1, out)
+        self.assertIn('1 commit(s) before HEAD', out)
+        self.assertIn('stale package', out)
+
+    # case 4: diverged, or a build commit this clone does not have
+    def test_diverged_is_provenance_unresolved(self):
+        # Diverged AND the shipped paths differ (a diverged build with an identical shipped
+        # tree is the squash-merge case and compares entries; see below).
+        _git(self.repo, 'checkout', '-q', '-b', 'side')
+        side = self._commit_revision()
+        _git(self.repo, 'checkout', '-q', 'main')
+        _write(self.repo / 'main.txt', 'm\n')
+        _git(self.repo, 'add', '-A')
+        _git(self.repo, 'commit', '-q', '-m', 'main')
+        head = self._head()
+        _make_pkg(self.pkg, 'demo-skill', self._good_entries())
+        self._manifest(side)
+        code, out = self._run(rc.cmd_precheck, [str(self.pkg)])
+        self.assertEqual(code, 1, out)
+        self.assertIn('PROVENANCE-UNRESOLVED', out)
+        self.assertIn(head, out)
+        self.assertIn(side, out)
+        self.assertIn('diverged', out)
+
+    def test_unknown_build_sha_is_provenance_unresolved(self):
+        ghost = 'deadbeef' * 5
+        _make_pkg(self.pkg, 'demo-skill', self._good_entries())
+        self._manifest(ghost)
+        code, out = self._run(rc.cmd_precheck, [str(self.pkg)])
+        self.assertEqual(code, 1, out)
+        self.assertIn('PROVENANCE-UNRESOLVED', out)
+        self.assertIn(ghost, out)
+        self.assertIn('git fetch', out)
+
+    # case 5: no manifest / no build SHA -- today's behaviour plus a WARN
+    def test_no_manifest_warns_and_compares_as_today(self):
+        _make_pkg(self.pkg, 'demo-skill', self._good_entries())
+        code, out = self._run(rc.cmd_precheck, [str(self.pkg)])
+        self.assertEqual(code, 0, out)
+        self.assertIn('WARN provenance not checked', out)
+
+    def test_manifest_without_source_sha_warns(self):
+        _make_pkg(self.pkg, 'demo-skill', self._good_entries())
+        _write(self.tmp / rc.HANDOFF_MANIFEST,
+               json.dumps({'files': [{'name': self.pkg.name, 'sha256': self._digest(self.pkg)}]}))
+        code, out = self._run(rc.cmd_precheck, [str(self.pkg)])
+        self.assertEqual(code, 0, out)
+        self.assertIn('WARN provenance not checked', out)
+
+    def test_staged_sentinel_is_the_fallback_source(self):
+        c2 = self._commit_revision()
+        _make_pkg(self.pkg, 'demo-skill', self._entries_v2())
+        self._manifest(c2, where='staged')
+        _git(self.repo, 'checkout', '-q', self.c1)
+        code, out = self._run(rc.cmd_precheck, [str(self.pkg)])
+        self.assertEqual(code, 1, out)
+        self.assertIn('CHECKOUT-BEHIND', out)
+
+    def test_dirty_build_is_not_trusted_as_provenance(self):
+        c2 = self._commit_revision()
+        _make_pkg(self.pkg, 'demo-skill', self._entries_v2())
+        self._manifest(c2, dirty=True)
+        _git(self.repo, 'checkout', '-q', self.c1)
+        code, out = self._run(rc.cmd_precheck, [str(self.pkg)])
+        self.assertEqual(code, 1, out)
+        self.assertIn('uncommitted changes', out)
+        self.assertIn('stale package', out)          # falls back to today's comparison
+        self.assertNotIn('CHECKOUT-BEHIND', out)
+
+    # --- merge-gate review round 1 (2026-11-28) ---
+    def test_squash_merged_feature_build_with_same_tree_passes(self):
+        # C9: this repo squash-merges, so a feature-branch build commit is never an ancestor
+        # of main. Same shipped tree at both commits -> entries compared -> PASS.
+        _git(self.repo, 'checkout', '-q', '-b', 'feature')
+        feature = self._commit_revision()
+        _make_pkg(self.pkg, 'demo-skill', self._entries_v2())
+        self._manifest(feature)
+        _git(self.repo, 'checkout', '-q', 'main')
+        _git(self.repo, 'merge', '-q', '--squash', 'feature')
+        _git(self.repo, 'commit', '-q', '-m', 'squash')
+        code, out = self._run(rc.cmd_precheck, [str(self.pkg)])
+        self.assertEqual(code, 0, out)
+        self.assertIn('every shipped path is identical', out)
+        self.assertNotIn('PROVENANCE-UNRESOLVED', out)
+
+    def test_behind_an_unmerged_branch_build_says_rebuild_not_fast_forward(self):
+        _git(self.repo, 'update-ref', 'refs/remotes/origin/main', self.c1)
+        _git(self.repo, 'checkout', '-q', '-b', 'feature')
+        feature = self._commit_revision()
+        _make_pkg(self.pkg, 'demo-skill', self._entries_v2())
+        self._manifest(feature)
+        _git(self.repo, 'checkout', '-q', 'main')
+        code, out = self._run(rc.cmd_precheck, [str(self.pkg)])
+        self.assertEqual(code, 1, out)
+        self.assertIn('CHECKOUT-BEHIND', out)
+        self.assertIn('NOT on origin/main', out)
+        self.assertNotIn('The package is not stale', out)
+
+    def test_behind_with_a_shared_dep_leaks_no_dep_failure(self):
+        # C7: the declared-dep loop must be gated too (mutation survived round 1).
+        c2 = self._commit_revision()
+        e = self._entries_v2()
+        del e['demo-skill/shared.json']
+        _make_pkg(self.pkg, 'demo-skill', e)
+        self._manifest(c2)
+        _git(self.repo, 'checkout', '-q', self.c1)
+        with unittest.mock.patch.object(rc, '_packager_deps',
+                                        lambda s: ({'shared.json': 'shared.json'}, [])):
+            code, out = self._run(rc.cmd_precheck, [str(self.pkg)])
+        self.assertEqual(code, 1, out)
+        self.assertIn('CHECKOUT-BEHIND', out)
+        self.assertNotIn('declared packager dep missing', out)
+
+    def test_packager_change_in_the_build_is_not_an_identical_tree(self):
+        # merge-gate round 2 (C2): the build commit edits the packager's dep tables while the
+        # skill dir is unchanged. HEAD's packager is the one read, so this is CHECKOUT-BEHIND,
+        # never "every shipped path is identical" followed by "no repo counterpart".
+        _write(self.repo / 'tools' / 'package_skills.py', 'DEPS = {}\n')
+        _git(self.repo, 'add', '-A')
+        _git(self.repo, 'commit', '-q', '-m', 'packager')
+        base = self._head()
+        _write(self.repo / 'tools' / 'package_skills.py', "DEPS = {'demo-skill': ['new.json']}\n")
+        _write(self.repo / 'new.json', '{}\n')
+        _git(self.repo, 'add', '-A')
+        _git(self.repo, 'commit', '-q', '-m', 'build adds a root dep')
+        build = self._head()
+        e = self._good_entries()
+        e['demo-skill/new.json'] = b'{}\n'
+        _make_pkg(self.pkg, 'demo-skill', e)
+        self._manifest(build)
+        _git(self.repo, 'checkout', '-q', base)
+        code, out = self._run(rc.cmd_precheck, [str(self.pkg)])
+        self.assertEqual(code, 1, out)
+        self.assertIn('CHECKOUT-BEHIND', out)
+        self.assertNotIn('every shipped path is identical', out)
+        self.assertNotIn('no repo counterpart', out)
+
+    def test_behind_skips_checkout_relative_plugin_check(self):
+        c2 = self._commit_revision()
+        _make_pkg(self.pkg, 'demo-skill', self._entries_v2())
+        self._manifest(c2)
+        _git(self.repo, 'checkout', '-q', self.c1)
+        with unittest.mock.patch.object(rc, '_plugin_of', lambda s: 'some-plugin'):
+            code, out = self._run(rc.cmd_precheck, [str(self.pkg)])
+        self.assertEqual(code, 1, out)
+        self.assertIn('CHECKOUT-BEHIND', out)
+        self.assertNotIn('plugin_of ->', out)
+
+    def test_uppercase_padded_sha_is_normalized(self):
+        # C7: the .strip().lower() normalisation (mutation survived round 1).
+        c2 = self._commit_revision()
+        _make_pkg(self.pkg, 'demo-skill', self._entries_v2())
+        self._manifest(f'  {c2.upper()}  ')
+        _git(self.repo, 'checkout', '-q', self.c1)
+        code, out = self._run(rc.cmd_precheck, [str(self.pkg)])
+        self.assertEqual(code, 1, out)
+        self.assertIn(f'behind build {c2}', out)
+
+    def test_entry_without_sha_never_borrows_the_top_level_sha(self):
+        # C1b: an older batch's entry under a newer top-level source_sha.
+        c2 = self._commit_revision()
+        _make_pkg(self.pkg, 'demo-skill', self._good_entries())   # genuinely stale (c1 bytes)
+        _write(self.tmp / rc.STAGED_SENTINEL, json.dumps({
+            'source_sha': c2,
+            'packages': [{'skill': 'demo-skill', 'file': self.pkg.name,
+                          'bytes': self.pkg.stat().st_size}]}))
+        code, out = self._run(rc.cmd_precheck, [str(self.pkg)])
+        self.assertEqual(code, 1, out)
+        self.assertIn('WARN provenance not checked', out)
+        self.assertIn('stale package', out)
+        self.assertNotIn('CHECKOUT-BEHIND', out)
+
+    def test_handoff_entry_for_other_bytes_falls_through_to_staged(self):
+        # C1b: a HANDOFF entry whose sha256 is not these bytes is not trusted.
+        c2 = self._commit_revision()
+        _make_pkg(self.pkg, 'demo-skill', self._entries_v2())
+        _write(self.tmp / rc.HANDOFF_MANIFEST, json.dumps({'files': [
+            {'name': self.pkg.name, 'sha256': 'f' * 64, 'source_sha': self.c1}]}))
+        self._manifest(c2, dirty=True, where='staged')
+        _git(self.repo, 'checkout', '-q', self.c1)
+        code, out = self._run(rc.cmd_precheck, [str(self.pkg)])
+        self.assertIn('uncommitted changes', out)                 # the _STAGED.ok entry won
+
+    def test_staged_entry_with_other_size_is_ignored(self):
+        c2 = self._commit_revision()
+        _make_pkg(self.pkg, 'demo-skill', self._entries_v2())
+        _write(self.tmp / rc.STAGED_SENTINEL, json.dumps({'packages': [
+            {'skill': 'demo-skill', 'file': self.pkg.name, 'bytes': 1, 'source_sha': c2}]}))
+        _git(self.repo, 'checkout', '-q', self.c1)
+        code, out = self._run(rc.cmd_precheck, [str(self.pkg)])
+        self.assertIn('WARN provenance not checked', out)
+        self.assertNotIn('CHECKOUT-BEHIND', out)
+
+    def test_unreadable_head_degrades_to_warn_not_fail(self):
+        # C5: never stricter than the pre-provenance check when git cannot answer.
+        _make_pkg(self.pkg, 'demo-skill', self._good_entries())
+        self._manifest(self.c1)
+        with unittest.mock.patch.object(rc, '_git_repo', lambda *a: None):
+            code, out = self._run(rc.cmd_precheck, [str(self.pkg)])
+        self.assertEqual(code, 0, out)
+        self.assertIn('cannot read HEAD', out)
 
 
 if __name__ == '__main__':

@@ -57,6 +57,55 @@ class StageTransferTests(unittest.TestCase):
         self.assertEqual(len(m["files"][0]["prefix16"]), 16)
         self.assertTrue(m["files"][0]["zip_ok"])
 
+    def test_emit_copies_build_commit_from_staged_sentinel(self):
+        make_skill(self.tmp / "a.skill")
+        make_skill(self.tmp / "b.skill")
+        (self.tmp / "_STAGED.ok").write_text(json.dumps({"packages": [
+            {"skill": "a", "file": "a.skill", "source_sha": "a" * 40, "source_dirty": False},
+            {"skill": "b", "file": "b.skill", "source_sha": "a" * 40, "source_dirty": False},
+        ]}))
+        rc, out = self.run_main(["emit", str(self.tmp)])
+        self.assertEqual(rc, 0, out)
+        m = json.loads((self.tmp / st.MANIFEST_NAME).read_text())
+        self.assertEqual({f["name"]: f["source_sha"] for f in m["files"]},
+                         {"a.skill": "a" * 40, "b.skill": "a" * 40})
+        self.assertEqual(m["source_sha"], "a" * 40)
+        self.assertIn("source commit: " + "a" * 40, out)
+
+    def test_emit_mixed_build_commits_has_no_top_level_sha(self):
+        make_skill(self.tmp / "a.skill")
+        make_skill(self.tmp / "b.skill")
+        (self.tmp / "_STAGED.ok").write_text(json.dumps({"packages": [
+            {"skill": "a", "file": "a.skill", "source_sha": "a" * 40},
+            {"skill": "b", "file": "b.skill", "source_sha": "b" * 40},
+        ]}))
+        rc, out = self.run_main(["emit", str(self.tmp)])
+        self.assertEqual(rc, 0, out)
+        m = json.loads((self.tmp / st.MANIFEST_NAME).read_text())
+        self.assertIsNone(m["source_sha"])
+        self.assertIn("more than one source commit", out)
+
+    def test_emit_ignores_a_staged_entry_for_other_bytes(self):
+        # merge-gate round 2 (C1b'): a package rebuilt by hand after _STAGED.ok was written
+        # must not inherit the old entry's source_sha into HANDOFF.sha256.json.
+        make_skill(self.tmp / "a.skill")
+        (self.tmp / "_STAGED.ok").write_text(json.dumps({"packages": [
+            {"skill": "a", "file": "a.skill", "bytes": 999999, "source_sha": "a" * 40}]}))
+        rc, out = self.run_main(["emit", str(self.tmp)])
+        self.assertEqual(rc, 0, out)
+        m = json.loads((self.tmp / st.MANIFEST_NAME).read_text())
+        self.assertNotIn("source_sha", m["files"][0])
+        self.assertIn("no build provenance", out)
+
+    def test_emit_without_provenance_warns(self):
+        make_skill(self.tmp / "a.skill")
+        rc, out = self.run_main(["emit", str(self.tmp)])
+        self.assertEqual(rc, 0, out)
+        m = json.loads((self.tmp / st.MANIFEST_NAME).read_text())
+        self.assertNotIn("source_sha", m["files"][0])
+        self.assertIn("WARN", out)
+        self.assertIn("provenance", out)
+
     def test_emit_flags_bad_zip_entries(self):
         make_skill(self.tmp / "a.skill", backslash=True)
         rc, _ = self.run_main(["emit", str(self.tmp)])

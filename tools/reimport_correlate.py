@@ -66,6 +66,12 @@ Usage
         baseline UNLESS this session already has one, which it keeps -- unless
         an install since has made it stale, then it recaptures. Run it BEFORE
         the Save-skill click. Exit 1 on FAIL.
+        Build provenance (2026-11-28): the build commit (`source_sha` in the
+        HANDOFF.sha256.json or _STAGED.ok beside the package) is placed against
+        HEAD FIRST. HEAD behind it -> CHECKOUT-BEHIND (fast-forward, do not
+        repackage); diverged / not in this clone -> PROVENANCE-UNRESOLVED; both
+        FAIL without comparing entries. Package older than HEAD -> entries
+        compared as before. No source_sha or a dirty build -> WARN, as before.
 
     python tools/reimport_correlate.py postclick <skill> [--version X.Y]
                                         [--no-append] [--clear-ledger]
@@ -114,6 +120,7 @@ checked too since it going stale is itself diagnostic -- see that skill's
 from __future__ import annotations
 
 import contextlib
+import hashlib
 import io
 import json
 import os
@@ -157,6 +164,17 @@ SYNC_RE = re.compile(r'Sync complete: (\d+) downloaded, (\d+) failed')
 REMOTE_SYNC_RE = re.compile(r'Sync complete: (\d+) downloaded, \d+ removed')
 
 TOLERANCE = timedelta(seconds=1)  # exact-second match, +/-1s for line-ordering jitter
+
+# Build provenance (2026-11-28). precheck compares each entry with THIS checkout, so a
+# checkout behind the commit the package was built from reported correct packages as
+# "content MISMATCH vs repo (stale package)" and a skill new in that commit as "no repo
+# counterpart" (purge-repackage handoff: primary checkout one commit behind build #310).
+# The packager records the build commit in _STAGED.ok and stage_transfer.py emit copies it
+# into HANDOFF.sha256.json; precheck reads it from beside the package and checks ancestry
+# BEFORE comparing entries.
+HANDOFF_MANIFEST = 'HANDOFF.sha256.json'
+STAGED_SENTINEL = '_STAGED.ok'
+_SHA_RE = re.compile(r'[0-9a-f]{40}')
 
 
 def _root(skill: str) -> Path:
@@ -783,6 +801,113 @@ def _raw_entry_names(path: Path) -> list[str]:
     return names
 
 
+def _build_provenance(pkg: Path) -> tuple[str | None, bool]:
+    """(build commit, built-dirty) recorded for THESE package bytes beside it, or (None, False).
+
+    HANDOFF.sha256.json (stage_transfer.py emit) first, then _STAGED.ok (package_skills.py).
+    An entry is trusted only when it is tied to these bytes: a HANDOFF entry's `sha256` must
+    equal the package's, a _STAGED.ok entry's `bytes` its size (a package rebuilt after emit,
+    or a leftover entry from an earlier batch, falls through). An entry with no SHA never
+    borrows the file's top-level `source_sha` (that belongs to the latest batch, not this
+    package); the top level is read only by a file with no per-package list at all. A
+    malformed or unreadable file is skipped, never fatal: no provenance degrades to the
+    entry comparison with a WARN (merge-gate review, 2026-11-28, C1b)."""
+    try:
+        size = pkg.stat().st_size
+    except OSError:
+        return None, False
+    digest = None
+    for fname, list_key, name_key in ((HANDOFF_MANIFEST, 'files', 'name'),
+                                      (STAGED_SENTINEL, 'packages', 'file')):
+        f = pkg.parent / fname
+        try:
+            data = json.loads(f.read_text(encoding='utf-8')) if f.is_file() else None
+        except (OSError, ValueError, UnicodeDecodeError):
+            data = None
+        if not isinstance(data, dict):
+            continue
+        rows = data.get(list_key)
+        if isinstance(rows, list):
+            entry = next((e for e in rows if isinstance(e, dict) and e.get(name_key) == pkg.name),
+                         None)
+            if entry is None:
+                continue
+            if fname == HANDOFF_MANIFEST:
+                if digest is None:
+                    digest = hashlib.sha256(pkg.read_bytes()).hexdigest()
+                if str(entry.get('sha256', '')).strip().lower() != digest:
+                    continue
+            elif 'bytes' in entry and entry.get('bytes') != size:
+                continue
+            sha, dirty = entry.get('source_sha'), bool(entry.get('source_dirty', False))
+        else:
+            sha, dirty = data.get('source_sha'), bool(data.get('source_dirty', False))
+        if isinstance(sha, str) and _SHA_RE.fullmatch(sha.strip().lower()):
+            return sha.strip().lower(), dirty
+    return None, False
+
+
+def _git_repo(*args: str) -> subprocess.CompletedProcess | None:
+    try:
+        return subprocess.run(['git', '-C', str(REPO), *args], capture_output=True, text=True)
+    except (OSError, ValueError):
+        return None
+
+
+def _classify_provenance(build: str, paths: list[str]) -> tuple[str, str]:
+    """Where this checkout's HEAD stands relative to the build commit, for the shipped
+    `paths` (the skill dir plus its SHARED_ROOT_DEPS sources). Kinds:
+      COMPARE    -- compare entries as before (HEAD == build; package older than HEAD; or
+                    the shipped paths are identical at both commits, which covers a feature
+                    build that was squash-merged: never an ancestor of main, same tree);
+      BEHIND     -- FAIL CHECKOUT-BEHIND, entries not compared;
+      UNRESOLVED -- FAIL PROVENANCE-UNRESOLVED (diverged with different content, or the
+                    build commit is not in this clone);
+      UNKNOWN    -- HEAD unreadable (no git, not a repo): WARN, compare as before, never
+                    stricter than the pre-provenance check (merge-gate review C5)."""
+    r = _git_repo('rev-parse', 'HEAD')
+    head = r.stdout.strip().lower() if r is not None and r.returncode == 0 else ''
+    if not _SHA_RE.fullmatch(head):
+        return 'UNKNOWN', (f'provenance not checked: cannot read HEAD of {REPO} (no git, or '
+                           f'not a checkout); entries compared against it as it is')
+    if head == build:
+        return 'COMPARE', ''
+    t = _git_repo('cat-file', '-t', build)
+    if t is None or t.returncode != 0 or t.stdout.strip() != 'commit':
+        return 'UNRESOLVED', (f'PROVENANCE-UNRESOLVED: HEAD {head}, build {build}: the build '
+                              f'commit is not in this clone (git fetch, then re-run precheck)')
+
+    def ancestor(a: str, b: str) -> bool | None:
+        x = _git_repo('merge-base', '--is-ancestor', a, b)
+        return None if x is None or x.returncode not in (0, 1) else x.returncode == 0
+
+    def count(a: str, b: str) -> str:
+        x = _git_repo('rev-list', '--count', f'{a}..{b}')
+        return x.stdout.strip() if x is not None and x.returncode == 0 else '?'
+
+    same = _git_repo('diff', '--quiet', build, head, '--', *paths)
+    if same is not None and same.returncode == 0:
+        return 'COMPARE', (f'package built from {build[:12]}, not HEAD {head[:12]}, but every '
+                           f'shipped path is identical at both; entries compared')
+    if ancestor(build, head):
+        return 'COMPARE', (f'package built from {build[:12]}, {count(build, head)} commit(s) '
+                           f'before HEAD {head[:12]}; entries compared against HEAD')
+    if ancestor(head, build):
+        on_main = ancestor(build, 'origin/main')
+        advice = ('fast-forward this checkout (git merge --ff-only origin/main; in the PRIMARY '
+                  'checkout read references/entry-point-b.md first, its post-merge hook writes '
+                  'the runtime cache) and re-run precheck. The package is not stale, this '
+                  'checkout is; entries not compared'
+                  if on_main is not False else
+                  'and the build commit is NOT on origin/main, so a fast-forward cannot reach '
+                  'it: the package carries unmerged content. Rebuild from origin/main (Entry '
+                  'point A) or land the branch first; entries not compared')
+        return 'BEHIND', (f'CHECKOUT-BEHIND: HEAD {head} is {count(head, build)} commit(s) '
+                          f'behind build {build}; {advice}')
+    return 'UNRESOLVED', (f'PROVENANCE-UNRESOLVED: HEAD {head} and build {build} have '
+                          f'diverged and the shipped paths differ; entries not compared')
+
+
 def cmd_precheck(pkgs: list[str]) -> int:
     rc = 0
     for pkg in pkgs:
@@ -803,6 +928,32 @@ def cmd_precheck(pkgs: list[str]) -> int:
             rc = 1
             _record_expected_version(skill, _DROP)
             continue
+        # Provenance BEFORE the per-entry comparison: a checkout behind the build would
+        # otherwise read every changed entry as "stale package" (2026-11-28).
+        build, built_dirty = _build_provenance(p)
+        compare_repo = True
+        if build is None:
+            warns.append(f'provenance not checked: no source_sha for {p.name} in '
+                         f'{HANDOFF_MANIFEST} or {STAGED_SENTINEL} beside it; entries '
+                         f'compared against this checkout as it is')
+        elif built_dirty:
+            warns.append(f'provenance not checked: built from {build[:12]} with uncommitted '
+                         f'changes in the skill; entries compared against this checkout as '
+                         f'it is')
+        else:
+            # The packager itself is a shipped path: its dep tables and is_bundled rules decide
+            # what goes in the package, and HEAD's copy is the one read (merge-gate round 2, C2).
+            try:
+                shipped = ([skill, 'tools/package_skills.py']
+                           + sorted(set(_packager_deps(skill)[0].values())))
+            except Exception:   # packager unimportable: the entry check reports it below
+                shipped = [skill, 'tools/package_skills.py']
+            kind, msg = _classify_provenance(build, shipped)
+            if kind in ('BEHIND', 'UNRESOLVED'):
+                fails.append(msg)
+                compare_repo = False
+            elif msg:
+                warns.append(msg)
         with zf as z:
             infos = z.infolist()
             names = [i.filename for i in infos]
@@ -822,7 +973,9 @@ def cmd_precheck(pkgs: list[str]) -> int:
                 if desc is None or len(desc) > 1024:
                     fails.append(f'description {None if desc is None else len(desc)}/1024')
                 dlen = len(desc) if desc is not None else -1
-            plug = _plugin_of(skill)
+            # plugin membership is read from THIS checkout too: skip it when the checkout is
+            # behind or unresolved, so no checkout-relative FAIL sits beside the verdict.
+            plug = _plugin_of(skill) if compare_repo else None
             if plug is not None:
                 fails.append(f'plugin_of -> {plug!r}: NOT a standalone Save-skill target')
             shared = private_n = 0
@@ -832,7 +985,7 @@ def cmd_precheck(pkgs: list[str]) -> int:
             except Exception as exc:  # packager unimportable is a finding, not a pass
                 shared_map, private_names = {}, []
                 fails.append(f'packager dep lists unreadable ({type(exc).__name__}: {exc})')
-            for n in names:
+            for n in (names if compare_repo else []):
                 rel = n.split('/', 1)[1] if '/' in n else n
                 in_pkg.add(rel)
                 if rel in private_names:
@@ -863,11 +1016,13 @@ def cmd_precheck(pkgs: list[str]) -> int:
                     fails.append(f'{rel}: content MISMATCH vs repo (stale package)')
             # A package without a dep the packager always injects would install broken (an
             # RCT consumer without its table fails closed on every basis test).
-            for rel in sorted(set(shared_map) | set(private_names)):
+            for rel in (sorted(set(shared_map) | set(private_names)) if compare_repo else []):
                 if rel not in in_pkg:
                     fails.append(f'{rel}: declared packager dep missing from the package')
             sd = REPO / skill
-            if sd.is_dir():
+            if not compare_repo:
+                pass   # CHECKOUT-BEHIND / PROVENANCE-UNRESOLVED already says why
+            elif sd.is_dir():
                 for root, dirs, files in os.walk(sd):
                     dirs[:] = [d for d in dirs if d != '__pycache__' and not d.startswith('.')]
                     for f in files:
