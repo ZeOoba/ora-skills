@@ -1,9 +1,9 @@
 ---
 name: settlement-basis-extraction
-description: "Use when the user says: import settlement statements, build the basis register, extract closing costs, OCR the settlement PDFs, capitalize closing charges, reconcile a settlement to Schedule L, or points at a folder of HUD-1/ALTA settlement statements, deeds, or closing packages — extracting acquisition/disposition data from HUD-1/ALTA settlement statements into a capitalizable-basis register for Oxford Realty Advisors property entities. Also trigger when a new acquisition or disposition closes and the settlement package needs to be worked into the entity's basis and the portfolio's EXCHANGE_1031 tracking."
+description: "Use when the user says: import settlement statements, build the basis register, extract closing costs, OCR the settlement PDFs, make scanned tax returns searchable, capitalize closing charges, reconcile a settlement to Schedule L, or points at a folder of HUD-1/ALTA settlement statements, deeds, or closing packages — extracting acquisition/disposition data from HUD-1/ALTA settlement statements into a capitalizable-basis register for Oxford Realty Advisors property entities. Also trigger when a new acquisition or disposition closes and the settlement package needs to be worked into the entity's basis and the portfolio's EXCHANGE_1031 tracking."
 ---
 
-# Settlement-Basis Extraction — ORA (v1.4.1)
+# Settlement-Basis Extraction — ORA (v1.6)
 
 ## When to use this
 
@@ -18,6 +18,11 @@ returns themselves -- those have their own skills
 (`lease-abstraction-pipeline`, `insurance-renewal-review`). This skill's
 scope is strictly: settlement statement in, capitalizable basis + charge
 detail + 1031 chain entry out.
+
+One exception: the end-of-job twin sweep (step 10) also covers scanned tax
+returns. This skill makes them searchable; it does not extract them. Every
+later search over returns (tax-appeal, disposition-analysis, annual-cycle,
+open-item sweeps) depends on those twins.
 
 ## Method
 
@@ -64,10 +69,34 @@ programmatically.
 Run OCR (300 dpi minimum, greyscale, `--psm 6` per page -- lower resolutions
 lose small print like transfer tax splits and per-diem prorations) and save
 the searchable output ALONGSIDE
-the original in the same folder, not in a separate output tree. Suggested
-naming: `<original filename> (OCR).pdf`. This is a one-time cost per
-document -- once a settlement has a searchable twin, every future skill run
-(this one, tax-appeal, disposition-analysis) benefits without re-OCRing.
+the original in the same folder, not in a separate output tree. Naming:
+`<original filename> (OCR).pdf`. This is a one-time cost per document --
+once a file has a searchable twin, every future skill run (this one,
+tax-appeal, disposition-analysis) benefits without re-OCRing.
+
+Use `Taxes Estimated + Returns\_ora-tax-tools\ocr_twins.py` rather than
+hand-rolled OCR. With no flags it is a census that changes nothing. `--run`
+creates the missing twins with ocrmypdf (300 dpi oversample, `--psm 6`,
+`--skip-text` so PARTIAL files keep their text pages). It never overwrites
+an original or an existing twin. A twin with no text is reported as
+`twins_unusable` and its original stays on the to-do list. A failed OCR is
+saved as `<name> (OCR)-FAILED.pdf`, never under the twin name, and is not
+retried (`PRIOR-FAILURE`) until that file is removed. A scan byte-identical
+to one that already has a twin is listed under `duplicates_skipped`, not
+re-OCR'd.
+
+Where to run it:
+- The census runs anywhere Python has pypdf or PyMuPDF, including the
+  laptop through the device bridge. Allow about 90 s per folder over the
+  OneDrive mount, and run one folder per call because a bridge call times
+  out at about 180 s.
+- Create twins (`--run`) in a workspace that has `ocrmypdf`; the laptop does
+  not. Stage the scans, run the script on the staged folder, then commit
+  each twin back beside its original. Commit files up to 25 MB by
+  `stagedPath`; for larger ones, send the file first and commit by its
+  `fileUuid`.
+- Tesseract-only OCR on the laptop measured about 30 s per page (2026-11-24)
+  versus 2-4 s per page with ocrmypdf in the workspace.
 
 Where a digit cannot be read with confidence after OCR, leave the cell
 **blank** in the register and set its `basis = blank` (see "Cell basis"
@@ -251,16 +280,52 @@ re-check was done for every non-`transcribed` cell. In the first build
 this pass caught the roll-up double-count above. Do not ship on the
 builder's own recalc.
 
+### 10. Twin sweep: settlement folders AND tax-return folders, at the end of every job
+
+Before reporting the job done, run `ocr_twins.py` over:
+1. the settlement package folder(s) touched this job (`--scope all`);
+2. `Business\Taxes Estimated + Returns` (`--scope returns`);
+3. `Business\Loans External` (`--scope returns`), because lender packages
+   are where full-year entity returns end up (the TY2020-2023 returns were
+   found only in the Park National loan file).
+
+`--scope returns` matches return-type file names: 1040/1041/1065/1120/
+1120-S, K-1, 8824, 4562, 8825, `MD Form 510/511/502`, IT 4738, BR-25,
+"tax return", "taxes", "tax bill". It is a name filter, so run
+`--scope all` on a folder whenever a return might be saved under another
+name.
+
+Create every missing twin (step 2 explains where). The job is done only
+when each census reports `scans_without_twin: 0` and an empty
+`twins_unusable`, or when every remaining file has an EXCEPTIONS row
+(`OCR-FAILED` / `PRIOR-FAILURE` → "request clean copy"). Spot-check each new
+twin against one figure already known from another source before calling
+it good; in the 2026-11-25 sweep both spot-checks matched. Paste each census's one-line
+summary in the response.
+
 ## Output
 
 - The refreshed workbook (xlsx), named per the session-output convention:
   `YYYY-MM-DD_TaxAndBasisRegister_Workbook_vXX.xlsx` in the deal's
   `/outputs/` subfolder.
-- Searchable OCR twins left alongside every original that needed them.
+- Searchable OCR twins left alongside every original that needed them,
+  in the settlement folders and the tax-return folders (step 10), with
+  each census summary line in the response.
 - An updated 1031 Exchange Chain Register (see companion register skill/
   workbook) if any leg closed this batch.
 - A short "items that change a number" list in the response, not just in
   the workbook.
+- **Project sync (mandatory, v1.5).** The workbook in
+  `Taxes Estimated + Returns\outputs\` is the source of record; the
+  claude.ai project "Taxes + Settlement Statements" carries a text mirror.
+  After saving a new workbook version, run
+  `_ora-tax-tools\sync_outputs_to_project.py` and upload every name in its
+  `pending_upload` to the project as `claude/<name>` (read each file in full
+  first; parts are capped at 40 KB), then re-run with `--mark-uploaded`.
+  If the Projects tool is not available in the session, say so in the
+  response and leave the files pending for the scheduled task
+  `ora-tax-outputs-project-sync`. Do not report the register as delivered
+  while its mirror is pending and unflagged.
 
 ## Do not
 
@@ -272,8 +337,31 @@ builder's own recalc.
   exchange leg against its identification notice -- do it at closing.
 - Do not treat a land-value-zero settlement as resolved by capitalizing
   100% to improvements -- that is the exception, not the default.
+- Do not overwrite or delete an existing twin, even a bad one: report it
+  (`twins_unusable`) and let a person replace it.
+- Do not count a scan as handled because a file named `(OCR).pdf` exists
+  beside it: a twin with no text layer is not a twin.
 
 ## Changelog
+
+- v1.6 (2026-11-25): Added step 10, a twin sweep over the settlement
+  folders plus `Taxes Estimated + Returns` and `Loans External`
+  (`--scope returns`). Step 2 now runs through `_ora-tax-tools\ocr_twins.py`
+  (census by default; `--run` creates twins; never overwrites; flags
+  unusable twins; parks failures as `(OCR)-FAILED.pdf`; skips byte-identical
+  duplicates). Root incident: on 2026-11-24 the scanned TY2023 entity
+  returns sat unsearchable in the Park National loan file, so open-item
+  sweeps missed Forms 8824 and the an entity's basis step-up until they were OCR'd
+  by hand. The first sweep (2026-11-25) found two more scanned returns
+  (a state entity return and an individual return); both folders now census
+  clean. Description gains "make scanned tax returns searchable" (650/1024
+  chars).
+
+- v1.5 (2026-11-24): Output now requires the project sync step. Root
+  incident: register v02–v04 (2026-11-14) were saved only to OneDrive and
+  the project worked from v01 data for ten days, re-asking questions v04
+  had already closed. Convention recorded in the project's
+  `claude/README_SourceOfRecord.md`. Description unchanged.
 
 - v1.4.1 (2026-11-14): Wording only: dollar figures in the body now read "USD n" with no dollar sign before a digit, because a skill invoked with arguments has every dollar-digit sequence in its body replaced by an argument token (`tools/lint_skill_dollar_args.py`). No value, rule, threshold or constant changed.
 - v1.4 (2026-09-21): Added `scripts/package_census.py` (step 0): package
