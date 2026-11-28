@@ -19,6 +19,7 @@ Each stop point is followed by its undo and the checkout is compared byte for by
 """
 import hashlib
 import importlib.util
+import inspect
 import json
 import os
 import re
@@ -46,6 +47,8 @@ MSG_A = "Undo A refused: git clone has run (the checkout path is the new clone);
 MSG_B1 = "Undo B refused: the archived checkout is missing"
 MSG_B2 = "Undo B refused: the checkout path is not the new clone (remote.origin.pushurl is not %s)" % MARK
 MSG_B3 = "Undo B refused: it already set the new clone aside (new-clone-aside/repo); run Undo A"
+MSG_OWNER = "Undo A refused: this archive belongs to another checkout (its checkout.txt names another path)"
+MSG_DST = "Step 6 stopped: the destination exists (another clone's archive?); this line moved nothing"
 MSG_TAKEN = ("Undo stopped: a folder's original place was taken again after it was set aside; stop the writer "
              "(SKILL.md Step 6 item 1), then run this undo again")
 
@@ -212,13 +215,37 @@ def unpushed_submodule_commit(sub):
     return sha
 
 
+def set_aside(path):
+    """Move an earlier run's --out file to <path>.prev-<k> (inventory refuses an existing --out; never delete)."""
+    k = 1
+    while os.path.lexists("%s.prev-%d" % (path, k)):
+        k += 1
+    os.rename(path, "%s.prev-%d" % (path, k))
+
+
 def inventory(live, out, old=None, *extra):
+    """inventory as SKILL.md runs it; an earlier run's --out file at the same path is set aside first."""
+    if os.path.lexists(out):
+        set_aside(out)
     r = run("inventory", live, old or S.old, "--out", out, *extra)
     data = None
     if os.path.isfile(out):
         with open(out, encoding="utf-8") as fh:
             data = json.load(fh)
+    elif r.returncode == 2 and "\nREFUSED " in "\n" + r.stdout:                # a refused run writes nothing (R10-01)
+        data = {"refusals": refused_lines(r.stdout)}
     return r, data
+
+
+def refused_lines(stdout):
+    """[{path, problem, fix}] from the printed `REFUSED <path>: <problem> -> <fix>` lines."""
+    rows = []
+    for line in stdout.splitlines():
+        if line.startswith("REFUSED ") and not line.startswith("REFUSED: "):
+            path, rest = line[len("REFUSED "):].split(": ", 1)
+            problem, fix = rest.split(" -> ", 1)
+            rows.append({"path": path, "problem": problem, "fix": fix})
+    return rows
 
 
 def load_module():
@@ -260,6 +287,13 @@ def step6(live, d, follow_it=True, url=None):
     if follow_it:
         follow(cmds)
     return arch, r, inv, cmds, undo
+
+
+def guarded_mv(src, dst):
+    """A printed 6.3 move: refused (non-zero, nothing moved) when the destination exists."""
+    q = shlex.quote
+    return "if [ -e %s ] || [ -L %s ]; then echo %s >&2; false; else mv %s %s; fi" % (q(dst), q(dst), q(MSG_DST),
+                                                                                    q(src), q(dst))
 
 
 def clone_line(quoted_url, live, arch):
@@ -1254,10 +1288,11 @@ class Step6ProcedureTest(unittest.TestCase):
                  (self.out, os.path.join(A, "worktrees", "2-out ü"))]
         kept2, _old, kept1 = self.stash_before
         want = ["# 6.3 move every worktree folder and the main checkout into the archive (never delete)",
-                "%s check-unchanged %s %s" % (PY, q(live), self.inv["digest"]),
-                "mkdir -p %s" % q(os.path.join(A, "worktrees"))]
-        want += ["mv %s %s" % (q(s), q(t)) for s, t in moved]
-        want += ["mv %s %s" % (q(live), q(arepo)),
+                "%s check-unchanged %s %s --archive %s" % (PY, q(live), self.inv["digest"], q(A)),
+                "mkdir -p %s && mkdir %s && printf '%%s\\n' %s > %s && mkdir %s" % (
+                    q(self.d), q(A), q(live), q(os.path.join(A, "checkout.txt")), q(os.path.join(A, "worktrees")))]
+        want += [guarded_mv(s, t) for s, t in moved]
+        want += [guarded_mv(live, arepo),
                  "git -C %s worktree repair %s" % (q(arepo), " ".join(q(t) for _s, t in moved)),
                  "git -C %s config core.hooksPath %s" % (q(arepo), q(os.path.join(arepo, ".git", "ora-hooks"))),
                  "# 6.4 clone the purged remote, freeze its pushes, bring the kept work across",
@@ -1289,6 +1324,8 @@ class Step6ProcedureTest(unittest.TestCase):
         marker = '"$(git config --file %s --get remote.origin.pushurl 2>/dev/null)"' % q(
             os.path.join(live, ".git", "config"))
         undo_a = ["# moves back only a folder that is in the archive; refuses once the checkout path is the new clone",
+                  'if [ -e %s ] && [ "$(cat %s 2>/dev/null)" != %s ]; then echo %s >&2; exit 1; fi' % (
+                      q(A), q(os.path.join(A, "checkout.txt")), q(live), q(MSG_OWNER)),
                   "if [ -e %s ] && [ %s = %s ]; then echo %s >&2; exit 1; fi" % (q(arepo), marker, MARK, q(MSG_A))]
         self.assertEqual(self.undo["A"], undo_a + back)
         aside = os.path.join(A, "new-clone-aside")
@@ -1535,7 +1572,8 @@ class Step6UndoTest(unittest.TestCase):
         live, roots = undo_fixture(d)
         arch, _r, _inv, cmds, undo = step6(live, d)
         after = snapshot([live, os.path.join(arch, "repo")])
-        guard = [l for l in undo["A"] if not l.startswith("#")][0]
+        owner, guard = [l for l in undo["A"] if not l.startswith("#")][:2]
+        self.assertEqual(sh(owner).returncode, 0, sh(owner).stderr)              # its own archive (checkout.txt)
         res = sh(guard)
         self.assertEqual(res.returncode, 1)
         self.assertIn(MSG_A, res.stderr)
@@ -1879,6 +1917,19 @@ class ScriptLocationTest(unittest.TestCase):
         shutil.copy2(SCRIPT, os.path.join(folder, "local_cleanup.py"))
         return os.path.join(folder, "local_cleanup.py")
 
+    @staticmethod
+    def link_folder(target, link):
+        """A directory junction (Windows) or symlink (POSIX) at link pointing at target; None if none can be made."""
+        try:
+            if os.name == "nt":
+                import _winapi
+                _winapi.CreateJunction(target, link)
+            else:
+                os.symlink(target, link, target_is_directory=True)
+        except (OSError, ImportError, AttributeError):
+            return None
+        return link if os.path.isdir(link) else None
+
     def run_copy(self, script, *args):
         return subprocess.run([sys.executable, "-I", script] + list(args), capture_output=True, encoding="utf-8",
                               errors="strict", env=ENV)
@@ -1905,6 +1956,17 @@ class ScriptLocationTest(unittest.TestCase):
                 r = self.run_copy(script, mode, live, *extra)
                 self.assertEqual(r.returncode, 2, (mode, r.stdout))
                 self.assertIn("REFUSED: this script (", r.stdout)
+        sibling = self.copy_script(os.path.join(d, "live-B", "scripts"))       # R10-08: beside <d>/live, not in it
+        r = self.run_copy(sibling, "check-unchanged", live, "0" * 20)
+        self.assertEqual(r.returncode, 1, r.stdout)                             # it ran: a wrong digest, not REFUSED
+        self.assertIn("CHANGED since inventory", r.stdout)
+        link = self.link_folder(os.path.join(live, "tools"), os.path.join(d, "tools-link"))
+        if link:                                                                # R10-08: a link from outside into it
+            r = self.run_copy(os.path.join(link, "scripts", "local_cleanup.py"), *inv_args)
+            self.assertEqual(r.returncode, 2, r.stdout)
+            self.assertTrue(r.stdout.startswith("REFUSED: this script ("), r.stdout)
+        else:                                                                   # never skip: check the resolution
+            self.assertIn("os.path.realpath(", inspect.getsource(load_module().real))
         self.assertFalse(os.path.exists(arch))
         before, state = snapshot(roots), git_state(live)
         outside = self.copy_script(os.path.join(d, "B", "scripts"))
@@ -1964,7 +2026,8 @@ class CheckUnchangedTest(unittest.TestCase):
         arch, r, inv, cmds, undo = step6(live, d, follow_it=False)
         first = [l for l in cmds if not l.startswith("#")][0]
         self.assertEqual(cmds[0][:6], "# 6.3 ")
-        self.assertEqual(first, "%s check-unchanged %s %s" % (PY, shlex.quote(live), inv["digest"]))
+        self.assertEqual(first, "%s check-unchanged %s %s --archive %s" % (PY, shlex.quote(live), inv["digest"],
+                                                                          shlex.quote(arch)))
         self.assertEqual(sh(first).returncode, 0, sh(first).stdout)
         self.assertEqual(run("check-unchanged", live, inv["digest"]).returncode, 0)
         change(live, d)
@@ -2237,8 +2300,8 @@ class Step6LayoutTest(unittest.TestCase):
             S.new_main)
         r, inv = inventory(live, os.path.join(d, "inv.json"))
         self.assertEqual(r.returncode, 2, r.stdout)                              # the nested worktree is refused
-        main = [w for w in inv["worktrees"] if w["main"]][0]
-        self.assertEqual(main["ignored"], [".claude/prefs.local.json"])
+        ignored = [l.strip() for l in r.stdout.splitlines() if "ignored, NOT carried" in l]   # refused: no inv.json
+        self.assertEqual(ignored, ["ignored, NOT carried (stays in the archive): .claude/prefs.local.json"])
 
     def test_kept_submodule_deinit_then_init_after_step_6(self):
         def build(live, d):
@@ -2354,7 +2417,10 @@ class Step6InputTest(unittest.TestCase):
         git(cls.live, "worktree", "add", "-q", "--detach", cls.wt, S.new_main)
 
     def inv(self, *extra):
-        return run("inventory", self.live, S.old, "--out", os.path.join(self.d, "inv-x.json"), *extra)
+        out = os.path.join(self.d, "inv-x.json")
+        if os.path.lexists(out):
+            set_aside(out)
+        return run("inventory", self.live, S.old, "--out", out, *extra)
 
     def assert_refused(self, r, text):
         self.assertEqual(r.returncode, 2, r.stdout + r.stderr)
@@ -2396,8 +2462,7 @@ class Step6InputTest(unittest.TestCase):
         r = run("inventory", "live", S.old, "--out", "inv-rel.json", "--archive", "arch-rel", "--clone-url",
                 S.purged, cwd=self.d)
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
-        self.assertIn("mv %s %s" % (shlex.quote(self.live), shlex.quote(os.path.join(self.d, "arch-rel", "repo"))),
-                      r.stdout.splitlines())
+        self.assertIn(guarded_mv(self.live, os.path.join(self.d, "arch-rel", "repo")), r.stdout.splitlines())
 
     def test_help_names_every_option_the_skill_uses(self):
         r = run("inventory", "--help")
@@ -2406,6 +2471,7 @@ class Step6InputTest(unittest.TestCase):
         top = run("--help").stdout
         self.assertIn("{changed,inventory,overlap,check-unchanged,check-new-clone}", top)
         self.assertIn("digest", run("check-unchanged", "--help").stdout)
+        self.assertIn("--archive", run("check-unchanged", "--help").stdout)
         self.assertIn("inv", run("check-new-clone", "--help").stdout)
 
 
@@ -2577,6 +2643,278 @@ class FreezeRecipeTest(unittest.TestCase):
                                             env=ENV).returncode, 0, r)
         landed = {n for n in ups if git(ups[n], "for-each-ref")}
         self.assertEqual(landed, {"up", "a2", "b2", "c2"})
+
+
+def freeze_recipes():
+    """(Step 0 freeze block, Step 6 item 8 unfreeze block) from SKILL.md, for the clone named live."""
+    f = "pushurls-before-<clone>.txt"
+    freeze = [b for b in skill_blocks() if f in b and "--replace-all" in b]
+    unfreeze = [b for b in skill_blocks() if f in b and "--unset-all" in b and "--replace-all" not in b]
+    assert (len(freeze), len(unfreeze)) == (1, 1), skill_blocks()
+    return freeze[0].replace("<clone>", "live"), unfreeze[0].replace("<clone>", "live")
+
+
+def push_view(repo):
+    """Every push-related local config value, and where a plain `git push --dry-run` goes from main and kept."""
+    keys = r"^(remote\.pushdefault|branch\..*\.(pushremote|remote|merge)|remote\..*\.(url|pushurl))$"
+    view = {"config": sorted(git(repo, "config", "--local", "--get-regexp", keys, check=False).splitlines())}
+    cur = git(repo, "symbolic-ref", "-q", "--short", "HEAD", check=False)
+    for b in ("main", "kept"):
+        git(repo, "checkout", "-q", b)
+        r = subprocess.run(["git", "-C", repo, "-c", "protocol.file.allow=always", "push", "--dry-run", "--porcelain"],
+                           capture_output=True, encoding="utf-8", errors="replace", env=ENV)
+        view[b] = [l for l in (r.stdout + r.stderr).splitlines() if l.startswith("To ")]
+    git(repo, "checkout", "-q", cur)
+    return view
+
+
+class Round10FixTest(unittest.TestCase):
+    """Round-10 findings (v2.4.4): each clone has its own inv-<n>.json; a reused archive stops at the first 6.3
+    line and every move is guarded; push targets named by remote and multi-url remotes are carried; alternates are
+    refused; default-path hooks are copied; the Step 0 record block survives a re-run."""
+
+    def test_r10_01_each_clone_its_own_inv_json_undo_b_restores_and_an_existing_out_refused(self):
+        d = fresh("r10-01-two-clones")
+        B = os.path.join(d, "B")
+        os.makedirs(B)
+        live, roots = undo_fixture(os.path.join(d, "one"))
+        second = S.live(os.path.join(d, "two", "second"))
+        runs = {}
+        for n, repo in ((1, live), (2, second)):                                # both inventoried first (one yes)
+            runs[n] = run("inventory", repo, S.old, "--out", os.path.join(B, "inv-%d.json" % n), "--archive",
+                          os.path.join(B, "rehome-%d" % n), "--clone-url", S.purged)
+            self.assertEqual(runs[n].returncode, 0, runs[n].stdout)
+        again = run("inventory", second, S.old, "--out", os.path.join(B, "inv-1.json"), "--archive",
+                    os.path.join(B, "rehome-3"), "--clone-url", S.purged)
+        self.assertEqual(again.returncode, 2, again.stdout)
+        self.assertTrue(again.stdout.startswith("REFUSED: the --out file exists"), again.stdout)
+        self.assertIn("pick the next <n>", again.stdout)
+        self.assertNotIn(BEGIN, again.stdout)
+        with open(os.path.join(B, "inv-1.json"), encoding="utf-8") as fh:        # clone 1's file untouched
+            self.assertEqual(norm(json.load(fh)["repo"]), norm(live))
+        before, state = snapshot(roots), git_state(live)
+        cmds = [l for l in block(runs[1].stdout, BEGIN, UNDO_A) if not l.startswith("#")]
+        clone_at = [i for i, l in enumerate(cmds) if l.startswith("git clone")][0]
+        follow(cmds[:clone_at + 1])                                             # clone 1 stops after its clone line
+        follow(block(runs[1].stdout, UNDO_B, END))
+        self.assertEqual(snapshot_diff(before, snapshot(roots)), [])
+        self.assertEqual(git_state(live), state)
+        bad = os.path.join(d, "bad.json")                                       # a refused run writes nothing
+        git(second, "worktree", "add", "-q", "--orphan", "-b", "unborn-x", os.path.join(d, "two", "unborn"))
+        r = run("inventory", second, S.old, "--out", bad)
+        self.assertEqual(r.returncode, 2, r.stdout)
+        self.assertIn("unborn", r.stdout)
+        self.assertFalse(os.path.lexists(bad))
+
+    def test_r10_05_reused_archive_stops_at_the_first_line_every_move_guarded_undo_a_of_the_first_clone(self):
+        d = fresh("r10-05-same-archive")
+        live, roots = undo_fixture(os.path.join(d, "one"))
+        second = S.live(os.path.join(d, "two", "second"))
+        A = os.path.join(d, "B", "rehome-1")
+        os.makedirs(os.path.dirname(A))
+        runs = {n: run("inventory", repo, S.old, "--out", os.path.join(d, "B", "inv-%d.json" % n), "--archive", A,
+                       "--clone-url", S.purged) for n, repo in ((1, live), (2, second))}
+        for n in runs:
+            self.assertEqual(runs[n].returncode, 0, runs[n].stdout)
+        before, state = snapshot(roots), git_state(live)
+        sec_before, sec_state = snapshot([second]), (refs(second), wt_list(second))
+        lines1 = block(runs[1].stdout, BEGIN, UNDO_A)
+        follow(lines1[:lines1.index("# 6.4 clone the purged remote, freeze its pushes, bring the kept work across")])
+        lines2 = [l for l in block(runs[2].stdout, BEGIN, UNDO_A) if not l.startswith("#")]
+        res = sh(lines2[0])                                                     # check-unchanged --archive
+        self.assertEqual(res.returncode, 2, res.stdout + res.stderr)
+        self.assertIn("REFUSED: the archive dir exists", res.stdout)
+        everything = snapshot([d])
+        moves = lines2[1:[i for i, l in enumerate(lines2) if l.startswith("git clone")][0]]
+        self.assertTrue(moves[0].startswith("mkdir -p ") and " && mkdir " in moves[0], moves[0])
+        self.assertTrue(any(" mv " in l or l.startswith("mv ") for l in moves), moves)
+        for line in moves:                                                      # past the check: each line alone
+            if line.startswith("mkdir") or " mv " in line or line.startswith("mv "):
+                res = sh(line)
+                self.assertNotEqual(res.returncode, 0, line)
+        self.assertEqual(snapshot_diff(everything, snapshot([d])), [])          # nothing nested, nothing moved
+        wrong = follow_until_refused(block(runs[2].stdout, UNDO_A, UNDO_B))      # second's Undo A: not its archive
+        self.assertIsNotNone(wrong)
+        self.assertEqual(wrong.stderr.strip(), MSG_OWNER)
+        self.assertEqual(snapshot_diff(everything, snapshot([d])), [])
+        follow(block(runs[1].stdout, UNDO_A, UNDO_B))                            # the first clone's Undo A
+        self.assertEqual(snapshot_diff(before, snapshot(roots)), [])
+        self.assertEqual(git_state(live), state)
+        self.assertEqual(snapshot_diff(sec_before, snapshot([second])), [])
+        self.assertEqual((refs(second), wt_list(second)), sec_state)
+
+    def push_fixture(self, name):
+        d = fresh(name)
+        live = S.live(os.path.join(d, "live"))
+        git(live, "remote", "set-url", "origin", S.purged)
+        forks = []
+        for n in ("fork", "upA", "upB"):
+            forks.append(os.path.join(d, n + ".git"))
+            subprocess.run(["git", "clone", "-q", "--bare", S.purged, forks[-1]], check=True, env=ENV)
+        git(live, "remote", "add", "fork", forks[0])
+        git(live, "update-ref", "refs/heads/kept", commit_on(live, S.new_main, "kept work"))
+        git(live, "config", "branch.kept.remote", "origin")
+        git(live, "config", "branch.kept.merge", "refs/heads/kept")
+        return d, live, forks
+
+    def step6_with_freeze(self, d, live):
+        """SKILL.md Step 0 freeze, inventory's printed Step 6 lines, then item 8, each as written."""
+        freeze, unfreeze = freeze_recipes()
+        B = os.path.join(d, "B").replace(os.sep, "/")
+        res = sh(freeze.replace("<B>", B).replace("<date>", "2026-11-28"), cwd=live)
+        self.assertEqual(res.stdout.strip().splitlines()[-1], "every push URL is frozen", res.stdout + res.stderr)
+        r = run("inventory", live, S.old, "--out", os.path.join(d, "B", "inv-1.json"), "--archive",
+                os.path.join(d, "B", "rehome-1"), "--clone-url", S.purged)
+        self.assertEqual(r.returncode, 0, r.stdout)
+        cmds = block(r.stdout, BEGIN, UNDO_A)
+        follow(cmds)
+        res = sh(unfreeze.replace("<B>", B), cwd=live)
+        self.assertEqual(res.returncode, 0, res.stdout + res.stderr)
+        return cmds
+
+    def test_r10_02_push_targets_named_by_remote_carried(self):
+        d, live, forks = self.push_fixture("r10-02-push-names")
+        git(live, "config", "remote.pushDefault", "fork")
+        git(live, "config", "branch.kept.pushRemote", "fork")
+        before = push_view(live)
+        fork = os.path.basename(forks[0])
+        self.assertTrue(before["main"] and before["kept"], before)
+        self.assertTrue(all(fork in l for b in ("main", "kept") for l in before[b]), before)
+        cmds = self.step6_with_freeze(d, live)
+        g = "git -C %s " % shlex.quote(live)
+        self.assertIn(g + "config remote.pushDefault fork", cmds)
+        self.assertIn(g + "config branch.kept.pushRemote fork", cmds)
+        self.assertEqual(push_view(live), before)
+
+    def test_r10_02_push_target_naming_no_remote_refused_then_printed_fix(self):
+        d, live, _forks = self.push_fixture("r10-02-push-gone")
+        git(live, "config", "branch.kept.pushRemote", "gone")
+        r, inv = inventory(live, os.path.join(d, "inv.json"), None, "--archive", os.path.join(d, "a"),
+                           "--clone-url", S.purged)
+        self.assertEqual(r.returncode, 2, r.stdout)
+        self.assertNotIn(BEGIN, r.stdout)
+        fix = printed_fix(r.stdout, live, "push target branch.kept.pushremote")
+        self.assertEqual(run_fix(fix[0], live, key="branch.kept.pushremote").returncode, 0)
+        r, inv = inventory(live, os.path.join(d, "inv.json"), None, "--archive", os.path.join(d, "a"),
+                           "--clone-url", S.purged)
+        self.assertEqual(r.returncode, 0, r.stdout)
+        self.assertIn("git -C %s config branch.kept.pushRemote origin" % shlex.quote(live), r.stdout.splitlines())
+        glob = os.path.join(d, "global.gitconfig")                              # global scope: the new clone reads
+        write(glob, "[remote]\n\tpushDefault = nowhere\n")                      # it there too; neither refused nor set
+        r = subprocess.run([sys.executable, "-I", SCRIPT, "inventory", live, S.old, "--out", os.path.join(d, "g.json"),
+                            "--archive", os.path.join(d, "g"), "--clone-url", S.purged], capture_output=True,
+                           encoding="utf-8", env=dict(ENV, GIT_CONFIG_GLOBAL=glob))
+        self.assertEqual(r.returncode, 0, r.stdout)
+        self.assertNotIn("pushDefault", r.stdout)
+
+    def test_r10_07_remote_with_several_url_entries_carried_in_order(self):
+        d, live, forks = self.push_fixture("r10-07-multi-url")
+        git(live, "remote", "add", "upstream", forks[1])
+        git(live, "remote", "set-url", "--add", "upstream", forks[2])
+        want = (git(live, "config", "--get-all", "remote.upstream.url"),
+                git(live, "remote", "get-url", "--push", "--all", "upstream"))
+        self.assertEqual(len(want[0].splitlines()), 2, want)
+        cmds = self.step6_with_freeze(d, live)
+        g = "git -C %s " % shlex.quote(live)
+        i = cmds.index(g + "remote add upstream %s" % shlex.quote(forks[1]))
+        self.assertEqual(cmds[i + 1], g + "remote set-url --add upstream %s" % shlex.quote(forks[2]))
+        self.assertEqual((git(live, "config", "--get-all", "remote.upstream.url"),
+                          git(live, "remote", "get-url", "--push", "--all", "upstream")), want)
+
+    def test_r10_03_alternates_refused_then_printed_fix_both_clones_survive_step_6(self):
+        d = fresh("r10-03-alternates")
+        live = S.live(os.path.join(d, "live"))
+        second = os.path.join(d, "second")
+        subprocess.run(["git", "clone", "-q", "--no-local", "--reference", live, S.src, second], check=True, env=ENV)
+        alt = os.path.join(second, ".git", "objects", "info", "alternates")
+        self.assertTrue(os.path.isfile(alt))
+        for n, repo in ((1, live), (2, second)):                                # SKILL.md item 2: every clone first
+            r = run("inventory", repo, S.old, "--out", os.path.join(d, "check-%d.json" % n))
+            self.assertEqual(r.returncode, 2 if repo == second else 0, r.stdout)
+        fix = printed_fix(r.stdout, second, "objects/info/alternates")
+        self.assertEqual(fix[:2], ["git repack -a -d", "mv .git/objects/info/alternates <B>/alternates-<n>"])
+        for cmd in fix:
+            res = run_fix(cmd, second, B=shlex.quote(d.replace(os.sep, "/")), n="2")
+            self.assertEqual(res.returncode, 0, (cmd, res.stdout, res.stderr))
+        self.assertFalse(os.path.exists(alt))
+        self.assertTrue(os.path.isfile(os.path.join(d, "alternates-2")))
+        for n, repo in ((1, live), (2, second)):                                # lender first: the harder order
+            r = run("inventory", repo, S.old, "--out", os.path.join(d, "inv-%d.json" % n), "--archive",
+                    os.path.join(d, "rehome-%d" % n), "--clone-url", S.purged)
+            self.assertEqual(r.returncode, 0, r.stdout)
+            follow(block(r.stdout, BEGIN, UNDO_A))
+        for repo in (live, second, os.path.join(d, "rehome-1", "repo"), os.path.join(d, "rehome-2", "repo")):
+            res = subprocess.run(["git", "-C", repo, "fsck", "--full"], capture_output=True, encoding="utf-8",
+                                 errors="replace", env=ENV)
+            self.assertEqual(res.returncode, 0, (repo, res.stdout, res.stderr))
+            self.assertTrue(git(repo, "rev-parse", "HEAD"))
+
+    def test_r10_04_default_path_hooks_copied_byte_for_byte_and_run(self):
+        d = fresh("r10-04-hooks")
+        live = S.live(os.path.join(d, "live"))
+        hooks = os.path.join(live, ".git", "hooks")
+        body = {"pre-push": b"#!/bin/sh\necho r10-04-pre-push-ran >&2\nexit 0\n", "pre-commit": b"#!/bin/sh\nexit 0\n"}
+        for name, data in body.items():
+            write(os.path.join(hooks, name), data)
+            os.chmod(os.path.join(hooks, name), 0o755)
+        write(os.path.join(hooks, "archive", "pre-push.v1"), "#!/bin/sh\n")    # a sub-folder: git never runs it
+        write(os.path.join(hooks, "pre-rebase.sample"), "#!/bin/sh\n# a sample\n")
+        arch, r, inv, cmds, undo = step6(live, d)
+        self.assertEqual(inv["hooks"], ["pre-commit", "pre-push"])
+        self.assertIn("hooks in .git/hooks (6.4 copies them into the new clone; git clone brings none): pre-commit, "
+                      "pre-push", r.stdout.splitlines())
+        new = os.path.join(live, ".git", "hooks")
+        self.assertEqual(cmds[-3:], ["mkdir -p %s" % shlex.quote(new)] + [
+            "cp -p %s %s" % (shlex.quote(os.path.join(arch, "repo", ".git", "hooks", h)),
+                             shlex.quote(os.path.join(new, h))) for h in ("pre-commit", "pre-push")])
+        for name, data in body.items():
+            self.assertEqual(read(os.path.join(new, name)), data)
+            self.assertEqual(read(os.path.join(arch, "repo", ".git", "hooks", name)), data)
+        self.assertFalse(os.path.exists(os.path.join(new, "archive")))
+        bare = os.path.join(d, "hook-check.git")                                # SKILL.md item 6's check
+        subprocess.run(["git", "init", "-q", "--bare", bare], check=True, env=ENV)
+        res = subprocess.run(["git", "-C", live, "push", "--dry-run", bare, "HEAD:refs/heads/hook-check"],
+                             capture_output=True, encoding="utf-8", errors="replace", env=ENV)
+        self.assertIn("r10-04-pre-push-ran", res.stderr, res.stdout + res.stderr)
+        pre, check = undo_b_check(undo)
+        follow(pre)
+        res = sh(check)
+        self.assertEqual(res.returncode, 0, res.stdout + res.stderr)            # the copies are not "work"
+
+    def test_r10_06_step_0_record_block_run_twice_item_8_restores_the_originals(self):
+        freeze, unfreeze = freeze_recipes()
+        d = fresh("r10-06-rerun")
+        B, up = d.replace(os.sep, "/"), os.path.join(d, "up.git")
+        subprocess.run(["git", "init", "-q", "--bare", up], check=True, env=ENV)
+        live = os.path.join(d, "live")
+        subprocess.run(["git", "init", "-q", "-b", "main", live], check=True, env=ENV)
+        git(live, "remote", "add", "origin", up)
+        git(live, "config", "remote.origin.pushurl", "https://example.invalid/push-mirror-0155.git")
+        git(live, "config", "branch.main.pushRemote", "https://example.invalid/direct-0156.git")
+        keys = r"^(remote\..*\.pushurl|branch\..*\.pushremote)$"
+        before = sorted(git(live, "config", "--get-regexp", keys).splitlines())
+        for _ in range(2):
+            res = sh(freeze.replace("<B>", B).replace("<date>", "2026-11-28"), cwd=live)
+            self.assertEqual(res.stdout.strip().splitlines()[-1], "every push URL is frozen", res.stdout + res.stderr)
+        self.assertNotIn("DISABLED", read(os.path.join(d, "pushurls-before-live.txt")).decode())
+        git(live, "config", "--replace-all", "remote.origin.pushurl", MARK)     # the new clone, item 8
+        res = sh(unfreeze.replace("<B>", B), cwd=live)
+        self.assertEqual(res.returncode, 0, res.stdout + res.stderr)
+        self.assertEqual(sorted(git(live, "config", "--get-regexp", keys).splitlines()), before)
+        d2 = fresh("r10-06-half-frozen")                                         # a value frozen before the record
+        B2, live2 = d2.replace(os.sep, "/"), os.path.join(d2, "live")
+        subprocess.run(["git", "init", "-q", "-b", "main", live2], check=True, env=ENV)
+        git(live2, "remote", "add", "origin", up)
+        git(live2, "config", "--add", "remote.origin.pushurl", "https://example.invalid/push-mirror-0157.git")
+        git(live2, "remote", "add", "fork", up)
+        git(live2, "config", "remote.fork.pushurl", "DISABLED-history-purge-2026-11-27")
+        res = sh(freeze.replace("<B>", B2).replace("<date>", "2026-11-28"), cwd=live2)
+        self.assertEqual(res.stdout.strip().splitlines()[-1], "every push URL is frozen", res.stdout + res.stderr)
+        self.assertEqual(read(os.path.join(d2, "pushurls-before-live.txt")).decode().splitlines(),
+                         ["remote.origin.pushurl https://example.invalid/push-mirror-0157.git"])
+        self.assertEqual(sh(unfreeze.replace("<B>", B2), cwd=live2).returncode, 0)
+        self.assertEqual(git(live2, "config", "--get-regexp", r"^remote\..*\.pushurl$"),
+                         "remote.origin.pushurl https://example.invalid/push-mirror-0157.git")
 
 
 class TagRenameRecipeTest(unittest.TestCase):
