@@ -32,9 +32,8 @@ AUTOMATABLE = official public file/API, access permitted | MANUAL-ONLY = a perso
 | Foreclosure dockets | Clerk Case Information Online: fcdcfcjs.co.franklin.oh.us/CaseInformationOnline/ | MANUAL-ONLY | 403 to scripted clients. Search excerpts say not for bulk download and that data files go through a Public Records Request [UNVERIFIED: page text not read]. Bulk route = ORC 149.43 request through clerk.franklincountyohio.gov/publicRecords/recordsRequest (draft: Claude_Workspace/02_Outputs/2026-10-02_FranklinClerk_ORC14943Request_v01.md; NOT SENT as of 2026-10-02). |
 | Aggregators | SheriffIQ, foreclosure.com, ohiosheriffsales.com | PAID | Not evaluated; no commercial filter seen. |
 
-2025-list proof pull: 93 commercial/industrial non-apartment parcels, 3 LUC 3xx. Only [figure: private] ([figure: private] SF,
-[figure: private], first delinquent 2024) is in the screen and fits the buy-box. [figure: private] (LUC 399, [figure: private])
-is not in the screen; SF unknown.
+2025-list proof pull: 93 commercial/industrial non-apartment parcels, 3 LUC 3xx. Only one parcel (Lead P-22; lien and SF redacted, first delinquent 2024) is in the screen and fits the buy-box. A
+second (Lead P-23, LUC 399; lien redacted) is not in the screen; SF unknown.
 
 ## Maryland
 Cycle status on 2026-10-02: every 2026 tax sale is complete (Baltimore City 05-18, Talbot 05-20, Dorchester 05-19,
@@ -72,8 +71,8 @@ use IN lists and range predicates; honor Crawl-delay 1.
 
 Proof-pull buy-box fit (10-50K SF, rows on the lists): Baltimore City 2026 15 industrial plus 109 commercial-use;
 Baltimore City 2019-23 56; vacant-building 15; Howard 3; Anne Arundel 14 (6 industrial, 8 commercial); Wicomico 1
-industrial ([figure: private], [figure: private] SF) plus 6 commercial; Dorchester 2 industrial ([figure: private];
-[figure: private] House Rd, [figure: private] SF) plus 4 commercial; Talbot 1 industrial below the band plus 2 commercial.
+industrial (Lead P-25) plus 6 commercial; Dorchester 2 industrial (Leads P-26 and P-27)
+plus 4 commercial; Talbot 1 industrial below the band plus 2 commercial.
 These are list rows, not unique properties, except the Baltimore City 2026 count.
 
 Traps:
@@ -113,18 +112,18 @@ I2026-00362 to -00365, ~$204.8K; likely retired or replatted numbers - check the
 commercial/industrial, 2 industrial. The bulk CAMA table carries NO building SF (`total_sqft` is land SF), so
 the <50K SF test cannot run in bulk; fit counts use a proxy (industrial 32xx or flex-adjacent 2262/2235/2240/2241
 with `Comm_Impr` $150K-$7M) and are [UNVERIFIED] until the per-parcel record card is read (see the Assessor
-portal row above). One true industrial passes: [figure: private], [figure: private], Raytown (3216 wholesale trade,
-land [figure: private] SF, improvements [figure: private], owner [figure: private] LLC, [figure: private]).
+portal row above). One true industrial passes: Lead P-24 (Raytown; 3216 wholesale trade; case number, land SF,
+improvement value, owner and amount due redacted).
 
-Worked example, 2026-10-02: the record card for [figure: private] shows structure 398 warehouse, one building,
-Total Under Roof 12,000 SF, built 1978 (effective 1990), grade C, improvement name "[figure: private]"
-(possible occupant; verify). Confirmed under the 50K SF cap.
-- Values tab: 2026 market [figure: private] (income approach; land [figure: private], building [figure: private]), assessed [figure: private];
-  history 2025 [figure: private], 2024/2023 [figure: private], 2022 $566,000. Total market value is about $68/SF over the 12,000 SF
-  building (building component alone about $58/SF). These are county ASSESSMENTS in a non-disclosure state, not
-  prices; the 2024 CAMA figure used earlier ([figure: private], about $59/SF total) is superseded.
+Worked example, 2026-10-02: the record card for Lead P-24 shows a structure-398 warehouse, one building, Total
+Under Roof under the 50K SF cap, an effective year later than the built year, a grade, and an improvement name that
+may identify the occupant (verify). Confirmed under the 50K SF cap; specifics redacted.
+- Values tab: current market value (income approach; land and building split), assessed value, and a multi-year
+  history; read total and building-only market value per SF of building. These are county ASSESSMENTS in a
+  non-disclosure state, not prices; an earlier-year CAMA figure used before the card was read is superseded
+  (figures redacted).
 - Sales tab: one recorded sale, 2004-03-31, $350,000, trustee's deed, land and building, valid sale (certificate
-  of value), from a trust [figure: private] to [figure: private] LLC. About a 22.5-year hold at 2026-10-02.
+  of value), from a trust to the current owner LLC. A long hold (20+ years) at 2026-10-02; names, date and price redacted.
 - Checks: the never-call/affiliate guard (`data/pipeline-guard.local.json`, last modified 2026-06-11),
   institutional-owner screen, Notion, HubSpot and Outlook all returned no hit by name and address; those are
   name-based checks only.
