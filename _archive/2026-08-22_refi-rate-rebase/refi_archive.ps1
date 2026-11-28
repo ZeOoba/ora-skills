@@ -3,15 +3,15 @@ $ROOT = "C:\Users\Owner\OneDrive - Oxford Capital Partners\Business"
 $stamp = "2026-08-22_refi-rebase-6.50"
 $targets = @(
  "Investment Candidates -- 2026\20260610_GS-F_Model_v03.xlsx",
- "Investment Candidates -- 2026\[figure: private] IRR Model.xlsx",
- "Investment Candidates -- 2026\[figure: private] IRR Model.xlsx",
+ "Investment Candidates -- 2026\[P-34] IRR Model.xlsx",
+ "Investment Candidates -- 2026\[P-36] IRR Model.xlsx",
  "Investment Candidates -- 2026\[deal] Columbus IRR Model.xlsx",
- "Investment Candidates -- 2026\IRR Model [figure: private] Indy Car Dealerships 7.27.2026.xlsx",
- "Investment Candidates -- 2026\ORA_UnderwritingModel_[figure: private]_v2.0.xlsx",
- "Investment Candidates -- 2026\ORA_Underwriting_[figure: private]-Dr-NW_v1.0.xlsx",
- "Investment Candidates -- 2026\ORA_Underwriting_[figure: private]-Dr-SE_v1.0.xlsx",
- "Investment Candidates -- 2026\outputs\2026-07-18_[figure: private]-Dr-NW_Underwriting-Model_v01.xlsx",
- "Investment Candidates -- 2026\outputs\2026-07-18_[figure: private]-Dr-SE_Underwriting-Model_v01.xlsx"
+ "Investment Candidates -- 2026\[P-10] IRR Model.xlsx",
+ "Investment Candidates -- 2026\ORA_UnderwritingModel_[P-35]_v2.0.xlsx",
+ "Investment Candidates -- 2026\ORA_Underwriting_[P-08]_v1.0.xlsx",
+ "Investment Candidates -- 2026\ORA_Underwriting_[P-09]_v1.0.xlsx",
+ "Investment Candidates -- 2026\outputs\2026-07-18_[P-08]_Underwriting-Model_v01.xlsx",
+ "Investment Candidates -- 2026\outputs\2026-07-18_[P-09]_Underwriting-Model_v01.xlsx"
 )
 Write-Output "=== EXCEL AVAILABILITY ==="
 try { $x = New-Object -ComObject Excel.Application; Write-Output "Excel COM OK version $($x.Version)"; $x.Quit(); [void][Runtime.InteropServices.Marshal]::ReleaseComObject($x) }
