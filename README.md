@@ -33,7 +33,7 @@ git tooling that keeps the library itself honest.
 
 | | |
 |---|---|
-| Live skills | 104 top-level folders with a `SKILL.md` (recount: `ls */SKILL.md \| wc -l`) |
+| Live skills | 106 top-level folders with a `SKILL.md` (recount: `ls */SKILL.md \| wc -l`) |
 | Shared data | [`target-markets.json`](target-markets.json), the canonical buy-box market list, injected into 8 skills at package time |
 | Shared code | [`tools/ora_doc_qc.py`](tools/ora_doc_qc.py), the document-QC harness, injected into 5 QC skills as `scripts/ora_doc_qc.py` |
 | Tooling | [`tools/`](tools): packaging, CI gates, drift and mirror sync, hooks, 26 `tools/test_*.py` suites |
@@ -81,7 +81,7 @@ derived copies; Cowork only picks up a change when a packaged `.skill` is import
 
 ## Skill catalog
 
-104 skills, grouped by domain. One more, `personal-portfolio`, is kept local-only and gitignored because it holds personal (non-firm) financial data. Purposes are condensed from each skill's frontmatter `description`;
+106 skills, grouped by domain. One more, `personal-portfolio`, is kept local-only and gitignored because it holds personal (non-firm) financial data. Purposes are condensed from each skill's frontmatter `description`;
 the `SKILL.md` is authoritative. Expand a group to browse it.
 
 <details open>
@@ -104,7 +104,7 @@ the `SKILL.md` is authoritative. Expand a group to browse it.
 </details>
 
 <details open>
-<summary><strong>Acquisitions: underwriting</strong> (11)</summary>
+<summary><strong>Acquisitions: underwriting</strong> (12)</summary>
 
 | Skill | Purpose |
 |---|---|
@@ -205,7 +205,7 @@ the `SKILL.md` is authoritative. Expand a group to browse it.
 </details>
 
 <details>
-<summary><strong>Communications and documents</strong> (8)</summary>
+<summary><strong>Communications and documents</strong> (9)</summary>
 
 | Skill | Purpose |
 |---|---|
@@ -217,6 +217,7 @@ the `SKILL.md` is authoritative. Expand a group to browse it.
 | `daily-brief` | Daily CRE news, markets, portfolio watch and competitive intelligence brief |
 | `outlook-calendar-sync` | Adds or refreshes dated items on the Outlook calendar via desktop Outlook COM |
 | `ora-brand-fonts` | Installs the ORA brand fonts before any PDF render and verifies the embedded faces |
+| `ora-business-search` | Searches the OneDrive Business folder's full-text index first, then Microsoft 365 search |
 
 </details>
 
