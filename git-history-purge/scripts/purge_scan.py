@@ -419,24 +419,38 @@ def ascii_glyph(text):
 
 
 def plain_code(code, text, alias=False):
-    """True if a font code that shows text (one character, or None for a glyph that is not printable
-    ASCII) reads as that text in the PDF's bytes: a code below 128 shows its own ASCII character
-    (alias: a GLYPH_ALIASES name for it), a code of 128 or more shows no printable ASCII character."""
+    """True if a font code that shows text (its characters, or None for a glyph that shows none)
+    reads as that text in the PDF's bytes: a code below 128 shows its own ASCII character
+    (alias: a GLYPH_ALIASES name for it), a code of 128 or more shows no printable ASCII
+    character alone and no ASCII digit among several (a ligature such as "fi" is plain, "98" is not)."""
     if code < 0x80:
         return alias or (text is not None and ascii_glyph(text) == code)
-    return text is None or ascii_glyph(text) is None
+    if text is None or len(text) < 2:
+        return text is None or ascii_glyph(text) is None
+    return not any("0" <= c <= "9" for c in text)
+
+
+def glyph_component(name):
+    """The text one glyph-name component shows (Adobe Glyph List rules): an ASCII glyph name's
+    character, the code points of uniXXXX[YYYY...] or uXXXX[XX], or "" for any other name."""
+    if name in ASCII_GLYPHS:
+        return chr(ASCII_GLYPHS[name])
+    m = re.fullmatch(r"uni((?:[0-9A-F]{4})+)|u([0-9A-F]{4,6})", name)
+    if not m:
+        return ""
+    hexes = re.findall(r"[0-9A-F]{4}", m.group(1)) if m.group(1) else [m.group(2)]
+    cps = [int(h, 16) for h in hexes]
+    if any(cp >= 0x110000 for cp in cps):   # past Unicode: shows nothing (a surrogate is no
+        return ""                           # ASCII character either way, so it is kept)
+    return "".join(map(chr, cps))
 
 
 def glyph_text(name):
-    """(text, alias) a glyph name shows: its ASCII character, a uniXXXX / uXXXX[XX] code point, or
-    None for any other glyph."""
-    if name in ASCII_GLYPHS:
-        return chr(ASCII_GLYPHS[name]), False
-    m = re.fullmatch(r"uni([0-9A-F]{4})|u([0-9A-F]{4,6})", name)
-    if m:
-        cp = int(m.group(1) or m.group(2), 16)
-        return (chr(cp) if cp < 0x110000 and not 0xD800 <= cp < 0xE000 else None), False
-    return None, False
+    """(text, alias) a glyph name shows, read as the Adobe Glyph List does: the part before the
+    first "." (nine.tf is a nine), each "_"-joined component in turn (nine_eight shows "98"),
+    each an ASCII glyph name, uniXXXX[YYYY...] or uXXXX[XX]; None when it shows nothing known."""
+    text = "".join(glyph_component(c) for c in name.split(".", 1)[0].split("_"))
+    return (text or None), False
 
 
 def differences_plain(body):
@@ -503,7 +517,7 @@ def tounicode_plain(block, body):
                     i += 3
             for code, dst in pairs:
                 text = dst.decode("utf-16-be", "replace")
-                if text != chr(code) and not plain_code(code, text if len(text) == 1 else None):
+                if text != chr(code) and not plain_code(code, text):
                     return False
     except (ValueError, IndexError):
         return False

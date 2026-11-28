@@ -18,23 +18,29 @@ changed    writes the sorted old set (exit 1 if empty: the file then holds only 
 inventory  READ-ONLY. Classifies every worktree, ref and stash entry OLD or KEPT, names each worktree's ignored
            paths exactly as git reports them, and refuses (exit 2, a REFUSED line each with the manual fix)
            every layout the Step 6 procedure does not cover. With --archive (an absent folder outside every
-           worktree, on the same volume) it also prints the Step 6 commands built from this inventory: the
-           digest re-check, the moves into the archive, `git clone`, the push-URL freeze, one fetch per kept
-           ref, the kept stash entries, the kept worktrees, then Undo A (stopped in 6.3) and Undo B (git clone
-           ran). It runs none of them. --clone-url defaults to remote.origin.url and must be the PURGED remote.
+           worktree, on the same volume) it also reads the purged remote's ref names (git ls-remote; a carried
+           ref whose name conflicts with one git clone makes is refused) and prints the Step 6 commands built
+           from this inventory: the digest re-check, the moves into the archive, `git clone` (recording the
+           refs it made in <archive>/clone-refs.txt), the info/exclude copy, the push-URL freeze, one fetch per
+           kept ref, the kept stash entries, the kept worktrees, then Undo A (stopped in 6.3) and Undo B (git
+           clone ran). It runs none of them. --clone-url defaults to remote.origin.url and must be the PURGED
+           remote.
 overlap    old commits (and listed old objects) in the object store: exit 0 when 0, else 1.
 check-unchanged  READ-ONLY. Exit 0 when the checkout's worktrees, refs, stash entries and uncommitted files
            still match the digest inventory printed, else 1 (the first 6.3 line).
 check-new-clone  READ-ONLY. Exit 0 when <repo> is the new clone as the 6.4 lines leave it (any stop point): only
-           carried refs, kept stash entries and kept worktrees, nothing committed, added or edited; else 1.
-           Undo B runs it before setting the new clone aside. Exit 2 when <inv.json> is not the one the undo
-           was printed with.
+           carried refs, the refs git clone made, kept stash entries and kept worktrees; nothing committed (a
+           HEAD reflog holds only what 6.4 checked out), added or edited; no untracked file; an ignored file
+           only when byte-identical to its archived copy (item 5); else 1. Undo B runs it before setting the
+           new clone aside. Exit 2 when <inv.json> is not the one the undo was printed with, or when
+           <archive>/clone-refs.txt is missing (cannot verify).
 
 Prints counts, ref names and paths only, never file contents.
 Exit codes: 0 ok, 1 work left/found, 2 bad input or REFUSED.
 """
 import argparse
 import codecs
+import filecmp
 import hashlib
 import json
 import os
@@ -54,9 +60,13 @@ FROZEN = "DISABLED-history-purge-new-clone"          # the new clone's pushurl (
 BEGIN, END = "# --- Step 6 commands (printed, not run) ---", "# --- end ---"
 UNDO_A = "# --- Undo A: you stopped in 6.3 (git clone has not run) ---"
 UNDO_B = "# --- Undo B: git clone has run (6.4 started); only before anyone works in the new clone ---"
-MSG_A = "Undo A refused: git clone has run (the archive and the checkout path both exist); run Undo B"
+MSG_A = "Undo A refused: git clone has run (the checkout path is the new clone); run Undo B"
 MSG_B1 = "Undo B refused: the archived checkout is missing"
 MSG_B2 = "Undo B refused: the checkout path is not the new clone (remote.origin.pushurl is not %s)" % FROZEN
+MSG_B3 = "Undo B refused: it already set the new clone aside (new-clone-aside/repo); run Undo A"
+MSG_TAKEN = ("Undo stopped: a folder's original place was taken again after it was set aside; stop the writer "
+             "(SKILL.md Step 6 item 1), then run this undo again")
+CLONE_REFS = "clone-refs.txt"                        # <archive>/clone-refs.txt: every ref git clone made, as made
 
 
 class Refuse(Exception):
@@ -312,7 +322,9 @@ FIXES = {
     "unreached": "name it: `git branch <name>` in that worktree",
     "purged": "re-point it onto its rewritten counterpart (SKILL.md Step 6 item 0b), or rebuild it without that "
               "content (`git update-ref <ref> <new> <old>`); the old tip stays in its reflog in the archive",
-    "worktree hooks": "in that worktree, `git config --worktree --unset core.hooksPath` (the shared core.hooksPath "
+    "name conflict": "rename the carried ref: `git branch -m <old> <new>` (a tag: `git tag <new> <old>`, then "
+                     "`git tag -d <old>`)",
+    "worktree hooks":"in that worktree, `git config --worktree --unset core.hooksPath` (the shared core.hooksPath "
                       "then applies there, as install_hooks.py requires; after the move it names the archive's hooks)",
 }
 
@@ -531,15 +543,27 @@ def self_command():
     return "%s -I %s" % (q(sys.executable), q(os.path.abspath(__file__)))
 
 
-def new_clone_expected(inv):
-    """What the 6.4 lines create in the new clone; check-new-clone accepts any stop point within them."""
+def archive_moves(inv, archive):
+    """[(linked worktree, its folder in the archive)], in the order 6.3 moves them."""
+    linked = sorted((w for w in inv["worktrees"] if not w["main"]), key=lambda w: norm(w["path"]))
+    return [(w, os.path.join(archive, "worktrees", "%d-%s" % (i, os.path.basename(os.path.normpath(w["path"])))))
+            for i, w in enumerate(linked)]
+
+
+def new_clone_expected(inv, archive):
+    """What the 6.4 lines create in the new clone; check-new-clone accepts any stop point within them. "ignored":
+    per worktree, the archived folder and the ignored names item 5 may copy back from it."""
     main = [w for w in inv["worktrees"] if w["main"]][0]
+    ignored = {main["path"]: [os.path.join(archive, "repo"), main["ignored"]]}
+    ignored.update({w["path"]: [d, w["ignored"]] for w, d in archive_moves(inv, archive) if not w["old"]})
     return {"repo": inv["repo"],
             "refs": {r["name"]: r["sha"] for r in inv["refs"] if r["carry"]},
             "stash": [e["sha"] for e in reversed(inv["stash"]) if not e["old"]],          # oldest first
             "worktrees": {w["path"]: {"branch": w["branch"], "head": w["head"]}
                           for w in inv["worktrees"] if not w["main"] and not w["old"]},
-            "main_head": main["head"] if not main["old"] and not main["branch"] else None}
+            "main_head": main["head"] if not main["old"] and not main["branch"] else None,
+            "ignored": ignored,
+            "clone_refs": os.path.join(archive, CLONE_REFS)}
 
 
 def expected_digest(exp):
@@ -552,10 +576,9 @@ def step6_commands(inv, archive, url, inv_path):
     the new clone is set aside only once its pushurl marker and check-new-clone confirm it, untouched."""
     repo, A = inv["repo"], archive
     main = [w for w in inv["worktrees"] if w["main"]][0]
-    linked = sorted((w for w in inv["worktrees"] if not w["main"]), key=lambda w: norm(w["path"]))
-    moved = [(w, os.path.join(A, "worktrees", "%d-%s" % (i, os.path.basename(os.path.normpath(w["path"])))))
-             for i, w in enumerate(linked)]
+    moved = archive_moves(inv, A)
     arepo, g = os.path.join(A, "repo"), "git -C %s " % q(repo)
+    exp = new_clone_expected(inv, A)
     cmds = ["# 6.3 move every worktree folder and the main checkout into the archive (never delete)",
             "%s check-unchanged %s %s" % (self_command(), q(repo), inv["digest"]),
             "mkdir -p %s" % q(os.path.join(A, "worktrees"))]
@@ -566,9 +589,13 @@ def step6_commands(inv, archive, url, inv_path):
     ahp = archived_hooks_path(inv, A)
     if ahp:
         cmds.append("git -C %s config core.hooksPath %s" % (q(arepo), q(ahp)))
+    exclude = (os.path.join(arepo, ".git", "info", "exclude"), os.path.join(repo, ".git", "info", "exclude"))
     cmds += ["# 6.4 clone the purged remote, freeze its pushes, bring the kept work across",
-             "git clone --no-local --no-checkout --config %s %s %s" % (
-                 q("remote.origin.pushurl=" + FROZEN), q(url), q(repo))]
+             "git clone --no-local --no-checkout --config %s %s %s && %sfor-each-ref --format=%s > %s" % (
+                 q("remote.origin.pushurl=" + FROZEN), q(url), q(repo), g, q("%(objectname) %(refname)"),
+                 q(exp["clone_refs"])),
+             "if [ -f %s ]; then mkdir -p %s && cp %s %s; fi" % (q(exclude[0]), q(os.path.dirname(exclude[1])),
+                                                                 q(exclude[0]), q(exclude[1]))]
     urls = {k: v for k, v in inv["remotes"]}
     for name in remote_names(inv):
         if name != "origin":
@@ -603,15 +630,20 @@ def step6_commands(inv, archive, url, inv_path):
         if w["locked"]:
             cmds.append(g + "worktree lock %s%s" % ("--reason %s " % q(w["lock_reason"]) if w["lock_reason"] else "",
                                                    q(w["path"])))
-    # moving back: only a folder that is in the archive AND absent from its original place
-    back = ["if [ -e %s ] && [ ! -e %s ]; then mv %s %s; fi" % (q(src), q(dst), q(src), q(dst))
+    # moving back: only a folder that is in the archive; whatever took its original place meanwhile (a session
+    # writing an ignored file recreates the folder) is moved into <archive>/stray-<k> first, never overwritten
+    stray = q(os.path.join(A, "stray-"))
+    back = ['if [ -e %s ]; then if [ -e %s ]; then k=1; while [ -e %s"$k" ]; do k=$((k+1)); done; mv %s %s"$k"; fi; '
+            'if [ -e %s ]; then echo %s >&2; exit 1; fi; mv %s %s; fi'
+            % (q(src), q(dst), stray, q(dst), stray, q(dst), q(MSG_TAKEN), q(src), q(dst))
             for dst, src in [(repo, arepo)] + [(w["path"], d) for w, d in moved]]
     if moved:
         back.append(g + "worktree repair %s" % " ".join(q(w["path"]) for w, _d in moved))
     if ahp:
         back.append(g + "config core.hooksPath %s" % q(inv["hooks_path"]))
-    undo_a = ["# moves back only a folder that is in the archive and absent from its original place",
-              "if [ -e %s ] && [ -e %s ]; then echo %s >&2; exit 1; fi" % (q(arepo), q(repo), q(MSG_A))] + back
+    marker = '"$(git config --file %s --get remote.origin.pushurl 2>/dev/null)"' % q(os.path.join(repo, ".git", "config"))
+    undo_a = ["# moves back only a folder that is in the archive; refuses once the checkout path is the new clone",
+              "if [ -e %s ] && [ %s = %s ]; then echo %s >&2; exit 1; fi" % (q(arepo), marker, FROZEN, q(MSG_A))] + back
     aside = os.path.join(A, "new-clone-aside")
     kept = [w for w, _d in moved if not w["old"]]
     kept_aside = [(w, os.path.join(aside, "worktrees", "%d-%s" % (i, os.path.basename(os.path.normpath(w["path"])))))
@@ -619,11 +651,13 @@ def step6_commands(inv, archive, url, inv_path):
     undo_b = ["# sets the new clone aside only once it is confirmed as the new clone, untouched; "
               "then moves the archived folders back",
               "if [ ! -e %s ]; then echo %s >&2; exit 1; fi" % (q(arepo), q(MSG_B1)),
-              'if [ "$(git -C %s config --get remote.origin.pushurl)" != %s ]; then echo %s >&2; exit 1; fi'
-              % (q(repo), FROZEN, q(MSG_B2)),
-              "%s check-new-clone %s %s %s" % (self_command(), q(repo), q(inv_path),
-                                               expected_digest(new_clone_expected(inv))),
-              "mkdir -p %s" % q(os.path.join(aside, "worktrees"))]
+              "if [ ! -e %s ] && [ -e %s ]; then echo %s >&2; exit 1; fi" % (q(repo), q(os.path.join(aside, "repo")),
+                                                                         q(MSG_B3)),
+              "if [ %s != %s ]; then echo %s >&2; exit 1; fi" % (marker, FROZEN, q(MSG_B2))]
+    undo_b += ["if [ -e %s ] && [ ! -e %s ]; then mv %s %s; fi" % (q(d), q(w["path"]), q(d), q(w["path"]))
+               for w, d in kept_aside]                     # a re-run: put back what an earlier run set aside
+    undo_b += ["%s check-new-clone %s %s %s" % (self_command(), q(repo), q(inv_path), expected_digest(exp)),
+               "mkdir -p %s" % q(os.path.join(aside, "worktrees"))]
     undo_b += ["if [ -e %s ]; then mv %s %s; fi" % (q(w["path"]), q(w["path"]), q(d)) for w, d in kept_aside]
     undo_b.append("mv %s %s" % (q(repo), q(os.path.join(aside, "repo"))))
     undo_b += ["if [ -e %s ]; then git -C %s worktree repair %s; fi" % (q(d), q(os.path.join(aside, "repo")), q(d))
@@ -639,6 +673,30 @@ def check_archive(inv, archive, url):
             raise Refuse("the archive dir is inside %s; put it outside every checkout" % w["path"])
     if os.path.exists(url) and any(norm(url) == norm(w["path"]) or inside(url, w["path"]) for w in inv["worktrees"]):
         raise Refuse("the clone URL is this checkout: clone the purged remote, never the old copy")
+
+
+def name_conflicts(inv, url):
+    """Carried refs whose name cannot coexist with a ref git clone makes (the remote's default branch, every tag
+    it serves): `main/fix` beside `main`, `v1` beside `v1/x` (a directory/file conflict: the fetch line fails)."""
+    r = git(inv["repo"], "ls-remote", "--symref", url, check=False)
+    if r.returncode:
+        raise Refuse("cannot read the purged remote %s (git ls-remote exit %d): check the URL and the network, "
+                     "then run inventory again" % (url, r.returncode))
+    made = set()
+    for line in r.stdout.splitlines():
+        name = line.split("\t", 1)[-1]
+        if line.startswith("ref: ") and name == "HEAD":
+            made.add(line[len("ref: "):].split("\t", 1)[0])
+        elif name.startswith("refs/tags/") and not name.endswith("^{}"):
+            made.add(name)
+    rows = []
+    for ref in (x for x in inv["refs"] if x["carry"]):
+        hit = sorted(m for m in made if m.startswith(ref["name"] + "/") or ref["name"].startswith(m + "/"))
+        if hit:
+            rows.append(refusal(inv["repo"], "carried ref %s cannot sit beside %s, which git clone makes from the "
+                                             "purged remote (directory/file name conflict)" % (ref["name"], hit[0]),
+                                "name conflict"))
+    return rows
 
 
 def local_url(url, base):
@@ -662,17 +720,18 @@ def cmd_inventory(a):
     else:                                                  # git reads a relative remote URL against the checkout
         url = dict(inv["remotes"]).get("remote.origin.url")
         url = url and local_url(url, inv["repo"])
-    lines = inventory_lines(inv)
     if a.archive:
         if not url:
             raise Refuse("no remote.origin.url: pass --clone-url <the purged remote>")
         check_archive(inv, a.archive, url)
+        inv["refusals"] += name_conflicts(inv, url)
+    lines = inventory_lines(inv)
     if inv["refusals"]:
         lines.append("%d case(s) outside the supported layout: do what each REFUSED line says, then run inventory "
                      "again" % len(inv["refusals"]))
     elif a.archive:
         cmds, undo_a, undo_b = step6_commands(inv, a.archive, url, a.out)
-        inv["new_clone"] = new_clone_expected(inv)
+        inv["new_clone"] = new_clone_expected(inv, a.archive)
         inv["new_clone_digest"] = expected_digest(inv["new_clone"])
         lines += [BEGIN] + cmds + [UNDO_A] + undo_a + [UNDO_B] + undo_b + [END]
     else:
@@ -698,26 +757,58 @@ def cmd_check_unchanged(a):
     return 0
 
 
+HEAD_LOG_MAX = (3, 2)    # HEAD reflog entries the 6.4 lines write at most: main worktree (clone, a fetch moving the
+                         # branch HEAD names, checkout), linked worktree (worktree add: branch entry, reset)
+
+
+def read_clone_refs(path):
+    """{ref: sha} as git clone made them (the clone line writes the file); Refuse when it is missing."""
+    if not os.path.isfile(path):
+        raise Refuse("cannot verify the new clone: %s is missing (its git clone line writes it), so the refs git "
+                     "clone made cannot be told from new ones; check by hand" % path)
+    with open(path, encoding="utf-8", errors="surrogateescape") as fh:
+        return dict(reversed(l.rstrip("\n").split(" ", 1)) for l in fh if " " in l)
+
+
+def status_entries(path):
+    """[(XY, path)] from `git status --porcelain=v1 --ignored -uall`: untracked AND ignored files, one each."""
+    raw, rows, i = git(path, "status", "--porcelain=v1", "--ignored", "-uall", "-z").stdout.split("\0"), [], 0
+    while i < len(raw):
+        item = raw[i]
+        i += 1
+        if len(item) < 4:
+            continue
+        if item[0] in "RC":
+            i += 1                                           # skip the rename/copy source path
+        rows.append((item[:2], item[3:]))
+    return rows
+
+
+def copied_back(wt, rel, archived, names):
+    """An ignored file item 5 copied back: under a name inventory listed, byte-identical to the archived file."""
+    if not any(rel == n or (n.endswith("/") and rel.startswith(n)) for n in names):
+        return False
+    src = os.path.join(archived, rel)
+    return os.path.isfile(src) and filecmp.cmp(src, os.path.join(wt, rel), shallow=False)
+
+
 def new_clone_problems(repo, exp):
-    """Differences between the new clone and any stop point of the printed 6.4 lines."""
-    problems = []
+    """Differences between the new clone and any stop point of the printed 6.4 lines (items 5 and 6 included)."""
+    problems, made = [], {}
+
+    def made_refs():                                       # read only when needed: Refuse when the file is missing
+        if not made:
+            made.update(read_clone_refs(exp["clone_refs"]) or {"": ""})
+        return made
     rows = [l.split("\0") for l in out(repo, "for-each-ref", "--format=%(refname)%00%(objectname)").splitlines() if l]
     remote = {n: s for n, s in rows if n.startswith("refs/remotes/")}
-    served = None
     for name, sha in rows:
         if name.startswith("refs/remotes/") or name == "refs/stash" or exp["refs"].get(name) == sha:
             continue
         if name.startswith("refs/heads/") and remote.get("refs/remotes/origin/" + name[len("refs/heads/"):]) == sha:
             continue                                       # the branch git clone itself created, untouched
-        if name.startswith("refs/tags/"):                  # git clone also brought the remote's tags
-            if served is None:
-                r = git(repo, "ls-remote", "--tags", "origin", check=False)
-                served = dict(reversed(l.split("\t", 1)) for l in r.stdout.splitlines() if "\t" in l)
-                if r.returncode:
-                    problems.append("cannot read origin's tags to tell them from new ones (git ls-remote exit %d)"
-                                    % r.returncode)
-            if served.get(name) == sha:
-                continue
+        if name.startswith(("refs/heads/", "refs/tags/")) and made_refs().get(name) == sha:
+            continue                                       # git clone made it (the remote's tags too), untouched
         problems.append("ref %s at %s is not what 6.4 put there" % (name, sha))
     stash = [s for s, _m in reversed(stash_entries(repo))]
     if stash != exp["stash"][:len(stash)]:
@@ -726,14 +817,18 @@ def new_clone_problems(repo, exp):
     if norm(wts[0]["path"]) != norm(exp["repo"]):
         problems.append("main worktree is %s" % wts[0]["path"])
     want = {norm(p): (p, w) for p, w in exp["worktrees"].items()}
+    ignored = {norm(p): v for p, v in exp["ignored"].items()}
     for w in wts[1:]:
         e = want.get(norm(w["path"]))
         if not e:
             problems.append("worktree %s was added" % w["path"])
         elif w["prunable"] or (w["branch"], w["head"]) != (e[1]["branch"], e[1]["head"]):
             problems.append("worktree %s is not at %s" % (w["path"], e[1]["branch"] or e[1]["head"]))
-        elif git(w["path"], "status", "--porcelain=v1", "-uall", "-z").stdout:
-            problems.append("worktree %s has uncommitted files" % w["path"])
+        elif not os.path.isdir(w["path"]):
+            problems.append("worktree %s: its folder is missing" % w["path"])
+        elif any(xy != "!!" or not copied_back(w["path"], rel, *ignored[norm(w["path"])])
+                 for xy, rel in status_entries(w["path"])):
+            problems.append("worktree %s has uncommitted, untracked or new ignored files" % w["path"])
     listed = {norm(w["path"]) for w in wts}
     problems += ["%s exists but is not a worktree of the new clone" % p
                  for k, (p, _w) in want.items() if os.path.lexists(p) and k not in listed]
@@ -741,11 +836,27 @@ def new_clone_problems(repo, exp):
         if os.path.isdir(w["path"]):
             own = out(w["path"], "for-each-ref", "--format=%(refname)", *[p.rstrip("/") for p in PER_WORKTREE])
             problems += ["per-worktree ref %s in %s" % (r, w["path"]) for r in own.split()]
-    raw = git(repo, "status", "--porcelain=v1", "-uall", "-z").stdout.split("\0")   # before checkout: all "D "
-    if any(item and item[:2] != "D " for item in raw if len(item) > 3 and item[2] == " "):
-        problems.append("uncommitted files in %s" % repo)
+    main_ign = ignored.get(norm(repo), [None, []])
+    if any(xy not in ("D ", "!!") or (xy == "!!" and not copied_back(repo, rel, *main_ign))   # before checkout: "D "
+           for xy, rel in status_entries(repo)):
+        problems.append("uncommitted, untracked or new ignored files in %s" % repo)
+    allowed = set(exp["refs"].values()) | set(remote.values()) | {exp["main_head"]}
+    allowed |= {w["head"] for w in exp["worktrees"].values()}
+    for w in wts:                                          # a commit undone by a reset leaves only its reflog entry
+        if not os.path.isdir(w["path"]) or not (w["main"] or norm(w["path"]) in want):
+            continue
+        log = git(w["path"], "reflog", "show", "--format=%H", "HEAD", "--", check=False).stdout.split()
+        limit = HEAD_LOG_MAX[0 if w["main"] else 1]
+        if len(log) > limit:
+            problems.append("HEAD reflog of %s has %d entries; the 6.4 lines write at most %d"
+                            % (w["path"], len(log), limit))
+        extra = [s for s in log if s not in allowed]
+        if extra and w["main"]:                            # git clone's own entry: the remote's HEAD then
+            extra = [s for s in extra if s not in made_refs().values()]
+        if extra:
+            problems.append("HEAD reflog of %s holds %s, which 6.4 never checked out" % (w["path"], extra[0]))
     head = git(repo, "rev-parse", "--verify", "-q", "HEAD", check=False).stdout.strip()
-    if head and head not in set(exp["refs"].values()) | set(remote.values()) | {exp["main_head"]}:
+    if head and head not in allowed:
         problems.append("HEAD is at %s, which 6.4 never checked out" % head)
     return problems
 
