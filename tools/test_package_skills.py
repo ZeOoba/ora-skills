@@ -48,6 +48,8 @@ from package_skills import (  # noqa: E402  (deliberate: needs the path bootstra
     staged_skill_dirs,
     validate_skill_frontmatter,
     write_staging_manifest,
+    source_provenance,
+    primary_checkout_warning,
 )
 
 
@@ -1191,6 +1193,113 @@ class CodeOnlySkillSet(unittest.TestCase):
         self.assertEqual(set(package_skills.DELIBERATELY_UNPUBLISHED),
                          {'annual-cycle', 'capex-budgeting', 'cash-position-monitor',
                           'deal-retirement', 'investor-relations'})
+
+
+def _git(repo: Path, *args: str) -> str:
+    return subprocess.run(['git', '-C', str(repo), *args], check=True,
+                          capture_output=True, text=True).stdout.strip()
+
+
+class BuildProvenance(unittest.TestCase):
+    """The packager records the commit it built from (2026-11-28) so Entry point B precheck
+    can tell "checkout behind the build" from "stale package", and warns when the primary
+    checkout is not at that commit (the purge-repackage handoff failed exactly that way)."""
+
+    def setUp(self):
+        self._td = tempfile.TemporaryDirectory()
+        self.addCleanup(self._td.cleanup)
+        self.repo = Path(self._td.name) / 'repo'
+        (self.repo / 'demo').mkdir(parents=True)
+        (self.repo / 'demo' / 'SKILL.md').write_text('---\nname: demo\ndescription: Demo.\n---\nb\n',
+                                                     encoding='utf-8')
+        _git(self.repo.parent, 'init', '-q', '-b', 'main', str(self.repo))
+        for k, v in (('user.email', 't@example.invalid'), ('user.name', 't'),
+                     ('core.autocrlf', 'false')):
+            _git(self.repo, 'config', k, v)
+        _git(self.repo, 'add', '-A')
+        _git(self.repo, 'commit', '-q', '-m', 'c1')
+        self.c1 = _git(self.repo, 'rev-parse', 'HEAD')
+
+    def test_records_head_and_clean_skill(self):
+        prov = source_provenance(self.repo, ['demo'])
+        self.assertEqual(prov['sha'], self.c1)
+        self.assertEqual(prov['dirty'], {'demo': False})
+
+    def test_uncommitted_skill_change_is_dirty(self):
+        (self.repo / 'demo' / 'SKILL.md').write_text('---\nname: demo\n---\nedited\n',
+                                                     encoding='utf-8')
+        self.assertEqual(source_provenance(self.repo, ['demo'])['dirty'], {'demo': True})
+
+    def test_not_a_repo_gives_no_sha(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            self.assertIsNone(source_provenance(Path(tmp), ['demo'])['sha'])
+
+    def test_sentinel_records_source_sha_per_package_and_keeps_earlier_batches(self):
+        out = Path(self._td.name) / 'out'
+        out.mkdir()
+        a = out / 'a.skill'
+        a.write_bytes(b'PK')
+        write_staging_manifest(out, [a], {'sha': 'a' * 40, 'dirty': {'a': False}})
+        b = out / 'b.skill'
+        b.write_bytes(b'PK')
+        m = json.loads(write_staging_manifest(out, [b], {'sha': 'b' * 40, 'dirty': {'b': True}})
+                       .read_text(encoding='utf-8'))
+        pk = {p['skill']: p for p in m['packages']}
+        self.assertEqual(pk['a']['source_sha'], 'a' * 40)
+        self.assertFalse(pk['a']['source_dirty'])
+        self.assertEqual(pk['b']['source_sha'], 'b' * 40)
+        self.assertTrue(pk['b']['source_dirty'])
+        self.assertEqual(m['source_sha'], 'b' * 40)   # this batch's commit
+
+    def test_primary_behind_the_packaged_commit_warns(self):
+        wt = Path(self._td.name) / 'wt'
+        _git(self.repo, 'worktree', 'add', '-q', '-b', 'feature', str(wt))
+        (wt / 'demo' / 'SKILL.md').write_text('---\nname: demo\n---\nv2\n', encoding='utf-8')
+        _git(wt, 'commit', '-q', '-am', 'c2')
+        c2 = _git(wt, 'rev-parse', 'HEAD')
+        msg = primary_checkout_warning(wt, c2)
+        self.assertIsNotNone(msg)
+        self.assertIn(str(self.repo.resolve()), msg)
+        self.assertIn(self.c1[:12], msg)
+        self.assertIn(c2[:12], msg)
+        self.assertIn('CHECKOUT-BEHIND', msg)
+        self.assertIn('merge --ff-only', msg)
+
+    def test_primary_at_the_packaged_commit_is_silent(self):
+        self.assertIsNone(primary_checkout_warning(self.repo, self.c1))
+
+    def test_dirty_shared_root_dep_marks_the_skill_dirty(self):
+        # merge-gate review C6: --allow-dirty-shared ships a dirty shared dep.
+        (self.repo / 'shared.json').write_text('{"a": 1}\n', encoding='utf-8')
+        _git(self.repo, 'add', '-A')
+        _git(self.repo, 'commit', '-q', '-m', 'shared')
+        (self.repo / 'shared.json').write_text('{"a": 2}\n', encoding='utf-8')
+        with mock.patch.dict(package_skills.SHARED_ROOT_DEPS, {'demo': ['shared.json']}):
+            self.assertEqual(source_provenance(self.repo, ['demo'])['dirty'], {'demo': True})
+        self.assertEqual(source_provenance(self.repo, ['demo'])['dirty'], {'demo': False})
+
+    def test_unmerged_branch_build_warns_that_fast_forward_cannot_help(self):
+        _git(self.repo, 'update-ref', 'refs/remotes/origin/main', self.c1)
+        wt = Path(self._td.name) / 'wt2'
+        _git(self.repo, 'worktree', 'add', '-q', '-b', 'feature2', str(wt))
+        (wt / 'demo' / 'SKILL.md').write_text('---\nname: demo\n---\nv3\n', encoding='utf-8')
+        _git(wt, 'commit', '-q', '-am', 'c3')
+        msg = primary_checkout_warning(wt, _git(wt, 'rev-parse', 'HEAD'))
+        self.assertIn('NOT on origin/main', msg)
+        self.assertNotIn('merge --ff-only', msg)
+
+    def test_main_records_provenance_in_the_sentinel(self):
+        # merge-gate review C7: main() must pass provenance to write_staging_manifest.
+        out = Path(self._td.name) / 'out'
+        argv = ['package_skills.py', str(out), 'demo']
+        with mock.patch.object(package_skills, 'REPO', self.repo), \
+                mock.patch.object(sys, 'argv', argv), redirect_stdout(io.StringIO()) as buf:
+            package_skills.main()
+        m = json.loads((out / '_STAGED.ok').read_text(encoding='utf-8'))
+        self.assertEqual(m['packages'][0]['source_sha'], self.c1)
+        self.assertFalse(m['packages'][0]['source_dirty'])
+        self.assertEqual(m['source_sha'], self.c1)
+        self.assertIn(f'source commit: {self.c1}', buf.getvalue())
 
 
 if __name__ == '__main__':
