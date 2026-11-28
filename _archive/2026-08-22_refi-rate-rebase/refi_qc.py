@@ -6,15 +6,15 @@ ROOT = r"C:\Users\Owner\OneDrive - Oxford Capital Partners\Business\Investment C
 STAMP = "2026-08-22_refi-rebase-6.50"
 FILES = [
  "20260610_GS-F_Model_v03.xlsx",
- "[figure: private] IRR Model.xlsx",
- "[figure: private] IRR Model.xlsx",
+ "[P-34] IRR Model.xlsx",
+ "[P-36] IRR Model.xlsx",
  "[deal] Columbus IRR Model.xlsx",
- "IRR Model [figure: private] Indy Car Dealerships 7.27.2026.xlsx",
- "ORA_UnderwritingModel_[figure: private]_v2.0.xlsx",
- "ORA_Underwriting_[figure: private]-Dr-NW_v1.0.xlsx",
- "ORA_Underwriting_[figure: private]-Dr-SE_v1.0.xlsx",
- r"outputs\2026-07-18_[figure: private]-Dr-NW_Underwriting-Model_v01.xlsx",
- r"outputs\2026-07-18_[figure: private]-Dr-SE_Underwriting-Model_v01.xlsx",
+ "[P-10] IRR Model.xlsx",
+ "ORA_UnderwritingModel_[P-35]_v2.0.xlsx",
+ "ORA_Underwriting_[P-08]_v1.0.xlsx",
+ "ORA_Underwriting_[P-09]_v1.0.xlsx",
+ r"outputs\2026-07-18_[P-08]_Underwriting-Model_v01.xlsx",
+ r"outputs\2026-07-18_[P-09]_Underwriting-Model_v01.xlsx",
 ]
 KEY = re.compile(r"\bDSCR\b|levered IRR|IRR --|refi proceeds|loan amount|equity multiple|refi rate|refi interest|refi fixed", re.I)
 
