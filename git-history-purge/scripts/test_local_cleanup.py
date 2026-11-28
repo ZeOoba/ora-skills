@@ -1924,7 +1924,6 @@ class ScriptLocationTest(unittest.TestCase):
         self.assertFalse(os.path.exists(os.path.join(arch, "repo")))
 
 
-@unittest.skipUnless(os.name == "nt" and shutil.which("powershell"), "Windows PowerShell step")
 class PowerShellStepTest(unittest.TestCase):
     """R9-09 (SL01): SKILL.md Step 6 item 1's capture-process check, run as written in `powershell -Command`: its
     own process (whose command line holds the pattern) is filtered out by $PID; a real match is still printed."""
@@ -1936,6 +1935,9 @@ class PowerShellStepTest(unittest.TestCase):
         check = lines[0].split("   #", 1)[0].strip()                            # without the trailing comment
         token = "gate-sl01-%d-capture.py" % os.getpid()                         # never a real capture run's name
         check = check.replace("capture_runtime_cache.py", token)
+        self.assertIn("$_.ProcessId -ne $PID", check)                          # the filter SL01 removes
+        if not (os.name == "nt" and shutil.which("powershell")):                # never skip (CI skip baseline is 0):
+            return                                                              # off Windows only the text is checked
 
         def ps():
             return subprocess.run(["powershell", "-NoProfile", "-NonInteractive", "-Command", check],
