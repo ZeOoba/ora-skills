@@ -59,8 +59,12 @@ DESC_HISTORY_RE = re.compile(
 # shown that it was NOT-INSTALLED/DELIBERATELY_UNPUBLISHED and that today's
 # commit 735a376 (vendor-contract-qc merged in as a QC mode) would otherwise be
 # suppressed from pending_reimport candidates by this same set.
+# annual-cycle removed 2026-11-30: Gabriel's explicit re-publish decision, given
+# in-turn after being shown that the platform already held it INSTALLED, IN-SYNC at
+# v1.3 (skill_drift_report --publish-status, checked_at 2026-11-30T17:35:37Z), that
+# ora-annual-budget-kickoff and ora-year-end-review run it, and that its bundled
+# target-markets.json was REPO-AHEAD (the cache copy was stale) while this set hid it.
 DELIBERATELY_UNPUBLISHED: frozenset[str] = frozenset({
-    'annual-cycle',
     'capex-budgeting',
     'cash-position-monitor',
     'deal-retirement',
