@@ -3235,8 +3235,10 @@ class Round11FixTest(unittest.TestCase):
                          "hooks/sessions/", "hooks/active-work/", "hooks/_state/", "maintenance/_state/",
                          "ora-ops-panel/", "hooks/confidential-terms.json", "projects/",
                          "statusline-command.py", "data/loan-terms.json",                 # R12-09
-                         "skills/county-parcel-screen/rct-table.local.json"):
+                         "skills/county-parcel-screen/"):                                # folder: see SKILL item 5
             self.assertIn(required, named)
+        with open(SKILL_MD, encoding="utf-8") as fh:                                    # tools/test_package_private_deps
+            self.assertNotIn("rct-table.local.json", fh.read())
         d = fresh("r11-04-home")
         live = S.live(os.path.join(d, "live"))
         write(os.path.join(live, ".git", "info", "exclude"), "\n".join([           # as the live layout ignores them
