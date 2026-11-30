@@ -21,6 +21,7 @@ an orphaned quote sits in the head of the body, and the description's leading
 text. Exit 0 = all inspected copies look sane, 1 = a problem or nothing found.
 """
 import io
+import re
 import sys
 from pathlib import Path
 
@@ -49,10 +50,30 @@ def inspect(path):
     quoted = val[:1] in ('"', "'")
     balanced = (not quoted) or (len(val) > 1 and val[-1] == val[0])
     fence = next((i for i, l in enumerate(lines) if l.strip() == '---' and i > d), d)
-    stray = sum(1 for l in lines[fence + 1:fence + 19]
-                if l.rstrip().endswith(('"', "'"))
-                and (l.count('"') % 2 == 1 or l.count("'") % 2 == 1))
+    stray = sum(1 for l in lines[fence + 1:fence + 19] if is_stray_quote_line(l))
     return balanced, stray, val
+
+
+# An apostrophe with a word character on both sides (can't, surface's) is prose, not a
+# YAML quote, so it never counts toward an orphaned ' quote.
+_IN_WORD_APOSTROPHE = re.compile(r"(?<=\w)'(?=\w)")
+
+
+def is_stray_quote_line(line):
+    """True when a body line ends in a quote character that has no partner on the line --
+    the shape a description scalar leaves when it spills past the frontmatter fence.
+
+    Only the closing character's own kind is counted: a line ending in `"` is judged on
+    its double quotes alone, and a line ending in `'` on its single quotes with in-word
+    apostrophes removed. Before 2026-11-30 any odd count of EITHER kind flagged the line,
+    so fleet-advisory-remediation's body line ending `..."I can't even check this from
+    here."` (balanced double quotes, three apostrophes) failed every closing sweep."""
+    s = line.rstrip()
+    if not s.endswith(('"', "'")):
+        return False
+    q = s[-1]
+    counted = s if q == '"' else _IN_WORD_APOSTROPHE.sub('', s)
+    return counted.count(q) % 2 == 1
 
 
 def main(argv, cache_root=None, rpm_root=None):
