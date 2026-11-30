@@ -877,10 +877,14 @@ class DeliberatelyUnpublished(FixtureTestCase):
         # this set on Gabriel's explicit in-turn re-publish decision (commit
         # 97ff6a4) -- exactly the deliberate-update case this comment already
         # anticipated. Five remain.
+        #
+        # 2026-11-30: annual-cycle left on Gabriel's explicit in-turn re-publish
+        # decision (it was already installed and run by two scheduled tasks, while
+        # this set hid its stale target-markets.json). Four remain.
         self.assertEqual(
             pr.DELIBERATELY_UNPUBLISHED,
             frozenset({
-                'annual-cycle', 'capex-budgeting', 'cash-position-monitor',
+                'capex-budgeting', 'cash-position-monitor',
                 'deal-retirement', 'investor-relations',
             }),
         )

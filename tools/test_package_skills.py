@@ -1190,8 +1190,9 @@ class CodeOnlySkillSet(unittest.TestCase):
             self.assertTrue((REPO / s / 'SKILL.md').is_file(), s)
 
     def test_deliberately_unpublished_is_unchanged(self):
+        # annual-cycle left the set 2026-11-30 (Gabriel's re-publish decision).
         self.assertEqual(set(package_skills.DELIBERATELY_UNPUBLISHED),
-                         {'annual-cycle', 'capex-budgeting', 'cash-position-monitor',
+                         {'capex-budgeting', 'cash-position-monitor',
                           'deal-retirement', 'investor-relations'})
 
 
