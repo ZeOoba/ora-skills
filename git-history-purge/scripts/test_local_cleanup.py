@@ -871,9 +871,11 @@ class InventoryInputTest(unittest.TestCase):
         live = S.live(os.path.join(d, "live"))
         url = "https://example.invalid/o/purged.git"
         git(live, "remote", "set-url", "origin", url)
-        git(live, "config", "url.%s.insteadOf" % S.purged.replace(os.sep, "/"), url)   # inventory reads it
-        r = run("inventory", live, S.old, "--out", os.path.join(d, "inv.json"), "--archive",
-                os.path.join(d, "arch"), cwd=d)
+        env = env_with_global(os.path.join(d, "global.gitconfig"))            # the operator's global config: the
+        sh_env(env, "git config --global %s %s" % (                            # clone line reads it too (R13-03)
+            shlex.quote("url.%s.insteadOf" % S.purged.replace(os.sep, "/")), url))
+        r = run_env(env, "inventory", live, S.old, "--out", os.path.join(d, "inv.json"), "--archive",
+                    os.path.join(d, "arch"), cwd=d)
         self.assertEqual(r.returncode, 0, r.stdout)
         clone = [l for l in block(r.stdout, BEGIN, UNDO_A) if l.startswith("git clone")]
         self.assertEqual(clone, [clone_line(url, live, os.path.join(d, "arch"))])
@@ -1312,8 +1314,8 @@ class Step6ProcedureTest(unittest.TestCase):
                      q(os.path.join(arepo, ".git", "info", f)), q(os.path.join(live, ".git", "info")),
                      q(os.path.join(arepo, ".git", "info", f)), q(os.path.join(live, ".git", "info", f)))
                  for f in ("exclude", "attributes")]                    # R12-07: attributes too
-        want += [g + "remote set-url origin %s" % q(git(arepo, "config", "remote.origin.url")),
-                 g + "remote add fork https://example.invalid/fork.git",
+        want += [g + "remote set-url -- origin %s" % q(git(arepo, "config", "remote.origin.url")),
+                 g + "remote add -- fork https://example.invalid/fork.git",
                  g + "config --replace-all remote.origin.pushurl " + MARK,
                  g + "config --replace-all remote.fork.pushurl " + MARK]
         # R11-02: every other local key, as git lists it, in order (clone-owned, recreated and old-branch keys left out)
@@ -1399,7 +1401,7 @@ class Step6ProcedureTest(unittest.TestCase):
         was = git(self.archived_repo, "config", "--get-all", "remote.origin.url")
         self.assertEqual(norm(was), norm(S.purged))
         self.assertEqual(git(self.live, "config", "--get-all", "remote.origin.url"), was)
-        self.assertIn("git -C %s remote set-url origin %s" % (shlex.quote(self.live), shlex.quote(was)), self.cmds)
+        self.assertIn("git -C %s remote set-url -- origin %s" % (shlex.quote(self.live), shlex.quote(was)), self.cmds)
 
     def test_kept_refs_carried_at_the_same_sha(self):
         now = refs(self.live)
@@ -2492,7 +2494,7 @@ class Step6InputTest(unittest.TestCase):
         live = S.live(os.path.join(d, "live"))
         git(live, "remote", "remove", "origin")
         r = run("inventory", live, S.old, "--out", os.path.join(d, "inv.json"), "--archive", os.path.join(d, "a"))
-        self.assert_refused(r, "no remote.origin.url: pass --clone-url <the purged remote>")
+        self.assert_refused(r, "no remote url (origin's, or the first remote's): pass --clone-url <the purged remote>")
 
     def test_relative_paths_resolved_against_the_working_directory(self):     # G1-18
         r = run("inventory", "live", S.old, "--out", "inv-rel.json", "--archive", "arch-rel", "--clone-url",
@@ -2853,8 +2855,8 @@ class Round10FixTest(unittest.TestCase):
         self.assertEqual(len(want[0].splitlines()), 2, want)
         cmds = self.step6_with_freeze(d, live)
         g = "git -C %s " % shlex.quote(live)
-        i = cmds.index(g + "remote add upstream %s" % shlex.quote(forks[1]))
-        self.assertEqual(cmds[i + 1], g + "remote set-url --add upstream %s" % shlex.quote(forks[2]))
+        i = cmds.index(g + "remote add -- upstream %s" % shlex.quote(forks[1]))
+        self.assertEqual(cmds[i + 1], g + "remote set-url --add -- upstream %s" % shlex.quote(forks[2]))
         self.assertEqual((git(live, "config", "--get-all", "remote.upstream.url"),
                           git(live, "remote", "get-url", "--push", "--all", "upstream")), want)
 
@@ -3049,8 +3051,8 @@ class Round11FixTest(unittest.TestCase):
                 arch = os.path.join(d, "B", "rehome-1")
                 self.assertIn(clone_line(shlex.quote(os.path.abspath(mirrors[first])), live, arch), cmds)
                 g = "git -C %s " % shlex.quote(live)
-                i = cmds.index(g + "remote set-url origin %s" % shlex.quote(mirrors[first]))
-                self.assertEqual(cmds[i + 1], g + "remote set-url --add origin %s" % shlex.quote(mirrors[second]))
+                i = cmds.index(g + "remote set-url -- origin %s" % shlex.quote(mirrors[first]))
+                self.assertEqual(cmds[i + 1], g + "remote set-url --add -- origin %s" % shlex.quote(mirrors[second]))
                 self.assertEqual((git(live, "config", "--get-all", "remote.origin.url"),
                                   git(live, "remote", "get-url", "--push", "--all", "origin")), want)
 
@@ -3379,9 +3381,11 @@ class Round12FixTest(unittest.TestCase):
         B = d.replace(os.sep, "/")
         for cmd in fix[:2]:
             self.assertEqual(run_fix(cmd, live, B=B, n="1").returncode, 0, cmd)
-        self.assertEqual(read(os.path.join(d, "config-1.txt")).decode().strip(), value)
+        self.assertEqual(read(os.path.join(d, "config-1-1.bin")), value.encode() + b"\n\0")   # R13-04: NUL-separated
         _arch, _r, _inv, _cmds, _undo = step6(live, d)                          # every line exits 0
         self.assertNotIn("branch.main.description", local_config(live))
+        self.assertEqual(run_fix(fix[2], live, B=B, n="1").returncode, 0, fix[2])
+        self.assertEqual(git(live, "config", "--get", "branch.main.description"), value)
 
     def test_r12_02_value_matrix_carried_exactly_or_refused(self):
         d = fresh("r12-02-matrix")
@@ -3433,6 +3437,7 @@ class Round12FixTest(unittest.TestCase):
         for x in restore:
             self.assertEqual(sh(x).returncode, 0, x)
         self.assertEqual(sh(line).returncode, 0)
+        self.assertEqual(read(os.path.join(live, rel)), read(os.path.join(arch, "repo", rel)))   # R13-11: restored
         self.assertTrue(os.path.isfile(os.path.join(arch, "item6-aside", "repo", "maintenance", "_state", "new.json")))
         follow(undo["B"])
         self.assertEqual(snapshot_diff(before, snapshot([live])), [])
@@ -3590,6 +3595,313 @@ class Round12FixTest(unittest.TestCase):
         self.assertEqual(git(live, "config", "--get-all", "remote.origin.url"), os.path.abspath(S.purged))
 
 
+def env_with_global(path):
+    """ENV with a global config file of the test's own (the operator's ~/.gitconfig)."""
+    if not os.path.exists(path):
+        write(path, "")
+    return dict(ENV, GIT_CONFIG_GLOBAL=path)
+
+
+def run_env(env, *args, cwd=None):
+    return subprocess.run([sys.executable, "-I", SCRIPT] + list(args), capture_output=True, encoding="utf-8",
+                          errors="strict", env=env, cwd=cwd)
+
+
+def sh_env(env, script, cwd=None):
+    return subprocess.run([SH, "-c", script], capture_output=True, encoding="utf-8", errors="replace", env=env,
+                          cwd=cwd)
+
+
+def raw_values(repo, key, scope="--local"):
+    """Every value of key exactly as stored (NUL-separated bytes)."""
+    return subprocess.run(["git", "-C", repo, "config", scope, "--null", "--get-all", key], capture_output=True,
+                          env=ENV).stdout
+
+
+class Round13FixTest(unittest.TestCase):
+    """Round-13 findings (v2.4.7): remote names starting with `-` (R13-02); the purged remote read as the printed clone
+    line reads it, without the checkout's config (R13-03); a control-character key saved and restored byte for byte
+    (R13-04); test gaps T16, T18, T13, T03, T11, T02 (R13-09..R13-14). R13-05..R13-08 (SKILL.md) further down."""
+
+    # ---- R13-02: remote names starting with `-`
+    def test_r13_02_remote_names_starting_with_a_dash_step6_config_check_and_undo_b(self):
+        for case in ("dash-second", "dash-only", "dashdash-only"):
+            with self.subTest(case=case):
+                d = fresh("r13-02-" + case)
+                live = S.live(os.path.join(d, "live"))
+                mirror = os.path.join(d, "mirror.git")
+                subprocess.run(["git", "clone", "-q", "--bare", S.purged, mirror], check=True, env=ENV)
+                if case == "dash-second":                                       # origin + `-x` with two urls
+                    git(live, "remote", "add", "--", "-x", S.purged)
+                    git(live, "config", "--add", "remote.-x.url", mirror)
+                    git(live, "fetch", "-q", "--", "-x")
+                else:
+                    name = "-x" if case == "dash-only" else "--help"
+                    git(live, "remote", "remove", "origin")
+                    git(live, "remote", "add", "--", name, S.purged)
+                    git(live, "fetch", "-q", "--", name)
+                    git(live, "branch", "-q", "--set-upstream-to=%s/main" % name, "main")
+                want = {r: git(live, "config", "--get-all", "remote.%s.url" % r) for r in git(live, "remote").split()}
+                before = snapshot([live])
+                _arch, _r, _inv, cmds, undo = step6(live, d)                    # every line exits 0, --config last
+                self.assertTrue(cmds[-1].endswith(" --config"))
+                self.assertEqual({r: git(live, "config", "--get-all", "remote.%s.url" % r)
+                                  for r in git(live, "remote").split()}, want)
+                for r in want:
+                    self.assertEqual(git(live, "config", "remote.%s.pushurl" % r), MARK)
+                follow(undo["B"])
+                self.assertEqual(snapshot_diff(before, snapshot([live])), [])
+
+    # ---- R13-03: a url the clone line can reach only through the checkout's own config
+    def test_r13_03_local_insteadof_the_url_needs_refused_then_the_printed_fix_works(self):
+        d = fresh("r13-03")
+        live = S.live(os.path.join(d, "live"))
+        base = os.path.dirname(os.path.abspath(S.purged)).replace(os.sep, "/") + "/"
+        git(live, "config", "--local", "url.%s.insteadOf" % base, "fakeproto::")
+        git(live, "remote", "set-url", "origin", "fakeproto::purged.git")
+        self.assertEqual(subprocess.run(["git", "-C", live, "ls-remote", "origin"], capture_output=True,
+                                        env=ENV).returncode, 0)                 # through the local config only
+        env = env_with_global(os.path.join(d, "global.gitconfig"))
+        r = run_env(env, "inventory", live, S.old, "--out", os.path.join(d, "inv-1.json"), "--archive",
+                    os.path.join(d, "a"))
+        self.assertEqual(r.returncode, 2, r.stdout)
+        self.assertNotIn(BEGIN, r.stdout)
+        self.assertFalse(os.path.exists(os.path.join(d, "inv-1.json")))
+        fix = printed_fix(r.stdout, live, "reads the purged remote")
+        self.assertTrue(fix, r.stdout)
+        for cmd in fix:
+            self.assertEqual(sh_env(env, cmd, cwd=live).returncode, 0, cmd)
+        arch = os.path.join(d, "arch")
+        r = run_env(env, "inventory", live, S.old, "--out", os.path.join(d, "inv-2.json"), "--archive", arch)
+        self.assertEqual(r.returncode, 0, r.stdout)
+        for line in block(r.stdout, BEGIN, UNDO_A):                             # every printed line exits 0
+            if not line.startswith("#"):
+                res = sh_env(env, line)
+                self.assertEqual(res.returncode, 0, line + res.stdout + res.stderr)
+        self.assertEqual(git(live, "config", "--get-all", "remote.origin.url"), "fakeproto::purged.git")
+        self.assertEqual(git(live, "config", "--local", "url.%s.insteadOf" % base), "fakeproto::")
+
+    def test_r13_03_unreachable_url_still_refused_outright(self):
+        d = fresh("r13-03-none")
+        live = S.live(os.path.join(d, "live"))
+        git(live, "remote", "set-url", "origin", os.path.join(d, "missing.git"))
+        r = run("inventory", live, S.old, "--out", os.path.join(d, "inv.json"), "--archive", os.path.join(d, "a"))
+        self.assertEqual(r.returncode, 2, r.stdout)
+        self.assertIn("REFUSED: cannot read the purged remote", r.stdout)
+
+    # ---- R13-04: control-character values saved unambiguously and restored byte for byte
+    def test_r13_04_multi_valued_control_key_saved_unambiguously_and_restored_exactly(self):
+        saved = {}
+        for label, vals in (("a", ["x\ny", "z"]), ("b", ["x", "y\nz"]), ("c", ["", "tail\n", "two\n\nblank"])):
+            with self.subTest(values=vals):
+                d = fresh("r13-04-" + label)
+                live = S.live(os.path.join(d, "live"))
+                for v in vals:
+                    git(live, "config", "--local", "--add", "ora.note", v)
+                orig = raw_values(live, "ora.note")
+                r = run("inventory", live, S.old, "--out", os.path.join(d, "check-1.json"), "--archive",
+                        os.path.join(d, "a"))
+                self.assertEqual(r.returncode, 2, r.stdout)
+                fix = printed_fix(r.stdout, live, "local config ora.note")
+                self.assertEqual(len(fix), 3, fix)                              # save, unset, restore
+                B = d.replace(os.sep, "/")
+                for cmd in fix[:2]:
+                    self.assertEqual(run_fix(cmd, live, B=B, n="1").returncode, 0, cmd)
+                files = [f for f in os.listdir(d) if f.startswith("config-1")]
+                self.assertEqual(len(files), 1, files)
+                saved[label] = read(os.path.join(d, files[0]))
+                self.assertNotEqual(run_fix(fix[0], live, B=B, n="1").returncode, 0)   # never overwritten
+                step6(live, d)                                                  # every line exits 0
+                self.assertEqual(raw_values(live, "ora.note"), b"")
+                self.assertEqual(run_fix(fix[2], live, B=B, n="1").returncode, 0, fix[2])
+                self.assertEqual(raw_values(live, "ora.note"), orig)            # byte for byte, in order
+        self.assertNotEqual(saved["a"], saved["b"])
+
+    def test_r13_04_two_control_keys_get_two_files_and_a_worktree_key_restores_there(self):
+        d = fresh("r13-04-two")
+        live = S.live(os.path.join(d, "live"))
+        git(live, "config", "extensions.worktreeConfig", "true")
+        wt = os.path.join(d, "wt")
+        git(live, "worktree", "add", "-q", "-b", "wt-br", wt, S.new_main)
+        git(live, "config", "--local", "ora.one", "a\nb")
+        git(live, "config", "--local", "ora.two", "c\rd")
+        git(wt, "config", "--worktree", "ora.three", "e\nf")
+        orig = {k: raw_values(p, k, s) for p, k, s in ((live, "ora.one", "--local"), (live, "ora.two", "--local"),
+                                                       (wt, "ora.three", "--worktree"))}
+        r = run("inventory", live, S.old, "--out", os.path.join(d, "check-1.json"), "--archive", os.path.join(d, "a"))
+        self.assertEqual(r.returncode, 2, r.stdout)
+        B = d.replace(os.sep, "/")
+        fixes = {"ora.one": (live, printed_fix(r.stdout, live, "local config ora.one")),
+                 "ora.two": (live, printed_fix(r.stdout, live, "local config ora.two")),
+                 "ora.three": (wt, printed_fix(r.stdout, wt, "worktree config ora.three"))}
+        for key, (where, fix) in fixes.items():
+            for cmd in fix[:2]:
+                self.assertEqual(run_fix(cmd, where, B=B, n="1").returncode, 0, cmd)
+        self.assertEqual(len([f for f in os.listdir(d) if f.startswith("config-1")]), 3)
+        step6(live, d)
+        for key, (where, fix) in fixes.items():
+            self.assertEqual(run_fix(fix[2], where, B=B, n="1").returncode, 0, fix[2])
+        self.assertEqual({k: raw_values(p, k, s) for p, k, s in ((live, "ora.one", "--local"),
+                                                                 (live, "ora.two", "--local"),
+                                                                 (wt, "ora.three", "--worktree"))}, orig)
+
+    # ---- R13-09 (T16): the main worktree's own shaping config.worktree keys
+    def test_r13_09_main_worktree_config_worktree_autocrlf_and_filter_shape_the_main_checkout(self):
+        d = fresh("r13-09")
+        live = S.live(os.path.join(d, "live"))
+        git(live, "config", "extensions.worktreeConfig", "true")
+        write(os.path.join(live, ".gitattributes"), "*.up filter=upper\n")
+        write(os.path.join(live, "x.up"), "hello\n")
+        write(os.path.join(live, "y.txt"), "plain\n")
+        git(live, "add", "-A")
+        git(live, "commit", "-q", "-m", "main files")
+        git(live, "config", "--worktree", "core.autocrlf", "true")
+        git(live, "config", "--worktree", "filter.upper.smudge", "tr a-z A-Z")
+        git(live, "config", "--worktree", "filter.upper.clean", "tr A-Z a-z")
+        for f in ("x.up", "y.txt"):
+            os.remove(os.path.join(live, f))
+        raw_git(live, "checkout", "--", ".")                                    # as its own config writes them
+        want = {f: read(os.path.join(live, f)) for f in ("x.up", "y.txt")}
+        self.assertEqual(want, {"x.up": b"HELLO\r\n", "y.txt": b"plain\r\n"})
+        step6(live, d)
+        self.assertEqual({f: read(os.path.join(live, f)) for f in ("x.up", "y.txt")}, want)
+
+    # ---- R13-10 (T18): the main worktree's shaping key that worktree add copies is unset in a kept worktree
+    def test_r13_10_main_shaping_key_not_left_in_a_kept_worktree_without_its_own(self):
+        d = fresh("r13-10")
+        live = S.live(os.path.join(d, "live"))
+        git(live, "config", "extensions.worktreeConfig", "true")
+        wt = os.path.join(d, "wt")
+        git(live, "worktree", "add", "-q", "-b", "wt-br", wt, S.new_main)
+        write(os.path.join(wt, "y.txt"), "plain\n")
+        git(wt, "add", "-A")
+        git(wt, "commit", "-q", "-m", "wt file")
+        git(live, "config", "--worktree", "core.autocrlf", "true")
+        want, wcfg = read(os.path.join(wt, "y.txt")), local_config(wt, "--worktree")
+        self.assertNotIn("core.autocrlf", wcfg)
+        _arch, _r, _inv, cmds, _undo = step6(live, d)                           # the --config line exits 0
+        self.assertTrue(cmds[-1].endswith(" --config"))
+        self.assertEqual(read(os.path.join(wt, "y.txt")), want)
+        self.assertEqual(local_config(wt, "--worktree"), wcfg)
+
+    # ---- R13-12 (T03): a failed main checkout on a kept non-default branch
+    def test_r13_12_failed_main_checkout_on_a_kept_feature_branch_then_undo_b_restores(self):
+        d = fresh("r13-12")
+        live = S.live(os.path.join(d, "live"))
+        flag, smudge = os.path.join(d, "fail-now"), os.path.join(d, "smudge.sh")
+        write(smudge, "#!/bin/sh\nif [ -e '%s' ]; then exit 1; fi\ncat\n" % flag.replace(os.sep, "/"))
+        os.chmod(smudge, 0o755)
+        git(live, "config", "filter.fx.smudge", "sh %s" % smudge.replace(os.sep, "/"))
+        git(live, "config", "filter.fx.clean", "cat")
+        git(live, "config", "filter.fx.required", "true")
+        git(live, "checkout", "-q", "-b", "feature")
+        write(os.path.join(live, ".gitattributes"), "g.txt filter=fx\n")
+        write(os.path.join(live, "feat.txt"), "feature work\n")              # only on the feature branch
+        git(live, "add", ".gitattributes", "feat.txt")
+        git(live, "commit", "-q", "-m", "feature")
+        before = snapshot([live])
+        _arch, _r, _inv, cmds, undo = step6(live, d, follow_it=False)
+        g = "git -C %s " % shlex.quote(live)
+        i = [k for k, l in enumerate(cmds) if l.startswith(g + "checkout -f ")][0]
+        follow(cmds[:i])
+        write(flag, "x\n")                                                      # the smudge filter now fails
+        res = sh(cmds[i])
+        self.assertNotEqual(res.returncode, 0, res.stdout + res.stderr)
+        self.assertTrue(os.path.exists(os.path.join(live, "feat.txt")))        # written before g.txt failed
+        self.assertEqual(git(live, "ls-files"), "")
+        pre, check = undo_b_check(undo)
+        follow(pre)
+        chk = sh(check)
+        self.assertEqual(chk.returncode, 0, chk.stdout)
+        follow(undo["B"])
+        self.assertEqual(snapshot_diff(before, snapshot([live])), [])
+
+    # ---- R13-13 (T11): only remote `github`, no local main
+    def test_r13_13_only_remote_github_and_no_local_main_config_check_passes(self):
+        d = fresh("r13-13")
+        live = S.live(os.path.join(d, "live"))
+        git(live, "remote", "rename", "origin", "github")
+        git(live, "checkout", "-q", "-b", "dev")
+        git(live, "branch", "-D", "main", "newmain")
+        _arch, _r, _inv, cmds, _undo = step6(live, d, follow_it=False)
+        follow(cmds[:-1])
+        self.assertEqual(git(live, "config", "branch.main.remote"), "github")    # git clone made main
+        res = sh(cmds[-1])
+        self.assertEqual(res.returncode, 0, res.stdout + res.stderr)
+
+    # ---- R13-14 (T02): a staged deletion in a completed new clone
+    def test_r13_14_git_rm_in_a_completed_new_clone_stops_undo_b(self):
+        d = fresh("r13-14")
+        live = S.live(os.path.join(d, "live"))
+        _arch, _r, _inv, _cmds, undo = step6(live, d)
+        git(live, "rm", "-q", "g.txt")
+        pre, check = undo_b_check(undo)
+        follow(pre)
+        res = sh(check)
+        self.assertEqual(res.returncode, 1, res.stdout)
+        self.assertIn("CHANGED", res.stdout)
+        self.assertEqual(follow_until_refused(undo["B"]).returncode, 1)         # the full Undo B stops there too
+        self.assertTrue(os.path.isdir(os.path.join(live, ".git")))              # nothing set aside
+
+
+def skill_text():
+    with open(SKILL_MD, encoding="utf-8") as fh:
+        return fh.read()
+
+
+class Round13SkillTextTest(unittest.TestCase):
+    """R13-05..R13-08: SKILL.md text."""
+
+    def test_r13_06_item_5_ora_skills_list_names_what_inventory_lists(self):
+        item5 = [p for p in skill_text().split("\n") if p.startswith("5. Ignored files")]
+        self.assertEqual(len(item5), 1)
+        orask = item5[0][item5[0].index("In ora-skills"):item5[0].index("In `~/.claude`")]
+        named = re.findall(r"`([^`]+)`", orask)
+        self.assertEqual(sorted(named), sorted(["_staging/", "tools/real-identifiers.local.json",
+                                                ".claude/settings.local.json"]))
+        d = fresh("r13-06")
+        live = S.live(os.path.join(d, "live"))
+        write(os.path.join(live, ".claude", "keep.md"), "tracked\n")              # as in ora-skills: both folders
+        write(os.path.join(live, "tools", "t.py"), "tracked\n")                  # hold tracked files
+        git(live, "add", "-A")
+        git(live, "commit", "-q", "-m", "tracked .claude and tools folders")
+        excludes = os.path.join(d, "global-excludes").replace(os.sep, "/")
+        write(excludes, ".claude/settings.local.json\n")                        # the user's global excludes
+        env = env_with_global(os.path.join(d, "global.gitconfig"))
+        self.assertEqual(sh_env(env, "git config --global core.excludesFile %s" % shlex.quote(excludes)).returncode, 0)
+        write(os.path.join(live, ".git", "info", "exclude"), "_staging/\ntools/*.local.json\n")
+        for rel in ("_staging/PENDING_REIMPORT.md", "tools/real-identifiers.local.json", ".claude/settings.local.json"):
+            write(os.path.join(live, rel), "fixture\n")
+        r = run_env(env, "inventory", live, S.old, "--out", os.path.join(d, "inv.json"))
+        self.assertEqual(r.returncode, 0, r.stdout)
+        with open(os.path.join(d, "inv.json"), encoding="utf-8") as fh:
+            listed = [w for w in json.load(fh)["worktrees"] if w["main"]][0]["ignored"]
+        self.assertEqual(sorted(listed), sorted(named))
+        self.assertNotIn(".claude/", listed)                                     # the file, never the folder
+
+    def test_r13_07_header_version_is_the_top_changelog_version(self):
+        md = skill_text()
+        head = re.search(r"^# Git history purge \(v([0-9.]+)\)$", md, re.M)
+        top = re.search(r"^## Changelog\n- v([0-9.]+) ", md, re.M)
+        self.assertTrue(head and top, "header or changelog not found")
+        self.assertEqual(head.group(1), top.group(1))
+        self.assertEqual(head.group(1), "2.4.7")
+        entry = md[top.start():].split("\n")[1]
+        self.assertLessEqual(len(entry), 820, len(entry))
+
+    def test_r13_08_clone_url_default_documented_as_the_code_picks_it(self):
+        mod = load_module()
+        self.assertEqual(mod.lead_remote({"remotes": [["remote.up.url", "u"], ["remote.origin.url", "o"]]}), "origin")
+        self.assertEqual(mod.lead_remote({"remotes": [["remote.up.url", "u"], ["remote.fork.url", "f"]]}), "up")
+        r = run("inventory", "--help")
+        self.assertEqual(r.returncode, 0)
+        flat = " ".join(r.stdout.split())
+        self.assertIn("default: the first url of origin, or of the first remote when there is no origin", flat)
+        item2 = [p for p in skill_text().split("\n") if p.startswith("2. In Git Bash")][0]
+        self.assertIn("defaults to the FIRST url of `origin`, or of the first remote when there is no `origin`", item2)
+        self.assertNotIn("defaults to the FIRST `remote.origin.url` entry", item2)
+
+
 class TagRenameRecipeTest(unittest.TestCase):
     """R7-07 (D12/D14/D15): SKILL.md Step 3's tag-rename block, run as written."""
 
@@ -3613,6 +3925,29 @@ class TagRenameRecipeTest(unittest.TestCase):
         self.assertEqual(git(work, "rev-parse", "v-x^{}"), peeled)
         self.assertEqual(git(work, "tag", "-l", "--format=%(contents)", "v-x"), msg)
         self.assertEqual(git(work, "tag", "-l"), "v-x")
+
+    def test_r13_05_tag_rename_keeps_hash_lines_and_blank_lines_byte_for_byte(self):
+        blocks = [b for b in skill_blocks() if "tag -a <new>" in b]
+        d = fresh("tag-rename-r13")
+        src = os.path.join(d, "src")
+        subprocess.run(["git", "init", "-q", "-b", "main", src], check=True, env=ENV)
+        git(src, "commit", "-q", "--allow-empty", "-m", "c0")
+        msgfile = os.path.join(d, "msg.txt")
+        write(msgfile, "Release 1.0\n\n#42 fixed the importer\n  indented note\n# trailing hash line\n")
+        git(src, "tag", "-a", "--cleanup=verbatim", "-F", msgfile, "v1-acct123457")
+        work = os.path.join(d, "work.git")
+        subprocess.run(["git", "clone", "-q", "--mirror", src, work], check=True, env=ENV)
+
+        def body(tag):
+            raw = subprocess.run(["git", "-C", work, "cat-file", "tag", tag], capture_output=True, env=ENV).stdout
+            return raw.split(b"\n\n", 1)[1]
+        old = body("v1-acct123457")
+        self.assertEqual(old, read(msgfile))
+        script = blocks[0].replace("<B>", d.replace(os.sep, "/")).replace("<old>", "v1-acct123457").replace(
+            "<new>", "v1")
+        res = sh(script)
+        self.assertEqual(res.returncode, 0, res.stdout + res.stderr)
+        self.assertEqual(body("v1"), old)
 
 
 class UnitTest(unittest.TestCase):
