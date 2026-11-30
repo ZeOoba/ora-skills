@@ -163,11 +163,14 @@ class Source:
         git(self.lib, "add", "-A")
         git(self.lib, "commit", "-q", "-m", "lib")
 
-    def live(self, path):
-        """A clone of src, main re-pointed onto the purged main (so the main checkout is kept history)."""
+    def live(self, path, origin=None):
+        """A clone of src, main re-pointed onto the purged main (so the main checkout is kept history). Its origin
+        then names the purged remote, as Step 0-5 leave it (the purge rewrote origin in place; R12-08 refuses a
+        --clone-url that serves other refs than origin)."""
         subprocess.run(["git", "clone", "-q", self.src, path], check=True, env=ENV)
         git(path, "fetch", "-q", self.purged, "refs/heads/main:refs/heads/newmain")
         git(path, "checkout", "-q", "-B", "main", "newmain")
+        git(path, "remote", "set-url", "origin", origin or self.purged)
         return path
 
 
@@ -299,7 +302,8 @@ def guarded_mv(src, dst):
 
 def clone_line(quoted_url, live, arch):
     """The printed 6.4 clone line: clone, then record the refs it made in <arch>/clone-refs.txt."""
-    return ("git clone --no-local --no-checkout --config remote.origin.pushurl=%s %s %s && git -C %s for-each-ref "
+    return ("git clone --no-local --no-checkout --origin origin --config remote.origin.pushurl=%s %s %s && git -C %s "
+            "for-each-ref "
             "--format='%%(objectname) %%(refname)' > %s" % (MARK, quoted_url, shlex.quote(live), shlex.quote(live),
                                                             shlex.quote(os.path.join(arch, "clone-refs.txt"))))
 
@@ -889,7 +893,7 @@ class InventoryInputTest(unittest.TestCase):
         remote = os.path.join(d, "remote.git")
         subprocess.run(["git", "clone", "-q", "--mirror", "--no-local", S.purged, remote], check=True, env=ENV)
         git(remote, "tag", "v1", S.new_main)
-        live = S.live(os.path.join(d, "live"))
+        live = S.live(os.path.join(d, "live"), remote)                          # origin: the purged remote
         git(live, "checkout", "-q", "--detach")
         git(live, "branch", "-D", "main", "newmain")
         git(live, "checkout", "-q", "-b", "main/fix")                           # beside the remote's default main
@@ -925,7 +929,7 @@ class InventoryInputTest(unittest.TestCase):
         remote = os.path.join(d, "remote.git")
         subprocess.run(["git", "clone", "-q", "--mirror", "--no-local", S.purged, remote], check=True, env=ENV)
         git(remote, "update-ref", "refs/heads/feature/x", S.new_main)           # only origin/feature/x is made
-        live = S.live(os.path.join(d, "live"))
+        live = S.live(os.path.join(d, "live"), remote)                          # origin: the purged remote
         git(live, "branch", "feature", S.new_main)
         arch, r, _inv, cmds, _undo = step6(live, d, url=remote)                 # accepted; every line exits 0
         self.assertNotIn("REFUSED", r.stdout)
@@ -1301,13 +1305,14 @@ class Step6ProcedureTest(unittest.TestCase):
                  "git -C %s worktree repair %s" % (q(arepo), " ".join(q(t) for _s, t in moved)),
                  "git -C %s config core.hooksPath %s" % (q(arepo), q(os.path.join(arepo, ".git", "ora-hooks"))),
                  "# 6.4 clone the purged remote, freeze its pushes, bring the kept work across",
-                 "git clone --no-local --no-checkout --config remote.origin.pushurl=%s %s %s && %sfor-each-ref "
-                 "--format='%%(objectname) %%(refname)' > %s" % (MARK, q(S.purged), q(live), g,
-                                                                q(os.path.join(A, "clone-refs.txt"))),
-                 "if [ -f %s ]; then mkdir -p %s && cp %s %s; fi" % (
-                     q(os.path.join(arepo, ".git", "info", "exclude")), q(os.path.join(live, ".git", "info")),
-                     q(os.path.join(arepo, ".git", "info", "exclude")), q(os.path.join(live, ".git", "info", "exclude"))),
-                 g + "remote set-url origin %s" % q(git(arepo, "config", "remote.origin.url")),
+                 "git clone --no-local --no-checkout --origin origin --config remote.origin.pushurl=%s %s %s && "
+                 "%sfor-each-ref --format='%%(objectname) %%(refname)' > %s" % (MARK, q(S.purged), q(live), g,
+                                                                             q(os.path.join(A, "clone-refs.txt")))]
+        want += ["if [ -f %s ]; then mkdir -p %s && cp %s %s; fi" % (
+                     q(os.path.join(arepo, ".git", "info", f)), q(os.path.join(live, ".git", "info")),
+                     q(os.path.join(arepo, ".git", "info", f)), q(os.path.join(live, ".git", "info", f)))
+                 for f in ("exclude", "attributes")]                    # R12-07: attributes too
+        want += [g + "remote set-url origin %s" % q(git(arepo, "config", "remote.origin.url")),
                  g + "remote add fork https://example.invalid/fork.git",
                  g + "config --replace-all remote.origin.pushurl " + MARK,
                  g + "config --replace-all remote.fork.pushurl " + MARK]
@@ -1317,16 +1322,22 @@ class Step6ProcedureTest(unittest.TestCase):
                  or (k.startswith("branch.") and not k.startswith("branch.old-wt."))]
         self.assertEqual([k for k, _v in carry if k.startswith("branch.")],
                          ["branch.main.remote", "branch.main.merge", "branch.out-br.remote", "branch.out-br.merge"])
-        want += [g + "config --replace-all %s %s" % (q(k), q(v)) for k, v in carry]
+        # R12-01/05/06: every fetch first (no carried key set yet), then the keys that shape the checked-out files,
+        # the main checkout, each kept worktree (add --no-checkout, its own checkout), then every other key
         want += [g + "fetch --no-tags --update-head-ok %s %s" % (q(arepo), q("+%s:%s" % (n, n))) for n in self.CARRIED]
         for sha, msg in ((kept1, self.stash_msgs[2]), (kept2, self.stash_msgs[0])):
             want += [g + "fetch --no-tags %s %s" % (q(arepo), sha), g + "stash store -m %s %s" % (q(msg), sha)]
+        shaping = ("core.filemode", "core.symlinks", "core.ignorecase", "core.precomposeunicode")
+        want += [g + "config --replace-all %s %s" % (q(k), q(v)) for k, v in carry if k in shaping]
         want.append(g + "checkout -f %s" % q("kept/ü-1"))
-        want += [g + "worktree add --detach %s %s" % (q(self.det), S.new_main),
-                 g + "worktree add %s out-br" % q(self.out),
+        want += [g + "worktree add --no-checkout --detach %s %s" % (q(self.det), S.new_main),
+                 "git -C %s checkout -f" % q(self.det),
+                 g + "worktree add --no-checkout %s out-br" % q(self.out),
                  g + "worktree lock --reason %s %s" % (q("busy reason"), q(self.out)),
-                 "%s check-new-clone %s %s %s --config" % (PY, q(live), q(os.path.join(self.d, "inv.json")),
-                                                          self.inv["new_clone_digest"])]
+                 "git -C %s checkout -f" % q(self.out)]
+        want += [g + "config --replace-all %s %s" % (q(k), q(v)) for k, v in carry if k not in shaping]
+        want.append("%s check-new-clone %s %s %s --config" % (PY, q(live), q(os.path.join(self.d, "inv.json")),
+                                                             self.inv["new_clone_digest"]))
         self.assertEqual(self.cmds, want)
         stray = q(os.path.join(A, "stray-"))
         back = ['if [ -e %s ]; then if [ -e %s ]; then k=1; while [ -e %s"$k" ]; do k=$((k+1)); done; mv %s %s"$k"; '
@@ -1383,9 +1394,10 @@ class Step6ProcedureTest(unittest.TestCase):
     def test_new_clone_is_a_clone_of_the_purged_remote(self):
         self.assertEqual(git(self.live, "rev-parse", "refs/remotes/origin/main"), S.new_main)
         # R11-01: --clone-url names only where git clone fetches from; origin's url entries are configuration and
-        # are set back exactly as the checkout had them (here the fixture's origin, src)
+        # are set back exactly as the checkout had them (here the fixture's origin, the purged remote as Steps 0-5
+        # leave it; R12-08 refuses a --clone-url serving other refs)
         was = git(self.archived_repo, "config", "--get-all", "remote.origin.url")
-        self.assertEqual(norm(was), norm(S.src))
+        self.assertEqual(norm(was), norm(S.purged))
         self.assertEqual(git(self.live, "config", "--get-all", "remote.origin.url"), was)
         self.assertIn("git -C %s remote set-url origin %s" % (shlex.quote(self.live), shlex.quote(was)), self.cmds)
 
@@ -1462,11 +1474,11 @@ class Step6ProcedureTest(unittest.TestCase):
         self.assertNotIn("refs/heads/x", refs(S.purged))
 
 
-def undo_fixture(d, name="live"):
+def undo_fixture(d, name="live", origin=None):
     """A checkout for the undo tests: absolute hooksPath inside .git, a kept locked worktree on a branch, a kept
     detached worktree in a folder named outside cp1252, an old dirty worktree, a kept stash entry, a frozen
     second remote. Returns (live, roots: the main folder and every linked worktree folder)."""
-    live = S.live(os.path.join(d, name))
+    live = S.live(os.path.join(d, name), origin)
     git(live, "config", "remote.origin.pushurl", "DISABLED-history-purge-2026-11-27")   # the Step 0 freeze
     hooks = os.path.join(live, ".git", "ora-hooks")
     write(os.path.join(hooks, "pre-push"), "#!/bin/sh\nexit 1\n")
@@ -1647,7 +1659,7 @@ class NewCloneGuardTest(unittest.TestCase):
         subprocess.run(["git", "clone", "-q", "--mirror", "--no-local", S.purged, remote], check=True, env=ENV)
         git(remote, "tag", "-a", "v-remote", S.new_main, "-m", "remote release")
         git(remote, "tag", "lt-remote", S.new_main)
-        live, roots = undo_fixture(d)
+        live, roots = undo_fixture(d, origin=remote)
         arch, _r, _inv, cmds, undo = step6(live, d, url=remote)
         self.assertEqual(git(live, "cat-file", "-t", "refs/tags/v-remote"), "tag")
         check = undo_b_check(undo)[1]
@@ -1804,7 +1816,7 @@ class NewCloneGuardTest(unittest.TestCase):
     def test_offline_remote_then_undo_b_restores(self):                        # R8-05 (2)
         d = fresh("ncg-offline")
         remote = self.tagged_remote(d)
-        live, roots = undo_fixture(d)
+        live, roots = undo_fixture(d, origin=remote)
         before = snapshot(roots)
         arch, _r, _inv, cmds, undo = step6(live, d, url=remote)
         self.assertIn("refs/tags/v-remote", read(os.path.join(arch, "clone-refs.txt")).decode())
@@ -1815,7 +1827,7 @@ class NewCloneGuardTest(unittest.TestCase):
     def test_missing_clone_refs_file_cannot_verify_exit_2(self):               # R8-05 (2)
         d = fresh("ncg-no-refs-file")
         remote = self.tagged_remote(d)
-        live, roots = undo_fixture(d)
+        live, roots = undo_fixture(d, origin=remote)
         arch, _r, _inv, cmds, undo = step6(live, d, url=remote)
         os.rename(os.path.join(arch, "clone-refs.txt"), os.path.join(d, "clone-refs-moved.txt"))
         res = sh(undo_b_check(undo)[1])
@@ -1846,7 +1858,7 @@ class NewCloneGuardTest(unittest.TestCase):
         remote = os.path.join(d, "remote.git")
         subprocess.run(["git", "clone", "-q", "--mirror", "--no-local", S.purged, remote], check=True, env=ENV)
         git(remote, "tag", "lt-remote", S.new_main)
-        live, roots = undo_fixture(d)
+        live, roots = undo_fixture(d, origin=remote)
         arch, _r, _inv, cmds, undo = step6(live, d, url=remote)
         check = undo_b_check(undo)[1]
         self.assertEqual(sh(check).returncode, 0)
@@ -1883,7 +1895,7 @@ class NewCloneGuardTest(unittest.TestCase):
         d = fresh("ncg-r9-fetch")
         remote = os.path.join(d, "remote.git")
         subprocess.run(["git", "clone", "-q", "--mirror", "--no-local", S.purged, remote], check=True, env=ENV)
-        live = S.live(os.path.join(d, "live"))
+        live = S.live(os.path.join(d, "live"), remote)
         git(live, "commit", "-q", "--allow-empty", "-m", "local kept work on main")   # main ahead of the remote
         git(live, "branch", "-D", "newmain")                                     # no carried ref at the remote's main
         arch, _r, _inv, cmds, undo = step6(live, d, url=remote)
@@ -2475,7 +2487,7 @@ class Step6InputTest(unittest.TestCase):
     def test_clone_url_defaults_to_origin_and_refused_without_one(self):
         r = self.inv("--archive", os.path.join(self.d, "a2"))
         self.assertEqual(r.returncode, 0, r.stdout)
-        self.assertIn(clone_line(shlex.quote(S.src), self.live, os.path.join(self.d, "a2")), r.stdout.splitlines())
+        self.assertIn(clone_line(shlex.quote(S.purged), self.live, os.path.join(self.d, "a2")), r.stdout.splitlines())
         d = fresh("no-origin")
         live = S.live(os.path.join(d, "live"))
         git(live, "remote", "remove", "origin")
@@ -2851,6 +2863,7 @@ class Round10FixTest(unittest.TestCase):
         live = S.live(os.path.join(d, "live"))
         second = os.path.join(d, "second")
         subprocess.run(["git", "clone", "-q", "--no-local", "--reference", live, S.src, second], check=True, env=ENV)
+        git(second, "remote", "set-url", "origin", S.purged)                    # as Steps 0-5 leave it (R12-08)
         alt = os.path.join(second, ".git", "objects", "info", "alternates")
         self.assertTrue(os.path.isfile(alt))
         for n, repo in ((1, live), (2, second)):                                # SKILL.md item 2: every clone first
@@ -2956,16 +2969,30 @@ CLONE_WRITES = ("core.repositoryformatversion", "core.bare")       # git clone w
 
 
 def item6_lines():
-    """SKILL.md Step 6 item 6's hook check, as written: (the init line, the dry-run push line)."""
+    """SKILL.md Step 6 item 6's commands, as written: (the init line, the traced dry-run push line, the --ignored
+    restore check)."""
     with open(SKILL_MD, encoding="utf-8") as fh:
         md = fh.read()
     item6 = [p for p in md.split("\n") if p.startswith("6. Hooks, before anything else")]
     assert len(item6) == 1, item6
     init = re.findall(r"`(git init --bare <B>/hook-check-<n>\.git)`", item6[0])
-    push = re.findall(r"`([^`]*git -C <repo> push --dry-run <B>/hook-check-<n>\.git HEAD:refs/heads/hook-check)`",
+    push = re.findall(r"`([^`]*git -C <repo> push --dry-run <B>/hook-check-<n>\.git HEAD:refs/heads/hook-check[^`]*)`",
                       item6[0])
-    assert len(init) == 1 and len(push) == 1, item6[0]
-    return init[0], push[0]
+    ignored = re.findall(r"`([^`]*check-new-clone <repo> <B>/inv-<n>\.json <digest> --ignored)`", item6[0])
+    assert len(init) == 1 and len(push) == 1 and len(ignored) == 1, item6[0]
+    return init[0], push[0], ignored[0]
+
+
+def item6_hook_check(B, n, repo, env=None):
+    """Item 6's hook proof as written (init, then the traced dry-run push): (its stdout lines, the log it writes)."""
+    init, push, _ignored = item6_lines()
+    fill = lambda line: line.replace("<B>", shlex.quote(B.replace(os.sep, "/"))).replace("<n>", str(n)).replace(
+        "<repo>", shlex.quote(repo))
+    assert sh(fill(init)).returncode == 0
+    res = subprocess.run([SH, "-c", fill(push)], capture_output=True, encoding="utf-8", errors="replace",
+                         env=env or no_bytecode_env())
+    log = read(os.path.join(B, "hook-check-%d.log" % n)).decode("utf-8", "replace")
+    return res.stdout.splitlines(), log
 
 
 def no_bytecode_env():
@@ -3126,12 +3153,10 @@ class Round11FixTest(unittest.TestCase):
         g = "git -C %s " % shlex.quote(live)
         self.assertEqual(cmds[-2:], [g + "config --replace-all core.hookspath %s" % shlex.quote(value), cmds[-1]])
         self.assertEqual(git(live, "config", "--get-all", "core.hooksPath"), value)
-        init, push = item6_lines()
-        B = os.path.join(d, "B").replace(os.sep, "/")
-        self.assertEqual(sh(init.replace("<B>", B).replace("<n>", "1")).returncode, 0)
-        res = subprocess.run([SH, "-c", push.replace("<B>", B).replace("<n>", "1").replace(
-            "<repo>", shlex.quote(live))], capture_output=True, encoding="utf-8", errors="replace", env=no_bytecode_env())
-        self.assertIn("r11-shared-pre-push-ran", res.stderr, res.stdout + res.stderr)
+        printed, log = item6_hook_check(os.path.join(d, "B"), 1, live)
+        self.assertEqual(printed[0], "push exit 0", printed)
+        self.assertGreaterEqual(int(printed[1]), 1, log)                       # git's trace: the hook ran
+        self.assertIn("r11-shared-pre-push-ran", log)
         r = run("inventory", live, S.old, "--out", os.path.join(d, "x.json"), "--hooks-path", value + "-other")
         self.assertEqual(r.returncode, 2, r.stdout)                             # confirms only the exact value
 
@@ -3188,13 +3213,9 @@ class Round11FixTest(unittest.TestCase):
                 before, state = snapshot([live]), (refs(live), wt_list(live), local_config(live))
                 arch, _r, _inv, cmds, undo = step6(live, d)
                 self.assertFalse(os.path.exists(os.path.join(live, "hooks", "lib", "__pycache__")))
-                init, push = item6_lines()
-                B = d.replace(os.sep, "/")
-                self.assertEqual(sh(init.replace("<B>", B).replace("<n>", "1")).returncode, 0)
-                res = subprocess.run([SH, "-c", push.replace("<B>", B).replace("<n>", "1").replace(
-                    "<repo>", shlex.quote(live))], capture_output=True, encoding="utf-8", errors="replace",
-                    env=no_bytecode_env())
-                self.assertIn("r11-03 gate ran: terms loaded", res.stderr, res.stdout + res.stderr)
+                printed, log = item6_hook_check(d, 1, live)
+                self.assertEqual(printed, ["push exit 0", "1"], log)
+                self.assertIn("r11-03 gate ran: terms loaded", log)
                 cache = os.path.join(live, "hooks", "lib", "__pycache__")
                 self.assertEqual(os.path.isdir(cache), isolated)                # python -I ignores the variable
                 follow(undo["B"])
@@ -3212,7 +3233,9 @@ class Round11FixTest(unittest.TestCase):
                  if ("/" in n or "." in n) and not n.startswith("~")]           # path names, not `inventory`
         for required in ("settings.local.json", "session-context.md", "hooks/state/", "hooks/overrides/",
                          "hooks/sessions/", "hooks/active-work/", "hooks/_state/", "maintenance/_state/",
-                         "ora-ops-panel/", "hooks/confidential-terms.json", "projects/"):
+                         "ora-ops-panel/", "hooks/confidential-terms.json", "projects/",
+                         "statusline-command.py", "data/loan-terms.json",                 # R12-09
+                         "skills/county-parcel-screen/rct-table.local.json"):
             self.assertIn(required, named)
         d = fresh("r11-04-home")
         live = S.live(os.path.join(d, "live"))
@@ -3220,18 +3243,349 @@ class Round11FixTest(unittest.TestCase):
             "/settings.local.json", "session-context.md", ".credentials.json", ".claude.json", ".secrets/",
             "hooks/confidential-terms.json", "history.jsonl", "plugins/", "projects/", "hooks/state/",
             "hooks/overrides/", "hooks/sessions/", "hooks/active-work/", "hooks/_state/*.jsonl",
-            "maintenance/_state/*.json", "ora-ops-panel/"]) + "\n")
+            "maintenance/_state/*.json", "ora-ops-panel/", "/statusline-command.py", "data/",
+            "skills/county-parcel-screen/rct-table.local.json"]) + "\n")
         for rel in ("settings.local.json", "session-context.md", ".credentials.json", ".claude.json", ".secrets/k",
                     "hooks/confidential-terms.json", "history.jsonl", "plugins/p.json", "projects/t.jsonl",
                     "hooks/state/s.json", "hooks/overrides/o", "hooks/sessions/s", "hooks/active-work/a.json",
-                    "hooks/_state/guard-telemetry.jsonl", "maintenance/_state/fleet.json", "ora-ops-panel/mod.js"):
+                    "hooks/_state/guard-telemetry.jsonl", "maintenance/_state/fleet.json", "ora-ops-panel/mod.js",
+                    "statusline-command.py", "data/loan-terms.json",
+                    "skills/county-parcel-screen/rct-table.local.json"):
             write(os.path.join(live, rel), "fixture\n")
         r, inv = inventory(live, os.path.join(d, "inv.json"))
         self.assertEqual(r.returncode, 0, r.stdout)
         listed = [w for w in inv["worktrees"] if w["main"]][0]["ignored"]
         for name in named:
-            hits = [x for x in listed if x == name or (name.endswith("/") and x.startswith(name))]
+            hits = [x for x in listed if x == name or (name.endswith("/") and x.startswith(name))
+                    or (x.endswith("/") and name.startswith(x))]                # a file inside an ignored folder
             self.assertTrue(hits, (name, listed))
+
+
+def purged_with_submodule(d):
+    """A private copy of the purged remote whose main gained a commit adding S.lib as submodule libsub."""
+    up = os.path.join(d, "purged.git")
+    subprocess.run(["git", "clone", "-q", "--mirror", S.purged, up], check=True, env=ENV)
+    seed = os.path.join(d, "seed")
+    subprocess.run(["git", "clone", "-q", up, seed], check=True, env=ENV)
+    git(seed, "submodule", "add", "-q", S.lib, "libsub")
+    git(seed, "commit", "-q", "-m", "add libsub")
+    git(seed, "push", "-q", "origin", "main")
+    return up
+
+
+def raw_git(repo, *args):
+    """git with the repository's own config only (no -c overrides): a checkout as the checkout's config makes it."""
+    return subprocess.run(["git", "-C", repo] + list(args), capture_output=True, check=True, env=ENV)
+
+
+class Round12FixTest(unittest.TestCase):
+    """Round-12 findings (v2.4.6): 6.4 fetches before any carried key is set, sets only checkout-shaping keys before a
+    checkout and every other key after (R12-01, R12-05, R12-06); Undo B accepts a failed checkout's files (R12-01);
+    a config value with a control character is refused (R12-02); item 6 restores ignored files its hook rewrote
+    (R12-03) and proves the hook ran by git's trace (R12-04); info/attributes is copied (R12-07); a --clone-url
+    serving other refs than origin is refused (R12-08); item 5 names three more home-config files (R12-09); test gaps
+    TV-1..TV-4 (R12-10..R12-13)."""
+
+    def undo_b_then_a_restores(self, before, live, undo):
+        follow(undo["B"])
+        self.assertEqual(snapshot_diff(before, snapshot([live])), [])
+        follow(undo["A"])                                                       # nothing left to move: a no-op
+        self.assertEqual(snapshot_diff(before, snapshot([live])), [])
+
+    # ---- R12-01: submodule.recurse is set after the checkout
+    def test_r12_01_submodule_recurse_kept_main_step6_completes_then_undo_b_and_a_restore(self):
+        d = fresh("r12-01-kept")
+        up = purged_with_submodule(d)
+        live = os.path.join(d, "live")
+        subprocess.run(["git", "clone", "-q", up, live], check=True, env=ENV)
+        git(live, "submodule", "init")                                          # url + active, nothing cloned
+        git(live, "config", "submodule.recurse", "true")
+        self.assertFalse(os.path.exists(os.path.join(live, "libsub", ".git")))
+        before = snapshot([live])
+        _arch, _r, _inv, cmds, undo = step6(live, d, url=up)                    # every line exits 0
+        self.assertEqual(local_config(live)["submodule.recurse"], ["true"])
+        i = [k for k, l in enumerate(cmds) if " checkout -f " in l][0]
+        self.assertGreater([k for k, l in enumerate(cmds) if "submodule.recurse" in l][0], i)
+        self.undo_b_then_a_restores(before, live, undo)
+
+    def test_r12_01_submodule_recurse_old_main_with_initialised_submodule_then_undo_b_and_a_restore(self):
+        d = fresh("r12-01-old")
+        up = purged_with_submodule(d)
+        live = os.path.join(d, "live")
+        subprocess.run(["git", "clone", "-q", S.src, live], check=True, env=ENV)   # main stays OLD
+        git(live, "remote", "set-url", "origin", up)
+        add_submodule(live, "libsub")                                           # fully initialised (.git inside)
+        git(live, "config", "submodule.recurse", "true")
+        before = snapshot([live])
+        _arch, _r, inv, _cmds, undo = step6(live, d, url=up)
+        self.assertTrue([w for w in inv["worktrees"] if w["main"]][0]["old"])
+        self.assertEqual(git(live, "rev-parse", "HEAD"), git(up, "rev-parse", "main"))
+        self.undo_b_then_a_restores(before, live, undo)
+
+    def test_r12_01_checkout_that_fails_part_way_then_undo_b_restores(self):
+        d = fresh("r12-01-fail")
+        live = S.live(os.path.join(d, "live"))
+        flag, smudge = os.path.join(d, "fail-now"), os.path.join(d, "smudge.sh")
+        write(smudge, "#!/bin/sh\nif [ -e '%s' ]; then exit 1; fi\ncat\n" % flag.replace(os.sep, "/"))
+        os.chmod(smudge, 0o755)
+        git(live, "config", "filter.fx.smudge", "sh %s" % smudge.replace(os.sep, "/"))
+        git(live, "config", "filter.fx.clean", "cat")
+        git(live, "config", "filter.fx.required", "true")
+        write(os.path.join(live, ".gitattributes"), "g.txt filter=fx\n")
+        git(live, "add", ".gitattributes")
+        git(live, "commit", "-q", "-m", "attributes")
+        before = snapshot([live])
+        _arch, _r, _inv, cmds, undo = step6(live, d, follow_it=False)
+        g = "git -C %s " % shlex.quote(live)
+        i = [k for k, l in enumerate(cmds) if l.startswith(g + "checkout -f ")][0]
+        follow(cmds[:i])
+        write(flag, "x\n")                                                      # the smudge filter now fails
+        res = sh(cmds[i])
+        self.assertNotEqual(res.returncode, 0, res.stdout + res.stderr)
+        self.assertTrue(os.path.exists(os.path.join(live, "README.md")))       # written before g.txt failed
+        self.assertEqual(git(live, "ls-files"), "")                             # no index entry yet
+        follow(undo["B"])                                                       # its files are the checkout's own
+        self.assertEqual(snapshot_diff(before, snapshot([live])), [])
+
+    def test_r12_01_a_file_edited_after_a_failed_checkout_is_still_someones_work(self):
+        d = fresh("r12-01-edit")
+        live = S.live(os.path.join(d, "live"))
+        _arch, _r, _inv, cmds, undo = step6(live, d, follow_it=False)
+        g = "git -C %s " % shlex.quote(live)
+        i = [k for k, l in enumerate(cmds) if l.startswith(g + "checkout -f ")][0]
+        follow(cmds[:i])
+        write(os.path.join(live, "README.md"), "someone's edit\n")              # no index: reads as untracked
+        pre, check = undo_b_check(undo)
+        follow(pre)
+        res = sh(check)
+        self.assertEqual(res.returncode, 1, res.stdout)
+        self.assertIn("CHANGED", res.stdout)
+
+    # ---- R12-02: control characters refused; every other value carried exactly
+    def test_r12_02_description_with_a_newline_refused_and_the_printed_fix_works(self):
+        d = fresh("r12-02-nl")
+        live = S.live(os.path.join(d, "live"))
+        ed = os.path.join(d, "ed.sh")
+        write(ed, "#!/bin/sh\nprintf 'Work on the 2027 budget\\n' > \"$1\"\n")
+        subprocess.run(["git", "-C", live, "branch", "--edit-description", "main"], check=True, capture_output=True,
+                       env=dict(ENV, GIT_EDITOR="sh " + ed.replace(os.sep, "/")))
+        value = git(live, "config", "--get", "branch.main.description")
+        r = run("inventory", live, S.old, "--out", os.path.join(d, "check-1.json"), "--archive", os.path.join(d, "a"))
+        self.assertEqual(r.returncode, 2, r.stdout)
+        self.assertNotIn(BEGIN, r.stdout)
+        fix = printed_fix(r.stdout, live, "local config branch.main.description")
+        B = d.replace(os.sep, "/")
+        for cmd in fix[:2]:
+            self.assertEqual(run_fix(cmd, live, B=B, n="1").returncode, 0, cmd)
+        self.assertEqual(read(os.path.join(d, "config-1.txt")).decode().strip(), value)
+        _arch, _r, _inv, _cmds, _undo = step6(live, d)                          # every line exits 0
+        self.assertNotIn("branch.main.description", local_config(live))
+
+    def test_r12_02_value_matrix_carried_exactly_or_refused(self):
+        d = fresh("r12-02-matrix")
+        live = S.live(os.path.join(d, "live"))
+        carried = {"ora.v1": "it's \"quoted\"", "ora.v2": "back\\slash \\n", "ora.v3": "$HOME and $(echo x) `x`",
+                   "ora.v4": "-x --flag", "ora.v5": "ünïcødé ✓", "ora.v6": "a;b|c&d >e <f",
+                   "ora.v7": "*glob? [x]",
+                   "ora.v8": " lead and trail ", "ora.v9": "tab\there"}               # a tab is quoted
+        refused = {"ora.c1": "a\x1bb", "ora.c2": "a\rb", "ora.c3": "a\nb"}
+        for k, v in list(carried.items()) + list(refused.items()):
+            git(live, "config", k, v)
+        r = run("inventory", live, S.old, "--out", os.path.join(d, "check-1.json"), "--archive", os.path.join(d, "a"))
+        self.assertEqual(r.returncode, 2, r.stdout)
+        got = {x["problem"].split(" ")[2] for x in refused_lines(r.stdout)}
+        self.assertEqual(got, set(refused), r.stdout)
+        for k in refused:
+            git(live, "config", "--unset-all", k)
+        step6(live, d)
+        have = local_config(live)
+        self.assertEqual({k: have.get(k) for k in carried}, {k: [v] for k, v in carried.items()})
+
+    # ---- R12-03 / R12-04: item 6 as written
+    def test_r12_03_04_item_6_proves_a_silent_hook_ran_restores_what_it_rewrote_then_undo_b_restores(self):
+        d = fresh("r12-03")
+        live = S.live(os.path.join(d, "live"))
+        write(os.path.join(live, ".git", "info", "exclude"), "maintenance/_state/\n")
+        write(os.path.join(live, "maintenance", "_state", "status.json"), '{"ts": 1}\n')
+        hook = os.path.join(live, ".git", "hooks", "pre-push")                  # silent; rewrites ignored state
+        write(hook, '#!/bin/sh\nROOT="$(git rev-parse --show-toplevel)"\nmkdir -p "$ROOT/maintenance/_state"\n'
+                    'echo "{\\"ts\\": $$}" > "$ROOT/maintenance/_state/status.json"\n'
+                    'echo "{\\"new\\": $$}" > "$ROOT/maintenance/_state/new.json"\nexit 0\n')
+        os.chmod(hook, 0o755)
+        before = snapshot([live])
+        arch, _r, _inv, _cmds, undo = step6(live, d)
+        rel = os.path.join("maintenance", "_state", "status.json")
+        os.makedirs(os.path.dirname(os.path.join(live, rel)))
+        shutil.copy2(os.path.join(arch, "repo", rel), os.path.join(live, rel))  # item 5: copied back unchanged
+        printed, log = item6_hook_check(d, 1, live)
+        self.assertEqual(printed, ["push exit 0", "1"], log)                    # silent hook, proven by the trace
+        self.assertNotEqual(read(os.path.join(live, rel)), read(os.path.join(arch, "repo", rel)))
+        _init, _push, ignored = item6_lines()
+        digest = undo_b_check(undo)[1].split()[-1]
+        line = ignored.replace('python -I "$S/local_cleanup.py"', PY).replace("<repo>", shlex.quote(live)).replace(
+            "<B>/inv-<n>.json", shlex.quote(os.path.join(d, "inv.json"))).replace("<digest>", digest)
+        res = sh(line)
+        self.assertEqual(res.returncode, 1, res.stdout)
+        restore = res.stdout.splitlines()[1:]
+        self.assertEqual(len(restore), 2, res.stdout)
+        for x in restore:
+            self.assertEqual(sh(x).returncode, 0, x)
+        self.assertEqual(sh(line).returncode, 0)
+        self.assertTrue(os.path.isfile(os.path.join(arch, "item6-aside", "repo", "maintenance", "_state", "new.json")))
+        follow(undo["B"])
+        self.assertEqual(snapshot_diff(before, snapshot([live])), [])
+
+    def test_r12_04_item_6_fails_when_no_pre_push_hook_runs(self):
+        d = fresh("r12-04")
+        repo = os.path.join(d, "repo")
+        subprocess.run(["git", "clone", "-q", S.purged, repo], check=True, env=ENV)
+        printed, log = item6_hook_check(d, 1, repo)
+        self.assertEqual(printed, ["push exit 0", "0"], log)                   # no hook: count 0, stop
+        hook = os.path.join(repo, ".git", "hooks", "pre-push")
+        write(hook, "#!/bin/sh\nexit 0\n")                                      # silent and present
+        os.chmod(hook, 0o755)
+        printed, log = item6_hook_check(d, 2, repo)
+        self.assertEqual(printed, ["push exit 0", "1"], log)
+
+    # ---- R12-05: protocol.version cannot break the stash fetch
+    def test_r12_05_protocol_version_0_carried_after_the_stash_fetches(self):
+        d = fresh("r12-05")
+        live = S.live(os.path.join(d, "live"))
+        for i in (1, 2, 3):
+            write(os.path.join(live, "README.md"), "stash %d\n" % i)
+            git(live, "stash", "-q")
+        stash = reflog(live, "refs/stash")
+        git(live, "config", "protocol.version", "0")
+        step6(live, d)                                                          # every line exits 0
+        self.assertEqual(reflog(live, "refs/stash"), stash)
+        self.assertEqual(git(live, "config", "protocol.version"), "0")
+
+    # ---- R12-06: a kept worktree's config.worktree shapes its checkout
+    def test_r12_06_worktree_autocrlf_and_filter_in_config_worktree_apply_to_its_checkout(self):
+        d = fresh("r12-06")
+        live = S.live(os.path.join(d, "live"))
+        git(live, "config", "extensions.worktreeConfig", "true")
+        wt = os.path.join(d, "wt")
+        git(live, "worktree", "add", "-q", "-b", "wt-br", wt, S.new_main)
+        write(os.path.join(wt, ".gitattributes"), "*.up filter=upper\n")
+        write(os.path.join(wt, "x.up"), "hello\n")
+        write(os.path.join(wt, "y.txt"), "plain\n")
+        git(wt, "add", "-A")
+        git(wt, "commit", "-q", "-m", "worktree files")
+        git(wt, "config", "--worktree", "core.autocrlf", "true")
+        git(wt, "config", "--worktree", "filter.upper.smudge", "tr a-z A-Z")
+        git(wt, "config", "--worktree", "filter.upper.clean", "tr A-Z a-z")
+        for f in ("x.up", "y.txt"):
+            os.remove(os.path.join(wt, f))
+        raw_git(wt, "checkout", "--", ".")                                      # as its own config writes them
+        want = {f: read(os.path.join(wt, f)) for f in ("x.up", "y.txt")}
+        self.assertEqual(want, {"x.up": b"HELLO\r\n", "y.txt": b"plain\r\n"})
+        step6(live, d)
+        self.assertEqual({f: read(os.path.join(wt, f)) for f in ("x.up", "y.txt")}, want)
+        self.assertEqual(local_config(wt, "--worktree")["core.autocrlf"], ["true"])
+
+    # ---- R12-07: info/attributes
+    def test_r12_07_info_attributes_copied_before_the_checkout(self):
+        d = fresh("r12-07")
+        live = S.live(os.path.join(d, "live"))
+        write(os.path.join(live, ".git", "info", "attributes"), "*.txt text eol=crlf\n")
+        os.remove(os.path.join(live, "g.txt"))
+        raw_git(live, "checkout", "--", "g.txt")
+        want = read(os.path.join(live, "g.txt"))
+        self.assertTrue(want.endswith(b"\r\n"))
+        step6(live, d)
+        self.assertEqual(read(os.path.join(live, ".git", "info", "attributes")), b"*.txt text eol=crlf\n")
+        self.assertEqual(read(os.path.join(live, "g.txt")), want)
+
+    # ---- R12-08: --clone-url against a fork origin
+    def test_r12_08_clone_url_serving_other_refs_than_origin_refused_then_printed_fix(self):
+        d = fresh("r12-08-fork")
+        live = S.live(os.path.join(d, "live"))
+        fork = os.path.join(d, "fork.git")
+        subprocess.run(["git", "clone", "-q", "--mirror", S.src, fork], check=True, env=ENV)   # unpurged
+        git(live, "remote", "set-url", "origin", fork)
+        r = run("inventory", live, S.old, "--out", os.path.join(d, "inv.json"), "--archive", os.path.join(d, "a"),
+                "--clone-url", S.purged)
+        self.assertEqual(r.returncode, 2, r.stdout)
+        self.assertNotIn(BEGIN, r.stdout)
+        fix = printed_fix(r.stdout, live, "--clone-url")
+        for cmd in fix:
+            if cmd.startswith("git config "):
+                self.assertEqual(run_fix(cmd, live).returncode, 0, cmd)
+        self.assertEqual(git(live, "config", "--get-all", "remote.origin.url"), S.purged)
+        step6(live, d)
+        self.assertEqual(git(live, "config", "--get-all", "remote.origin.url"), S.purged)
+
+    def test_r12_08_clone_url_with_the_same_refs_as_origin_proceeds(self):
+        d = fresh("r12-08-same")
+        live = S.live(os.path.join(d, "live"))
+        mirror = os.path.join(d, "mirror.git")
+        subprocess.run(["git", "clone", "-q", "--mirror", S.purged, mirror], check=True, env=ENV)
+        git(live, "remote", "set-url", "origin", mirror)
+        step6(live, d, url=S.purged)                                            # not refused; every line exits 0
+        self.assertEqual(git(live, "config", "--get-all", "remote.origin.url"), mirror)
+
+    # ---- TV-1 (R12-10): probed core.* keys the checkout lacks
+    def test_r12_10_checkout_without_probed_core_keys_config_check_passes(self):
+        d = fresh("r12-10")
+        live = S.live(os.path.join(d, "live"))
+        for key in ("core.symlinks", "core.logallrefupdates", "core.filemode", "core.ignorecase"):
+            git(live, "config", "--unset-all", key, check=False)
+        lacks = [k for k in ("core.symlinks", "core.logallrefupdates") if k not in local_config(live)]
+        self.assertEqual(lacks, ["core.symlinks", "core.logallrefupdates"])
+        _arch, _r, _inv, cmds, _undo = step6(live, d)                           # the --config line exits 0
+        self.assertTrue(cmds[-1].endswith(" --config"))
+        self.assertIn("core.logallrefupdates", local_config(live))              # git clone wrote it
+
+    # ---- TV-2 (R12-11): a skipped config.worktree line is caught
+    def test_r12_11_skipped_config_worktree_line_fails_the_config_check(self):
+        d = fresh("r12-11")
+        live = S.live(os.path.join(d, "live"))
+        git(live, "config", "extensions.worktreeConfig", "true")
+        wt = os.path.join(d, "wt")
+        git(live, "worktree", "add", "-q", "-b", "wt-br", wt, S.new_main)
+        git(wt, "config", "--worktree", "ora.wtkey", "x")
+        _arch, _r, _inv, cmds, _undo = step6(live, d, follow_it=False)
+        skipped = [l for l in cmds if " config --worktree " in l and "ora.wtkey" in l]
+        self.assertEqual(len(skipped), 1, cmds)
+        follow([l for l in cmds[:-1] if l != skipped[0]])
+        res = sh(cmds[-1])
+        self.assertEqual(res.returncode, 1, res.stdout)
+        self.assertIn("config.worktree ora.wtkey: 1 value(s) expected, 0 found", res.stdout)
+
+    # ---- TV-3 (R12-12): an OLD main worktree's config.worktree
+    def test_r12_12_old_main_worktree_config_worktree_carried(self):
+        d = fresh("r12-12")
+        live = os.path.join(d, "live")
+        subprocess.run(["git", "clone", "-q", S.src, live], check=True, env=ENV)   # main stays OLD
+        git(live, "remote", "set-url", "origin", S.purged)
+        git(live, "config", "extensions.worktreeConfig", "true")
+        git(live, "config", "--worktree", "ora.mainonly", "x")
+        _arch, _r, inv, _cmds, _undo = step6(live, d)
+        self.assertTrue([w for w in inv["worktrees"] if w["main"]][0]["old"])
+        self.assertEqual(local_config(live, "--worktree"), {"ora.mainonly": ["x"]})
+
+    # ---- TV-4 (R12-13): no origin remote
+    def test_r12_13_only_remote_not_origin_with_clone_url_no_origin_gained_then_undo_b(self):
+        d = fresh("r12-13-github")
+        live = S.live(os.path.join(d, "live"))
+        git(live, "remote", "rename", "origin", "github")
+        before = snapshot([live])
+        _arch, r, _inv, cmds, undo = step6(live, d)                              # --config exits 0
+        self.assertIn(" --origin github --config remote.github.pushurl=%s " % MARK, cmds[[
+            k for k, l in enumerate(cmds) if l.startswith("git clone ")][0]])
+        self.assertEqual(git(live, "remote").split(), ["github"])               # no origin it never had
+        self.assertEqual(git(live, "config", "remote.github.pushurl"), MARK)
+        follow(undo["B"])
+        self.assertEqual(snapshot_diff(before, snapshot([live])), [])
+
+    def test_r12_13_no_remote_at_all_with_clone_url_step6_and_config_check(self):
+        d = fresh("r12-13-none")
+        live = S.live(os.path.join(d, "live"))
+        git(live, "remote", "remove", "origin")
+        _arch, _r, _inv, _cmds, _undo = step6(live, d)                           # --config exits 0
+        self.assertEqual(git(live, "remote").split(), ["origin"])               # documented: holds the marker
+        self.assertEqual(git(live, "config", "--get-all", "remote.origin.url"), os.path.abspath(S.purged))
 
 
 class TagRenameRecipeTest(unittest.TestCase):
