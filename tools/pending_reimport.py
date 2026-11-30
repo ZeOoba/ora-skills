@@ -672,7 +672,8 @@ def skill_drifted(repo_root: Path, cache_root: Path, skill: str,
     candidates -- flagging them would flood the ledger with "never installed"
     noise indistinguishable from real "went stale" drift. (vendor-management
     left this list 2026-09-11 on Gabriel's explicit re-publish decision --
-    it now has a cache dir like any other installed skill.)
+    it now has a cache dir like any other installed skill. annual-cycle has had
+    one since at least 2026-10-16 and was re-published 2026-11-30.)
 
     Existence and read checks against the cache are long-path-safe (see
     _win_long()) -- a deep bundled path past MAX_PATH must never read as
