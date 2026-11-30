@@ -275,11 +275,12 @@ def follow(lines):
     return outs
 
 
-def step6(live, d, follow_it=True, url=None):
-    """inventory --archive <d>/arch --clone-url <purged>, then follow the printed Step 6 commands.
+def step6(live, d, follow_it=True, url=None, extra=()):
+    """inventory --archive <d>/arch --clone-url <purged> [extra], then follow the printed Step 6 commands.
     undo = {"A": Undo A lines, "B": Undo B lines}."""
     arch = os.path.join(d, "arch")
-    r, inv = inventory(live, os.path.join(d, "inv.json"), None, "--archive", arch, "--clone-url", url or S.purged)
+    r, inv = inventory(live, os.path.join(d, "inv.json"), None, "--archive", arch, "--clone-url", url or S.purged,
+                       *extra)
     if r.returncode != 0:
         raise AssertionError("inventory exit %d\n%s%s" % (r.returncode, r.stdout, r.stderr))
     cmds = block(r.stdout, BEGIN, UNDO_A)
@@ -987,7 +988,10 @@ class InventoryMoreRefusalTest(unittest.TestCase):
         git(sp, "sparse-checkout", "set", "--no-cone", "/README.md")
         r, inv = inventory(live, os.path.join(d, "inv.json"))
         self.assertEqual(r.returncode, 2, r.stdout)
-        problems = [x["problem"] for x in inv["refusals"]]
+        sparse = [x for x in inv["refusals"] if "core.sparsecheckout" in x["problem"]]   # R11-02: its patterns
+        self.assertEqual([(norm(x["path"]), x["fix"].startswith("`git sparse-checkout disable` there"))   # live in
+                          for x in sparse], [(norm(sp), True)])                  # .git, which the new clone lacks
+        problems = [x["problem"] for x in inv["refusals"] if x not in sparse]   # its absent files are not changes
         self.assertEqual(len(problems), 1, problems)
         self.assertIn("g.txt", problems[0])
         self.assertIn("README.md", problems[0])
@@ -1261,6 +1265,7 @@ class Step6ProcedureTest(unittest.TestCase):
         det = cls.det = os.path.join(d, "wts", "det")
         git(live, "worktree", "add", "-q", "--detach", det, nm)              # not the main checkout's HEAD
         cls.branch_cfg = [l.split(" ", 1) for l in git(live, "config", "--get-regexp", r"^branch\.").splitlines()]
+        cls.local_cfg = [e.split("\n", 1) for e in git(live, "config", "--local", "--list", "-z").split("\0") if e]
         cls.refs_before = refs(live)
         cls.stash_before = reflog(live, "refs/stash")
         cls.stash_msgs = git(live, "log", "-g", "--format=%gs", "refs/stash", "--").splitlines()
@@ -1302,18 +1307,26 @@ class Step6ProcedureTest(unittest.TestCase):
                  "if [ -f %s ]; then mkdir -p %s && cp %s %s; fi" % (
                      q(os.path.join(arepo, ".git", "info", "exclude")), q(os.path.join(live, ".git", "info")),
                      q(os.path.join(arepo, ".git", "info", "exclude")), q(os.path.join(live, ".git", "info", "exclude"))),
+                 g + "remote set-url origin %s" % q(git(arepo, "config", "remote.origin.url")),
                  g + "remote add fork https://example.invalid/fork.git",
                  g + "config --replace-all remote.origin.pushurl " + MARK,
                  g + "config --replace-all remote.fork.pushurl " + MARK]
+        # R11-02: every other local key, as git lists it, in order (clone-owned, recreated and old-branch keys left out)
+        carry = [(k, v) for k, v in self.local_cfg
+                 if (k.startswith("core.") and k not in ("core.repositoryformatversion", "core.bare", "core.hookspath"))
+                 or (k.startswith("branch.") and not k.startswith("branch.old-wt."))]
+        self.assertEqual([k for k, _v in carry if k.startswith("branch.")],
+                         ["branch.main.remote", "branch.main.merge", "branch.out-br.remote", "branch.out-br.merge"])
+        want += [g + "config --replace-all %s %s" % (q(k), q(v)) for k, v in carry]
         want += [g + "fetch --no-tags --update-head-ok %s %s" % (q(arepo), q("+%s:%s" % (n, n))) for n in self.CARRIED]
         for sha, msg in ((kept1, self.stash_msgs[2]), (kept2, self.stash_msgs[0])):
             want += [g + "fetch --no-tags %s %s" % (q(arepo), sha), g + "stash store -m %s %s" % (q(msg), sha)]
         want.append(g + "checkout -f %s" % q("kept/ü-1"))
-        want += [g + "config %s %s" % (q(k), q(v)) for k, v in self.branch_cfg
-                 if k.split(".")[1] in ("main", "out-br")]
         want += [g + "worktree add --detach %s %s" % (q(self.det), S.new_main),
                  g + "worktree add %s out-br" % q(self.out),
-                 g + "worktree lock --reason %s %s" % (q("busy reason"), q(self.out))]
+                 g + "worktree lock --reason %s %s" % (q("busy reason"), q(self.out)),
+                 "%s check-new-clone %s %s %s --config" % (PY, q(live), q(os.path.join(self.d, "inv.json")),
+                                                          self.inv["new_clone_digest"])]
         self.assertEqual(self.cmds, want)
         stray = q(os.path.join(A, "stray-"))
         back = ['if [ -e %s ]; then if [ -e %s ]; then k=1; while [ -e %s"$k" ]; do k=$((k+1)); done; mv %s %s"$k"; '
@@ -1369,7 +1382,12 @@ class Step6ProcedureTest(unittest.TestCase):
 
     def test_new_clone_is_a_clone_of_the_purged_remote(self):
         self.assertEqual(git(self.live, "rev-parse", "refs/remotes/origin/main"), S.new_main)
-        self.assertEqual(norm(git(self.live, "config", "remote.origin.url")), norm(S.purged))
+        # R11-01: --clone-url names only where git clone fetches from; origin's url entries are configuration and
+        # are set back exactly as the checkout had them (here the fixture's origin, src)
+        was = git(self.archived_repo, "config", "--get-all", "remote.origin.url")
+        self.assertEqual(norm(was), norm(S.src))
+        self.assertEqual(git(self.live, "config", "--get-all", "remote.origin.url"), was)
+        self.assertIn("git -C %s remote set-url origin %s" % (shlex.quote(self.live), shlex.quote(was)), self.cmds)
 
     def test_kept_refs_carried_at_the_same_sha(self):
         now = refs(self.live)
@@ -2156,11 +2174,11 @@ class EncodingTest(unittest.TestCase):
 class Step6LayoutTest(unittest.TestCase):
     """Each layout inventory accepts, followed through the printed commands."""
 
-    def follow_layout(self, name, build):
+    def follow_layout(self, name, build, extra=()):
         d = fresh(name)
         live = S.live(os.path.join(d, "live"))
         info = build(live, d)
-        arch, r, inv, cmds, _undo = step6(live, d)
+        arch, r, inv, cmds, _undo = step6(live, d, extra=extra(info) if callable(extra) else extra)
         self.assertEqual(run("overlap", live, S.old).returncode, 0)
         self.assertEqual(git(live, "status", "--porcelain"), "")
         return live, arch, info, r, inv, cmds
@@ -2314,16 +2332,22 @@ class Step6LayoutTest(unittest.TestCase):
         git(k, "submodule", "update", "-q", "--init")                           # the step after Step 6
         self.assertEqual(read(os.path.join(k, "sub", "l.txt")), b"lib\n")
 
-    def test_hooks_path_outside_the_checkout_left_as_it_is(self):              # N06
-        hooks = []
-
+    def test_hooks_path_outside_the_checkout_refused_then_confirmed_and_set_again(self):   # N06, R11-02
         def build(live, d):
-            hooks.append(os.path.join(d, "machine-hooks"))
-            write(os.path.join(hooks[0], "pre-push"), "#!/bin/sh\nexit 1\n")
-            git(live, "config", "core.hooksPath", hooks[0].replace(os.sep, "/"))
-        live, arch, _i, _r, _inv, cmds = self.follow_layout("hooks-outside", build)
-        self.assertEqual([c for c in cmds if "hooksPath" in c], [])
-        self.assertEqual(norm(git(os.path.join(arch, "repo"), "config", "core.hooksPath")), norm(hooks[0]))
+            hooks = os.path.join(d, "machine-hooks")
+            write(os.path.join(hooks, "pre-push"), "#!/bin/sh\nexit 1\n")
+            value = hooks.replace(os.sep, "/")
+            git(live, "config", "core.hooksPath", value)
+            r = run("inventory", live, S.old, "--out", os.path.join(d, "check.json"))
+            self.assertEqual(r.returncode, 2, r.stdout)                         # unconfirmed: refused
+            self.assertEqual(printed_fix(r.stdout, live, "core.hookspath")[0], "--hooks-path " + shlex.quote(value))
+            return value
+        live, arch, value, _r, _inv, cmds = self.follow_layout("hooks-outside", build,
+                                                               lambda value: ("--hooks-path", value))
+        self.assertEqual([c for c in cmds if "hookspath" in c.lower()],
+                         ["git -C %s config --replace-all core.hookspath %s" % (shlex.quote(live), shlex.quote(value))])
+        self.assertEqual(git(os.path.join(arch, "repo"), "config", "core.hooksPath"), value)   # the archive's: as is
+        self.assertEqual(git(live, "config", "--get-all", "core.hooksPath"), value)
 
     def test_dotted_branch_upstream_carried(self):                              # N14
         def build(live, d):
@@ -2782,8 +2806,8 @@ class Round10FixTest(unittest.TestCase):
         self.assertTrue(all(fork in l for b in ("main", "kept") for l in before[b]), before)
         cmds = self.step6_with_freeze(d, live)
         g = "git -C %s " % shlex.quote(live)
-        self.assertIn(g + "config remote.pushDefault fork", cmds)
-        self.assertIn(g + "config branch.kept.pushRemote fork", cmds)
+        self.assertIn(g + "config --replace-all remote.pushdefault fork", cmds)     # v2.4.5: as git lists the key
+        self.assertIn(g + "config --replace-all branch.kept.pushremote fork", cmds)
         self.assertEqual(push_view(live), before)
 
     def test_r10_02_push_target_naming_no_remote_refused_then_printed_fix(self):
@@ -2798,7 +2822,8 @@ class Round10FixTest(unittest.TestCase):
         r, inv = inventory(live, os.path.join(d, "inv.json"), None, "--archive", os.path.join(d, "a"),
                            "--clone-url", S.purged)
         self.assertEqual(r.returncode, 0, r.stdout)
-        self.assertIn("git -C %s config branch.kept.pushRemote origin" % shlex.quote(live), r.stdout.splitlines())
+        self.assertIn("git -C %s config --replace-all branch.kept.pushremote origin" % shlex.quote(live),
+                      r.stdout.splitlines())
         glob = os.path.join(d, "global.gitconfig")                              # global scope: the new clone reads
         write(glob, "[remote]\n\tpushDefault = nowhere\n")                      # it there too; neither refused nor set
         r = subprocess.run([sys.executable, "-I", SCRIPT, "inventory", live, S.old, "--out", os.path.join(d, "g.json"),
@@ -2864,7 +2889,7 @@ class Round10FixTest(unittest.TestCase):
         self.assertIn("hooks in .git/hooks (6.4 copies them into the new clone; git clone brings none): pre-commit, "
                       "pre-push", r.stdout.splitlines())
         new = os.path.join(live, ".git", "hooks")
-        self.assertEqual(cmds[-3:], ["mkdir -p %s" % shlex.quote(new)] + [
+        self.assertEqual(cmds[-4:-1], ["mkdir -p %s" % shlex.quote(new)] + [      # then only the config check
             "cp -p %s %s" % (shlex.quote(os.path.join(arch, "repo", ".git", "hooks", h)),
                              shlex.quote(os.path.join(new, h))) for h in ("pre-commit", "pre-push")])
         for name, data in body.items():
@@ -2917,6 +2942,298 @@ class Round10FixTest(unittest.TestCase):
                          "remote.origin.pushurl https://example.invalid/push-mirror-0157.git")
 
 
+def local_config(repo, scope="--local"):
+    """{key: [values]} of a repository's own config (or a worktree's config.worktree), as git lists it."""
+    keys = {}
+    for e in git(repo, "config", scope, "--list", "-z", check=False).split("\0"):
+        if e:
+            k, _nl, v = e.partition("\n")
+            keys.setdefault(k, []).append(v)
+    return keys
+
+
+CLONE_WRITES = ("core.repositoryformatversion", "core.bare")       # git clone writes them for the new repository
+
+
+def item6_lines():
+    """SKILL.md Step 6 item 6's hook check, as written: (the init line, the dry-run push line)."""
+    with open(SKILL_MD, encoding="utf-8") as fh:
+        md = fh.read()
+    item6 = [p for p in md.split("\n") if p.startswith("6. Hooks, before anything else")]
+    assert len(item6) == 1, item6
+    init = re.findall(r"`(git init --bare <B>/hook-check-<n>\.git)`", item6[0])
+    push = re.findall(r"`([^`]*git -C <repo> push --dry-run <B>/hook-check-<n>\.git HEAD:refs/heads/hook-check)`",
+                      item6[0])
+    assert len(init) == 1 and len(push) == 1, item6[0]
+    return init[0], push[0]
+
+
+def no_bytecode_env():
+    """The operator's shell: PYTHONDONTWRITEBYTECODE unset unless the printed line sets it."""
+    env = dict(ENV)
+    env.pop("PYTHONDONTWRITEBYTECODE", None)
+    return env
+
+
+class Round11FixTest(unittest.TestCase):
+    """Round-11 findings (v2.4.5): origin is cloned from its first url and keeps every entry (R11-01); every local
+    config key is carried, set again or refused, and the last 6.4 line checks the result (R11-02); item 6's hook
+    check leaves no bytecode, and Undo B accepts one a `python -I` hook leaves (R11-03); item 5 names what the
+    home-config layout ignores (R11-04)."""
+
+    def live_on_purged(self, d):
+        """A checkout whose origin is the purged remote (the Step 6 case), with a kept local branch."""
+        live = S.live(os.path.join(d, "live"))
+        git(live, "remote", "set-url", "origin", S.purged)
+        git(live, "update-ref", "refs/heads/kept", commit_on(live, S.new_main, "kept work"))
+        return live
+
+    def step6_as_written(self, d, live, *extra, follow_lines=True):
+        """SKILL.md Step 0 freeze, inventory (no --clone-url unless given in extra), every printed Step 6 line, then
+        item 8. Returns (inventory run, the Step 6 lines)."""
+        freeze, unfreeze = freeze_recipes()
+        B = os.path.join(d, "B")
+        res = sh(freeze.replace("<B>", B.replace(os.sep, "/")).replace("<date>", "2026-11-30"), cwd=live)
+        self.assertEqual(res.stdout.strip().splitlines()[-1], "every push URL is frozen", res.stdout + res.stderr)
+        r = run("inventory", live, S.old, "--out", os.path.join(B, "inv-1.json"), "--archive",
+                os.path.join(B, "rehome-1"), *extra)
+        self.assertEqual(r.returncode, 0, r.stdout)
+        cmds = block(r.stdout, BEGIN, UNDO_A)
+        if follow_lines:
+            follow(cmds)
+            res = sh(unfreeze.replace("<B>", B.replace(os.sep, "/")), cwd=live)
+            self.assertEqual(res.returncode, 0, res.stdout + res.stderr)
+        return r, cmds
+
+    # ---- R11-01: multi-url origin
+    def test_r11_01_origin_with_two_url_entries_cloned_from_the_first_every_entry_back_in_order(self):
+        for first, second in ((0, 1), (1, 0)):
+            with self.subTest(order=(first, second)):
+                d = fresh("r11-01-%d%d" % (first, second))
+                mirrors = [S.purged, os.path.join(d, "mirror.git")]
+                subprocess.run(["git", "clone", "-q", "--bare", S.purged, mirrors[1]], check=True, env=ENV)
+                live = S.live(os.path.join(d, "live"))
+                git(live, "remote", "set-url", "origin", mirrors[first])
+                git(live, "remote", "set-url", "--add", "origin", mirrors[second])
+                want = (git(live, "config", "--get-all", "remote.origin.url"),
+                        git(live, "remote", "get-url", "--push", "--all", "origin"))
+                self.assertEqual(want[0].splitlines(), [mirrors[first], mirrors[second]])
+                r, cmds = self.step6_as_written(d, live)
+                arch = os.path.join(d, "B", "rehome-1")
+                self.assertIn(clone_line(shlex.quote(os.path.abspath(mirrors[first])), live, arch), cmds)
+                g = "git -C %s " % shlex.quote(live)
+                i = cmds.index(g + "remote set-url origin %s" % shlex.quote(mirrors[first]))
+                self.assertEqual(cmds[i + 1], g + "remote set-url --add origin %s" % shlex.quote(mirrors[second]))
+                self.assertEqual((git(live, "config", "--get-all", "remote.origin.url"),
+                                  git(live, "remote", "get-url", "--push", "--all", "origin")), want)
+
+    # ---- R11-02: local config as a class
+    def test_r11_02_every_local_config_key_carried_set_again_or_left_with_its_old_branch(self):
+        d = fresh("r11-02-config")
+        live = self.live_on_purged(d)
+        ups = {}
+        for n in ("upA", "upB", "fork", "direct"):
+            ups[n] = os.path.join(d, n + ".git")
+            subprocess.run(["git", "clone", "-q", "--bare", S.purged, ups[n]], check=True, env=ENV)
+        git(live, "remote", "add", "upstream", ups["upA"])
+        git(live, "remote", "set-url", "--add", "upstream", ups["upB"])
+        git(live, "remote", "add", "fork", ups["fork"])
+        git(live, "remote", "add", "nofetch", ups["upB"])
+        git(live, "config", "--unset-all", "remote.nofetch.fetch")              # remote add writes one: 6.4 unsets it
+        git(live, "config", "remote.origin.pushurl", ups["direct"])             # Step 0 records it, item 8 restores
+        git(live, "config", "branch.main.pushRemote", ups["direct"].replace(os.sep, "/"))   # a URL: Step 0's
+        git(live, "config", "remote.pushDefault", "fork")
+        git(live, "config", "branch.kept.remote", "origin")
+        git(live, "config", "branch.kept.merge", "refs/heads/kept")
+        git(live, "config", "branch.kept.pushRemote", "upstream")
+        git(live, "config", "branch.kept.rebase", "true")
+        git(live, "config", "remote.origin.push", "refs/heads/main:refs/heads/release")
+        git(live, "config", "remote.origin.prune", "true")
+        git(live, "config", "remote.upstream.tagOpt", "--no-tags")
+        git(live, "config", "--replace-all", "remote.fork.fetch", "+refs/heads/main:refs/remotes/fork/main")
+        git(live, "config", "--add", "remote.fork.fetch", "+refs/heads/kept:refs/remotes/fork/kept")
+        git(live, "config", "user.email", "12345+fixture@users.noreply.github.com")
+        git(live, "config", "core.autocrlf", "input")
+        git(live, "config", "--add", "ora.fixture", "second")                   # several values: order kept
+        git(live, "config", "--add", "ora.fixture", "first")
+        git(live, "config", "branch.gone.description", "a branch that no longer exists")   # inert: carried
+        git(live, "branch", "old-x", S.c[2])                                    # an OLD branch: stays in the archive
+        git(live, "config", "branch.old-x.rebase", "true")
+        git(live, "config", "extensions.worktreeConfig", "true")
+        wt = os.path.join(d, "wt")
+        git(live, "worktree", "add", "-q", "-b", "wt-br", wt, S.new_main)
+        git(wt, "config", "--worktree", "core.longpaths", "true")
+        git(live, "config", "--worktree", "ora.mainonly", "x")
+        before = {"local": local_config(live), "wt": local_config(wt, "--worktree"),
+                  "main": local_config(live, "--worktree")}
+        self.assertEqual(before["local"]["ora.fixture"], ["second", "first"])
+        r, cmds = self.step6_as_written(d, live)
+        self.assertIn("local config, stays in the archive with its OLD branch: branch.old-x.rebase",
+                      r.stdout.splitlines())
+        carried = [l for l in r.stdout.splitlines() if l.startswith("local config, set by 6.4 config lines: ")]
+        self.assertEqual(len(carried), 1, r.stdout)
+        for key in ("user.email", "core.autocrlf", "remote.origin.push", "remote.origin.prune",
+                    "remote.upstream.tagopt", "remote.fork.fetch", "branch.kept.rebase", "branch.kept.pushremote",
+                    "remote.pushdefault", "ora.fixture", "branch.gone.description", "extensions.worktreeconfig"):
+            self.assertIn(key, carried[0].split(": ", 1)[1].split(", "), key)
+        self.assertTrue(cmds[-1].startswith(PY + " check-new-clone ") and cmds[-1].endswith(" --config"), cmds[-1])
+        after = {"local": local_config(live), "wt": local_config(wt, "--worktree"),
+                 "main": local_config(live, "--worktree")}
+        want = {k: v for k, v in before["local"].items() if k != "branch.old-x.rebase" and k not in CLONE_WRITES}
+        self.assertEqual({k: v for k, v in after["local"].items() if k not in CLONE_WRITES}, want)
+        self.assertEqual((after["wt"], after["main"]), (before["wt"], before["main"]))
+        self.assertEqual(before["wt"], {"core.longpaths": ["true"]})
+        self.assertNotIn("refs/heads/old-x", refs(live))
+        self.assertEqual(git(os.path.join(d, "B", "rehome-1", "repo"), "config", "branch.old-x.rebase"), "true")
+
+    def test_r11_02_the_last_6_4_line_fails_on_a_key_no_line_set_or_an_extra_one(self):
+        d = fresh("r11-02-check")
+        live = self.live_on_purged(d)
+        git(live, "config", "user.email", "12345+fixture@users.noreply.github.com")
+        r, cmds = self.step6_as_written(d, live, follow_lines=False)
+        g = "git -C %s " % shlex.quote(live)
+        skipped = g + "config --replace-all user.email 12345+fixture@users.noreply.github.com"
+        self.assertIn(skipped, cmds)
+        check = cmds[-1]
+        follow([l for l in cmds[:-1] if l != skipped])                          # as if classification missed it
+        res = sh(check)
+        self.assertEqual(res.returncode, 1, res.stdout + res.stderr)
+        self.assertIn("CHANGED", res.stdout)
+        self.assertIn("user.email: 1 value(s) expected, 0 found", res.stdout)
+        self.assertNotIn("12345+fixture", res.stdout)                           # key names and counts, never values
+        follow([skipped])
+        res = sh(check)
+        self.assertEqual(res.returncode, 0, res.stdout + res.stderr)
+        git(live, "config", "--local", "ora.extra", "x")
+        res = sh(check)
+        self.assertEqual(res.returncode, 1, res.stdout)
+        self.assertIn("ora.extra: 0 value(s) expected, 1 found", res.stdout)
+
+    def test_r11_02_hooks_path_outside_the_checkout_refused_then_confirmed_and_item_6_runs_it(self):
+        d = fresh("r11-02-hooks")
+        live = self.live_on_purged(d)
+        hooks = os.path.join(d, "shared-hooks")
+        write(os.path.join(hooks, "pre-push"), "#!/bin/sh\necho r11-shared-pre-push-ran >&2\nexit 0\n")
+        os.chmod(os.path.join(hooks, "pre-push"), 0o755)
+        value = hooks.replace(os.sep, "/")
+        git(live, "config", "core.hooksPath", value)
+        r = run("inventory", live, S.old, "--out", os.path.join(d, "check-1.json"))
+        self.assertEqual(r.returncode, 2, r.stdout)
+        fix = printed_fix(r.stdout, live, "local config core.hookspath")
+        self.assertEqual(shlex.split(fix[0]), ["--hooks-path", value])
+        self.assertIn("item 6 must show its pre-push hook running", r.stdout)
+        r, cmds = self.step6_as_written(d, live, *shlex.split(fix[0]))
+        g = "git -C %s " % shlex.quote(live)
+        self.assertEqual(cmds[-2:], [g + "config --replace-all core.hookspath %s" % shlex.quote(value), cmds[-1]])
+        self.assertEqual(git(live, "config", "--get-all", "core.hooksPath"), value)
+        init, push = item6_lines()
+        B = os.path.join(d, "B").replace(os.sep, "/")
+        self.assertEqual(sh(init.replace("<B>", B).replace("<n>", "1")).returncode, 0)
+        res = subprocess.run([SH, "-c", push.replace("<B>", B).replace("<n>", "1").replace(
+            "<repo>", shlex.quote(live))], capture_output=True, encoding="utf-8", errors="replace", env=no_bytecode_env())
+        self.assertIn("r11-shared-pre-push-ran", res.stderr, res.stdout + res.stderr)
+        r = run("inventory", live, S.old, "--out", os.path.join(d, "x.json"), "--hooks-path", value + "-other")
+        self.assertEqual(r.returncode, 2, r.stdout)                             # confirms only the exact value
+
+    def test_r11_02_include_path_core_worktree_inside_path_and_valueless_refused_then_printed_fixes(self):
+        d = fresh("r11-02-refused")
+        live = self.live_on_purged(d)
+        inc = os.path.join(d, "included.gitconfig")
+        write(inc, "[user]\n\temail = 777+included@users.noreply.github.com\n")
+        git(live, "config", "include.path", inc.replace(os.sep, "/"))
+        git(live, "config", "core.excludesFile",
+            os.path.join(live, ".git", "info", "more-excludes").replace(os.sep, "/"))
+        git(live, "config", "core.worktree", live.replace(os.sep, "/"))
+        with open(os.path.join(live, ".git", "config"), "a", encoding="utf-8") as fh:
+            fh.write("[ora]\n\tflag\n")                                         # a key without '=' (reads as true)
+        r = run("inventory", live, S.old, "--out", os.path.join(d, "check-1.json"), "--archive",
+                os.path.join(d, "a"))
+        self.assertEqual(r.returncode, 2, r.stdout)
+        self.assertNotIn(BEGIN, r.stdout)
+        self.assertFalse(os.path.exists(os.path.join(d, "check-1.json")))
+        fixes = {k: printed_fix(r.stdout, live, "local config %s " % k)
+                 for k in ("include.path", "core.excludesfile", "core.worktree", "ora.flag")}
+        self.assertEqual(run_fix(fixes["include.path"][0], live, name="user.email",
+                                 value="777+included@users.noreply.github.com").returncode, 0)
+        for key, k in (("include.path", 1), ("core.excludesfile", 1), ("core.worktree", 0), ("ora.flag", 0)):
+            res = run_fix(fixes[key][k], live, key=key)
+            self.assertEqual(res.returncode, 0, (key, fixes[key], res.stderr))
+        r, cmds = self.step6_as_written(d, live)
+        self.assertEqual(git(live, "config", "--get-all", "user.email"), "777+included@users.noreply.github.com")
+        self.assertEqual(git(live, "config", "--get-all", "ora.flag"), "true")
+        self.assertEqual(git(live, "config", "--get-all", "include.path", check=False), "")
+
+    # ---- R11-03: item 6's hook check, then Undo B
+    def test_r11_03_item_6_hook_check_as_printed_then_undo_b_restores(self):
+        for isolated in (False, True):
+            with self.subTest(python_I=isolated):
+                d = fresh("r11-03-%s" % ("I" if isolated else "plain"))
+                live = S.live(os.path.join(d, "live"))
+                write(os.path.join(live, ".gitignore"), "*.log\n**/__pycache__/\n*.pyc\n")
+                write(os.path.join(live, "hooks", "gate.py"),
+                      "import os, sys\nsys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "
+                      "'lib'))\nfrom gate_lib import describe  # noqa: E402\nprint('r11-03 gate ran: ' + describe())\n")
+                write(os.path.join(live, "hooks", "lib", "gate_lib.py"), "def describe():\n    return 'terms loaded'\n")
+                git(live, "add", "-A")
+                git(live, "commit", "-q", "-m", "a hook written in Python")
+                py = sys.executable.replace(os.sep, "/")
+                write(os.path.join(live, ".git", "hooks", "pre-push"), '#!/bin/sh\nROOT="$(git rev-parse '
+                      '--show-toplevel)"\n"%s" %s"$ROOT/hooks/gate.py" >&2\n' % (py, "-I " if isolated else ""))
+                os.chmod(os.path.join(live, ".git", "hooks", "pre-push"), 0o755)
+                pre = os.path.join(d, "pre.git")
+                subprocess.run(["git", "init", "-q", "--bare", pre], check=True, env=ENV)
+                subprocess.run(["git", "-C", live, "push", "-q", "--dry-run", pre, "HEAD:refs/heads/x"], check=True,
+                               env=no_bytecode_env(), capture_output=True)       # an earlier push: the archive has it
+                self.assertTrue(os.listdir(os.path.join(live, "hooks", "lib", "__pycache__")))
+                before, state = snapshot([live]), (refs(live), wt_list(live), local_config(live))
+                arch, _r, _inv, cmds, undo = step6(live, d)
+                self.assertFalse(os.path.exists(os.path.join(live, "hooks", "lib", "__pycache__")))
+                init, push = item6_lines()
+                B = d.replace(os.sep, "/")
+                self.assertEqual(sh(init.replace("<B>", B).replace("<n>", "1")).returncode, 0)
+                res = subprocess.run([SH, "-c", push.replace("<B>", B).replace("<n>", "1").replace(
+                    "<repo>", shlex.quote(live))], capture_output=True, encoding="utf-8", errors="replace",
+                    env=no_bytecode_env())
+                self.assertIn("r11-03 gate ran: terms loaded", res.stderr, res.stdout + res.stderr)
+                cache = os.path.join(live, "hooks", "lib", "__pycache__")
+                self.assertEqual(os.path.isdir(cache), isolated)                # python -I ignores the variable
+                follow(undo["B"])
+                self.assertEqual(snapshot_diff(before, snapshot([live])), [])
+                self.assertEqual((refs(live), wt_list(live), local_config(live)), state)
+
+    # ---- R11-04: item 5's home-config list
+    def test_r11_04_item_5_names_what_inventory_lists_as_ignored_in_a_home_config_layout(self):
+        with open(SKILL_MD, encoding="utf-8") as fh:
+            item5 = [p for p in fh.read().split("\n") if p.startswith("5. Ignored files")]
+        self.assertEqual(len(item5), 1)
+        home = item5[0][item5[0].index("In `~/.claude`"):item5[0].index("check `inventory`'s")]
+        self.assertNotIn(".claude/settings.local.json", home)
+        named = [n for n in re.findall(r"`([^`]+)`", home)
+                 if ("/" in n or "." in n) and not n.startswith("~")]           # path names, not `inventory`
+        for required in ("settings.local.json", "session-context.md", "hooks/state/", "hooks/overrides/",
+                         "hooks/sessions/", "hooks/active-work/", "hooks/_state/", "maintenance/_state/",
+                         "ora-ops-panel/", "hooks/confidential-terms.json", "projects/"):
+            self.assertIn(required, named)
+        d = fresh("r11-04-home")
+        live = S.live(os.path.join(d, "live"))
+        write(os.path.join(live, ".git", "info", "exclude"), "\n".join([           # as the live layout ignores them
+            "/settings.local.json", "session-context.md", ".credentials.json", ".claude.json", ".secrets/",
+            "hooks/confidential-terms.json", "history.jsonl", "plugins/", "projects/", "hooks/state/",
+            "hooks/overrides/", "hooks/sessions/", "hooks/active-work/", "hooks/_state/*.jsonl",
+            "maintenance/_state/*.json", "ora-ops-panel/"]) + "\n")
+        for rel in ("settings.local.json", "session-context.md", ".credentials.json", ".claude.json", ".secrets/k",
+                    "hooks/confidential-terms.json", "history.jsonl", "plugins/p.json", "projects/t.jsonl",
+                    "hooks/state/s.json", "hooks/overrides/o", "hooks/sessions/s", "hooks/active-work/a.json",
+                    "hooks/_state/guard-telemetry.jsonl", "maintenance/_state/fleet.json", "ora-ops-panel/mod.js"):
+            write(os.path.join(live, rel), "fixture\n")
+        r, inv = inventory(live, os.path.join(d, "inv.json"))
+        self.assertEqual(r.returncode, 0, r.stdout)
+        listed = [w for w in inv["worktrees"] if w["main"]][0]["ignored"]
+        for name in named:
+            hits = [x for x in listed if x == name or (name.endswith("/") and x.startswith(name))]
+            self.assertTrue(hits, (name, listed))
+
+
 class TagRenameRecipeTest(unittest.TestCase):
     """R7-07 (D12/D14/D15): SKILL.md Step 3's tag-rename block, run as written."""
 
@@ -2947,6 +3264,44 @@ class UnitTest(unittest.TestCase):
         mod = load_module()
         self.assertTrue(all(mod.index_only(x) for x in ("MM", "AM", "RM", "MD", "AD")))
         self.assertFalse(any(mod.index_only(x) for x in (" M", "M ", "A ", "??", " D")))
+
+    def test_config_classes(self):                                              # R11-02: each class pinned
+        mod = load_module()
+        repo = os.path.abspath(os.path.join(TMP.name, "unit-repo"))
+        inv = {"repo": repo, "worktrees": [{"path": repo}], "remotes": [["remote.origin.url", "u"]],
+               "refs": [{"name": "refs/heads/old", "kind": "heads", "carry": False},
+                        {"name": "refs/heads/kept", "kind": "heads", "carry": True}]}
+        ora = os.path.join(repo, ".git", "ora-hooks").replace(os.sep, "/")
+        cases = [("includeif.gitdir:x.path", ["y"], ("refuse", "config include")),
+                 ("include.path", ["y"], ("refuse", "config include")),
+                 ("core.worktree", ["y"], ("refuse", "config worktree")),
+                 ("extensions.preciousobjects", ["true"], ("refuse", "config extension")),
+                 ("extensions.objectformat", ["sha1"], ("clone", None)),
+                 ("extensions.worktreeconfig", ["true"], ("carry", None)),
+                 ("core.repositoryformatversion", ["0"], ("clone", None)),
+                 ("core.sparsecheckout", ["true"], ("refuse", "config sparse")),
+                 ("core.sparsecheckout", ["false"], ("carry", None)),
+                 ("ora.flag", [None], ("refuse", "config valueless")),
+                 ("core.hookspath", [ora], ("recreated", None)),
+                 ("core.hookspath", [".git/other-hooks"], ("refuse", "config hooks git dir")),
+                 ("core.hookspath", ["/x/shared"], ("refuse", "hooks path")),
+                 ("core.excludesfile", [os.path.join(repo, ".git", "x")], ("refuse", "config path")),
+                 ("commit.template", [".git/msg"], ("refuse", "config path")),
+                 ("remote.origin.url", ["u"], ("recreated", None)),
+                 ("remote.origin.pushurl", ["DISABLED-history-purge-x"], ("recreated", None)),
+                 ("remote.origin.fetch", ["+refs/heads/*:refs/remotes/origin/*"], ("recreated", None)),
+                 ("remote.origin.fetch", ["+refs/heads/main:refs/remotes/origin/main"], ("carry", None)),
+                 ("remote.gone.pushurl", ["x"], ("carry", None)),
+                 ("branch.old.rebase", ["true"], ("dropped", None)),
+                 ("branch.kept.rebase", ["true"], ("carry", None)),
+                 ("core.fsmonitor", ["true"], ("late", None)),
+                 ("user.email", ["1+x@users.noreply.github.com"], ("carry", None))]
+        for key, values, (kind, fix) in cases:
+            got = mod.classify_config(inv, key, values, None)
+            self.assertEqual(got[0], kind, (key, values, got))
+            if fix:
+                self.assertEqual(got[1] if isinstance(got[1], str) else got[1][0], fix, (key, got))
+        self.assertEqual(mod.classify_config(inv, "core.hookspath", ["/x/shared"], "/x/shared")[0], "late")
 
 
 if __name__ == "__main__":

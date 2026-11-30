@@ -2,9 +2,10 @@
 
   python -I local_cleanup.py changed <purged.git> <backup.git> [<backup2.git> ...] --out <old-commits.txt>
   python -I local_cleanup.py inventory <repo> <old-commits.txt> --out <inv.json> [--archive <dir>] [--clone-url <url>]
+                                       [--hooks-path <value>]
   python -I local_cleanup.py overlap <repo> <old-commits.txt>
   python -I local_cleanup.py check-unchanged <repo> <digest> [--archive <dir>]
-  python -I local_cleanup.py check-new-clone <repo> <inv.json> <digest>
+  python -I local_cleanup.py check-new-clone <repo> <inv.json> <digest> [--config]
 
 Paths are resolved against the current directory (a relative local remote.origin.url against <repo>, as git
 does). Nothing here moves, deletes or writes into a checkout. Output is UTF-8 whatever the console code page.
@@ -24,11 +25,15 @@ inventory  READ-ONLY. Classifies every worktree, ref and stash entry OLD or KEPT
            ls-remote; a carried ref whose name conflicts with one git clone makes is refused) and prints the
            Step 6 commands built from this inventory: the digest re-check, the moves into the archive (each
            refused when its destination exists), `git clone` (recording the refs it made in
-           <archive>/clone-refs.txt), the info/exclude copy, the remotes (every url entry), the push-URL freeze,
-           one fetch per kept ref, the kept stash entries, the upstream and push-target config, the kept
-           worktrees, a copy of the default-path .git/hooks, then Undo A (stopped in 6.3) and Undo B (git clone
-           ran). It runs none of them. --clone-url defaults to remote.origin.url and must be the PURGED
-           remote.
+           <archive>/clone-refs.txt), the info/exclude copy, the remotes (every url entry, origin's set back as
+           configured), the push-URL freeze, the carried local config, one fetch per kept ref, the kept stash
+           entries, the kept worktrees, a copy of the default-path .git/hooks, the config check, then Undo A
+           (stopped in 6.3) and Undo B (git clone ran). It runs none of them. --clone-url defaults to the first
+           remote.origin.url entry and must be the PURGED remote.
+           Local config (and each kept worktree's config.worktree): every key is set again by those lines, written
+           by git clone, left in the archive with its OLD branch, or carried by a config line with every value in
+           order; what none of that can carry is refused (include.*, core.worktree, other extensions, sparse
+           checkout, a key without '=', a path inside the checkout, a core.hooksPath --hooks-path did not confirm).
 overlap    old commits (and listed old objects) in the object store: exit 0 when 0, else 1.
 check-unchanged  READ-ONLY. Exit 0 when the checkout's worktrees, refs, stash entries and uncommitted files
            still match the digest inventory printed, else 1 (the first 6.3 line). Exit 2 when the --archive
@@ -38,7 +43,9 @@ check-new-clone  READ-ONLY. Exit 0 when <repo> is the new clone as the 6.4 lines
            HEAD reflog holds only what 6.4 checked out), added or edited; no untracked file; an ignored file
            only when byte-identical to its archived copy (item 5); else 1. Undo B runs it before setting the
            new clone aside. Exit 2 when <inv.json> is not the one the undo was printed with, or when
-           <archive>/clone-refs.txt is missing (cannot verify).
+           <archive>/clone-refs.txt is missing (cannot verify). An ignored __pycache__/*.pyc is accepted (a
+           Python hook leaves it). --config (the last 6.4 line): compares only the local config and kept
+           worktrees' config.worktree with what the 6.4 lines set; exit 1 on any difference.
 
 inventory, check-unchanged and check-new-clone refuse (exit 2) when this file is inside <repo> or one of its
 worktrees: the printed lines call it by its absolute path, and 6.3 moves that path. Run a copy of scripts/ from
@@ -86,7 +93,9 @@ class Refuse(Exception):
 
 
 def git(repo, *args, check=True, stdin=None):
-    r = subprocess.run(["git", "--no-optional-locks", "-C", repo, "-c", "core.quotepath=false"] + list(args),
+    # core.fsmonitor=false: a status here never starts the fsmonitor daemon, which would hold the folder 6.3 moves
+    r = subprocess.run(["git", "--no-optional-locks", "-C", repo, "-c", "core.quotepath=false", "-c",
+                        "core.fsmonitor=false"] + list(args),
                        capture_output=True, input=None if stdin is None else stdin.encode("utf-8", "surrogateescape"))
     r.stdout = r.stdout.decode("utf-8", "surrogateescape")
     r.stderr = r.stderr.decode("utf-8", "replace")
@@ -342,11 +351,32 @@ FIXES = {
                    "a URL value is recorded and unset by the Step 0 freeze block, and item 8 puts it back",
     "worktree hooks":"in that worktree, `git config --worktree --unset core.hooksPath` (the shared core.hooksPath "
                       "then applies there, as install_hooks.py requires; after the move it names the archive's hooks)",
+    "config include": "copy the settings the included file holds into this checkout's own config (`git config "
+                      "--local <name> <value>` for each), then `git config --local --unset-all <key>`",
+    "config worktree": "`git config --local --unset-all core.worktree` (the main worktree is the folder that holds "
+                       ".git)",
+    "config extension": "`git config --local --unset-all <key>` if nothing needs it; the clone line does not write "
+                        "that "
+                        "repository format extension, so Step 6 cannot carry it",
+    "config sparse": "`git sparse-checkout disable` there (every file comes back; after Step 6 run `git "
+                     "sparse-checkout set` again in the new clone): its patterns live under .git, which the new clone "
+                     "does not have",
+    "config valueless": "give it a value: `git config --local --replace-all <key> true` (a key written without `=` "
+                        "reads as true)",
+    "config path": "the new clone has no copy of a file under the checkout (its .git, an ignored file): copy it to a "
+                   "folder outside every checkout, then `git config --local --replace-all <key> <new path>`, or "
+                   "`git config --local --unset-all <key>`",
+    "config hooks git dir": "copy that folder outside every checkout (`cp -rp <dir> <B>/hooks-<n>`), then `git config "
+                            "--local core.hooksPath <B>/hooks-<n>` and run inventory again with `--hooks-path "
+                            "<B>/hooks-<n>`: the new clone has no copy of a folder under .git",
 }
+HOOKS_CONFIRM = ("confirm that folder holds the hooks this checkout must run (its pre-push hook too), then run "
+                 "inventory again with `--hooks-path %s`: 6.4 sets core.hooksPath again in the new clone, and item 6 "
+                 "must show its pre-push hook running")
 
 
-def refusal(path, problem, key):
-    return {"path": path, "problem": problem, "fix": FIXES[key]}
+def refusal(path, problem, key, fix=None):
+    return {"path": path, "problem": problem, "fix": fix or FIXES[key]}
 
 
 def refusals_for(w):
@@ -374,8 +404,134 @@ def refusals_for(w):
 
 
 def config_entries(repo, pattern):
-    r = git(repo, "config", "-z", "--get-regexp", pattern, check=False)
+    """[[key, value]] of the checkout's own (local) config matching pattern; a global remote is the new clone's too."""
+    r = git(repo, "config", "--local", "-z", "--get-regexp", pattern, check=False)
     return [list(e.split("\n", 1)) if "\n" in e else [e, ""] for e in r.stdout.split("\0") if e]
+
+
+def config_list(path, scope="--local"):
+    """[[key, value or None]] in file order: the checkout's own config (--local), or a worktree's config.worktree
+    (--worktree). None: a key written without `=` (reads as true)."""
+    r = git(path, "config", scope, "--list", "-z", check=False)
+    return [e.split("\n", 1) if "\n" in e else [e, None] for e in r.stdout.split("\0") if e]
+
+
+def config_flag(repo, key):
+    return git(repo, "config", "--type=bool", "--get", key, check=False).stdout.strip() == "true"
+
+
+def grouped(entries):
+    """{key: [values]} in the order each key first appears (git keeps a key's values in file order)."""
+    keys = {}
+    for k, v in entries:
+        keys.setdefault(k, []).append(v)
+    return keys
+
+
+DEFAULT_FETCH = "+refs/heads/*:refs/remotes/%s/*"   # what git clone / git remote add write for remote.<r>.fetch
+CLONE_OWNED = ("core.repositoryformatversion", "core.bare", "extensions.objectformat", "extensions.refstorage")
+CLONE_PROBED = ("core.filemode", "core.symlinks", "core.ignorecase", "core.precomposeunicode", "core.logallrefupdates")
+LATE = ("core.hookspath", "core.fsmonitor")          # set after the last fetch, checkout and worktree add (no hook or
+                                                     # fsmonitor daemon runs during 6.4)
+TRUE = ("true", "yes", "on")
+
+
+def expand(value):
+    """A config value read as a path: ~ expanded, and Git Bash's /c/... read as C:/... on Windows."""
+    v = os.path.expanduser(value)
+    if os.name == "nt" and re.match(r"^/[A-Za-z](/|$)", v):
+        v = v[1] + ":" + (v[2:] or "/")
+    return v
+
+
+def path_inside(value, roots):
+    """The value names a path inside one of roots (absolute, or .git/... relative to the worktree)."""
+    if not value or "\n" in value:
+        return False
+    v = expand(value)
+    if v == ".git" or v.startswith((".git/", ".git\\")):
+        return True
+    return os.path.isabs(v) and any(norm(v) == norm(r) or inside(v, r) for r in roots)
+
+
+def classify_config(inv, key, values, hooks_ok, scope="local"):
+    """How Step 6 treats one config key: (kind, detail). kind: 'carry' / 'late' (6.4 config lines), 'recreated'
+    (the clone, remote, freeze lines or the installer set it), 'dropped' (stays in the archive with its old branch),
+    'clone' (git clone writes it for the new repository) or 'refuse' (detail: the FIXES key, or (key, fix))."""
+    repo = inv["repo"]
+    sec, _dot, rest = key.partition(".")
+    sub, _dot, name = rest.rpartition(".")
+    roots = [repo] + [w["path"] for w in inv["worktrees"]]
+    if sec in ("include", "includeif"):
+        return "refuse", "config include"
+    if key == "core.worktree":
+        return "refuse", "config worktree"
+    if sec == "extensions" and name in ("objectformat", "refstorage") and scope == "local":
+        return "clone", "git clone writes it for the purged remote's repository format"
+    if sec == "extensions" and name != "worktreeconfig":
+        return "refuse", "config extension"
+    if key in ("core.repositoryformatversion", "core.bare") and scope == "local":
+        return "clone", "git clone writes it for the new repository"
+    if None in values:
+        return "refuse", "config valueless"
+    if key in ("core.sparsecheckout", "core.sparsecheckoutcone") and any(v.strip().lower() in TRUE for v in values):
+        return "refuse", "config sparse"
+    if key == "core.hookspath":
+        if scope != "local":
+            return "skip", "refused per worktree already (worktree hooks)"
+        hp = expand(values[-1])                              # git uses the last value
+        full = hp if os.path.isabs(hp) else os.path.join(repo, hp)
+        if norm(full) == norm(os.path.join(repo, ".git", "ora-hooks")):
+            return "recreated", "install_hooks.py sets it again (item 6); 6.3 points the archive at its own copy"
+        if norm(full) == norm(os.path.join(repo, ".git")) or inside(full, os.path.join(repo, ".git")):
+            return "refuse", "config hooks git dir"
+        if hooks_ok is not None and hooks_ok == values[-1]:
+            return "late", "confirmed with --hooks-path"
+        return "refuse", ("hooks path", HOOKS_CONFIRM % q(values[-1]))
+    if any(path_inside(v, roots) for v in values):
+        return "refuse", "config path"
+    if scope == "local":
+        if sec == "remote" and sub in remote_names(inv):
+            if name == "url":
+                return "recreated", "the clone, remote add and set-url lines (every entry, in order)"
+            if name == "pushurl":
+                return "recreated", "the freeze line; item 8 puts back the Step 0 record"
+            if name == "fetch" and values == [DEFAULT_FETCH % sub]:
+                return "recreated", "git clone / git remote add write it"
+        if sec == "branch" and sub and "refs/heads/" + sub in {r["name"] for r in inv["refs"] if r["kind"] == "heads"
+                                                                and not r["carry"]}:
+            return "dropped", "its branch is OLD: it stays in the archive with it"
+    return ("late" if key in LATE else "carry"), "a 6.4 config line sets every value, in order"
+
+
+def config_plan(inv, hooks_ok):
+    """Every local config key (and each kept worktree's config.worktree key) classified; refusals with their fix."""
+    plan = {"carry": [], "late": [], "unset": [], "worktrees": {}, "recreated": [], "dropped": [], "clone": [],
+            "refusals": []}
+    for key, values in grouped(inv["config"]).items():
+        kind, detail = classify_config(inv, key, values, hooks_ok)
+        if kind == "refuse":
+            fixkey, fix = detail if isinstance(detail, tuple) else (detail, None)
+            plan["refusals"].append(refusal(inv["repo"], "local config %s (%d value%s): Step 6 cannot carry it" % (
+                key, len(values), "" if len(values) == 1 else "s"), fixkey, fix))
+        elif kind in ("carry", "late"):
+            plan[kind].append([key, values])
+        else:
+            plan[kind].append(key)
+    keys = {k for k, _v in inv["config"]}
+    plan["unset"] = ["remote.%s.fetch" % r for r in remote_names(inv) if "remote.%s.fetch" % r not in keys]
+    for path, entries in inv["worktree_config"].items():
+        rows = plan["worktrees"][path] = []
+        for key, values in grouped(entries).items():
+            kind, detail = classify_config(inv, key, values, hooks_ok, scope="worktree")
+            if kind == "refuse":
+                fixkey, fix = detail if isinstance(detail, tuple) else (detail, None)
+                plan["refusals"].append(refusal(path, "worktree config %s (%d value%s, config.worktree): Step 6 "
+                                                      "cannot carry it" % (key, len(values), "" if len(values) == 1
+                                                                           else "s"), fixkey, fix))
+            elif kind in ("carry", "late"):
+                rows.append([key, values])
+    return plan
 
 
 def unborn(w):
@@ -422,7 +578,7 @@ def check_main(repo):
     return wts
 
 
-def build_inventory(repo, old, objs):
+def build_inventory(repo, old, objs, hooks_ok=None):
     is_old = OldTest(repo, old, objs)
     wts = check_main(repo)
     inv = {"repo": os.path.abspath(repo), "created": time.time(), "worktrees": [], "refs": [], "stash": [],
@@ -462,11 +618,18 @@ def build_inventory(repo, old, objs):
         inv["stash"].append({"index": i, "sha": sha, "message": msg, "old": old_entry})
     inv["refusals"] += layout_refusals(repo, inv, carried, objs)
     inv["remotes"] = config_entries(repo, r"^remote\.")
-    inv["branch_config"] = config_entries(repo, r"^branch\.")
     hp = git(repo, "config", "--get", "core.hooksPath", check=False).stdout.strip()
     inv["hooks_path"] = hp or None
     inv["hooks"] = default_hooks(repo) if not hp else []
     inv["push_targets"] = push_targets(repo, inv, carried)
+    inv["config"] = config_list(repo)
+    inv["worktree_config"] = {}
+    if config_flag(repo, "extensions.worktreeConfig"):     # each kept worktree's own config.worktree, main included
+        for w in inv["worktrees"]:
+            if w["main"] or not w["old"]:                    # the main worktree is always there again (detached
+                inv["worktree_config"][w["path"]] = config_list(w["path"], "--worktree")   # when OLD)
+    inv["config_plan"] = config_plan(inv, hooks_ok)
+    inv["refusals"] += inv["config_plan"].pop("refusals")
     if os.path.lexists(os.path.join(common_dir(repo), "objects", "info", "alternates")):
         inv["refusals"].append(refusal(repo, "objects/info/alternates: this repository borrows objects from another "
                                              "one (git clone --reference / --shared); the archived copy would break "
@@ -551,6 +714,17 @@ def inventory_lines(inv):
     if inv["hooks"]:
         lines.append("hooks in .git/hooks (6.4 copies them into the new clone; git clone brings none): %s"
                      % ", ".join(inv["hooks"]))
+    plan = inv["config_plan"]
+    for what, keys in (("set by 6.4 config lines", [k for k, _v in plan["carry"] + plan["late"]]),
+                       ("set again by the clone, remote and freeze lines or the installer", plan["recreated"]),
+                       ("written by the clone line itself", plan["clone"]),
+                       ("stays in the archive with its OLD branch", plan["dropped"])):
+        if keys:
+            lines.append("local config, %s: %s" % (what, ", ".join(keys)))
+    for path, rows in sorted(plan["worktrees"].items()):
+        if rows:
+            lines.append("worktree config (config.worktree) of %s, set by 6.4 config lines: %s"
+                         % (path, ", ".join(k for k, _v in rows)))
     lines.append("old refs: %d, kept refs carried: %d, stash entries kept: %d of %d" % (
         sum(r["old"] for r in inv["refs"]), sum(r["carry"] for r in inv["refs"]),
         sum(not e["old"] for e in inv["stash"]), len(inv["stash"])))
@@ -584,6 +758,34 @@ def remote_names(inv):
         if key.endswith(".url") and key[len("remote."):-len(".url")] not in names:
             names.append(key[len("remote."):-len(".url")])
     return names
+
+
+def remote_urls(inv, name):
+    """Every remote.<name>.url entry, in config order (git fetches from the first and pushes to each)."""
+    return [v for k, v in inv["remotes"] if k == "remote.%s.url" % name]
+
+
+def config_lines(prefix, key, values, sub=False):
+    """Lines setting key to exactly these values, in order: replace every value the clone wrote, then add the rest.
+    git reads every argument after the key as a value, so a value such as --no-tags needs no quoting beyond the
+    shell's."""
+    head = prefix if sub else prefix + "config "
+    return [head + "--replace-all %s %s" % (q(key), q(values[0]))] + [
+        head + "--add %s %s" % (q(key), q(v)) for v in values[1:]]
+
+
+def expected_config(inv, url):
+    """{key: [values]} the new clone's local config holds when the 6.4 lines are done (before item 8), and per kept
+    worktree its config.worktree; check-new-clone --config compares them."""
+    plan, orig = inv["config_plan"], grouped(inv["config"])
+    want = {k: v for k, v in plan["carry"] + plan["late"]}
+    for name in ["origin"] + remote_names(inv):
+        want["remote.%s.url" % name] = remote_urls(inv, name) or [url]
+        want["remote.%s.pushurl" % name] = [FROZEN]
+        fetch = "remote.%s.fetch" % name
+        if fetch in plan["recreated"] or (name == "origin" and not remote_urls(inv, name)):
+            want[fetch] = orig.get(fetch) or [DEFAULT_FETCH % name]
+    return {"local": want, "worktrees": {p: dict((k, v) for k, v in rows) for p, rows in plan["worktrees"].items()}}
 
 
 def archived_hooks_path(inv, archive):
@@ -623,7 +825,7 @@ def archive_moves(inv, archive):
             for i, w in enumerate(linked)]
 
 
-def new_clone_expected(inv, archive):
+def new_clone_expected(inv, archive, url):
     """What the 6.4 lines create in the new clone; check-new-clone accepts any stop point within them. "ignored":
     per worktree, the archived folder and the ignored names item 5 may copy back from it."""
     main = [w for w in inv["worktrees"] if w["main"]][0]
@@ -636,7 +838,8 @@ def new_clone_expected(inv, archive):
                           for w in inv["worktrees"] if not w["main"] and not w["old"]},
             "main_head": main["head"] if not main["old"] and not main["branch"] else None,
             "ignored": ignored,
-            "clone_refs": os.path.join(archive, CLONE_REFS)}
+            "clone_refs": os.path.join(archive, CLONE_REFS),
+            "config": expected_config(inv, url)}
 
 
 def expected_digest(exp):
@@ -651,7 +854,7 @@ def step6_commands(inv, archive, url, inv_path):
     main = [w for w in inv["worktrees"] if w["main"]][0]
     moved = archive_moves(inv, A)
     arepo, g = os.path.join(A, "repo"), "git -C %s " % q(repo)
-    exp = new_clone_expected(inv, A)
+    exp = new_clone_expected(inv, A, url)
     owner = os.path.join(A, OWNER)
 
     def guarded_mv(src, dst):                              # never into an existing folder: mv would nest it there
@@ -675,13 +878,19 @@ def step6_commands(inv, archive, url, inv_path):
                  q(exp["clone_refs"])),
              "if [ -f %s ]; then mkdir -p %s && cp %s %s; fi" % (q(exclude[0]), q(os.path.dirname(exclude[1])),
                                                                  q(exclude[0]), q(exclude[1]))]
-    for name in remote_names(inv):                         # every url entry, in order (git fetches from the first)
-        urls = [v for k, v in inv["remotes"] if k == "remote.%s.url" % name]
-        if name != "origin":
+    for name in ["origin"] + [n for n in remote_names(inv) if n != "origin"]:   # every url entry, in order
+        urls = remote_urls(inv, name) or [url]                 # git fetches from the first; pushes to each
+        if name == "origin":                                   # git clone wrote --clone-url, as it spells it
+            cmds.append(g + "remote set-url origin %s" % q(urls[0]))
+        else:
             cmds.append(g + "remote add %s %s" % (q(name), q(urls[0])))
         cmds += [g + "remote set-url --add %s %s" % (q(name), q(u)) for u in urls[1:]]
     for name in ["origin"] + [n for n in remote_names(inv) if n != "origin"]:
         cmds.append(g + "config --replace-all %s %s" % (q("remote.%s.pushurl" % name), FROZEN))
+    plan = inv["config_plan"]
+    cmds += [g + "config --unset-all %s" % q(key) for key in plan["unset"]]   # the checkout had none
+    for key, values in plan["carry"]:                      # before the fetches and checkout (core.autocrlf, filters)
+        cmds += config_lines(g, key, values)
     for r in inv["refs"]:
         if r["carry"]:
             cmds.append(g + "fetch --no-tags --update-head-ok %s %s" % (q(arepo), q("+%s:%s" % (r["name"], r["name"]))))
@@ -695,14 +904,6 @@ def step6_commands(inv, archive, url, inv_path):
         cmds.append(g + "checkout -f %s" % q(main["branch"][len("refs/heads/"):]))
     else:
         cmds.append(g + "checkout -f --detach %s" % main["head"])
-    carried = {r["name"][len("refs/heads/"):] for r in inv["refs"] if r["carry"] and r["kind"] == "heads"}
-    for key, value in inv["branch_config"]:
-        b, _dot, field = key[len("branch."):].rpartition(".")
-        if b in carried and field in ("remote", "merge"):
-            cmds.append(g + "config %s %s" % (q(key), q(value)))
-    for key, value in inv.get("push_targets", []):         # by remote name; Step 0 / item 8 handle a URL
-        key = "remote.pushDefault" if key == "remote.pushdefault" else key[:-len("pushremote")] + "pushRemote"
-        cmds.append(g + "config %s %s" % (q(key), q(value)))
     for w, _dst in moved:
         if w["old"]:
             continue
@@ -713,11 +914,18 @@ def step6_commands(inv, archive, url, inv_path):
         if w["locked"]:
             cmds.append(g + "worktree lock %s%s" % ("--reason %s " % q(w["lock_reason"]) if w["lock_reason"] else "",
                                                    q(w["path"])))
+        for key, values in plan["worktrees"].get(w["path"], []):
+            cmds += config_lines("git -C %s config --worktree " % q(w["path"]), key, values, sub=True)
+    for key, values in plan["worktrees"].get(main["path"], []):   # after the adds: worktree add copies the main
+        cmds += config_lines(g + "config --worktree ", key, values, sub=True)   # worktree's config.worktree
+    for key, values in plan["late"]:                      # core.hooksPath, core.fsmonitor: nothing runs after them
+        cmds += config_lines(g, key, values)
     if inv.get("hooks"):                                   # last: no hook runs during the lines above
         hooks = os.path.join(repo, ".git", "hooks")
         cmds.append("mkdir -p %s" % q(hooks))
         cmds += ["cp -p %s %s" % (q(os.path.join(arepo, ".git", "hooks", h)), q(os.path.join(hooks, h)))
                  for h in inv["hooks"]]
+    cmds.append("%s check-new-clone %s %s %s --config" % (self_command(), q(repo), q(inv_path), expected_digest(exp)))
     # moving back: only a folder that is in the archive; whatever took its original place meanwhile (a session
     # writing an ignored file recreates the folder) is moved into <archive>/stray-<k> first, never overwritten
     stray = q(os.path.join(A, "stray-"))
@@ -803,7 +1011,7 @@ def cmd_inventory(a):
     old = read_old(a.old_commits)
     check_main(a.repo)
     first = state_digest(a.repo)
-    inv = build_inventory(a.repo, old, read_old_objects(a.old_commits))
+    inv = build_inventory(a.repo, old, read_old_objects(a.old_commits), a.hooks_path)
     inv["digest"] = state_digest(a.repo)
     if inv["digest"] != first:
         raise Refuse("the checkout changed while inventory ran: stop every session, IDE and scheduled job that "
@@ -812,7 +1020,7 @@ def cmd_inventory(a):
     if a.clone_url:
         url = local_url(a.clone_url, os.getcwd())
     else:                                                  # git reads a relative remote URL against the checkout
-        url = dict(inv["remotes"]).get("remote.origin.url")
+        url = (remote_urls(inv, "origin") or [None])[0]    # the first entry: the one git fetches from
         url = url and local_url(url, inv["repo"])
     if a.archive:
         if not url:
@@ -825,7 +1033,7 @@ def cmd_inventory(a):
                      "again" % len(inv["refusals"]))
     elif a.archive:
         cmds, undo_a, undo_b = step6_commands(inv, a.archive, url, a.out)
-        inv["new_clone"] = new_clone_expected(inv, a.archive)
+        inv["new_clone"] = new_clone_expected(inv, a.archive, url)
         inv["new_clone_digest"] = expected_digest(inv["new_clone"])
         lines += [BEGIN] + cmds + [UNDO_A] + undo_a + [UNDO_B] + undo_b + [END]
     else:
@@ -926,7 +1134,7 @@ def new_clone_problems(repo, exp):
             problems.append("worktree %s is not at %s" % (w["path"], e[1]["branch"] or e[1]["head"]))
         elif not os.path.isdir(w["path"]):
             problems.append("worktree %s: its folder is missing" % w["path"])
-        elif any(xy != "!!" or not copied_back(w["path"], rel, *ignored[norm(w["path"])])
+        elif any(xy != "!!" or not (copied_back(w["path"], rel, *ignored[norm(w["path"])]) or bytecode_cache(rel))
                  for xy, rel in status_entries(w["path"])):
             problems.append("worktree %s has uncommitted, untracked or new ignored files" % w["path"])
     listed = {norm(w["path"]) for w in wts}
@@ -937,8 +1145,8 @@ def new_clone_problems(repo, exp):
             own = out(w["path"], "for-each-ref", "--format=%(refname)", *[p.rstrip("/") for p in PER_WORKTREE])
             problems += ["per-worktree ref %s in %s" % (r, w["path"]) for r in own.split()]
     main_ign = ignored.get(norm(repo), [None, []])
-    if any(xy not in ("D ", "!!") or (xy == "!!" and not copied_back(repo, rel, *main_ign))   # before checkout: "D "
-           for xy, rel in status_entries(repo)):
+    if any(xy not in ("D ", "!!") or (xy == "!!" and not (copied_back(repo, rel, *main_ign) or bytecode_cache(rel)))
+           for xy, rel in status_entries(repo)):                                         # before checkout: "D "
         problems.append("uncommitted, untracked or new ignored files in %s" % repo)
     allowed = set(exp["refs"].values()) | set(remote.values()) | {exp["main_head"]}
     allowed |= {w["head"] for w in exp["worktrees"].values()}
@@ -961,6 +1169,43 @@ def new_clone_problems(repo, exp):
     return problems
 
 
+def bytecode_cache(rel):
+    """A compiled Python file in a __pycache__ folder: what a hook written in Python leaves behind when it runs (item
+    6's check runs the pre-push hook; under `python -I` PYTHONDONTWRITEBYTECODE is ignored). Never anyone's work."""
+    parts = rel.replace("\\", "/").split("/")
+    return len(parts) >= 2 and parts[-2] == "__pycache__" and parts[-1].endswith(".pyc")
+
+
+def config_problems(repo, exp):
+    """Keys of the new clone's local config (and kept worktrees' config.worktree) that differ from what the 6.4 lines
+    set. Tolerated, never compared: what git clone writes for the new repository (core.repositoryformatversion,
+    core.bare, extensions.objectformat/refstorage), a probed core.* key the checkout did not have, and the upstream
+    git clone gives the branch it creates. Key names and counts only, never values."""
+    made = read_clone_refs(exp["clone_refs"])
+    problems = []
+
+    def compare(path, scope, want):
+        have = grouped(config_list(path, scope))
+        for key in sorted(set(have) | set(want)):
+            got, exp_v = have.get(key), want.get(key)
+            if got == exp_v:
+                continue
+            if exp_v is None and scope == "--local":
+                sub, _dot, name = key[len("branch."):].rpartition(".") if key.startswith("branch.") else ("", "", "")
+                if key in CLONE_OWNED or key in CLONE_PROBED:
+                    continue
+                if sub and "refs/heads/" + sub in made and (name, got) in (("remote", ["origin"]),
+                                                                          ("merge", ["refs/heads/" + sub])):
+                    continue
+            problems.append("%s%s: %d value(s) expected, %d found%s" % (
+                "" if scope == "--local" else "%s config.worktree " % path, key, len(exp_v or []), len(got or []),
+                " (other values)" if len(exp_v or []) == len(got or []) else ""))
+    compare(repo, "--local", exp["config"]["local"])
+    for path, want in exp["config"]["worktrees"].items():
+        compare(path, "--worktree", want)
+    return problems
+
+
 def cmd_check_new_clone(a):
     require_repo(a.repo)
     refuse_if_script_inside(a.repo)
@@ -971,6 +1216,15 @@ def cmd_check_new_clone(a):
         exp = None
     if not exp or expected_digest(exp) != a.digest or norm(exp["repo"]) != norm(a.repo):
         raise Refuse("%s is not the inv.json these Undo B lines were printed with (digest %s)" % (a.inv, a.digest))
+    if a.config:
+        problems = config_problems(a.repo, exp)
+        if problems:
+            print("CHANGED: the new clone's config is not what the 6.4 lines set (a key Step 6 did not carry, or a "
+                  "line that did not run). Stop and run Undo B. %s" % "; ".join(problems[:10]))
+            return 1
+        print("the new clone's config is what the 6.4 lines set: %d local keys, %d worktree config file(s)"
+              % (len(exp["config"]["local"]), len(exp["config"]["worktrees"])))
+        return 0
     problems = new_clone_problems(a.repo, exp)
     if problems:
         print("CHANGED: someone worked in the new clone, so Undo B would set their work aside. Nothing moved. "
@@ -1041,7 +1295,10 @@ def main(argv=None):
                                                 "only when nothing is refused")
     c.add_argument("--archive", help="absent folder outside every worktree (<B>/rehome-<n>): print the Step 6 "
                                      "commands that move the checkout there")
-    c.add_argument("--clone-url", help="the PURGED remote (default: remote.origin.url)")
+    c.add_argument("--clone-url", help="the PURGED remote (default: the first remote.origin.url entry); origin's url "
+                                       "entries are set back as configured after the clone")
+    c.add_argument("--hooks-path", help="confirms the checkout's own core.hooksPath (exactly as configured, when it "
+                                        "is not the installer's .git/ora-hooks): 6.4 sets it again in the new clone")
     c.set_defaults(fn=cmd_inventory)
     c = sub.add_parser("overlap")
     c.add_argument("repo")
@@ -1056,6 +1313,9 @@ def main(argv=None):
     c.add_argument("repo")
     c.add_argument("inv", help="the inv.json inventory wrote with these lines")
     c.add_argument("digest", help="the digest printed on the Undo B line")
+    c.add_argument("--config", action="store_true", help="the last 6.4 line: compare only the new clone's local "
+                                                         "config (and each kept worktree's config.worktree) with what "
+                                                         "the 6.4 lines set; exit 1 on any difference")
     c.set_defaults(fn=cmd_check_new_clone)
     try:
         a = p.parse_args(argv)
