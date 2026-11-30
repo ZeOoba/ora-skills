@@ -531,8 +531,8 @@ def classify_config(inv, key, values, hooks_ok, scope="local"):
 
 CONTROL_FIX = ("in that folder, save every value outside every checkout, NUL-separated (`[ ! -e %(f)s ] && git config "
                "%(s)s --null --get-all %(k)s > %(f)s`), then `git config %(s)s --unset-all %(k)s`; after Step 6, in the "
-               "same folder of the new clone, set every value again, in order, byte for byte (`while IFS= read -r -d "
-               "'' v; do git config %(s)s --add %(k)s \"$v\"; done < %(f)s`)")
+               "same folder of the new clone, set every value again, in order, byte for byte (`xargs -0 -n 1 git "
+               "config %(s)s --add %(k)s < %(f)s`)")
 
 
 def control_refusal(inv, key, values, scope, number):
