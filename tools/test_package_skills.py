@@ -1303,5 +1303,61 @@ class BuildProvenance(unittest.TestCase):
         self.assertIn(f'source commit: {self.c1}', buf.getvalue())
 
 
+
+class ForeignReimportClaim(unittest.TestCase):
+    """2026-11-30: annual-cycle was packaged twice because another session already held
+    reimport-annual-cycle. The packager refuses a skill another session has claimed."""
+
+    def setUp(self):
+        from test_reimport_claims import FakeLib
+        self.lib = FakeLib(me='session-me')
+
+    def _claim(self, skill, sid, desc='precheck for install'):
+        self.lib.claims[f'reimport-{skill}'] = {
+            'slug': f'reimport-{skill}', 'session_id': sid, 'description': desc,
+            'age_minutes': 12.0}
+
+    def test_no_claims_no_conflict(self):
+        self.assertEqual(package_skills.claim_conflicts(['a', 'b'], lib=self.lib), [])
+
+    def test_own_claim_is_not_a_conflict(self):
+        self._claim('a', 'session-me')
+        self.assertEqual(package_skills.claim_conflicts(['a'], lib=self.lib), [])
+
+    def test_foreign_claim_is_reported_with_holder(self):
+        self._claim('a', 'session-other', 'installing a')
+        out = package_skills.claim_conflicts(['a', 'b'], lib=self.lib)
+        self.assertEqual(len(out), 1)
+        self.assertIn('a:', out[0])
+        self.assertIn('session-other', out[0])
+        self.assertIn('installing a', out[0])
+        self.assertIn('--despite-claim', out[0])
+
+    def test_unknown_bridge_session_counts_as_foreign(self):
+        self._claim('a', 'unknown')
+        self.assertEqual(len(package_skills.claim_conflicts(['a'], lib=self.lib)), 1)
+
+    def test_fail_open_without_claim_lib(self):
+        with mock.patch.object(package_skills._claims, 'load_lib', return_value=None):
+            self.assertEqual(package_skills.claim_conflicts(['a']), [])
+
+    def test_main_refuses_before_packaging(self):
+        self._claim('a', 'session-other')
+        with tempfile.TemporaryDirectory() as tmp,                 mock.patch.object(package_skills._claims, 'load_lib', return_value=self.lib),                 mock.patch.object(package_skills, 'package') as pkg,                 mock.patch.object(sys, 'argv', ['package_skills.py', tmp, 'a']):
+            with self.assertRaises(SystemExit) as cm:
+                package_skills.main()
+        pkg.assert_not_called()
+        self.assertIn('session-other', str(cm.exception.code))
+
+    def test_main_despite_claim_packages(self):
+        self._claim('a', 'session-other')
+        with tempfile.TemporaryDirectory() as tmp,                 mock.patch.object(package_skills._claims, 'load_lib', return_value=self.lib),                 mock.patch.object(package_skills, 'package', return_value=Path(tmp) / 'a.skill') as pkg,                 mock.patch.object(package_skills, 'source_provenance',
+                                  return_value={'sha': None, 'dirty': {}}),                 mock.patch.object(package_skills, 'write_staging_manifest',
+                                  return_value=Path(tmp) / '_STAGED.ok'),                 mock.patch.object(package_skills, 'primary_checkout_warning', return_value=None),                 mock.patch.object(sys, 'argv', ['package_skills.py', tmp, 'a', '--despite-claim']),                 redirect_stdout(io.StringIO()):
+            package_skills.main()
+        pkg.assert_called_once()
+        self.assertEqual(pkg.call_args[0][0], 'a')
+
+
 if __name__ == '__main__':
     unittest.main(verbosity=2)
