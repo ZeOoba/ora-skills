@@ -352,6 +352,27 @@ merge and the same table, without "fix (another round)" as the default; it is of
 as an explicit user choice that raises the cap. Open LOW findings join the table; still no
 merge on your own.
 
+**What to recommend at the cap.** At the cap, default or raised, recommend **accept-risk**,
+not another cap raise, when ALL of these hold for every open MEDIUM+ finding, each with
+evidence in the table:
+
+1. **Safe failure.** It fails closed (stops with an error, changes nothing), or what it
+   damages can be restored from a file the procedure itself keeps and names.
+2. **No live trigger.** The change's planned use never reaches it. Prove it by reading the
+   real inputs, e.g. the live configs hold no such key; a reviewer's "unlikely" is not proof.
+3. **No leak signal.** The last round had no fix-induced regression and no repeat of an
+   earlier defect class. Either one makes **redesign** the recommendation instead (see
+   Defect class).
+
+Each accepted finding still goes in the ledger with the user's words, and LOW findings
+become **defer** with a tracking entry. A finding that silently loses data with no copy
+kept, or that the planned use does reach, keeps **fix** or **redesign** as the
+recommendation. This changes only the option you put first; the user still chooses, and
+"raise the cap" stays on the table. Origin: PR #297 reached round 16 on cap raises. Round 15
+had no regression; its two MEDIUMs were new edge cases in round 14's own additions, both
+fail-closed or recoverable, and the live configs showed neither could be reached by the two
+planned purges.
+
 **Defect class and the redesign signal.** Give every finding a short class label, e.g.
 `wrong-repo via shell construct`, `bypass of guard X`, `false fact from inferring intent`,
 `test masks defect`. A class names the mechanism, not the instance; reuse an earlier class
@@ -427,6 +448,9 @@ more.
 - "Only mandate 4 fired, no need to re-run the others." (Unless the user explicitly chose a scoped re-run, Step 5.)
 - "This is round 3, but only a LOW/MEDIUM cosmetic one is left, I will just run one more."
   — **Round 3 is the cap.** Stop, write the decision table, let the user choose.
+- "Each round finds something new, so I will recommend raising the cap again." — **Check
+  *What to recommend at the cap* first.** New, safe, unreached edge cases every round mean
+  accept-risk is the recommendation; a leaking mechanism means redesign.
 - "The user is waiting, so I will pick accept-risk for them." — **Never.** Ask the table as
   multiple choice; no answer means no merge.
 - "The agent found nothing, it must not have tried hard enough." — **A well-evidenced
