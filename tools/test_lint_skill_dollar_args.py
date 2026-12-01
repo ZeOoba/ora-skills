@@ -193,9 +193,12 @@ class Cli(unittest.TestCase):
     def test_fix_keeps_file_mode(self):  # mkstemp creates 0600; the rewritten SKILL.md must keep its mode
         d = self._tree({"a/SKILL.md": FM + "# A\nTI $8/SF\n"})
         os.chmod(d / "a/SKILL.md", 0o644)
+        before = (d / "a/SKILL.md").stat().st_mode & 0o777
+        if os.name != "nt":  # Windows chmod only toggles read-only (0o644 reads back 0o666), so the
+            self.assertEqual(before, 0o644)  # 0600-vs-0644 check that catches a lost copymode is POSIX-only
         code, out = _run(d, "--fix")
         self.assertEqual(code, 0, out)
-        self.assertEqual((d / "a/SKILL.md").stat().st_mode & 0o777, 0o644)
+        self.assertEqual((d / "a/SKILL.md").stat().st_mode & 0o777, before)
 
     def test_dirty_check_takes_no_index_lock(self):
         from unittest import mock
