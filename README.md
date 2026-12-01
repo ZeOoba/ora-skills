@@ -145,7 +145,7 @@ the `SKILL.md` is authoritative. Expand a group to browse it.
 </details>
 
 <details>
-<summary><strong>Leasing and legal</strong> (13)</summary>
+<summary><strong>Leasing and legal</strong> (14)</summary>
 
 | Skill | Purpose |
 |---|---|
@@ -155,7 +155,8 @@ the `SKILL.md` is authoritative. Expand a group to browse it.
 | `masterlease-jurisdiction-rebase` | Rebases state-conformed lease templates onto a new master lease revision |
 | `masterlease-revision-cycle` | Adjudicates external AI reviews of the master lease into a new revision with rebased templates |
 | `lease-abstraction-pipeline` | Single or batch lease abstraction and rent-roll extraction |
-| `lease-renewal-pipeline` | Flags upcoming expirations and routes renewal letters to `document-assembly` |
+| `lease-renewal-pipeline` | Flags upcoming expirations, prices renewal options (`renewal_economics.py`) and routes renewal letters to `document-assembly` |
+| `termsheet-redline` | Counters a broker's RFP, proposal or term sheet as tracked changes on their own .docx from a short change list (draft only) |
 | `legal-intelligence` | Counterparty-paper review: redlines, clause comparison, blacklines, loan and vendor documents |
 | `listing-agreement-qc` | Pre-execution QC gate for broker listing agreements where ORA is owner |
 | `pma-qc` | Pre-execution and pre-renewal QC gate for third-party property management agreements |
