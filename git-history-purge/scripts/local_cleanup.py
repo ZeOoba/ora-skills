@@ -41,19 +41,27 @@ inventory  READ-ONLY. Classifies every worktree, ref and stash entry OLD or KEPT
            one it reads with other refs than the checkout's own `git ls-remote <lead>` (a key the clone line cannot
            set decides it: a main-worktree config.worktree key, a key holding '=', protocol.*,
            remote.<lead>.proxyAuthMethod), and an archive path a url.*.insteadOf rewrites. Nothing printed writes
-           the global or system config. Every printed git and python invocation (REFUSED fixes too) starts with
-           MSYS2_ARG_CONV_EXCL='*': Git Bash then passes an argument starting with '/' (a config value /tmp/notes,
-           x=/y) unchanged. Backslashes are printed as they are (Git Bash and dash keep them from a pasted line or
-           a script file); the interpreter path is printed with forward slashes (dash
-           cannot run one written with backslashes).
+           the global or system config. Every printed git invocation and every python restore (REFUSED fixes too)
+           starts with MSYS2_ARG_CONV_EXCL='*': Git Bash then passes an argument starting with '/' (a config value
+           /tmp/notes, x=/y) unchanged. The lines calling this script (check-unchanged, check-new-clone) are not
+           prefixed: they pass only absolute C:/ paths, a digest and flags. The printed lines run in Git Bash's bash
+           on Windows (Git for Windows' dash ignores the prefix and converts such an argument); dash only on Linux.
+           Backslashes are printed as they are (bash and dash keep them from a pasted line or a script file); the
+           interpreter path is printed with forward slashes.
            Local config (and each kept worktree's config.worktree): every key is set again by those lines, written
            by git clone, left in the archive with its OLD branch, or carried by a config line with every value in
            order; what none of that can carry is refused (include.*, core.worktree, other extensions, sparse
            checkout, a key without '=', a path inside the checkout, a core.hooksPath --hooks-path did not confirm,
            a key or value holding a newline, CR or other control character: its fix saves the values into a file
-           named after the key and its scope, never one another key's fix names, and sets them back with Python;
-           one that is also not valid UTF-8 is saved and typed back by hand; a credential.* or http.* variable set
-           under a generic and a URL-specific key whose entries interleave in the file: Step 6 groups each key).
+           named after the key and its scope, never one another key's fix names, with a record of the key's scope
+           and name beside it, and sets them back with Python, which takes the key from that record; a key or value
+           that is not valid UTF-8, with or without a control character: saved and typed back by hand, a key whose
+           name cannot be printed through `git config --edit`; a credential.* or http.* variable whose entries the
+           printed lines would leave in another order than the file's, as git reads one variable's entries, generic
+           and URL-specific, as one list: its keys interleave, or a section comes first in the new clone that comes
+           later in the file). A lead remote whose name holds '=' is refused (git -c and --config split at it).
+           With --archive, every control-character save of this checkout's keys in <B> (the folder holding the
+           archive) is listed, and its restore printed as a Step 6 line before the config check, which expects it.
 overlap    old commits (and listed old objects) in the object store: exit 0 when 0, else 1.
 check-unchanged  READ-ONLY. Exit 0 when the checkout's worktrees, refs, stash entries and uncommitted files
            still match the digest inventory printed, else 1 (the first 6.3 line). Exit 2 when the --archive
@@ -65,7 +73,9 @@ check-new-clone  READ-ONLY. Exit 0 when <repo> is the new clone as the 6.4 lines
            new clone aside. Exit 2 when <inv.json> is not the one the undo was printed with, or when
            <archive>/clone-refs.txt is missing (cannot verify). An ignored __pycache__/*.pyc is accepted (a
            Python hook leaves it). --config (the last 6.4 line): compares only the local config and kept
-           worktrees' config.worktree with what the 6.4 lines set; exit 1 on any difference. --ignored (item 6,
+           worktrees' config.worktree with what the 6.4 lines set (each credential.* / http.* variable's entries in
+           the checkout's order; a saved key restored, or, one typed back by hand, unset or as saved); exit 1 on any
+           difference. --ignored (item 6,
            after the hook check): prints one line per ignored file that is not its archived copy, restoring it from
            the archive or moving it into <archive>/item6-aside/ (exit 1 when it prints any; run them, then again).
            Files a failed 6.4 checkout wrote (no index yet, same content as the commit it checks out) are accepted.
@@ -394,9 +404,19 @@ FIXES = {
                    "folder outside every checkout, then `git config --local --replace-all <key> <new path>`, or "
                    "`git config --local --unset-all <key>`",
     "config interleaved": "regroup them by hand: in `git config --local --edit` (a config.worktree: `git config "
-                          "--worktree --edit`) put each key's entries together, in an order that gives the same "
+                          "--worktree --edit`) put each key's entries together and each section's keys in one block, "
+                          "the sections in the order their entries are read, in an order that gives the same "
                           "result (`git credential fill`; `git config --get-urlmatch <section>.<name> <url>`), then "
                           "run inventory again",
+    "remote name": "rename it to a name without `=`: `git remote rename -- <old> <new>` (it moves the remote's url, "
+                   "pushurl and fetch keys and the branches' remote), then in <B>/pushurls-before-<clone>.txt change "
+                   "each `remote.<old>.` to `remote.<new>.` (item 8 puts those values back), and run inventory again",
+    "save record": "write the record its save line writes since v2.4.10, by hand, in the folder of the key it saved: "
+                   "`printf '%s\\n%s' <--local or --worktree> <key> > <file>.key` (a save of another clone's key: "
+                   "write it there, or move both files into a folder of their own), then run inventory again",
+    "save twice": "keep the save holding the values the key must get back, and move the other one and its record "
+                  "out of <B> (`mv <file> <file>.key <B>/saves-aside-<n>/`, after `mkdir -p <B>/saves-aside-<n>`), "
+                  "then run inventory again",
     "config hooks git dir": "copy that folder outside every checkout (`cp -rp <dir> <B>/hooks-<n>`), then `git config "
                             "--local core.hooksPath <B>/hooks-<n>` and run inventory again with `--hooks-path "
                             "<B>/hooks-<n>`: the new clone has no copy of a folder under .git",
@@ -554,22 +574,41 @@ def classify_config(inv, key, values, hooks_ok, scope="local"):
     return ("late" if key in LATE else "carry"), "a 6.4 config line sets every value, in order"
 
 
-CONTROL_SAVE = ("in that folder, save every value outside every checkout, NUL-separated, into this key's own file (`[ -e "
-                "%(f)s ] || { %(nc)sgit config %(s)s --null --get-all %(k)s > %(f)s.part && mv %(f)s.part %(f)s; }`: "
-                "the file appears only once the save worked), then unset the key only when that file holds exactly its "
-                "current values (`if %(nc)sgit config %(s)s --null --get-all %(k)s | cmp -s - %(f)s; then %(nc)sgit "
-                "config %(s)s --unset-all %(k)s; else echo 'not unset: the save file does not hold exactly the current "
+CONTROL_SAVE = ("in that folder, save every value outside every checkout, NUL-separated, into this key's own file, with "
+                "the key's scope and name recorded beside it (`[ -e %(f)s ] || { printf '%%s\\n%%s' %(s)s %(k)s > "
+                "%(f)s.key && %(nc)sgit config %(s)s --null --get-all %(k)s > %(f)s.part && mv %(f)s.part %(f)s; }`: "
+                "the file appears only once the save worked; a failed save leaves only %(f)s.part, which nothing "
+                "reads), then unset the key only when that file holds exactly its current values (`if %(nc)sgit config "
+                "%(s)s --null --get-all %(k)s | cmp -s - %(f)s; then %(nc)sgit config %(s)s --unset-all %(k)s; elif [ "
+                "-e %(f)s ] && ! %(nc)sgit config %(s)s --get-all %(k)s >/dev/null; then echo 'the key is unset "
+                "already: the save is done'; else echo 'not unset: the save file does not hold exactly the current "
                 "values (move it aside, then run both lines again)' >&2; false; fi`); ")
+# R16-02: the restore takes the key and its scope from the record the save line wrote (printf, a shell builtin, gets
+# its arguments unconverted even where Git for Windows' dash converts a native program's): an argument changed on its
+# way to Python names another key than the record, and the restore refuses instead of writing that key.
+RESTORE_PY = ("import subprocess, sys; s, k, f = sys.argv[1:]; r = open(f + \".key\", \"rb\").read().decode(\"utf-8\")"
+              ".split(chr(10), 1); sys.exit(\"not restored: \" + f + \".key records another key or scope\") if r != [s, "
+              "k] else None; sys.exit(\"not restored: the key is set already (or its config cannot be read)\") if "
+              "subprocess.run([\"git\", \"config\", s, \"--get-all\", k], capture_output=True).returncode != 1 else "
+              "None; [subprocess.run([\"git\", \"config\", s, \"--add\", k, v], check=True) for v in open(f, \"rb\")"
+              ".read().decode(\"utf-8\").split(chr(0))[:-1]]")
 CONTROL_FIX = CONTROL_SAVE + (
-    "after Step 6, in the same folder of the new clone, set every value again, in order, byte for byte (`if %(nc)sgit "
-    "config %(s)s --get-all %(k)s >/dev/null; then echo 'not restored: the key is set already' >&2; false; else "
-    "%(nc)s%(py)s -I -c 'import subprocess, sys; s, k, f = sys.argv[1:]; [subprocess.run([\"git\", \"config\", s, "
-    "\"--add\", k, v], check=True) for v in open(f, \"rb\").read().decode(\"utf-8\").split(chr(0))[:-1]]' %(s)s %(k)s "
-    "%(f)s; fi`: Python reads the values from the file, so none has to fit on a printed line)")
+    "after Step 6 (inventory --archive prints it as a Step 6 line, before the config check), in the same folder of the "
+    "new clone, set every value again, in order, byte for byte (`%(restore)s`: Python takes the key from the record "
+    "beside the file and refuses when the line names another one, or when the key is set already; it reads the values "
+    "from the file, so none has to fit on a printed line)")
 CONTROL_NONUTF8_FIX = CONTROL_SAVE + (
     "no printed line can set it again: a value that is not valid UTF-8 reaches git changed on Windows (as U+FFFD). "
     "After Step 6, in the same folder of the new clone, type it back by hand from the save file (`%(nc)sgit config "
-    "%(s)s --edit`), or first change it to valid UTF-8 there (`%(nc)sgit config %(s)s --edit`) and run inventory again")
+    "%(s)s --edit`; the config check accepts it unset or exactly as saved), or first change it to valid UTF-8 there "
+    "(`%(nc)sgit config %(s)s --edit`) and run inventory again")
+NONUTF8_KEY_FIX = (
+    "its name is not valid UTF-8 (shown here with \\xNN for each such byte), so no printed line can name it: in that "
+    "folder, copy the config file outside every checkout (`[ -e %(c)s ] || cp -p \"$(%(nc)sgit rev-parse "
+    "--path-format=absolute --git-path %(file)s)\" %(c)s`), then in `%(nc)sgit config %(s)s --edit` delete the `%(var)s` "
+    "entries of the section shown as `%(head)s` (the section header too when nothing else is left in it); after Step 6, "
+    "in the same folder of the new clone, type them back by hand from that copy (`%(nc)sgit config %(s)s --edit`), or "
+    "first give the section a valid UTF-8 name in that same edit and run inventory again")
 
 
 def utf8(text):
@@ -586,11 +625,22 @@ def interpreter():
     return pathlib.PurePath(sys.executable).as_posix()
 
 
-def control_file(key, scope, path):
+def shown(text):
+    """R16-04: text as printed in a REFUSED problem or a check message: each byte that is not UTF-8 as \\xNN (never a
+    command: a command holding a name that cannot be printed exactly is never printed)."""
+    return text.encode("utf-8", "surrogateescape").decode("utf-8", "backslashreplace")
+
+
+def control_file(key, scope, path, ext="bin"):
     """R14-03: the save file of one key in one scope and folder, named the same on every inventory run (a run
     numbering the keys would hand a key another key's file after a re-run)."""
     tag = hashlib.sha256(("%s\0%s\0%s" % (scope, norm(path), key)).encode("utf-8", "surrogateescape")).hexdigest()
-    return "<B>/config-<n>-%s.bin" % tag[:16]
+    return "<B>/config-<n>-%s.%s" % (tag[:16], ext)
+
+
+def restore_command(flag, key, f):
+    """The printed restore of a saved key (R16-02: Python checks the key against the record beside f)."""
+    return "%s%s -I -c %s %s %s %s" % (NOCONV, q(interpreter()), q(RESTORE_PY), flag, q(key), q(f))
 
 
 def control_refusal(inv, key, values, scope, path):
@@ -602,12 +652,22 @@ def control_refusal(inv, key, values, scope, path):
     and its folder (control_file); the unset runs only when the file holds exactly the key's current values, and the
     restore only when the key is not set (run twice, it would add every value again). R15-02: a key or value that is not
     valid UTF-8 gets no printed restore (Windows hands it to git as U+FFFD): saved, unset, then typed back by hand.
-    R15-06: every git and python invocation in the fix starts with MSYS2_ARG_CONV_EXCL='*'."""
+    R15-06: every git and python invocation in the fix starts with MSYS2_ARG_CONV_EXCL='*'. R16-04: a key or value that
+    is not valid UTF-8 is refused the same way with or without a control character (no printed line could hold it
+    exactly); a key whose name is not valid UTF-8 gets a fix that never names it (`git config --edit`)."""
     texts = [key] + [v for v in values if v is not None]
-    if not any(CONTROL_RE.search(t) for t in texts):
+    if not any(CONTROL_RE.search(t) for t in texts) and all(utf8(t) for t in texts):
         return None
     flag = "--local" if scope == "local" else "--worktree"
-    fields = {"s": flag, "k": q(key), "f": control_file(key, scope, path), "py": q(interpreter()), "nc": NOCONV}
+    if not utf8(key):
+        sec, _dot, rest = key.partition(".")
+        sub, dot, var = rest.rpartition(".")
+        head = '[%s "%s"]' % (sec, sub) if dot else "[%s]" % sec
+        return ("config control", NONUTF8_KEY_FIX % {
+            "s": flag, "nc": NOCONV, "c": control_file(key, scope, path, "conf"), "var": var, "head": shown(head),
+            "file": "config" if scope == "local" else "config.worktree"})
+    fields = {"s": flag, "k": q(key), "f": control_file(key, scope, path), "nc": NOCONV,
+              "restore": restore_command(flag, key, control_file(key, scope, path))}
     return ("config control", (CONTROL_FIX if all(utf8(t) for t in texts) else CONTROL_NONUTF8_FIX) % fields)
 
 
@@ -662,7 +722,7 @@ def config_plan(inv, hooks_ok):
         if kind == "refuse":
             fixkey, fix = detail if isinstance(detail, tuple) else (detail, None)
             plan["refusals"].append(refusal(inv["repo"], "local config %s (%d value%s): Step 6 cannot carry it" % (
-                key, len(values), "" if len(values) == 1 else "s"), fixkey, fix))
+                shown(key), len(values), "" if len(values) == 1 else "s"), fixkey, fix))
         elif kind in ("carry", "late", "clone_set"):
             plan[kind].append([key, values])
         else:
@@ -679,8 +739,9 @@ def config_plan(inv, hooks_ok):
             if kind == "refuse":
                 fixkey, fix = detail if isinstance(detail, tuple) else (detail, None)
                 plan["refusals"].append(refusal(path, "worktree config %s (%d value%s, config.worktree): Step 6 "
-                                                      "cannot carry it" % (key, len(values), "" if len(values) == 1
-                                                                           else "s"), fixkey, fix))
+                                                      "cannot carry it" % (shown(key), len(values),
+                                                                           "" if len(values) == 1 else "s"), fixkey,
+                                                fix))
             elif kind in ("carry", "late"):
                 rows.append([key, values])
     plan["refusals"] += order_refusals(inv["repo"], "local", inv["config"],
@@ -706,19 +767,41 @@ def ordered_entries(entries, keys=None):
     return [[k, v] for k, v in entries if family_var(k) and (keys is None or k in keys)]
 
 
+def section_of(key):
+    """The config file section a key is written under: (name, subsection), or (name, None) for none."""
+    sec, _dot, rest = key.partition(".")
+    sub, dot, _var = rest.rpartition(".")
+    return sec.lower(), (sub if dot else None)
+
+
+def written_order(printed):
+    """R16-01: [[key, value]] in the order the printed lines leave them in a config file holding none of their sections
+    yet (the new clone's config: git clone writes only core, remote and branch sections; a config.worktree starts
+    empty). git appends a new entry to the last section of its name, or starts that section at the end of the file
+    (`git clone --config`, `git config --replace-all` of an unset key, `--add`): sections in the order they are first
+    written, each with its entries in the order they are written."""
+    sections = {}
+    for key, values in printed:
+        sections.setdefault(section_of(key), []).extend([key, v] for v in values)
+    return [e for rows in sections.values() for e in rows]
+
+
 def order_refusals(path, scope, entries, printed):
-    """R15-03: the printed lines set each key's values together (printed: [[key, values]] in the order they run). When
-    a credential.* or http.* variable is set under two keys (generic and URL-specific) whose entries interleave in the
-    file, that grouping changes the order git reads them in (which helper answers, which headers are sent): refused."""
+    """R15-03/R16-01: git reads one credential.* or http.* variable's entries (generic and URL-specific keys alike:
+    credential.helper and credential.<url>.helper) as one list, in file order: which helper answers, which headers are
+    sent. printed: [[key, values]] in the order the printed lines set them. Refused: a variable whose entries those
+    lines would leave in another order than the file's (written_order): its keys interleave in the file, or a section
+    the file holds later is written first. Other variables' entries may move: git does not read them together."""
     keys = {k for k, _v in printed}
-    done = [[k, v] for k, values in printed if family_var(k) for v in values]
+    done = written_order([[k, values] for k, values in printed if family_var(k)])
     rows = []
     for fv in sorted({family_var(k) for k in keys if family_var(k)}):
         here = [e for e in ordered_entries(entries, keys) if family_var(e[0]) == fv]
         if here != [e for e in done if family_var(e[0]) == fv]:
-            names = list(dict.fromkeys(k for k, _v in here))
-            rows.append(refusal(path, "%s config %s: the entries of %s interleave in the file, and Step 6 sets each "
-                                      "key's values together, which would change the order git reads them in"
+            names = list(dict.fromkeys(shown(k) for k, _v in here))
+            rows.append(refusal(path, "%s config %s: the printed lines would leave the entries of %s in another order "
+                                      "than the file's (their keys interleave in the file, or a section the file holds "
+                                      "later is written first), which changes what git reads"
                                 % (scope, " / ".join(names), "%s.*%s" % fv), "config interleaved"))
     return rows
 
@@ -807,6 +890,11 @@ def build_inventory(repo, old, objs, hooks_ok=None):
         inv["stash"].append({"index": i, "sha": sha, "message": msg, "old": old_entry})
     inv["refusals"] += layout_refusals(repo, inv, carried, objs)
     inv["remotes"] = config_entries(repo, r"^remote\.")
+    if "=" in lead_remote(inv):                            # R16-05: `-c remote.<lead>.url=` and the clone line's
+        inv["refusals"].append(refusal(repo, "remote %s: its name holds `=`, at which `git -c remote.<name>.url=<url>` "
+                                             "(inventory's read) and the clone line's `--config remote.<name>.pushurl=` "
+                                             "split the key" % shown(lead_remote(inv)), "remote name",
+                                       FIXES["remote name"].replace("<old>", q(lead_remote(inv)), 1)))
     hp = git(repo, "config", "--get", "core.hooksPath", check=False).stdout.strip()
     inv["hooks_path"] = hp or None
     inv["hooks"] = default_hooks(repo) if not hp else []
@@ -911,11 +999,17 @@ def inventory_lines(inv):
                         "does)", [k for k, _v in plan["clone_set"]]),
                        ("stays in the archive with its OLD branch", plan["dropped"])):
         if keys:
-            lines.append("local config, %s: %s" % (what, ", ".join(keys)))
+            lines.append("local config, %s: %s" % (what, ", ".join(shown(k) for k in keys)))
     for path, rows in sorted(plan["worktrees"].items()):
         if rows:
             lines.append("worktree config (config.worktree) of %s, set by 6.4 config lines: %s"
                          % (path, ", ".join(k for k, _v in rows)))
+    for s in inv.get("saves", []):
+        lines.append("saved control-character key %s (%s, %s) in %s: %s" % (
+            s["key"] if s["utf8"] else shown(s["key"]), s["flag"], s["path"], s["file"],
+            "a Step 6 line restores it, before the config check" if s["utf8"] else
+            "not valid UTF-8: type it back by hand after Step 6"))
+    lines += inv.get("save_notes", [])
     lines.append("old refs: %d, kept refs carried: %d, stash entries kept: %d of %d" % (
         sum(r["old"] for r in inv["refs"]), sum(r["carry"] for r in inv["refs"]),
         sum(not e["old"] for e in inv["stash"]), len(inv["stash"])))
@@ -996,10 +1090,18 @@ def expected_config(inv, url):
         fetch = "remote.%s.fetch" % name
         if fetch in plan["recreated"] or (name == lead and not remote_urls(inv, name)):
             want[fetch] = orig.get(fetch) or [DEFAULT_FETCH % name]
-    return {"local": want, "worktrees": {p: dict((k, v) for k, v in rows) for p, rows in plan["worktrees"].items()},
-            "ordered": {"local": ordered_entries(inv["config"], want),            # R15-03: compared in file order
-                        "worktrees": {p: ordered_entries(inv["worktree_config"][p], {k for k, _v in rows})
-                                      for p, rows in plan["worktrees"].items()}}}
+    wts = {p: dict((k, v) for k, v in rows) for p, rows in plan["worktrees"].items()}
+    ordered = {"local": ordered_entries(inv["config"], want),                    # R15-03: each variable's entries in
+               "worktrees": {p: ordered_entries(inv["worktree_config"][p], set(wts[p])) for p in wts}}   # file order
+    optional, saves = {"local": {}, "worktrees": {}}, []
+    for s in inv.get("saves", []):                                               # R16-03: a pending restore
+        if s["scope"] == "local":
+            target, opt = want, optional["local"]
+        else:
+            target, opt = wts.setdefault(s["path"], {}), optional["worktrees"].setdefault(s["path"], {})
+        (target if s["utf8"] else opt)[s["key"]] = s["values"]
+        saves.append([s["path"], s["scope"], s["key"], s["file"], s["utf8"]])
+    return {"local": want, "worktrees": wts, "ordered": ordered, "optional": optional, "saves": saves}
 
 
 def archived_hooks_path(inv, archive):
@@ -1173,6 +1275,13 @@ def step6_commands(inv, archive, url, inv_path):
         cmds.append("mkdir -p %s" % q(hooks))
         cmds += ["cp -p %s %s" % (q(os.path.join(arepo, ".git", "hooks", h)), q(os.path.join(hooks, h)))
                  for h in inv["hooks"]]
+    for s in inv.get("saves", []):                         # R16-03: each pending control-character restore
+        if s["utf8"]:
+            cmds.append("(cd %s && %s)" % (q(s["path"]), restore_command(s["flag"], s["key"], s["file"])))
+        else:
+            cmds.append("# after Step 6, by hand, in %s: type back the %s key saved in %s (`%sgit config %s --edit`); "
+                        "its value is not valid UTF-8, so no line can set it (the next line accepts it unset or as "
+                        "saved)" % (s["path"], s["flag"], s["file"], NOCONV, s["flag"]))
     cmds.append("%s check-new-clone %s %s %s --config" % (self_command(), q(repo), q(inv_path), expected_digest(exp)))
     # moving back: only a folder that is in the archive; whatever took its original place meanwhile (a session
     # writing an ignored file recreates the folder) is moved into <archive>/stray-<k> first, never overwritten
@@ -1273,15 +1382,15 @@ def transport_fix(inv, url):
         if k.startswith("protocol."):
             return "protocol.*, set only after the 6.4 fetches"
         return "git clone does not use it for its own fetch; set only after the 6.4 fetches"
-    names = ["%s (local config: %s)" % (k, why(k)) for k in grouped(inv["config"])
+    names = ["%s (local config: %s)" % (shown(k), why(k)) for k in grouped(inv["config"])
              if relevant(k) and not clone_reads(k, lead)]
     main = [w for w in inv["worktrees"] if w["main"]][0]["path"]
     wkeys = [k for k in grouped(inv["worktree_config"].get(main, [])) if relevant(k)]
-    names += ["%s (config.worktree of the main worktree %s)" % (k, main) for k in wkeys]
+    names += ["%s (config.worktree of the main worktree %s)" % (shown(k), main) for k in wkeys]
     g = NOCONV + "git -C %s " % q(repo)
     moves = ["`%sconfig --worktree --null --get-all %s | %sxargs -0 -n 1 git -C %s config --local --add %s`, then "
              "`%sconfig --worktree --unset-all %s`" % (g, q(k), NOCONV, q(repo), q(k), g, q(k))
-             for k in wkeys if clone_reads(k, lead)]
+             for k in wkeys if clone_reads(k, lead) and utf8(k)]
     hint = ""
     if remote_urls(inv, lead):
         r = git(repo, "ls-remote", "--get-url", "--", lead, check=False)
@@ -1397,6 +1506,62 @@ def local_url(url, base):
     return os.path.abspath(os.path.join(base, url)) if os.path.exists(os.path.join(base, url)) else url
 
 
+SAVE_RE = re.compile(r"^config-.+-([0-9a-f]{16})\.bin$")
+
+
+def pending_saves(inv, base):
+    """R16-03: the control-character saves (`<B>/config-<n>-<id>.bin`, the fix of a refused key) of this checkout's
+    keys found in base (<B>, the folder holding --archive), so the procedure carries their restore: (saves, notes,
+    refusals). A save is this checkout's when its record (`<file>.key`: scope, newline, key, as the save line wrote it)
+    and the folder name the file (control_file): the main folder, or a kept worktree with its own config.worktree.
+    Another checkout's save is left alone (its own inventory lists it). A save without a record is refused (which key
+    it holds cannot be told). Not restored, with a note: a key set in the checkout again, or one Step 6 does not carry
+    (an OLD branch's)."""
+    saves, notes, refused = [], [], []
+    if not os.path.isdir(base):
+        return saves, notes, refused
+    folders = [("local", "--local", inv["repo"])] + [("worktree", "--worktree", p) for p in inv["worktree_config"]]
+    for name in sorted(os.listdir(base)):
+        m = SAVE_RE.match(name)
+        f = os.path.join(base, name)
+        if not m or not os.path.isfile(f):
+            continue
+        try:
+            with open(f + ".key", "rb") as fh:
+                record = fh.read()
+        except OSError:
+            refused.append(refusal(base, "save file %s has no record of its key (%s.key): which key it holds cannot be "
+                                         "told" % (shown(f), shown(f)), "save record"))
+            continue
+        flag, _nl, raw_key = record.partition(b"\n")
+        key = raw_key.decode("utf-8", "surrogateescape")
+        hit = [(scope, path) for scope, fl, path in folders if fl.encode() == flag
+               and control_file(key, scope, path).endswith("-%s.bin" % m.group(1))]
+        if not hit:
+            continue
+        scope, path = hit[0]
+        with open(f, "rb") as fh:
+            values = [v.decode("utf-8", "surrogateescape") for v in fh.read().split(b"\0")[:-1]]
+        here = grouped(inv["config"] if scope == "local" else inv["worktree_config"][path])
+        kind, _detail = classify_config(inv, key, values, None, scope)
+        same = [s for s in saves if (s["scope"], s["path"], s["key"]) == (scope, path, key)]
+        if same and same[0]["values"] != values:
+            refused.append(refusal(path, "save files %s and %s hold different values of %s: which to restore cannot "
+                                         "be told" % (shown(same[0]["file"]), shown(f), shown(key)), "save twice"))
+        elif same:
+            notes.append("save file %s: the same values as %s, restored once" % (shown(f), shown(same[0]["file"])))
+        elif key in here:
+            notes.append("save file %s: %s is set in %s again, so it is carried as set there, not restored"
+                         % (shown(f), shown(key), path))
+        elif kind not in ("carry", "late"):
+            notes.append("save file %s: Step 6 does not carry %s (%s), so it is not restored" % (shown(f), shown(key),
+                                                                                                  _detail))
+        else:
+            saves.append({"file": f, "scope": scope, "flag": flag.decode(), "key": key, "path": path,
+                          "values": values, "utf8": all(utf8(t) for t in [key] + values)})
+    return saves, notes, refused
+
+
 def cmd_inventory(a):
     require_repo(a.repo)
     refuse_if_script_inside(a.repo)
@@ -1420,11 +1585,14 @@ def cmd_inventory(a):
         if not url:
             raise Refuse("no remote url (origin's, or the first remote's): pass --clone-url <the purged remote>")
         check_archive(inv, a.archive, url)
-        listing, cannot = read_purged_remote(inv, url, first)
-        inv["refusals"] += cannot or name_conflicts(inv, listing)
-        if first and url != first and not cannot:
-            inv["refusals"] += clone_url_differs(inv, lead, url, first)
+        if "=" not in lead:                                # else refused (R16-05): no read can name it
+            listing, cannot = read_purged_remote(inv, url, first)
+            inv["refusals"] += cannot or name_conflicts(inv, listing)
+            if first and url != first and not cannot:
+                inv["refusals"] += clone_url_differs(inv, lead, url, first)
         inv["refusals"] += archive_url_rewritten(inv, a.archive)
+        inv["saves"], inv["save_notes"], refused = pending_saves(inv, os.path.dirname(a.archive))
+        inv["refusals"] += refused
     lines = inventory_lines(inv)
     if inv["refusals"]:
         lines.append("%d case(s) outside the supported layout: do what each REFUSED line says, then run inventory "
@@ -1613,17 +1781,22 @@ def bytecode_cache(rel):
 def config_problems(repo, exp):
     """Keys of the new clone's local config (and kept worktrees' config.worktree) that differ from what the 6.4 lines
     set. Tolerated, never compared: what git clone writes for the new repository (core.repositoryformatversion,
-    core.bare, extensions.objectformat/refstorage), a probed core.* key the checkout did not have, and the upstream
-    git clone gives the branch it creates. Key names and counts only, never values."""
+    core.bare, extensions.objectformat/refstorage), a probed core.* key the checkout did not have, the upstream git
+    clone gives the branch it creates, and a saved key typed back by hand (unset, or exactly as saved). Key names and
+    counts only, never values."""
     made = read_clone_refs(exp["clone_refs"])
     problems = []
+    optional = exp["config"].get("optional") or {"local": {}, "worktrees": {}}
+    saved = {(norm(p) if scope != "local" else "", k): f for p, scope, k, f, ok in exp["config"].get("saves", []) if ok}
 
-    def compare(path, scope, want):
+    def compare(path, scope, want, opt):
         have = grouped(config_list(path, scope))
         for key in sorted(set(have) | set(want)):
             got, exp_v = have.get(key), want.get(key)
             if got == exp_v:
                 continue
+            if exp_v is None and key in opt and got == opt[key]:
+                continue                                   # typed back by hand, exactly as saved
             if exp_v is None and scope == "--local":
                 sub, _dot, name = key[len("branch."):].rpartition(".") if key.startswith("branch.") else ("", "", "")
                 if key in CLONE_OWNED or key in CLONE_PROBED:
@@ -1631,18 +1804,29 @@ def config_problems(repo, exp):
                 if sub and "refs/heads/" + sub in made and (name, got) in (("remote", [exp.get("lead", "origin")]),
                                                                           ("merge", ["refs/heads/" + sub])):
                     continue
+            where = "" if scope == "--local" else "%s config.worktree " % path
+            f = saved.get(("" if scope == "--local" else norm(path), key))
+            if f and got is None:
+                problems.append("%s%s: still unset; its save file %s holds its values (run its restore line, the "
+                                "line before this one)" % (where, shown(key), f))
+                continue
             problems.append("%s%s: %d value(s) expected, %d found%s" % (
-                "" if scope == "--local" else "%s config.worktree " % path, key, len(exp_v or []), len(got or []),
+                where, shown(key), len(exp_v or []), len(got or []),
                 " (other values)" if len(exp_v or []) == len(got or []) else ""))
-    compare(repo, "--local", exp["config"]["local"])
+    compare(repo, "--local", exp["config"]["local"], optional["local"])
     for path, want in exp["config"]["worktrees"].items():
-        compare(path, "--worktree", want)
+        compare(path, "--worktree", want, optional["worktrees"].get(path, {}))
     ordered = exp["config"].get("ordered") or {"local": None, "worktrees": {}}
     for path, scope, want in [(repo, "--local", ordered["local"])] + [(p, "--worktree", w) for p, w in
                                                                      ordered["worktrees"].items()]:
-        if want is not None and ordered_entries(config_list(path, scope)) != want:
-            problems.append("%scredential.* / http.* entries: not in the checkout's order" % (
-                "" if scope == "--local" else "%s config.worktree " % path))
+        if want is None:
+            continue
+        keys = {k for k, _v in want}                       # R16-01: per variable, as git reads them (order_refusals)
+        have = [e for e in ordered_entries(config_list(path, scope)) if e[0] in keys]
+        for fv in sorted({family_var(k) for k in keys}):
+            if [e for e in have if family_var(e[0]) == fv] != [e for e in want if family_var(e[0]) == fv]:
+                problems.append("%scredential.* / http.* entries of %s.*%s: not in the checkout's order" % (
+                    "" if scope == "--local" else "%s config.worktree " % path, fv[0], fv[1]))
     return problems
 
 
@@ -1694,6 +1878,10 @@ def cmd_check_new_clone(a):
             return 1
         print("the new clone's config is what the 6.4 lines set: %d local keys, %d worktree config file(s)"
               % (len(exp["config"]["local"]), len(exp["config"]["worktrees"])))
+        for path, scope, key, f, ok in exp["config"].get("saves", []):
+            if not ok:
+                print("after Step 6, by hand: type back %s (%s, in %s) from %s; no line can set it"
+                      % (shown(key), "--local" if scope == "local" else "--worktree", path, f))
         return 0
     if a.ignored:
         lines = ignored_restore_lines(exp)
