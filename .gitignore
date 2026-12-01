@@ -140,6 +140,10 @@ personal-portfolio/
 # that reads RCT values (PRIVATE_LOCAL_DEPS). Format and steps: tools/RCT_TABLE.md.
 rct-table.local.json
 rct-table.local.json.*
+# Exact public phrases the RCT leak scan may excuse (tools/test_rct_public_leak.py). Naming one tells a reader
+# which figure it collides with, so it is as private as the table.
+leak-scan-allow.local.json
+leak-scan-allow.local.json.*
 
 # In-flight temp file of tools/lint_skill_dollar_args.py --fix (2026-11-15 merge-gate finding)
 .lintfix-*.tmp
