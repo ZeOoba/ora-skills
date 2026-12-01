@@ -2,13 +2,16 @@
 """Package a batch of skills for a Save-skill re-import in one command.
 
     python tools/package_batch.py OUT_DIR SKILL [SKILL ...] [--no-baseline] [--allow-dirty]
+                                  [--despite-claim]
 
 Runs, in order, stopping at the first non-zero step:
   1. guard  -- every SKILL dir exists and, with its shared root deps (package_skills
                SHARED_ROOT_DEPS), has no uncommitted changes (a package must match the
                repo, or precheck fails later for a confusing reason); OUT_DIR is not the
                repo or a skill dir, and holds no .skill from another batch (emit hashes
-               EVERY *.skill in OUT_DIR into the handoff manifest);
+               EVERY *.skill in OUT_DIR into the handoff manifest); no other session
+               holds a SKILL's reimport claim (skip with --despite-claim, which is
+               also passed to package_skills.py);
   2. reimport_correlate.py baseline SKILL...   (skip with --no-baseline);
   3. package_skills.py OUT_DIR SKILL...;
   4. stage_transfer.py emit OUT_DIR             (writes HANDOFF.sha256.json);
@@ -33,10 +36,10 @@ from pathlib import Path
 REPO = Path(__file__).resolve().parent.parent
 TOOLS = REPO / "tools"
 sys.path.insert(0, str(TOOLS))
-from package_skills import SHARED_ROOT_DEPS, _dep_pair, resolve_outdir_collision  # noqa: E402
+from package_skills import SHARED_ROOT_DEPS, _dep_pair, claim_conflicts, resolve_outdir_collision  # noqa: E402
 
 
-def build_steps(out_dir, skills, baseline=True, allow_dirty=False):
+def build_steps(out_dir, skills, baseline=True, allow_dirty=False, despite_claim=False):
     """The ordered (label, argv, cwd) steps. Pure: no I/O, so it is unit-testable."""
     py = sys.executable
     out = str(Path(out_dir).resolve())
@@ -46,6 +49,8 @@ def build_steps(out_dir, skills, baseline=True, allow_dirty=False):
     package = [py, str(TOOLS / "package_skills.py"), out, *skills]
     if allow_dirty:
         package.append("--allow-dirty-shared")
+    if despite_claim:
+        package.append("--despite-claim")
     steps.append(("package", package, str(REPO)))
     steps.append(("emit", [py, str(TOOLS / "stage_transfer.py"), "emit", out], str(REPO)))
     steps.append(("precheck", [py, str(TOOLS / "reimport_correlate.py"), "precheck",
@@ -99,7 +104,8 @@ def main(argv=None, runner=subprocess.run):
         return 0 if argv else 2
     baseline = "--no-baseline" not in argv
     allow_dirty = "--allow-dirty" in argv
-    pos = [a for a in argv if a not in ("--no-baseline", "--allow-dirty")]
+    despite_claim = "--despite-claim" in argv
+    pos = [a for a in argv if a not in ("--no-baseline", "--allow-dirty", "--despite-claim")]
     unknown = [a for a in pos if a.startswith("--")]
     if unknown:
         print(f"package_batch: unknown option(s) {unknown}", file=sys.stderr)
@@ -110,6 +116,8 @@ def main(argv=None, runner=subprocess.run):
         return 2
     out_dir, skills = pos[0], list(dict.fromkeys(pos[1:]))
     problems = guard_out_dir(out_dir, skills) + guard(skills, allow_dirty, runner)
+    if not despite_claim:
+        problems += claim_conflicts(skills)
     if problems:
         for p in problems:
             print(f"GUARD  {p}", file=sys.stderr)
@@ -117,7 +125,7 @@ def main(argv=None, runner=subprocess.run):
     Path(out_dir).mkdir(parents=True, exist_ok=True)
     head = runner(["git", "-C", str(REPO), "log", "--oneline", "-1"], capture_output=True, text=True)
     print(f"repo: {REPO} @ {head.stdout.strip()}")
-    for label, cmd, cwd in build_steps(out_dir, skills, baseline, allow_dirty):
+    for label, cmd, cwd in build_steps(out_dir, skills, baseline, allow_dirty, despite_claim):
         print(f"--- {label}")
         r = runner(cmd, cwd=cwd)
         if r.returncode != 0:
