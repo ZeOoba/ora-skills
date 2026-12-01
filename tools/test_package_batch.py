@@ -3,6 +3,7 @@ import sys
 import tempfile
 import types
 import unittest
+from unittest import mock
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -32,6 +33,10 @@ class PackageBatch(unittest.TestCase):
         self.tmp = tempfile.TemporaryDirectory()
         self.out = str(Path(self.tmp.name) / "out")
         self.skill = next(p.parent.name for p in sorted(pb.REPO.glob("*/SKILL.md")))
+        # Never read the machine's live claims dir: a real claim would make these flaky.
+        self.conflicts = mock.patch.object(pb, "claim_conflicts", return_value=[])
+        self.claim_check = self.conflicts.start()
+        self.addCleanup(self.conflicts.stop)
 
     def tearDown(self):
         self.tmp.cleanup()
@@ -96,6 +101,22 @@ class PackageBatch(unittest.TestCase):
         r = FakeRunner()
         pb.main([self.out, self.skill], runner=r)
         self.assertNotIn("--allow-dirty-shared", r.tool_calls()[1])
+
+    def test_foreign_claim_stops_before_any_step(self):
+        self.claim_check.return_value = ["x: reimport CLAIMED by session other"]
+        r = FakeRunner()
+        self.assertEqual(pb.main([self.out, self.skill], runner=r), 2)
+        self.assertEqual(r.tool_calls(), [])
+
+    def test_despite_claim_skips_check_and_reaches_package_skills(self):
+        self.claim_check.return_value = ["x: reimport CLAIMED by session other"]
+        r = FakeRunner()
+        self.assertEqual(pb.main([self.out, self.skill, "--despite-claim"], runner=r), 0)
+        self.assertIn("--despite-claim", r.tool_calls()[1])
+        r = FakeRunner()
+        self.claim_check.return_value = []
+        pb.main([self.out, self.skill], runner=r)
+        self.assertNotIn("--despite-claim", r.tool_calls()[1])
 
     def test_guard_checks_shared_root_deps(self):
         skill = next(s for s in sorted(pb.SHARED_ROOT_DEPS) if (pb.REPO / s / "SKILL.md").is_file())
