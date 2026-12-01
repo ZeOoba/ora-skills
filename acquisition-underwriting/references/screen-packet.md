@@ -34,7 +34,7 @@ Rates and shares are decimals (`0.0743` = 7.43%). Money in whole USD. SF in squa
 | `isPortfolio` | bool | STAGE 0 item 2: `false` only when one building/one parcel is confirmed; `true` for an Amendment H portfolio |
 | `price` | USD | the **tested price**: the price every rate field below was computed at (ask, LOI or contract price; say which in `notes.price`) |
 | `maxBuildingSf` | SF | largest single building (the Gate 2 per-building test) |
-| `totalSf` | SF | the SF the basis and yield math used (STAGE -1 Rule 6 / Intake Rule 12); never larger than the sum of buildings |
+| `totalSf` | SF | the Inputs building SF (total above-grade GBA, v4.62), the SF the basis and yield math used (STAGE -1 Rule 6 / Intake Rule 12); never basis-SF with a mezzanine credit (a credited mezzanine goes in the notes); never larger than the sum of buildings |
 | `productType` | enum | the run's own Gate 1 classification: `shallow-bay-multi`, `flex`, `office-warehouse`, `functional-single-tenant`, `quasi-ios`, `retail-only`, `office-only`, `other` (multifamily, land, other alt-class = `other`) |
 | `officePct` | 0..1 | office share of GBA, when measured |
 | `demisableOffice` | bool | only when the run assessed demising |
