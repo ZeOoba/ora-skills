@@ -3,7 +3,7 @@ name: rent-roll-qc
 description: "Use when the user mentions: audit rent roll, QC rent roll, rent roll check, clean up rent roll, prep rent roll, finalize rent roll, rent roll before sending, review rent roll, rent roll ready to send, polish rent roll, institutional rent roll, format rent roll for delivery, or any request to quality-check a rent roll spreadsheet before sending it to a third party — the final quality audit and institutional polish for rent roll spreadsheets before external delivery. Also trigger when the user uploads a rent roll file and mentions a recipient such as a lender, PM company, property manager, investor, buyer, broker, attorney, or appraiser, and on any rent roll received from a seller or broker during underwriting intake (inbound column-integrity check, Step 0A). This skill does NOT change data values — it fixes structural defects, standardizes inconsistencies, and flags gaps the user must resolve before delivery."
 ---
 
-# Rent Roll QC — Pre-Delivery Audit and Inbound Integrity Check (v1.1.1)
+# Rent Roll QC — Pre-Delivery Audit and Inbound Integrity Check (v1.2)
 
 Two uses. **Outbound:** a final quality audit before a rent roll goes to an external counterparty (Steps 0–2). **Inbound:** a column-integrity check on any rent roll received from a seller or broker, run before NOI is built (Step 0A). **Do not change, fabricate, or infer any data values in either use.**
 
@@ -17,6 +17,7 @@ Origin: on Pursuit P-31 (Madison WI retail) the rent roll printed a Rent/SF colu
 4. **Double-count guard.** If the roll's monthly rent may include pass-throughs, never add a separate recoveries line on top without proof. Build three cases and show NOI, cap, yield on cost, walk price and IRR for each: face-value (roll base plus recoveries), all-in (roll total, no separate recoveries), and collected (P&L base plus recoveries). Default the price-watch ceiling to the evidence-weighted case until the rent ledger and leases are read.
 5. **Expense-code legend and footnotes.** Capture every footnote (ROFR, ROFO, options, concessions) and the expense-code columns (e.g. T/L = tenant/landlord for utilities, CAM, RE tax). Vacant suites coded landlord-pays carry utilities, CAM and tax during lease-up.
 6. **Name the mechanism as [SPECULATIVE] until the rent ledger confirms it**, and put the resolving documents on the broker request list: monthly rent ledger by suite, breakdown of each suite's monthly rent into base, CAM, tax and insurance, and the leases for every suite that fails the test.
+7. **Lease-type column check (v1.2; acquisition-underwriting v4.62 STAGE −1 Rule 13).** Every occupied suite must carry a lease type (NNN / modified gross / full-service gross / base-year or expense stop / NNN with CAM or controllable-expense cap / absolute NNN / ground). A blank, or a building-wide label such as "NNN in nature" applied to every suite, is FLAGGED, never filled in. Where the roll bills recoveries, compute each suite's recoveries per SF against the full pro-rata rate (the rate the fully-recovering tenants pay) and FLAG every suite below 95% of pro rata with its ratio: that is a likely modified-gross, capped, base-year or split-billed lease, whatever the label says. Add the lease for each flagged suite to the broker request list. This check reports; it never changes a lease type or a recovery figure.
 
 ## Step 0 — Read the XLSX Skill
 
@@ -180,5 +181,6 @@ Columns the recipient would typically expect that are absent from this file. For
 
 ## Changelog
 
+- v1.2 (2026-12-01): Step 0A item 7, lease-type column check: every occupied suite carries a lease type, and any suite billed below 95% of the full pro-rata recovery rate is flagged with its ratio. Consumer sweep for acquisition-underwriting v4.62 (Lease-Type Register, RE-4.62-1; Gabriel in-turn 2026-12-01). Reports only; no data value or constant changed.
 - v1.1.1 (2026-11-14): Wording only: dollar figures in the body now read "USD n" with no dollar sign before a digit, because a skill invoked with arguments has every dollar-digit sequence in its body replaced by an argument token (`tools/lint_skill_dollar_args.py`). No value, rule, threshold or constant changed.
 - v1.1 (2026-10-16): reconciles cache-only unversioned revision (rescued 20261006T204221564258Z-ora-skills; origin Pursuit P-31 (Madison WI retail), 2026-10-01) with repo 8420c45. Adds Step 0A, the inbound column-integrity check for seller/broker rent rolls (printed vs computed columns, like-for-like total test, double-count guard, three-case NOI table), and the Step 5 cross-reference to it. Repo description kept and extended with the inbound trigger. No scoring or governor change.
