@@ -7,7 +7,8 @@ and new branches share it: such branches must NOT count as old history.
 v2.4 (round-7 cut, Gabriel: "Cut rehome/restore (Recommended)"): Step 6 is a manual procedure.
 `inventory` stays read-only: it classifies, refuses every unsupported layout with a manual fix, and with
 --archive prints the Step 6 commands. Every test here that checks the procedure FOLLOWS the printed
-commands literally (each line through `sh -c`) and then checks the new clone and the archive; each
+commands literally (each line from a script file of its own, as a pasted line runs: R15-04) and then checks the
+new clone and the archive; each
 refusal's printed fix is applied as printed and inventory then passes. SKILL.md's freeze/unfreeze recipe
 is run as written on three remote shapes.
 
@@ -3400,9 +3401,10 @@ class Round12FixTest(unittest.TestCase):
         files = [f for f in os.listdir(d) if f.startswith("config-1-") and f.endswith(".bin")]
         self.assertEqual(len(files), 1, files)
         self.assertEqual(read(os.path.join(d, files[0])), value.encode() + b"\n\0")   # R13-04: NUL-separated
-        _arch, _r, _inv, _cmds, _undo = step6(live, d)                          # every line exits 0
-        self.assertNotIn("branch.main.description", local_config(live))
-        self.assertEqual(run_fix(fix[2], live, B=B, n="1").returncode, 0, fix[2])
+        _arch, _r, _inv, cmds, _undo = step6(live, d)                           # every line exits 0
+        self.assertEqual(len([c for c in cmds if c.startswith("(cd ") and "import subprocess" in c]), 1, cmds)
+        self.assertEqual(git(live, "config", "--get", "branch.main.description"), value)   # R16-03: Step 6 restored it
+        self.assertNotEqual(run_fix(fix[2], live, B=B, n="1").returncode, 0, fix[2])       # again: set already
         self.assertEqual(git(live, "config", "--get", "branch.main.description"), value)
 
     def test_r12_02_value_matrix_carried_exactly_or_refused(self):
@@ -3699,15 +3701,15 @@ class Round13FixTest(unittest.TestCase):
                 B = d.replace(os.sep, "/")
                 for cmd in fix[:2]:
                     self.assertEqual(run_fix(cmd, live, B=B, n="1").returncode, 0, cmd)
-                files = [f for f in os.listdir(d) if f.startswith("config-1")]
+                files = [f for f in os.listdir(d) if f.startswith("config-1") and f.endswith(".bin")]
                 self.assertEqual(len(files), 1, files)
                 saved[label] = read(os.path.join(d, files[0]))
                 self.assertEqual(run_fix(fix[0], live, B=B, n="1").returncode, 0)      # R14-03: skips an existing
                 self.assertEqual(read(os.path.join(d, files[0])), saved[label])           # file, never overwrites it
-                step6(live, d)                                                  # every line exits 0
-                self.assertEqual(raw_values(live, "ora.note"), b"")
-                self.assertEqual(run_fix(fix[2], live, B=B, n="1").returncode, 0, fix[2])
-                self.assertEqual(raw_values(live, "ora.note"), orig)            # byte for byte, in order
+                step6(live, d)                                                  # every line exits 0; R16-03: one
+                self.assertEqual(raw_values(live, "ora.note"), orig)            # restores it, byte for byte, in order
+                self.assertNotEqual(run_fix(fix[2], live, B=B, n="1").returncode, 0, fix[2])
+                self.assertEqual(raw_values(live, "ora.note"), orig)            # run again: refused, nothing added
         self.assertNotEqual(saved["a"], saved["b"])
 
     def test_r13_04_two_control_keys_get_two_files_and_a_worktree_key_restores_there(self):
@@ -3730,10 +3732,10 @@ class Round13FixTest(unittest.TestCase):
         for key, (where, fix) in fixes.items():
             for cmd in fix[:2]:
                 self.assertEqual(run_fix(cmd, where, B=B, n="1").returncode, 0, cmd)
-        self.assertEqual(len([f for f in os.listdir(d) if f.startswith("config-1")]), 3)
-        step6(live, d)
+        self.assertEqual(len([f for f in os.listdir(d) if f.startswith("config-1") and f.endswith(".bin")]), 3)
+        step6(live, d)                                                          # R16-03: its lines restore all three
         for key, (where, fix) in fixes.items():
-            self.assertEqual(run_fix(fix[2], where, B=B, n="1").returncode, 0, fix[2])
+            self.assertNotEqual(run_fix(fix[2], where, B=B, n="1").returncode, 0, fix[2])   # set already
         self.assertEqual({k: raw_values(p, k, s) for p, k, s in ((live, "ora.one", "--local"),
                                                                  (live, "ora.two", "--local"),
                                                                  (wt, "ora.three", "--worktree"))}, orig)
@@ -4030,10 +4032,9 @@ class Round14FixTest(unittest.TestCase):
                     self.assertEqual(run_fix(cmd, live, B=B, n=n2).returncode, 0, cmd)
                 self.assertEqual(local_config(live).get("ora.one"), None)
                 self.assertEqual(local_config(live).get("ora.two"), None)
-                step6(live, d)
-                self.assertEqual(run_fix(one[2], live, B=B, n="1").returncode, 0, one[2])
-                self.assertEqual(run_fix(two[2], live, B=B, n=n2).returncode, 0, two[2])
+                step6(live, d)                                                  # R16-03: its lines restore both
                 self.assertEqual({k: raw_values(live, k) for k in orig}, orig)   # no value lost, each to its own key
+                self.assertNotEqual(run_fix(one[2], live, B=B, n="1").returncode, 0, one[2])   # set already
                 again = run_fix(two[2], live, B=B, n=n2)                         # a second restore adds nothing
                 self.assertNotEqual(again.returncode, 0)
                 self.assertEqual({k: raw_values(live, k) for k in orig}, orig)
@@ -4083,11 +4084,10 @@ class Round14FixTest(unittest.TestCase):
             self.assertEqual(len(re.findall(r"(?:^|[\s;&|(])git (?:-C |clone --|config --)", line)),
                              line.count(NC + "git "), line)
         follow(cmds)                                                             # --config (last) exits 0
-        self.assertEqual({k: raw_values(live, k) for k in want if k != "ora.ctl"},
-                         {k: v for k, v in want.items() if k != "ora.ctl"})   # ora.unc: every backslash, in order
+        self.assertEqual({k: raw_values(live, k) for k in want}, want)         # ora.unc: every backslash, in order;
         self.assertEqual([w["locked"] for w in wt_list(live) if norm(w["path"]) == norm(wt)], ["/tmp/lock reason"])
-        self.assertEqual(run_fix(fix[2], live, B=B, n="1").returncode, 0, fix[2])
-        self.assertEqual(raw_values(live, "ora.ctl"), want["ora.ctl"])          # not C:/.../Temp/notes
+        self.assertEqual(raw_values(live, "ora.ctl"), want["ora.ctl"])          # ora.ctl (R16-03: restored by a
+        self.assertNotEqual(run_fix(fix[2], live, B=B, n="1").returncode, 0)    # Step 6 line) not C:/.../Temp/notes
         follow(undo["B"])
         self.assertEqual(snapshot_diff(before, snapshot([live, wt])), [])
         item2 = [p for p in skill_text().split("\n") if p.startswith("2. In Git Bash")][0]
@@ -4247,7 +4247,7 @@ class Round15FixTest(unittest.TestCase):
         B = d.replace(os.sep, "/")
         for cmd in fix[:2]:
             self.assertEqual(run_fix(cmd, live, B=B, n="1").returncode, 0, cmd)
-        files = [f for f in os.listdir(d) if f.startswith("config-1")]
+        files = [f for f in os.listdir(d) if f.startswith("config-1") and f.endswith(".bin")]
         self.assertEqual(len(files), 1, files)
         self.assertEqual(read(os.path.join(d, files[0])), orig)                # every byte saved
         step6(live, d)                                                          # now accepted, every line exits 0
@@ -4349,6 +4349,8 @@ class Round15FixTest(unittest.TestCase):
         for line in r2.stdout.splitlines():
             if " -I " in line and not line.startswith("#"):
                 self.assertIn(shlex.quote(PYEXE) + " -I ", line)
+        self.assertEqual(raw_values(live, "ora.note"), orig)                    # R16-03: a Step 6 line restored it
+        git(live, "config", "--unset-all", "ora.note")                           # the printed restore, under dash:
         shell = DASH or SH                                                       # Ubuntu's sh is dash already
         res = sh(fix[2].replace("<B>", B).replace("<n>", "1"), cwd=live, shell=shell)
         self.assertEqual(res.returncode, 0, res.stderr)
@@ -4461,9 +4463,9 @@ class Round15FixTest(unittest.TestCase):
         for s, (where, fix) in fixes.items():
             for cmd in fix[:2]:
                 self.assertEqual(run_fix(cmd, where, B=B, n="1").returncode, 0, (s, cmd))
-        step6(live, d)
+        step6(live, d)                                                          # R16-03: its lines restore all three
         for s, (where, fix) in fixes.items():
-            self.assertEqual(run_fix(fix[2], where, B=B, n="1").returncode, 0, (s, fix[2]))
+            self.assertNotEqual(run_fix(fix[2], where, B=B, n="1").returncode, 0, (s, fix[2]))   # set already
         self.assertEqual({"local": raw_values(live, "ora.one"), "main": raw_values(live, "ora.one", "--worktree"),
                           "wt": raw_values(wt, "ora.one", "--worktree")}, orig)
 
@@ -4486,6 +4488,388 @@ class Round15FixTest(unittest.TestCase):
             self.assertEqual(sh_env(env, c).returncode, 0, c)
         self.assertEqual(raw_values(live, "url.%s.insteadOf" % base), b"/srv/fake-0157/\0")
         self.assertEqual(read(glob), b"")
+
+
+CRED_FROM = "!f() { echo username=from-%s; echo password=pw-%s; }; f"
+
+
+def cfg_append(repo, data):
+    with open(os.path.join(repo, ".git", "config"), "ab") as fh:
+        fh.write(data)
+
+
+def wt_config_path(wt):
+    return git(wt, "rev-parse", "--path-format=absolute", "--git-path", "config.worktree")
+
+
+def urlmatch(repo, section, url):
+    """What git reads for every variable of section at url (`git config --get-urlmatch`), as lines."""
+    return subprocess.run(["git", "-C", repo, "config", "--get-urlmatch", section, url], capture_output=True,
+                          encoding="utf-8", errors="replace", env=ENV).stdout.splitlines()
+
+
+def get_all(repo, key):
+    return subprocess.run(["git", "-C", repo, "config", "--get-all", key], capture_output=True, encoding="utf-8",
+                          errors="replace", env=ENV).stdout.splitlines()
+
+
+class Round16FixTest(unittest.TestCase):
+    """Round-16 findings (v2.4.10): the config check compares each credential.* / http.* variable's order, and
+    inventory refuses every layout whose order the printed lines would change, by where git writes each entry (R16-01);
+    the printed lines run in Git Bash's bash on Windows, the restore takes its key from the save's record (R16-02); a
+    pending restore is carried through Step 6, the unset line ends once the key is unset (R16-03); a key or value that
+    is not valid UTF-8 refused by name (R16-04); a lead remote name holding `=` refused (R16-05); test gaps N01, N10,
+    N16, N17 (R16-07)."""
+
+    # ---- R16-01: layouts v2.4.8 carried (and v2.4.9 false-failed at the last line) pass every line
+    V248_LAYOUTS = {
+        "gitcfg": None,                                                          # two `git config` commands (below)
+        "xvar": b"[http]\n\textraHeader = X-Fake-A: 1\n[credential]\n\thelper = cache\n[http]\n"
+                b"\textraHeader = X-Fake-B: 2\n",
+        "before": b'[http "https://h.invalid/?a=b"]\n\tsslVerify = false\n[credential]\n\thelper = cache\n',
+        "after": b'[credential]\n\thelper = cache\n[http "https://h.invalid/?a=b"]\n\tsslVerify = false\n',
+        "p3a-http": b'[http]\n\textraHeader = "X-Fake-A: 1"\n\tsslVerify = true\n\textraHeader = "X-Fake-B: 2"\n',
+        "p3a-cred": b'[credential]\n\thelper = \n[credential "https://host.invalid"]\n\tusername = u123457\n'
+                    b'[credential]\n\thelper = "!f() { :; }; f"\n',
+        "http-cred-http": b"[http]\n\tsslVerify = true\n[credential]\n\thelper = a\n[http]\n\tpostBuffer = 1048576\n",
+        "http-url-http": b'[http]\n\tsslVerify = true\n[http "https://host.invalid/"]\n\textraHeader = X-Fake: 1\n'
+                         b"[http]\n\tpostBuffer = 1048576\n",
+    }
+
+    def test_r16_01_layouts_v248_carried_pass_inventory_and_every_line_and_git_reads_the_same(self):
+        for label, data in self.V248_LAYOUTS.items():
+            with self.subTest(case=label):
+                d = fresh("r16-01-" + label)
+                live = S.live(os.path.join(d, "live"))
+                if data is None:
+                    git(live, "config", "http.https://h.invalid/?a=b.sslVerify", "false")
+                    git(live, "config", "credential.helper", "cache")
+                else:
+                    cfg_append(live, data)
+                reads = {u: (urlmatch(live, "http", u), urlmatch(live, "credential", u))
+                         for u in ("https://h.invalid/?a=b", "https://host.invalid/")}
+                values = {k: get_all(live, k) for k in ("http.extraheader", "credential.helper")}
+                arch, _r, _inv, cmds, _undo = step6(live, d)                    # inventory exit 0, every line exits 0
+                self.assertTrue(cmds[-1].endswith(" --config"), cmds[-1])
+                self.assertEqual({u: (urlmatch(live, "http", u), urlmatch(live, "credential", u)) for u in reads},
+                                 reads)
+                self.assertEqual({k: get_all(live, k) for k in values}, values)
+                self.assertEqual(urlmatch(os.path.join(arch, "repo"), "http", "https://host.invalid/"),
+                                 reads["https://host.invalid/"][0])
+                if label == "xvar":                                              # a real reorder of one variable
+                    git(live, "config", "--unset-all", "http.extraheader")
+                    git(live, "config", "--add", "http.extraheader", "X-Fake-B: 2")
+                    git(live, "config", "--add", "http.extraheader", "X-Fake-A: 1")
+                    res = sh(cmds[-1])
+                    self.assertEqual(res.returncode, 1, res.stdout)
+                    self.assertIn("credential.* / http.* entries of http.*extraheader", res.stdout)
+
+    def test_r16_01_a_section_written_first_that_the_file_holds_later_refused_by_inventory_then_carried(self):
+        d = fresh("r16-01-section")
+        env, glob = sandbox_env(d)
+        live = S.live(os.path.join(d, "live"))
+        cfg = os.path.join(live, ".git", "config")
+        base = read(cfg)
+        layout = ('[credential "https://host.invalid"]\n\tuseHttpPath = false\n[credential]\n\thelper = "%s"\n'
+                  '[credential "https://host.invalid"]\n\thelper = "%s"\n' % (CRED_FROM % ("G", "G"),
+                                                                             CRED_FROM % ("U", "U")))
+        write(cfg, base + layout.encode())
+        self.assertEqual(credential_user(env, live), ["username=from-G"])        # the generic helper comes first
+        t = os.path.join(d, "as-written")                                        # what the printed lines would write:
+        subprocess.run(["git", "init", "-q", t], check=True, env=ENV)            # the URL section first, both helpers
+        for k, v in (("credential.https://host.invalid.usehttppath", "false"),     # of it before the generic one
+                     ("credential.helper", CRED_FROM % ("G", "G")),
+                     ("credential.https://host.invalid.helper", CRED_FROM % ("U", "U"))):
+            git(t, "config", "--add", k, v)
+        self.assertEqual(credential_user(env, t), ["username=from-U"])           # another helper answers
+        r = run_env(env, "inventory", live, S.old, "--out", os.path.join(d, "inv-1.json"), "--archive",
+                    os.path.join(d, "rehome-1"))
+        self.assertEqual(r.returncode, 2, r.stdout)
+        rows = [x for x in refused_lines(r.stdout) if "another order" in x["problem"]]
+        self.assertEqual(len(rows), 1, r.stdout)
+        self.assertIn("credential.*helper", rows[0]["problem"])
+        self.assertIn("each section's keys in one block", rows[0]["fix"])
+        regrouped = ('[credential]\n\thelper = "%s"\n[credential "https://host.invalid"]\n\tuseHttpPath = false\n'
+                     '\thelper = "%s"\n' % (CRED_FROM % ("G", "G"), CRED_FROM % ("U", "U")))
+        write(cfg, base + regrouped.encode())                                   # the fix, as `git config --edit`
+        self.assertEqual(credential_user(env, live), ["username=from-G"])        # the same result
+        _r, cmds, _undo = step6_env(env, live, d, 2)                            # every line, --config last, exit 0
+        self.assertEqual(credential_user(env, live), ["username=from-G"])
+        self.assertEqual(read(glob), b"")
+
+    def test_r16_01_unit_written_order_models_git_and_order_refusals_per_variable(self):
+        mod = load_module()
+        printed = [["credential.https://x.username", ["u"]], ["credential.helper", ["a", "b"]],
+                   ["credential.https://x.helper", ["u2"]]]
+        self.assertEqual(mod.written_order(printed), [["credential.https://x.username", "u"],
+                                                      ["credential.https://x.helper", "u2"],
+                                                      ["credential.helper", "a"], ["credential.helper", "b"]])
+        d = fresh("r16-01-unit")
+        t = os.path.join(d, "t")
+        subprocess.run(["git", "init", "-q", t], check=True, env=ENV)
+        for k, values in printed:                                                # git writes them exactly so
+            for i, v in enumerate(values):
+                git(t, "config", "--replace-all" if i == 0 else "--add", k, v)
+        self.assertEqual([list(e) for e in local_config_entries(t)], mod.written_order(printed))
+        entries = [["http.sslverify", "true"], ["credential.helper", "a"], ["http.postbuffer", "1"]]
+        self.assertEqual(mod.order_refusals(t, "local", entries, [["http.sslverify", ["true"]],
+                                                                    ["http.postbuffer", ["1"]],
+                                                                    ["credential.helper", ["a"]]]), [])
+
+    # ---- R16-02: the restore takes the key from the save's record; Windows dash converts, bash does not
+    def test_r16_02_restore_refuses_a_key_the_record_does_not_name_and_restores_exactly_in_bash(self):
+        d = fresh("r16-02")
+        live = S.live(os.path.join(d, "live"))
+        key = "branch.x=/tmp.description"
+        git(live, "config", key, "line1\nline2")
+        orig = raw_values(live, key)
+        r = run("inventory", live, S.old, "--out", os.path.join(d, "check-1.json"))
+        fix = printed_fix(r.stdout, live, key)
+        B = d.replace(os.sep, "/")
+        for cmd in fix[:2]:
+            self.assertEqual(run_fix(cmd, live, B=B, n="1").returncode, 0, cmd)
+        files = [f for f in os.listdir(d) if f.startswith("config-1") and f.endswith(".bin")]
+        self.assertEqual(len(files), 1, files)
+        self.assertEqual(read(os.path.join(d, files[0] + ".key")), ("--local\n" + key).encode())
+        other = "branch.x=C:/Program Files/Git/tmp.description"                  # what dash hands a native program
+        res = run_fix(fix[2].replace(shlex.quote(key), shlex.quote(other)), live, B=B, n="1")
+        self.assertNotEqual(res.returncode, 0)
+        self.assertIn("records another key", res.stderr)
+        self.assertEqual([k for k in local_config(live) if k.startswith("branch.x=")], [])   # nothing written
+        if os.name == "nt" and DASH:                                             # Git for Windows' dash: refused
+            res = sh(fix[2].replace("<B>", B).replace("<n>", "1"), cwd=live, shell=DASH)
+            self.assertNotEqual(res.returncode, 0, res.stdout)
+            self.assertEqual([k for k in local_config(live) if k.startswith("branch.x=")], [])
+        res = run_fix(fix[2], live, B=B, n="1")                                  # bash (Git Bash's sh): exact
+        self.assertEqual(res.returncode, 0, res.stderr)
+        self.assertEqual(raw_values(live, key), orig)
+        self.assertEqual([k for k in local_config(live) if k.startswith("branch.x=")], [key])
+        text = skill_text()
+        self.assertNotIn("in Git Bash and in `dash` alike", text)
+        self.assertIn("Git Bash's `bash`", text)
+
+    # ---- R16-03: a pending restore carried through Step 6
+    def test_r16_03_saves_listed_by_every_inventory_run_restored_by_step6_lines_and_checked(self):
+        d = fresh("r16-03")
+        live = S.live(os.path.join(d, "live"))
+        git(live, "config", "extensions.worktreeConfig", "true")
+        wt = os.path.join(d, "wt")
+        git(live, "worktree", "add", "-q", "-b", "wt-br", wt, S.new_main)
+        git(live, "config", "ora.note", "x\ny")
+        git(wt, "config", "--worktree", "ora.wnote", "w\rz")
+        orig = {"local": raw_values(live, "ora.note"), "wt": raw_values(wt, "ora.wnote", "--worktree")}
+        other = S.live(os.path.join(d, "other"))                                 # another clone's save, same <B>
+        git(other, "config", "ora.note", "o\np")
+        r = run("inventory", live, S.old, "--out", os.path.join(d, "check-1.json"))
+        B = d.replace(os.sep, "/")
+        fixes = [(live, printed_fix(r.stdout, live, "ora.note")), (wt, printed_fix(r.stdout, wt, "ora.wnote"))]
+        r2 = run("inventory", other, S.old, "--out", os.path.join(d, "check-9.json"))
+        fixes.append((other, printed_fix(r2.stdout, other, "ora.note")))
+        for where, fix in fixes:
+            for cmd in fix[:2]:
+                self.assertEqual(run_fix(cmd, where, B=B, n="1").returncode, 0, cmd)
+        again = run_fix(fixes[0][1][1], live, B=B, n="1")                        # the unset line once more: done
+        self.assertEqual(again.returncode, 0, again.stderr)
+        self.assertIn("unset already: the save is done", again.stdout)
+        self.assertNotIn("move it aside", again.stderr)
+        tag = load_module().control_file("ora.note", "local", live).rsplit("-", 1)[1]     # the same save again under
+        for ext in ("", ".key"):                                                 # another <n>: restored once
+            shutil.copy(os.path.join(d, "config-1-" + tag + ext), os.path.join(d, "config-2-" + tag + ext))
+        for n in (1, 2):                                                         # every run lists them (a re-run with
+            r = run("inventory", live, S.old, "--out", os.path.join(d, "inv-%d.json" % n), "--archive",   # the same
+                    os.path.join(d, "rehome-%d" % n))                            # <n> overwrote a tee'd output)
+            self.assertEqual(r.returncode, 0, r.stdout)
+            self.assertEqual(len([l for l in r.stdout.splitlines() if l.startswith("saved control-character key")]),
+                             2, r.stdout)
+            self.assertIn("restored once", r.stdout)
+        cmds = block(r.stdout, BEGIN, UNDO_A)
+        restores = [i for i, c in enumerate(cmds) if c.startswith("(cd ") and "import subprocess" in c]
+        self.assertEqual(len(restores), 2, cmds)
+        self.assertEqual(max(restores), len(cmds) - 2)                           # right before the config check
+        follow([c for i, c in enumerate(cmds[:-1]) if i not in restores])        # every line but the restores
+        res = sh(cmds[-1])
+        self.assertEqual(res.returncode, 1, res.stdout)
+        self.assertIn("ora.note: still unset; its save file", res.stdout)
+        follow([cmds[i] for i in restores] + [cmds[-1]])                         # the restores, then the check: exit 0
+        self.assertEqual({"local": raw_values(live, "ora.note"), "wt": raw_values(wt, "ora.wnote", "--worktree")},
+                         orig)
+
+    def test_r16_03_a_save_without_its_record_refused_and_the_printed_record_line_works(self):
+        d = fresh("r16-03-rec")
+        live = S.live(os.path.join(d, "live"))
+        git(live, "config", "ora.note", "x\ny")
+        r = run("inventory", live, S.old, "--out", os.path.join(d, "check-1.json"))
+        B = d.replace(os.sep, "/")
+        fix = printed_fix(r.stdout, live, "ora.note")
+        for cmd in fix[:2]:
+            self.assertEqual(run_fix(cmd, live, B=B, n="1").returncode, 0, cmd)
+        rec = [f for f in os.listdir(d) if f.endswith(".bin.key")][0]
+        os.rename(os.path.join(d, rec), os.path.join(d, "record-aside"))         # a save written before v2.4.10
+        r = run("inventory", live, S.old, "--out", os.path.join(d, "inv-1.json"), "--archive",
+                os.path.join(d, "rehome-1"))
+        self.assertEqual(r.returncode, 2, r.stdout)
+        row = [x for x in refused_lines(r.stdout) if "has no record of its key" in x["problem"]]
+        self.assertEqual(len(row), 1, r.stdout)
+        cmd = re.findall(r"`([^`]+)`", row[0]["fix"])[0]
+        res = run_fix(cmd.replace("<--local or --worktree>", "--local"), live,
+                      file=os.path.join(d, rec[:-len(".key")]).replace(os.sep, "/"), key="ora.note")
+        self.assertEqual(res.returncode, 0, res.stderr)
+        self.assertEqual(read(os.path.join(d, rec)), b"--local\nora.note")
+        _arch, _r, _inv, _cmds, _undo = step6(live, d)                           # restored by its Step 6 line
+        self.assertEqual(raw_values(live, "ora.note"), b"x\ny\0")
+
+    # ---- R16-04: a key or value that is not valid UTF-8
+    def test_r16_04_non_utf8_value_without_a_control_character_refused_by_name_saved_typed_back_by_hand(self):
+        d = fresh("r16-04-val")
+        live = S.live(os.path.join(d, "live"))
+        cfg_append(live, b"[ora]\n\tlat = caf\xe9\n")
+        orig = raw_values(live, "ora.lat")
+        r = run("inventory", live, S.old, "--out", os.path.join(d, "check-1.json"))   # strict UTF-8 output
+        self.assertEqual(r.returncode, 2, r.stdout)
+        self.assertNotIn("output line", r.stdout)
+        line = [l for l in r.stdout.splitlines() if l.startswith("REFUSED ") and "ora.lat" in l]
+        self.assertEqual(len(line), 1, r.stdout)
+        self.assertIn("not valid UTF-8", line[0])
+        fix = printed_fix(r.stdout, live, "ora.lat")
+        self.assertFalse([c for c in fix if "import subprocess" in c], fix)
+        B = d.replace(os.sep, "/")
+        for cmd in fix[:2]:
+            self.assertEqual(run_fix(cmd, live, B=B, n="1").returncode, 0, cmd)
+        files = [f for f in os.listdir(d) if f.startswith("config-1") and f.endswith(".bin")]
+        self.assertEqual(read(os.path.join(d, files[0])), orig)
+        _arch, r2, _inv, cmds, _undo = step6(live, d)                           # every line exits 0, key unset
+        self.assertIn("not valid UTF-8: type it back by hand after Step 6", r2.stdout)
+        self.assertEqual(raw_values(live, "ora.lat"), b"")
+        cfg_append(live, b"[ora]\n\tlat = caf\xe9\n")                             # typed back by hand: still accepted
+        res = sh(cmds[-1])
+        self.assertEqual(res.returncode, 0, res.stdout)
+
+    def test_r16_04_non_utf8_key_refused_with_a_fix_that_never_names_it(self):
+        for label, data in (("plain", b'[ora "caf\xe9"]\n\tnote = x\n'),
+                            ("control", b'[ora "caf\xe9"]\n\tnote = "x\\ny"\n')):
+            with self.subTest(case=label):
+                d = fresh("r16-04-key-" + label)
+                live = S.live(os.path.join(d, "live"))
+                cfg = os.path.join(live, ".git", "config")
+                base = read(cfg)
+                write(cfg, base + data)
+                r = run("inventory", live, S.old, "--out", os.path.join(d, "check-1.json"))   # strict UTF-8 output
+                self.assertEqual(r.returncode, 2, r.stdout)
+                self.assertNotIn("output line", r.stdout)
+                row = [x for x in refused_lines(r.stdout) if "local config ora.caf" in x["problem"]]
+                self.assertEqual(len(row), 1, r.stdout)
+                self.assertIn('[ora "caf\\xe9"]', row[0]["fix"])
+                self.assertEqual(prefixed_problems(row[0]["fix"]), [], row[0]["fix"])
+                cp = re.findall(r"`([^`]+)`", row[0]["fix"])[0]
+                B = d.replace(os.sep, "/")
+                self.assertEqual(run_fix(cp, live, B=B, n="1").returncode, 0, cp)
+                copies = [f for f in os.listdir(d) if f.startswith("config-1") and f.endswith(".conf")]
+                self.assertEqual(len(copies), 1, copies)
+                self.assertEqual(read(os.path.join(d, copies[0])), base + data)
+                write(cfg, base)                                                 # the edit: its entries deleted
+                self.assertEqual(run_fix(cp, live, B=B, n="1").returncode, 0)    # never overwrites the copy
+                self.assertEqual(read(os.path.join(d, copies[0])), base + data)
+                step6(live, d)                                                   # now accepted, every line exits 0
+
+    # ---- R16-05: a lead remote whose name holds `=`
+    def test_r16_05_lead_remote_name_with_equals_refused_up_front_and_the_rename_fix_works(self):
+        d = fresh("r16-05")
+        live = S.live(os.path.join(d, "live"))
+        git(live, "remote", "rename", "origin", "up=1")
+        r = run("inventory", live, S.old, "--out", os.path.join(d, "inv-1.json"), "--archive",
+                os.path.join(d, "rehome-1"), "--clone-url", S.purged)
+        self.assertEqual(r.returncode, 2, r.stdout)
+        self.assertNotIn("cannot read", r.stdout)
+        fix = [c for c in printed_fix(r.stdout, live, "its name holds `=`") if "remote rename" in c]
+        self.assertEqual(fix, [NC + "git remote rename -- %s <new>" % shlex.quote("up=1")])
+        self.assertEqual(run_fix(fix[0], live, new="up1").returncode, 0)
+        _arch, _r, _inv, cmds, _undo = step6(live, d)                           # every line exits 0, --config last
+        self.assertIn("--origin up1 ", [c for c in cmds if c.startswith(NC + "git clone ")][0])
+        self.assertEqual(git(live, "rev-parse", "up1/main"), S.new_main)
+
+    # ---- R16-06: text
+    def test_r16_06_texts_match_the_code(self):
+        text = skill_text()
+        self.assertNotIn("a failed save leaves no file", text)
+        self.assertNotIn("Every printed git and python invocation", load_module().__doc__)
+        self.assertNotIn("`sh -c`) and then", __doc__)
+
+    # ---- R16-07: test gaps N01, N10, N16, N17 (test-validity round 16)
+    def test_r16_07_n01_two_uploadpack_values_clone_u_takes_the_first(self):
+        d = fresh("r16-07-n01")
+        env, glob = ssh_env(d)
+        live = S.live(os.path.join(d, "live"))
+        git(live, "config", "core.sshCommand", "sh " + fake_ssh(d, S.purged))
+        git(live, "config", "ssh.variant", "simple")
+        bogus = "/opt/nope-0157/git-upload-pack"
+        git(live, "config", "--add", "remote.origin.uploadpack", UPLOAD)
+        git(live, "config", "--add", "remote.origin.uploadpack", bogus)
+        git(live, "remote", "set-url", "origin", NAS)
+        self.assertEqual(git_env(env, live, "ls-remote", "origin").returncode, 0)        # git uses the first value
+        _r, cmds, _undo = step6_env(env, live, d, 1)
+        clone = [l for l in cmds if l.startswith(NC + "git clone ")]
+        self.assertIn(" -u %s %s " % (shlex.quote(UPLOAD), NAS), clone[0])
+        self.assertEqual(raw_values(live, "remote.origin.uploadpack"), (UPLOAD + "\0" + bogus + "\0").encode())
+        self.assertEqual(read(glob), b"")
+
+    def test_r16_07_n10_multi_valued_control_key_utf8_checked_on_every_value(self):
+        cases = {"cp1252-first": b'[ora]\n\tmix = "caf\xe9\\nA"\n\tmix = "ok\\nB"\n',
+                 "surrogate-first": b'[ora]\n\tmix = "s\xed\xa0\x80\\nA"\n\tmix = "ok\\nB"\n'}
+        for label, data in cases.items():
+            with self.subTest(case=label):
+                d = fresh("r16-07-n10-" + label)
+                live = S.live(os.path.join(d, "live"))
+                cfg_append(live, data)
+                orig = raw_values(live, "ora.mix")
+                r = run("inventory", live, S.old, "--out", os.path.join(d, "check-1.json"))
+                self.assertEqual(r.returncode, 2, r.stdout)
+                line = [l for l in r.stdout.splitlines() if l.startswith("REFUSED ") and "ora.mix" in l]
+                self.assertEqual(len(line), 1, r.stdout)
+                self.assertIn("not valid UTF-8", line[0])
+                fix = printed_fix(r.stdout, live, "ora.mix")
+                self.assertFalse([c for c in fix if "import subprocess" in c], fix)
+                self.assertEqual(prefixed_problems(line[0]), [], line[0])
+                B = d.replace(os.sep, "/")
+                for cmd in fix[:2]:
+                    self.assertEqual(run_fix(cmd, live, B=B, n="1").returncode, 0, cmd)
+                files = [f for f in os.listdir(d) if f.startswith("config-1") and f.endswith(".bin")]
+                self.assertEqual(len(files), 1, files)
+                self.assertEqual(read(os.path.join(d, files[0])), orig)
+                self.assertEqual(raw_values(live, "ora.mix"), b"")
+
+    def test_r16_07_n17_interleaved_credential_in_a_kept_worktree_config_worktree_refused(self):
+        d = fresh("r16-07-n17")
+        live = S.live(os.path.join(d, "live"))
+        git(live, "config", "extensions.worktreeConfig", "true")
+        wt = os.path.join(d, "wt")
+        git(live, "worktree", "add", "-q", "-b", "wt-br", wt, S.new_main)
+        write(wt_config_path(wt), b'[credential]\n\thelper = a\n[credential "https://host.invalid"]\n\thelper = u\n'
+                                  b'[credential]\n\thelper = b\n')
+        r = run("inventory", live, S.old, "--out", os.path.join(d, "check-1.json"))
+        self.assertEqual(r.returncode, 2, r.stdout)
+        rows = [x for x in refused_lines(r.stdout) if "interleave" in x["problem"]]
+        self.assertEqual(len(rows), 1, r.stdout)
+        self.assertEqual(norm(rows[0]["path"]), norm(wt))
+
+    def test_r16_07_n16_kept_worktree_credential_order_checked_by_the_config_check(self):
+        d = fresh("r16-07-n16")
+        live = S.live(os.path.join(d, "live"))
+        git(live, "config", "extensions.worktreeConfig", "true")
+        wt = os.path.join(d, "wt")
+        git(live, "worktree", "add", "-q", "-b", "wt-br", wt, S.new_main)
+        write(wt_config_path(wt), b'[credential "https://host.invalid"]\n\thelper = u\n[credential]\n\thelper = a\n'
+                                  b'\thelper = b\n')
+        order = local_config_entries(wt, "--worktree")
+        _arch, _r, _inv, cmds, _undo = step6(live, d)                            # every line exits 0, --config last
+        self.assertTrue(cmds[-1].endswith(" --config"), cmds[-1])
+        self.assertEqual(local_config_entries(wt, "--worktree"), order)
+        sec, key = "credential.https://host.invalid", "credential.https://host.invalid.helper"
+        git(wt, "config", "--worktree", "--remove-section", sec)                 # same values, other order
+        git(wt, "config", "--worktree", "--add", key, "u")
+        self.assertNotEqual(local_config_entries(wt, "--worktree"), order)
+        res = sh(cmds[-1])
+        self.assertEqual(res.returncode, 1, res.stdout + res.stderr)
+        self.assertIn("credential.* / http.* entries", res.stdout)
 
 
 def local_config_entries(repo, scope="--local"):
@@ -4537,7 +4921,7 @@ class Round13SkillTextTest(unittest.TestCase):
         top = re.search(r"^## Changelog\n- v([0-9.]+) ", md, re.M)
         self.assertTrue(head and top, "header or changelog not found")
         self.assertEqual(head.group(1), top.group(1))
-        self.assertEqual(head.group(1), "2.4.9")
+        self.assertEqual(head.group(1), "2.4.10")
         entry = md[top.start():].split("\n")[1]
         self.assertLessEqual(len(entry), 820, len(entry))
 
