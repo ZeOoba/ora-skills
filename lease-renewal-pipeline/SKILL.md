@@ -2,10 +2,10 @@
 name: lease-renewal-pipeline
 description: Use when the user mentions upcoming lease expirations, renewal pipeline, which leases are expiring, renewal tracking, expiring leases this quarter, or asks to check/run the lease renewal cycle. Flags upcoming lease expirations across the portfolio and routes renewal-letter drafting through document-assembly. Does not itself draft a letter or score tenant risk — see document-assembly and tenant-intelligence.
 user-invocable: true
-allowed-tools: Read Glob Grep Write WebSearch WebFetch mcp__c5f4869f-7d3a-4472-a66a-8e61315feb51__notion-search mcp__c5f4869f-7d3a-4472-a66a-8e61315feb51__notion-fetch mcp__a3e380ce-2ea9-4b42-92d9-37c588a4b760__search_crm_objects mcp__c0ea3c01-b8f1-4371-aa06-08a1449f59fc__outlook_email_search
+allowed-tools: Read Glob Grep Write Bash WebSearch WebFetch mcp__c5f4869f-7d3a-4472-a66a-8e61315feb51__notion-search mcp__c5f4869f-7d3a-4472-a66a-8e61315feb51__notion-fetch mcp__a3e380ce-2ea9-4b42-92d9-37c588a4b760__search_crm_objects mcp__c0ea3c01-b8f1-4371-aa06-08a1449f59fc__outlook_email_search
 ---
 
-# Lease Renewal Pipeline (v1.3.1)
+# Lease Renewal Pipeline (v1.4)
 
 ## Instructions
 
@@ -41,6 +41,8 @@ Show all leases expiring in the next 6 months.
 4. **For CRITICAL and ACTION NEEDED tenants:**
    - Check Outlook/HubSpot for recent communication with the tenant
    - Determine the terms to propose: new term (3-5 years), rent bump (3% annual or market adjustment), key lease terms to update
+   - **Price the options with `references/renewal_economics.py`** before proposing or countering: net effective rent, PV at 8%, year-1 NOI and refinance loan capacity per scenario (the tenant's ask, any existing fixed-rate renewal option, ORA's opening and ORA's floor). Pass `--leakage` for landlord costs the lease does not recover and the current refi rate (UST + 200 bps) as `--rate`. Term length usually moves loan capacity more than starting rent; a higher escalator on a lower starting rent raises NER but cuts loan sizing at signing. Before pricing term, ask what term the tenant can sign without board approval.
+   - If the counter is a markup of the broker's RFP or proposal, route it to `termsheet-redline`.
    - **Renewal letters are standalone formal documents, not email bodies — per CLAUDE.md's Comms drafting tie-break, route drafting to the `document-assembly` skill's templates, never draft letter prose directly in this skill or hand off to `tenant-email`.** Pass `document-assembly` the tenant name, property, the proposed terms above, and the urgency tier, plus the source status so unverified dates are not stated as fact in the letter.
    - Save the resulting draft to the appropriate property folder
 
@@ -56,6 +58,7 @@ Markdown table for the pipeline, followed by draft renewal letters for any criti
 
 ## Changelog
 
+- v1.4 (2026-12-01): added `references/renewal_economics.py` (renewal scenario calculator: NER, PV, year-1 NOI, loan capacity as the lesser of LTV and DSCR sizing) with its unittest suite, a Step 4 instruction to price options with it, a routing line to the new `termsheet-redline` skill, and `Bash` in allowed-tools so the script can run. The script's 65% LTV, 1.25x DSCR, 7.25% cap and 25-year amortization defaults restate existing ORA defaults as overridable flags: NO change to scored or governor constants.
 - v1.3.1 (2026-10-29): Pointed the retired `notion_paginator.py` reference at its archived location. This was a reference-path clarification only (wording; no change to procedures, scored or governor constants): NO change to scored or governor constants.
 - **v1.3 (2026-09-28):** added the lease-source check to STEP 1 and a source-status column, so renewal terms drawn from Notion are not stated as fact when they trace to an archive or unexecuted copy (archive copies can differ from the canonical Master Lease Database copy). Also excludes `Row Retired` rows from scope. First live case: Bakers Specialty Services, 1100 Rarig Unit K, term ending 10/31/2026, whose Notion terms were read from an archive draft. No detection logic, urgency tier, cadence or handoff behavior changed.
 - **v1.2 (2026-09-07):** ORA Automation Audit R23 follow-up — this skill had ZERO trigger phrases in its description, so it could never win a manual, name-based routing decision against tenant-intelligence or document-assembly; only its scheduled-task cron ever ran it. Added trigger vocabulary ("upcoming lease expirations", "renewal pipeline", "expiring leases this quarter", etc.) plus explicit deferrals for drafting (document-assembly) and risk scoring (tenant-intelligence), so it can. No detection logic, cadence, or handoff behavior changed.
