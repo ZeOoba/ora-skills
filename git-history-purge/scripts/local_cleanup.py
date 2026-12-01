@@ -32,13 +32,21 @@ inventory  READ-ONLY. Classifies every worktree, ref and stash entry OLD or KEPT
            .git/hooks, the config check, then Undo A (stopped in 6.3) and Undo B (git clone ran). It runs none of
            them. --clone-url defaults to the first url of origin, or of the first remote when there is no origin (git
            clone names its remote after it) and must be the PURGED remote; one that serves other refs than that url
-           is refused. The purged remote is read outside the checkout, as the clone line reads it (global and system
-           config only): a url only the checkout's own config reaches (url.*.insteadOf ...) is refused.
+           is refused. The purged remote is read outside the checkout, as the clone line reads it: the global and
+           system config plus the checkout's local transport keys (url.*, http.*, https.*, credential.*, ssh.*,
+           core.sshCommand/askpass/gitProxy, remote.<lead>.proxy/proxyAuthMethod/uploadpack/vcs), which the clone
+           line sets with `git clone --config` (in effect for its fetch; written to the new clone's config, so 6.4
+           does not set them again). Refused: a url that read cannot reach, or one it reads with other refs than the
+           checkout's own `git ls-remote <lead>` (a key the clone line cannot set: a main-worktree config.worktree
+           key, a key holding '=', protocol.*), and an archive path a url.*.insteadOf rewrites. Nothing printed
+           writes the global or system config. Every printed git line starts with MSYS2_ARG_CONV_EXCL='*': Git Bash
+           then passes an argument starting with '/' (a config value /tmp/notes, x=/y) to git unchanged.
            Local config (and each kept worktree's config.worktree): every key is set again by those lines, written
            by git clone, left in the archive with its OLD branch, or carried by a config line with every value in
            order; what none of that can carry is refused (include.*, core.worktree, other extensions, sparse
            checkout, a key without '=', a path inside the checkout, a core.hooksPath --hooks-path did not confirm,
-           a key or value holding a newline, CR or other control character).
+           a key or value holding a newline, CR or other control character: its fix saves the values into a file
+           named after the key and its scope, never one another key's fix names).
 overlap    old commits (and listed old objects) in the object store: exit 0 when 0, else 1.
 check-unchanged  READ-ONLY. Exit 0 when the checkout's worktrees, refs, stash entries and uncommitted files
            still match the digest inventory printed, else 1 (the first 6.3 line). Exit 2 when the --archive
@@ -93,6 +101,8 @@ MSG_OWNER = "Undo A refused: this archive belongs to another checkout (its check
 MSG_DST = "Step 6 stopped: the destination exists (another clone's archive?); this line moved nothing"
 MSG_TAKEN = ("Undo stopped: a folder's original place was taken again after it was set aside; stop the writer "
              "(SKILL.md Step 6 item 1), then run this undo again")
+NOCONV = "MSYS2_ARG_CONV_EXCL='*' "                  # R14-04: Git Bash (MSYS) would turn an argument starting with
+                                                     # `/` (also x=/..., !/...) into a Windows path before git sees it
 CLONE_REFS = "clone-refs.txt"                        # <archive>/clone-refs.txt: every ref git clone made, as made
 OWNER = "checkout.txt"                               # <archive>/checkout.txt: the checkout path this archive holds
 
@@ -454,6 +464,8 @@ SHAPING_SECTIONS = ("filter", "lfs")                 # clean/smudge drivers; git
 TRUE = ("true", "yes", "on")
 CONTROL_RE = re.compile(r"[\x00-\x08\x0a-\x1f\x7f]")  # newline, CR, ESC ...: a printed line could not hold it intact
                                                        # (a tab is carried: quoted, and Git Bash pastes it literally)
+BACKSLASHES_RE = re.compile(r"\\\\")              # two backslashes in a row: Git Bash (and its dash) hands git one
+                                                     # fewer when it starts a Windows program, MSYS2_ARG_CONV_EXCL or not
 
 
 def shapes_checkout(key):
@@ -529,45 +541,83 @@ def classify_config(inv, key, values, hooks_ok, scope="local"):
     return ("late" if key in LATE else "carry"), "a 6.4 config line sets every value, in order"
 
 
-CONTROL_FIX = ("in that folder, save every value outside every checkout, NUL-separated (`[ ! -e %(f)s ] && git config "
-               "%(s)s --null --get-all %(k)s > %(f)s`), then `git config %(s)s --unset-all %(k)s`; after Step 6, in the "
-               "same folder of the new clone, set every value again, in order, byte for byte (`xargs -0 -n 1 git "
-               "config %(s)s --add %(k)s < %(f)s`)")
+CONTROL_FIX = ("in that folder, save every value outside every checkout, NUL-separated, into this key's own file (`[ -e "
+               "%(f)s ] || git config %(s)s --null --get-all %(k)s > %(f)s`), then unset the key only when that file "
+               "holds exactly its current values (`if git config %(s)s --null --get-all %(k)s | cmp -s - %(f)s; then "
+               "git config %(s)s --unset-all %(k)s; else echo 'not unset: the save file does not hold exactly the "
+               "current values (move it aside, then run both lines again)' >&2; false; fi`); after Step 6, in the same "
+               "folder of the new clone, set every value again, in order, byte for byte (`if git config %(s)s "
+               "--get-all %(k)s >/dev/null; then echo 'not restored: the key is set already' >&2; false; else %(py)s -I "
+               "-c 'import subprocess, sys; s, k, f = sys.argv[1:]; [subprocess.run([\"git\", \"config\", s, "
+               "\"--add\", k, v], check=True) for v in open(f, \"rb\").read().decode(\"utf-8\", "
+               "\"surrogateescape\").split(chr(0))[:-1]]' %(s)s %(k)s %(f)s; fi`: Python hands each value to git "
+               "unchanged, where Git Bash would change a run of backslashes)")
+BACKSLASH_FIX = ("Git Bash hands git one backslash fewer for two in a row, so a printed line cannot carry it: when it "
+                 "names a Windows path, write it with forward slashes instead (git config %(s)s --edit; "
+                 "//server/share/x, say), then run inventory again; otherwise ")
 
 
-def control_refusal(inv, key, values, scope, number):
+def control_file(key, scope, path):
+    """R14-03: the save file of one key in one scope and folder, named the same on every inventory run (a run
+    numbering the keys would hand a key another key's file after a re-run)."""
+    tag = hashlib.sha256(("%s\0%s\0%s" % (scope, norm(path), key)).encode("utf-8", "surrogateescape")).hexdigest()
+    return "<B>/config-<n>-%s.bin" % tag[:16]
+
+
+def control_refusal(inv, key, values, scope, path):
     """R12-02: a value (or key) holding a newline, CR or other control character (ESC, BEL ...) is printed across
     lines or cut by a line-by-line paste in Git Bash (a newline or CR ends the line): refused, never printed. Quotes,
     backslashes, `$`, a leading `-`, a tab and non-ASCII text are carried exactly (shell quoting). R13-04: the fix saves
     the values NUL-separated (a value holds no NUL; a newline-separated file could not tell ["x\\ny", "z"] from ["x",
-    "y\\nz"]) in a file of their own (<B>/config-<n>-<number>.bin, never overwritten) and restores them with --add."""
-    if not CONTROL_RE.search(key) and not any(v is not None and CONTROL_RE.search(v) for v in values):
+    "y\\nz"]) in a file of their own and restores them with --add. R14-03: that file is named after the key, its scope
+    and its folder (control_file); the unset runs only when the file holds exactly the key's current values, and the
+    restore only when the key is not set (run twice, it would add every value again)."""
+    def bad(rx):
+        return rx.search(key) or any(v is not None and rx.search(v) for v in values)
+    if not bad(CONTROL_RE) and not bad(BACKSLASHES_RE):
         return None
     flag = "--local" if scope == "local" else "--worktree"
-    return ("config control", CONTROL_FIX % {"s": flag, "k": q(key), "f": "<B>/config-<n>-%d.bin" % number})
+    fix = CONTROL_FIX % {"s": flag, "k": q(key), "f": control_file(key, scope, path), "py": q(sys.executable)}
+    return ("config control", (BACKSLASH_FIX % {"s": flag} if not bad(CONTROL_RE) else "") + fix)
+
+
+CLONE_TRANSPORT_RE = re.compile(r"^(url|http|https|credential|ssh)\.|^core\.(sshcommand|askpass|gitproxy)$")
+CLONE_REMOTE_KEYS = ("proxy", "proxyauthmethod", "uploadpack", "vcs")   # remote.<lead>.<name>: how its fetch connects
+TRANSPORT_RE = re.compile(r"^(url|http|https|credential|ssh|protocol)\.|^core\.(sshcommand|askpass|gitproxy)$|"
+                          r"^remote\..*\.(%s)$" % "|".join(CLONE_REMOTE_KEYS))
+
+
+def clone_sets(key, lead):
+    """R14-01: a local key the clone line sets itself (`git clone --config <key>=<value>`, every value in order), so
+    its fetch reaches the purged remote as the checkout's `git fetch <lead>` does: the transport keys and the lead
+    remote's connection keys. Not protocol.* (a protocol.version or protocol.file.allow in effect during the 6.4 fetches
+    from the archive would change them, R12-05) and not a key holding `=` (--config splits at the first `=`)."""
+    if "=" in key:
+        return False
+    if CLONE_TRANSPORT_RE.search(key):
+        return True
+    return any(key == "remote.%s.%s" % (lead, name) for name in CLONE_REMOTE_KEYS)
 
 
 def config_plan(inv, hooks_ok):
-    """Every local config key (and each kept worktree's config.worktree key) classified; refusals with their fix."""
+    """Every local config key (and each kept worktree's config.worktree key) classified; refusals with their fix.
+    "clone_set": the carried keys the clone line sets (clone_sets), not set again by a 6.4 config line."""
     plan = {"carry": [], "late": [], "unset": [], "worktrees": {}, "recreated": [], "dropped": [], "clone": [],
-            "refusals": []}
-    saves = [0]                                            # numbers each control-character key's save file
-
-    def control(key, values, scope):
-        if not control_refusal(inv, key, values, scope, 0):
-            return None
-        saves[0] += 1
-        return control_refusal(inv, key, values, scope, saves[0])
+            "clone_set": [], "refusals": []}
+    lead = lead_remote(inv)
     for key, values in grouped(inv["config"]).items():
         kind, detail = classify_config(inv, key, values, hooks_ok)
-        ctl = control(key, values, "local") if kind in ("carry", "late", "recreated") else None
+        ctl = control_refusal(inv, key, values, "local", inv["repo"]) if kind in ("carry", "late", "recreated") \
+            else None
         if ctl:
             kind, detail = "refuse", ctl
+        if kind == "carry" and clone_sets(key, lead):
+            kind = "clone_set"
         if kind == "refuse":
             fixkey, fix = detail if isinstance(detail, tuple) else (detail, None)
             plan["refusals"].append(refusal(inv["repo"], "local config %s (%d value%s): Step 6 cannot carry it" % (
                 key, len(values), "" if len(values) == 1 else "s"), fixkey, fix))
-        elif kind in ("carry", "late"):
+        elif kind in ("carry", "late", "clone_set"):
             plan[kind].append([key, values])
         else:
             plan[kind].append(key)
@@ -577,7 +627,7 @@ def config_plan(inv, hooks_ok):
         rows = plan["worktrees"][path] = []
         for key, values in grouped(entries).items():
             kind, detail = classify_config(inv, key, values, hooks_ok, scope="worktree")
-            ctl = control(key, values, "worktree") if kind in ("carry", "late") else None
+            ctl = control_refusal(inv, key, values, "worktree", path) if kind in ("carry", "late") else None
             if ctl:
                 kind, detail = "refuse", ctl
             if kind == "refuse":
@@ -774,6 +824,8 @@ def inventory_lines(inv):
     for what, keys in (("set by 6.4 config lines", [k for k, _v in plan["carry"] + plan["late"]]),
                        ("set again by the clone, remote and freeze lines or the installer", plan["recreated"]),
                        ("written by the clone line itself", plan["clone"]),
+                       ("set by the clone line's --config (its fetch reaches the purged remote as this checkout "
+                        "does)", [k for k, _v in plan["clone_set"]]),
                        ("stays in the archive with its OLD branch", plan["dropped"])):
         if keys:
             lines.append("local config, %s: %s" % (what, ", ".join(keys)))
@@ -806,6 +858,10 @@ def check_pasteable(commands):
     control character (a lock reason, a URL, a name) would be cut or changed. Config values are refused earlier with
     their own fix; anything else that holds one is refused here."""
     for n, line in enumerate(commands, 1):
+        if BACKSLASHES_RE.search(line):
+            raise Refuse("printed command %d of Step 6 would hold two backslashes in a row (a path, remote URL, lock "
+                         "reason or name), which Git Bash hands git as one: change it (a Windows path: forward "
+                         "slashes), then run inventory again" % n)
         if CONTROL_RE.search(line):
             raise Refuse("printed command %d of Step 6 would hold a newline, CR or other control character (from a "
                          "worktree lock reason, a remote URL or a name): change it to one plain line (a lock reason: "
@@ -854,7 +910,7 @@ def expected_config(inv, url):
     """{key: [values]} the new clone's local config holds when the 6.4 lines are done (before item 8), and per kept
     worktree its config.worktree; check-new-clone --config compares them."""
     plan, orig, lead = inv["config_plan"], grouped(inv["config"]), lead_remote(inv)
-    want = {k: v for k, v in plan["carry"] + plan["late"]}
+    want = {k: v for k, v in plan["carry"] + plan["late"] + plan["clone_set"]}
     for name in [lead] + remote_names(inv):
         want["remote.%s.url" % name] = remote_urls(inv, name) or [url]
         want["remote.%s.pushurl" % name] = [FROZEN]
@@ -934,7 +990,7 @@ def step6_commands(inv, archive, url, inv_path):
     repo, A = inv["repo"], archive
     main = [w for w in inv["worktrees"] if w["main"]][0]
     moved = archive_moves(inv, A)
-    arepo, g = os.path.join(A, "repo"), "git -C %s " % q(repo)
+    arepo, g = os.path.join(A, "repo"), NOCONV + "git -C %s " % q(repo)
     exp = new_clone_expected(inv, A, url)
     owner = os.path.join(A, OWNER)
 
@@ -948,16 +1004,18 @@ def step6_commands(inv, archive, url, inv_path):
     cmds += [guarded_mv(w["path"], dst) for w, dst in moved]
     cmds.append(guarded_mv(repo, arepo))
     if moved:
-        cmds.append("git -C %s worktree repair %s" % (q(arepo), " ".join(q(d) for _w, d in moved)))
+        cmds.append(NOCONV + "git -C %s worktree repair %s" % (q(arepo), " ".join(q(d) for _w, d in moved)))
     ahp = archived_hooks_path(inv, A)
     if ahp:
-        cmds.append("git -C %s config core.hooksPath %s" % (q(arepo), q(ahp)))
+        cmds.append(NOCONV + "git -C %s config core.hooksPath %s" % (q(arepo), q(ahp)))
     lead = exp["lead"]
     others = [n for n in remote_names(inv) if n != lead]
+    plan = inv["config_plan"]
+    sets = "".join(" --config %s" % q("%s=%s" % (k, v)) for k, values in plan["clone_set"] for v in values)
     cmds += ["# 6.4 clone the purged remote, freeze its pushes, bring the kept work across",
-             "git clone --no-local --no-checkout --origin %s --config %s %s %s && %sfor-each-ref --format=%s > %s" % (
-                 q(lead), q("remote.%s.pushurl=%s" % (lead, FROZEN)), q(url), q(repo), g,
-                 q("%(objectname) %(refname)"), q(exp["clone_refs"]))]
+             NOCONV + "git clone --no-local --no-checkout --origin %s --config %s%s %s %s && %sfor-each-ref --format=%s "
+             "> %s" % (q(lead), q("remote.%s.pushurl=%s" % (lead, FROZEN)), sets, q(url), q(repo), g,
+                       q("%(objectname) %(refname)"), q(exp["clone_refs"]))]
     for info in ("exclude", "attributes"):                 # repo-local ignore rules and attributes (R12-07)
         src, dst = os.path.join(arepo, ".git", "info", info), os.path.join(repo, ".git", "info", info)
         cmds.append("if [ -f %s ]; then mkdir -p %s && cp %s %s; fi" % (q(src), q(os.path.dirname(dst)), q(src),
@@ -971,9 +1029,9 @@ def step6_commands(inv, archive, url, inv_path):
         cmds += [g + "remote set-url --add -- %s %s" % (q(name), q(u)) for u in urls[1:]]
     for name in [lead] + others:
         cmds.append(g + "config --replace-all %s %s" % (q("remote.%s.pushurl" % name), FROZEN))
-    plan = inv["config_plan"]
     cmds += [g + "config --unset-all %s" % q(key) for key in plan["unset"]]   # the checkout had none
-    # every fetch first, with no carried key set yet (R12-05: protocol.*, fetch.*, url.*, submodule.* ...)
+    # every fetch first, with no carried key set yet (R12-05: protocol.*, fetch.*, submodule.* ...); the clone line's
+    # transport keys are set, and inventory refuses an archive path one of its url.*.insteadOf would rewrite (R14-01)
     for r in inv["refs"]:
         if r["carry"]:
             cmds.append(g + "fetch --no-tags --update-head-ok %s %s" % (q(arepo), q("+%s:%s" % (r["name"], r["name"]))))
@@ -1000,7 +1058,7 @@ def step6_commands(inv, archive, url, inv_path):
     for w, _dst in moved:                                  # each kept linked worktree: its shaping keys before its
         if w["old"]:                                       # own checkout (R12-06)
             continue
-        gw = "git -C %s " % q(w["path"])
+        gw = NOCONV + "git -C %s " % q(w["path"])
         if w["branch"]:
             cmds.append(g + "worktree add --no-checkout %s %s" % (q(w["path"]), q(w["branch"][len("refs/heads/"):])))
         else:
@@ -1043,7 +1101,7 @@ def step6_commands(inv, archive, url, inv_path):
         back.append(g + "worktree repair %s" % " ".join(q(w["path"]) for w, _d in moved))
     if ahp:
         back.append(g + "config core.hooksPath %s" % q(inv["hooks_path"]))
-    marker = '"$(git config --file %s --get %s 2>/dev/null)"' % (q(os.path.join(repo, ".git", "config")),
+    marker = '"$(' + NOCONV + 'git config --file %s --get %s 2>/dev/null)"' % (q(os.path.join(repo, ".git", "config")),
                                                                q("remote.%s.pushurl" % lead))
     undo_a = ["# moves back only a folder that is in the archive; refuses once the checkout path is the new clone",
               'if [ -e %s ] && [ "$(cat %s 2>/dev/null)" != %s ]; then echo %s >&2; exit 1; fi' % (
@@ -1065,7 +1123,8 @@ def step6_commands(inv, archive, url, inv_path):
                "mkdir -p %s" % q(os.path.join(aside, "worktrees"))]
     undo_b += ["if [ -e %s ]; then mv %s %s; fi" % (q(w["path"]), q(w["path"]), q(d)) for w, d in kept_aside]
     undo_b.append("mv %s %s" % (q(repo), q(os.path.join(aside, "repo"))))
-    undo_b += ["if [ -e %s ]; then git -C %s worktree repair %s; fi" % (q(d), q(os.path.join(aside, "repo")), q(d))
+    undo_b += ["if [ -e %s ]; then %sgit -C %s worktree repair %s; fi" % (q(d), NOCONV, q(os.path.join(aside, "repo")),
+                                                                          q(d))
                for _w, d in kept_aside]
     return cmds, undo_a, undo_b + back
 
@@ -1082,7 +1141,8 @@ def check_archive(inv, archive, url):
 
 def git_outside(*args):
     """git run outside every repository, as the printed clone line runs: only the global and system config apply,
-    never the checkout's own (R13-03). An empty folder of its own, with git's search for a repository stopped there."""
+    never the checkout's own (R13-03), plus what args sets with -c (clone_args). An empty folder of its own, with git's
+    search for a repository stopped there."""
     with tempfile.TemporaryDirectory(prefix="local_cleanup-") as empty:
         env = {k: v for k, v in os.environ.items() if k not in ("GIT_DIR", "GIT_WORK_TREE", "GIT_COMMON_DIR")}
         env["GIT_CEILING_DIRECTORIES"] = os.path.dirname(empty)
@@ -1093,31 +1153,91 @@ def git_outside(*args):
     return r
 
 
-TRANSPORT_RE = re.compile(r"^(url|http|https|credential|ssh|protocol)\.|^core\.(sshcommand|askpass|gitproxy)$")
-TRANSPORT_FIX = ("the printed git clone line runs outside this checkout and reads only the global and system config, "
-                 "so it cannot reach %s the way this checkout does (its own %s): in the checkout, set what the url "
-                 "needs globally first, then run inventory again (or pass --clone-url with a url git reaches without "
-                 "them): %s")
+def clone_args(inv):
+    """`git -c <key>=<value>` for every value the clone line sets with --config, in the same order: a read with these
+    outside every repository reads the remote as the clone line's fetch does (R14-01)."""
+    args = []
+    for key, values in inv["config_plan"]["clone_set"]:
+        for v in values:
+            args += ["-c", "%s=%s" % (key, v)]
+    return args
 
 
-def read_purged_remote(inv, url):
-    """(`git ls-remote --symref <url>` lines, refusals), read as the printed clone line reads it (git_outside). When only
-    the checkout's own config reaches the url (url.<base>.insteadOf, core.sshCommand, http.*, credential.* ...): no
-    lines and one refusal whose fix copies those keys into the global config (one line per key, every value, never
-    one twice). Refuse when nothing reaches it."""
-    r = git_outside("ls-remote", "--symref", url)
-    if r.returncode == 0:
-        return r.stdout.splitlines(), []
-    if git(inv["repo"], "ls-remote", url, check=False).returncode:
-        raise Refuse("cannot read the purged remote %s (git ls-remote exit %d): check the URL and the network, "
-                     "then run inventory again" % (url, r.returncode))
-    keys = [k for k in grouped(inv["config"]) if TRANSPORT_RE.search(k)]
-    lines = ["`git config --local --get-all %s | while IFS= read -r v; do git config --global --get-all %s | grep -qxF "
-             "-- \"$v\" || git config --global --add %s \"$v\"; done`" % (q(k), q(k), q(k)) for k in keys]
-    fix = TRANSPORT_FIX % (url, ", ".join(keys) or "config", "; ".join(lines) or "find the key in `git config "
-                           "--local --list`, then `git config --global --add <key> <value>`")
-    return [], [refusal(inv["repo"], "only this checkout's own config reads the purged remote %s; the clone line "
-                                     "cannot" % url, "transport", fix)]
+def transport_fix(inv, url):
+    """R14-01/R14-06: the fix when the clone line cannot read the purged remote as this checkout does. It names every
+    transport key the clone line cannot set, and where it lives; it never writes the global or system config."""
+    repo, lead = inv["repo"], lead_remote(inv)
+
+    def relevant(k):                                       # another remote's proxy or uploadpack is not the clone's
+        return TRANSPORT_RE.search(k) and (not k.startswith("remote.") or k.startswith("remote.%s." % lead))
+    names = ["%s (local config: %s)" % (k, "holds `=`, which --config cannot carry" if "=" in k else
+                                        "protocol.*, set only after the 6.4 fetches")
+             for k in grouped(inv["config"]) if relevant(k) and not clone_sets(k, lead)]
+    main = [w for w in inv["worktrees"] if w["main"]][0]["path"]
+    wkeys = [k for k in grouped(inv["worktree_config"].get(main, [])) if relevant(k)]
+    names += ["%s (config.worktree of the main worktree %s)" % (k, main) for k in wkeys]
+    g = NOCONV + "git -C %s " % q(repo)
+    moves = ["`%sconfig --worktree --null --get-all %s | %sxargs -0 -n 1 git -C %s config --local --add %s`, then "
+             "`%sconfig --worktree --unset-all %s`" % (g, q(k), NOCONV, q(repo), q(k), g, q(k))
+             for k in wkeys if clone_sets(k, lead)]
+    hint = ""
+    if remote_urls(inv, lead):
+        r = git(repo, "ls-remote", "--get-url", "--", lead, check=False)
+        resolved = local_url(r.stdout.rstrip("\n"), repo) if r.returncode == 0 else ""
+        if resolved and resolved != url:
+            hint = " (this checkout resolves %s to %s: `--clone-url %s` works when git reaches that from outside the " \
+                   "checkout)" % (lead, resolved, q(resolved))
+    return ("the clone line reads the global and system config plus the keys it sets itself with --config (this "
+            "checkout's local url.*, http.*, https.*, credential.*, ssh.*, core.sshCommand/askpass/gitProxy and "
+            "remote.%s.proxy/proxyAuthMethod/uploadpack/vcs); keys it cannot set: %s. `git -C %s config --show-scope "
+            "--show-origin --get-regexp %s` lists where each transport key lives (local: .git/config; worktree: a "
+            "config.worktree). Never change the global or system config for this: %sor pass --clone-url with a url "
+            "git reaches from outside this checkout that serves the purged remote's refs%s; then run inventory again"
+            % (lead, "; ".join(names) or "none (the global or system config, or the environment, decides it)", q(repo),
+               q(TRANSPORT_RE.pattern), "move each main-worktree key into this checkout's own config (%s), " % "; ".join(
+                   moves) if moves else "", hint))
+
+
+def read_purged_remote(inv, url, first):
+    """(`git ls-remote --symref <url>` lines, refusals), read as the printed clone line reads it: outside every
+    repository, with the transport keys it sets (clone_args). Refused, with transport_fix: that read fails while the
+    checkout reads url, or (url is the lead remote's first url) it lists other refs than the checkout's own `git
+    ls-remote <lead>` (the clone would be another repository than the one the checkout fetches). Refuse when nothing
+    reaches url."""
+    lead, repo = lead_remote(inv), inv["repo"]
+    r = git_outside(*(clone_args(inv) + ["ls-remote", "--symref", url]))
+    if r.returncode:
+        if git(repo, "ls-remote", url, check=False).returncode:
+            raise Refuse("cannot read the purged remote %s (git ls-remote exit %d): check the URL and the network, "
+                         "then run inventory again" % (url, r.returncode))
+        return [], [refusal(repo, "the clone line cannot read the purged remote %s (git ls-remote exit %d outside this "
+                                  "checkout, with the %d transport key(s) it sets), though this checkout reads it"
+                            % (url, r.returncode, len(inv["config_plan"]["clone_set"])), "transport",
+                            transport_fix(inv, url))]
+    listing = r.stdout.splitlines()
+    if first and url == first:
+        here = git(repo, "ls-remote", "--", lead, check=False)
+        if here.returncode or sorted(here.stdout.splitlines()) != sorted(l for l in listing if not l.startswith("ref: ")):
+            return [], [refusal(repo, "the clone line reads other refs from %s than this checkout's `git ls-remote %s` "
+                                      "(exit %d): it would clone another repository than the one this checkout fetches"
+                                % (url, lead, here.returncode), "transport", transport_fix(inv, url))]
+    return listing, []
+
+
+def archive_url_rewritten(inv, archive):
+    """R14-01: the 6.4 fetch lines read the archived checkout by its path, with the clone line's transport keys set. A
+    url.<base>.insteadOf (those keys, or the global or system config) whose value starts that path would send them to
+    another repository: refused."""
+    arepo = os.path.join(archive, "repo")
+    r = git_outside(*(clone_args(inv) + ["ls-remote", "--get-url", arepo]))
+    got = r.stdout.rstrip("\n")
+    if r.returncode == 0 and got == arepo:
+        return []
+    return [refusal(inv["repo"], "a url.<base>.insteadOf rewrites the archive path %s to %s: the 6.4 fetch lines would "
+                                 "read another repository" % (arepo, got or "(git ls-remote --get-url exit %d)"
+                                                              % r.returncode), "archive url",
+                    "run inventory again with another --archive <B>/rehome-<n>, on a path no url.<base>.insteadOf "
+                    "value starts")]
 
 
 def name_conflicts(inv, listing):
@@ -1141,13 +1261,14 @@ def name_conflicts(inv, listing):
     return rows
 
 
-def ls_remote(repo, url):
-    """Sorted `git ls-remote` lines of url (read-only), through repo's config (None: outside every repository, as the
-    clone line reads it); Refuse when it cannot be read."""
-    r = git_outside("ls-remote", url) if repo is None else git(repo, "ls-remote", url, check=False)
+def ls_remote(repo, target, cargs=()):
+    """Sorted `git ls-remote` lines of target (read-only): through repo's config (target: a remote name or url), or
+    with repo None outside every repository with cargs set, as the clone line reads it; Refuse when it cannot be read."""
+    r = git_outside(*(list(cargs) + ["ls-remote", target])) if repo is None else git(repo, "ls-remote", "--", target,
+                                                                                       check=False)
     if r.returncode:
         raise Refuse("cannot read the remote %s (git ls-remote exit %d): check the URL and the network, then run "
-                     "inventory again" % (url, r.returncode))
+                     "inventory again" % (target, r.returncode))
     return sorted(r.stdout.splitlines())
 
 
@@ -1156,12 +1277,13 @@ def clone_url_differs(inv, lead, url, first):
     (the url entries are carried as configured), so a later `git fetch <lead>` reads that remote: when it serves
     other refs than the purged one (a fork, an unpurged mirror) it would bring old history back. Identical refs
     (the same repository under another URL, a mirror kept in step) are fine; anything else is refused. url is read
-    as the clone line reads it; first through the checkout's config, as the new clone's fetch will (R13-03)."""
-    if ls_remote(None, url) == ls_remote(inv["repo"], first):
+    as the clone line reads it (R14-01: with its --config transport keys); <lead> through the checkout's config, as
+    the checkout's `git fetch <lead>` reads it (R13-03)."""
+    if ls_remote(None, url, clone_args(inv)) == ls_remote(inv["repo"], lead):
         return []
     key = "remote.%s.url" % lead
-    fix = ["git config --local --replace-all %s %s" % (q(key), q(url))]
-    fix += ["git config --local --add %s %s" % (q(key), q(u)) for u in remote_urls(inv, lead)[1:]]
+    fix = [NOCONV + "git config --local --replace-all %s %s" % (q(key), q(url))]
+    fix += [NOCONV + "git config --local --add %s %s" % (q(key), q(u)) for u in remote_urls(inv, lead)[1:]]
     return [refusal(inv["repo"], "--clone-url %s is not %s's first url %s, and the two serve different refs: after "
                                  "Step 6 a `git fetch %s` would read the other one" % (url, lead, first, lead),
                     "clone url", "point %s at the purged remote (%s), then run inventory again; or run it without "
@@ -1197,10 +1319,11 @@ def cmd_inventory(a):
         if not url:
             raise Refuse("no remote url (origin's, or the first remote's): pass --clone-url <the purged remote>")
         check_archive(inv, a.archive, url)
-        listing, cannot = read_purged_remote(inv, url)
+        listing, cannot = read_purged_remote(inv, url, first)
         inv["refusals"] += cannot or name_conflicts(inv, listing)
         if first and url != first and not cannot:
             inv["refusals"] += clone_url_differs(inv, lead, url, first)
+        inv["refusals"] += archive_url_rewritten(inv, a.archive)
     lines = inventory_lines(inv)
     if inv["refusals"]:
         lines.append("%d case(s) outside the supported layout: do what each REFUSED line says, then run inventory "
