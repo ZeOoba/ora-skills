@@ -20,6 +20,11 @@ Usage: python tools/package_skills.py <outdir> [skill ...]
        working-tree copy differs from HEAD or is not committed: a dirty primary checkout
        otherwise ships another session's unreviewed edit inside the .skill (2026-10-17).
        Pass --allow-dirty-shared to override deliberately.
+       Refuses, before packaging anything, a skill whose reimport another session has
+       claimed (`reimport-<skill>`, taken by reimport_correlate.py precheck): that session
+       is already packaging or installing it, and a second package is a duplicate
+       (2026-11-30: annual-cycle packaged twice, identical copies). Use its package; if it
+       stopped, pass --despite-claim. Fail-open when claim_work.py is unavailable (CI).
        python tools/package_skills.py --check-staged
        (validates frontmatter for every skill dir with staged changes; used by
        tools/hooks/pre-commit — exit 0 clean, exit 1 blocked)
@@ -33,6 +38,8 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import reimport_claims as _claims  # noqa: E402
 SKIP = {'_archive', 'tools', '.git'}
 MAX_DESC = 1024  # platform limit: importer rejects 'description' > 1024 chars (hit 2026-06-11)
 # Skill-version/changelog history in a description: a 'vX.Y (' changelog lead, a
@@ -1221,10 +1228,34 @@ def write_staging_manifest(outdir: Path, packaged: list[Path], provenance: dict 
     return sentinel
 
 
+def claim_conflicts(skills: list[str], lib=None) -> list[str]:
+    """One line per skill whose reimport ANOTHER session has claimed (empty = OK).
+    Fail-open: no claim_work.py (CI, cloud sandbox) means no conflicts. A Cowork bridge
+    session's claim reads as session "unknown" and counts as another session's."""
+    lib = lib if lib is not None else _claims.load_lib()
+    if lib is None:
+        return []
+    out = []
+    for skill in skills:
+        c = _claims.foreign_holder(skill, lib)
+        if not c:
+            continue
+        age = c.get('age_minutes')
+        age_txt = f'{age:.0f} min ago' if isinstance(age, (int, float)) else 'at an unknown time'
+        out.append(f'{skill}: reimport claimed by session {c.get("session_id")} {age_txt} '
+                   f'({c.get("description", "")}). That session is already packaging or '
+                   f'installing {skill}; use its package. If it has stopped, re-run with '
+                   f'--despite-claim.')
+    return out
+
+
 def main() -> None:
     allow_dirty_shared = '--allow-dirty-shared' in sys.argv
     if allow_dirty_shared:
         sys.argv = [a for a in sys.argv if a != '--allow-dirty-shared']
+    despite_claim = '--despite-claim' in sys.argv
+    if despite_claim:
+        sys.argv = [a for a in sys.argv if a != '--despite-claim']
     if len(sys.argv) < 2 or sys.argv[1] in ('-h', '--help'):
         print(__doc__.strip())
         sys.exit(0)
@@ -1255,6 +1286,10 @@ def main() -> None:
     skills = sys.argv[2:] or [
         d.name for d in REPO.iterdir() if d.is_dir() and is_skill_dir(d.name)
     ]
+    conflicts = [] if despite_claim else claim_conflicts(skills)
+    if conflicts:
+        sys.exit('error: refusing to package; another session holds the reimport:\n  '
+                 + '\n  '.join(conflicts))
     packaged = [package(s, outdir, allow_dirty_shared) for s in skills]
     # Read AFTER packaging, so an edit made while packaging still marks the skill dirty.
     provenance = source_provenance(REPO, skills)
