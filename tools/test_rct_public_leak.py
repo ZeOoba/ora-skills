@@ -10,7 +10,9 @@ Two layers:
   2. A value scan that needs the REAL table, which is never committed: $ORA_RCT_TABLE, the repo-root copy, or
      the master copy (same resolution as the packager). Without one it SKIPS and says why (an allowed skip in
      tools/run_suite.sh). It scans every tracked or untracked-but-not-ignored file for any LOW, POINT or HIGH
-     figure. It reports file and count only, never a figure.
+     figure. It reports file and count only, never a figure. A public fact that collides with a pattern (a
+     statute, a published fee) is exempted by its exact phrase in leak-scan-allow.local.json beside the real
+     table, never in the repo.
 
 Never commit hashes of individual values: a plain hash confirms a guess and the history already holds the values.
 """
@@ -76,9 +78,10 @@ def load_real_table():
 
 class Structural(unittest.TestCase):
     def test_real_file_is_gitignored_everywhere_it_could_land(self):
-        for rel in (NAME, f'acquisition-underwriting/{NAME}', f'parcel-data-recovery/{NAME}'):
-            r = subprocess.run(['git', '-C', str(ROOT), 'check-ignore', '-q', rel])
-            self.assertEqual(r.returncode, 0, f'{rel} must be gitignored')
+        for name in (NAME, ALLOW_FILE):  # the allow file names a colliding phrase: as private as the table
+            for rel in (name, f'acquisition-underwriting/{name}', f'parcel-data-recovery/{name}'):
+                r = subprocess.run(['git', '-C', str(ROOT), 'check-ignore', '-q', rel])
+                self.assertEqual(r.returncode, 0, f'{rel} must be gitignored')
         tracked = subprocess.run(['git', '-C', str(ROOT), 'ls-files', f'*{NAME}*'], capture_output=True,
                                  text=True, check=True).stdout.split()
         self.assertEqual(tracked, [], f'{NAME} must never be tracked')
@@ -135,6 +138,58 @@ def money_patterns(whole: str) -> list:
     return [rf'(?:\$|USD)\s?(?:{whole})(?![\d.,KkMmB])', rf'[–-]\s?(?:\$|USD\s?)?(?:{whole})\s?/\s?SF']
 
 
+# Exact phrases that are public facts (a statute, a published fee) but happen to match a pattern above. They live
+# ONLY in this private file beside the real table, never in the repo: naming one here would tell a reader which
+# rounding the table holds, the same leak a committed hash is.
+ALLOW_FILE = 'leak-scan-allow.local.json'
+
+
+def load_allowed(table_src) -> dict:
+    """{repo-relative path: [exact phrase, ...]} from ALLOW_FILE beside the table; {} when there is none."""
+    path = Path(table_src).parent / ALLOW_FILE
+    if not path.is_file():
+        return {}
+    allowed = json.loads(path.read_bytes().decode('utf-8-sig'))
+    ok = isinstance(allowed, dict) and all(
+        isinstance(v, list) and all(isinstance(x, str) and x.strip() for x in v) for v in allowed.values())
+    if not ok:
+        raise AssertionError(f'{path} must map each path to a list of non-empty exact phrases')
+    return allowed
+
+
+def phrase_spans(text: str, phrase: str) -> list:
+    """(start, end) of every occurrence of the exact phrase in text."""
+    spans, i = [], text.find(phrase)
+    while i != -1:
+        spans.append((i, i + len(phrase)))
+        i = text.find(phrase, i + 1)
+    return spans
+
+
+def unexempted_hits(patterns, text: str, phrases) -> tuple:
+    """(indexes of patterns with a match NOT wholly inside an allowed phrase, problems with the phrases).
+    The ORIGINAL text is scanned, so a phrase can only excuse a match it fully contains: a prefix of a longer
+    figure, or a phrase sitting next to one, hides nothing (merge-gate review, 2026-12-01). Each pattern is
+    scanned on its own: in one alternation a shorter figure's group, tried first, could be excused at the same
+    start and shadow a longer figure's match (review round 2). Every phrase must occur and must itself contain
+    a match; otherwise it is stale or overbroad and the scan fails."""
+    spans = {p: phrase_spans(text, p) for p in phrases}
+    allowed = [s for ss in spans.values() for s in ss]
+    hits, used = set(), set()
+    for i, pat in enumerate(patterns, 1):
+        rx, pos = re.compile(pat) if isinstance(pat, str) else pat, 0
+        while pos <= len(text) and (m := rx.search(text, pos)) is not None:
+            inside = [s for s in allowed if s[0] <= m.start() and m.end() <= s[1]]
+            if not inside:
+                hits.add(i)
+                break  # this pattern leaks; one hit is enough
+            used.update(inside)
+            pos = m.start() + 1  # an excused match must not swallow an overlapping one that is not
+    problems = [f'allowed phrase #{n} {"not found" if not ss else "covers no match"}'
+                for n, (p, ss) in enumerate(spans.items(), 1) if not ss or not used.intersection(ss)]
+    return hits, problems
+
+
 class MoneyPatterns(unittest.TestCase):
     """Runs without the private table: synthetic whole-dollar figures only."""
     def test_both_money_styles_and_ranges_match(self):
@@ -144,6 +199,53 @@ class MoneyPatterns(unittest.TestCase):
             self.assertRegex(s, rx, s)
         for s in ('USD 7770', 'USD 777.5', 'USD 777K', '$777M', '777 SF', 'USD 776'):
             self.assertNotRegex(s, rx, s)
+
+
+
+class AllowedPhrases(unittest.TestCase):
+    """Runs without the private table: invented phrases and figures only."""
+    RX = [figure_regex(777.5).pattern, *money_patterns('777')]
+
+    def test_phrase_excuses_only_its_own_occurrence(self):
+        text = 'fee USD 777 (statute)\nrate USD 777/SF'
+        hits, problems = unexempted_hits(self.RX, text, ['fee USD 777'])
+        self.assertTrue(hits)  # the second occurrence is still caught
+        self.assertEqual(problems, [])
+        self.assertEqual(unexempted_hits(self.RX, 'fee USD 777 only', ['fee USD 777']), (set(), []))
+
+    def test_prefix_phrase_hides_no_longer_figure(self):
+        # merge-gate review 2026-12-01: blanking a prefix used to hide the longer figure behind it
+        self.assertTrue(unexempted_hits(self.RX, 'fee USD 777.5/SF', ['fee USD 777'])[0])
+        self.assertTrue(unexempted_hits(self.RX, 'statute fee $777', ['statute fee $'])[0])
+
+    def test_excused_match_does_not_swallow_an_overlapping_one(self):
+        hits, _ = unexempted_hits(['USD 777', '777/SF'], 'USD 777/SF', ['USD 777'])
+        self.assertEqual(hits, {2})
+
+    def test_shorter_figure_cannot_shadow_a_longer_one_at_the_same_start(self):
+        # review round 2 (SH1): figure 777 is tried before 777.5 and matches the "777" of "777.5"
+        pats = [figure_regex(777).pattern, figure_regex(777.5).pattern]
+        self.assertEqual(unexempted_hits(pats, 'fee 777.5/SF', ['fee 777'])[0], {2})
+
+    def test_zero_width_pattern_terminates(self):
+        self.assertIsInstance(unexempted_hits([r'(x?)'], 'abc', ['b']), tuple)
+
+    def test_stale_or_overbroad_phrase_fails(self):
+        _, problems = unexempted_hits(self.RX, 'nothing here', ['fee USD 777'])
+        self.assertEqual(problems, ['allowed phrase #1 not found'])
+        _, problems = unexempted_hits(self.RX, 'pay $ later; rate USD 777/SF', ['$'])
+        self.assertEqual(problems, ['allowed phrase #1 covers no match'])
+
+    def test_allow_file_is_read_beside_the_table_and_optional(self):
+        import tempfile
+        with tempfile.TemporaryDirectory() as d:
+            table = Path(d) / 'table.json'
+            self.assertEqual(load_allowed(table), {})
+            (Path(d) / ALLOW_FILE).write_text('{"a/SKILL.md": ["fee USD 777"]}', encoding='utf-8')
+            self.assertEqual(load_allowed(table), {'a/SKILL.md': ['fee USD 777']})
+            (Path(d) / ALLOW_FILE).write_text('{"a/SKILL.md": "fee USD 777"}', encoding='utf-8')
+            with self.assertRaises(AssertionError):
+                load_allowed(table)  # a bare string would be read character by character
 
 
 class ValueScan(unittest.TestCase):
@@ -174,7 +276,9 @@ class ValueScan(unittest.TestCase):
         ref_sf = int(float(table['derivation']['referenceSf']))
         ref_forms = '|'.join({str(ref_sf), f'{ref_sf:,}'})
         patterns += [rf'(?:109,?200|premium|referenceSf)[^\n]{{0,40}}?(?<![\d.,])(?:{ref_forms})(?![\d,])']
-        combined = re.compile('|'.join(f'({p})' for p in patterns))
+        compiled = [re.compile(p) for p in patterns]
+        combined = re.compile('|'.join(f'({p})' for p in patterns))  # fast pre-filter for files with no phrase
+        allowed = load_allowed(source)
         findings = []
         for rel in surface_files():
             if rel == SELF:
@@ -182,7 +286,12 @@ class ValueScan(unittest.TestCase):
             text = read_text(rel)
             if text is None:
                 continue
-            hit = {m.lastindex for m in combined.finditer(text)}
+            phrases = allowed.get(rel, [])
+            if phrases:
+                hit, problems = unexempted_hits(compiled, text, phrases)
+            else:
+                hit, problems = {m.lastindex for m in combined.finditer(text)}, []
+            findings += [f'{rel}: {p}' for p in problems]
             if hit:
                 findings.append(f'{rel}: {len(hit)} RCT figure pattern(s)')
         self.maxDiff = None
