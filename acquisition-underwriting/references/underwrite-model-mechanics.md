@@ -1,6 +1,6 @@
 # UNDERWRITE-Mode Model Mechanics
 
-Extracted verbatim from `acquisition-underwriting/SKILL.md` (2026-08-13, progressive-disclosure split) — content below is UNCHANGED from the original, only relocated; `##` headings are new navigational additions. Only needed when actually building an UNDERWRITE/FULL-mode model. The main SKILL.md keeps the standing assumption (cost-seg %, bonus depreciation, two-scenario requirement) inline in UNDERWRITING CONVENTIONS and a short intro to the 6-tab model in MODES/UNDERWRITE.
+Extracted verbatim from `acquisition-underwriting/SKILL.md` (2026-08-13, progressive-disclosure split) — content below is UNCHANGED from the original, only relocated; `##` headings are new navigational additions. Only needed when actually building an UNDERWRITE/FULL-mode model. The main SKILL.md keeps the standing assumption (cost-seg %, bonus depreciation, two-scenario requirement) inline in UNDERWRITING CONVENTIONS and a short intro to the 7-tab model (6-tab before v4.62) in MODES/UNDERWRITE.
 
 ## After-tax reproducibility convention (full text, from UNDERWRITING CONVENTIONS "Cost segregation + 100% bonus")
 
