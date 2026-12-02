@@ -1370,8 +1370,8 @@ class Round8(unittest.TestCase):
                 with self.assertRaises(ValueError):
                     mod.guard_outputs([("--md", "ALIAS~1.MD")], [])
             with self.assertRaises(ValueError):
-                mod.guard_outputs([("--md", "C:\\x\\report.md:stream")], [])
-            mod.guard_outputs([("--md", "C:\\x\\report.md")], [])   # a plain path passes
+                mod.guard_outputs([("--md", os.path.join(os.sep, "x", "report.md:stream"))], [])
+            mod.guard_outputs([("--md", os.path.join(os.sep, "x", "report.md"))], [])   # a plain path passes (no drive colon: POSIX has no drive)
 
     # --- 2: tenant memo cells escaped ---
     def test_tenant_md_cells_escaped(self):
