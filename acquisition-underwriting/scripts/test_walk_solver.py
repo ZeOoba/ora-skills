@@ -1868,6 +1868,275 @@ class ComponentMode(unittest.TestCase):
         self.assertAlmostEqual(out["binding_walk"], self.solved("A")["binding_walk"], delta=1)
 
 
+class ComponentV466Extensions(unittest.TestCase):
+    """v4.66 opt-in component-mode inputs used by the HBU engine (scripts/hbu): NNN recoveries, at_price lag years /
+    assessed-value add / assessment tiers, overlays (yard, land_sale, operating) and judgment add-ons. With none of
+    them set, the model is the v4.61 model exactly (proved bit for bit on the DC fixture when added)."""
+
+    def setUp(self):
+        from ora_walk import components as C
+        self.C = C
+
+    def deal(self, **kw):
+        spec = dict(name="X", market="Columbus OH", state="OH", insurance_psf=0.35, rm_psf=0.45,
+                    property_tax={"profile": "at_price", "rate": 0.02}, year_built=1990, construction_type="tilt-up",
+                    satellite=False, environmental_heavy_use=False, single_tenant=False, new_operating_competency=False,
+                    components=[dict(name="A", sf=20000, use_class="industrial", rent_psf=7.0, exit_cap=0.075),
+                                dict(name="B", sf=20000, use_class="industrial", rent_psf=7.0, exit_cap=0.075)])
+        spec.update(kw)
+        return self.C.from_dict(spec, allow_overlays=True)     # the HBU builder's entry; raw JSON refuses overlays
+
+    def test_raw_json_refuses_overlays(self):
+        # Gabriel ruling 2026-12-02: overlays come only from the HBU builder (its land gate, storage defaults and
+        # citations never run on raw component JSON)
+        spec = dict(name="X", market="Columbus OH", components=[dict(name="A", sf=20000, use_class="industrial",
+                                                                     rent_psf=7.0, exit_cap=0.075)],
+                    overlays=[self.yard()])
+        with self.assertRaises(ValueError):
+            self.C.from_dict(spec)
+
+    def test_stale_citation_refused(self):
+        with self.assertRaises(ValueError):
+            self.C.validate(self.deal(cited_overrides={"nonexistent.ti_psf": "t"}))
+        self.C.validate(self.deal(cited_overrides={"A.exit_cap": "broker opinion"}))   # caps stay citable
+
+    def test_vacancy_floor_per_use(self):
+        # an overlay's own vacancy never absorbs the suites' 5% structural floor (Gabriel ruling 2026-12-02)
+        d0 = self.deal()
+        d1 = self.deal(overlays=[self.yard(collected=[0.0] * 11, first_full_year=1)])
+        m0, m1 = self.C.model(d0, 2e6), self.C.model(d1, 2e6)
+        for t in range(11):
+            self.assertAlmostEqual(m1["rows"]["vacancy"][t], m0["rows"]["vacancy"][t] + 100000.0, places=4)
+
+    def yard(self, **kw):
+        o = dict(name="yard", kind="yard", gpr=[100000.0] * 11, collected=[0.0] + [90000.0] * 10,
+                 opex=[5000.0] * 11, capital=[200000.0] + [0.0] * 10, allin_capital=200000.0, exit_cap=0.08,
+                 first_full_year=2, source="test")
+        o.update(kw)
+        return o
+
+    def operating(self, **kw):
+        o = dict(name="storage", kind="operating", core=True, sf=40000.0, vacant_at_close=True,
+                 gpr=[600000.0 * 1.03 ** t for t in range(11)],
+                 collected=[600000.0 * 1.03 ** t * min(0.85, 0.3 * t) for t in range(11)],
+                 opex=[150000.0] * 11, capital=[1_500_000.0] + [0.0] * 10, allin_capital=1_500_000.0,
+                 exit_cap=0.075, first_full_year=4, source="test")
+        o.update(kw)
+        return o
+
+    def legs(self, d):
+        return self.C.solve_components(d, 0.045)
+
+    # --- property tax ---
+    def test_taxable_tiers(self):
+        t = self.C._taxable
+        self.assertEqual(t(500000.0, None), 500000.0)
+        self.assertAlmostEqual(t(500000.0, [[100000, 0.5], [None, 0.9]]), 50000 + 360000)
+        self.assertAlmostEqual(t(80000.0, [[100000, 0.5], [None, 0.9]]), 40000)
+        for bad in ([[None, 0.9], [100000, 0.5]], [[100000, 0.5]], [[100000, 1.5], [None, 0.9]],
+                    [[100000, 0.5], [50000, 0.6], [None, 0.9]], []):
+            with self.assertRaises(ValueError):
+                t(1.0, bad)
+
+    def test_lag_years_only_raise_tax(self):
+        pt = {"profile": "at_price", "rate": 0.02, "prior_value": 5_000_000, "lag_years": 2}
+        hi = self.C.tax_by_year(self.deal(property_tax=pt), 3_000_000)[0]
+        lo = self.C.tax_by_year(self.deal(property_tax={**pt, "prior_value": 1_000_000}), 3_000_000)[0]
+        flat = self.C.tax_by_year(self.deal(), 3_000_000)[0]
+        self.assertAlmostEqual(hi[0], 5_000_000 * 0.02)
+        self.assertAlmostEqual(hi[2], flat[2])                     # reassessed at price after the lag
+        self.assertEqual(lo, flat)                                 # a prior value below the price changes nothing
+
+    def test_assess_add_after_lag(self):
+        pt = {"profile": "at_price", "rate": 0.02, "assess_add": 1_000_000, "prior_value": 0, "lag_years": 1}
+        tax = self.C.tax_by_year(self.deal(property_tax=pt), 3_000_000)[0]
+        self.assertAlmostEqual(tax[0], 3_000_000 * 0.02)
+        self.assertAlmostEqual(tax[1], 4_000_000 * 0.02 * 1.025)
+
+    def test_extras_only_at_price(self):
+        with self.assertRaises(ValueError):
+            self.C.validate(self.deal(state="MI", property_tax={"profile": "MI", "rate": 0.03, "current_base": 1,
+                                                                 "assessor_value": 2, "close_date": "2026-01-01",
+                                                                 "tiers": [[None, 0.5]]}))
+        with self.assertRaises(ValueError):
+            self.C.validate(self.deal(property_tax={"profile": "at_price", "rate": 0.02, "lag_years": 1}))
+
+    # --- recoveries ---
+    def test_nnn_recoveries(self):
+        plain, nnn = self.deal(), self.deal(recoveries="nnn")
+        m0, m1 = self.C.model(plain, 3e6), self.C.model(nnn, 3e6)
+        # 9 dark + 2 free months: only month 12 of Year 1 pays rent, so only 1/12 of the year's bill is recovered
+        rec0 = m1["rows"]["tax"][0] + m1["rows"]["insurance"][0] + m1["rows"]["rm"][0]
+        self.assertAlmostEqual(m1["rows"]["recoveries"][0], rec0 / 12)
+        self.assertGreater(m1["rows"]["recoveries"][3], 0.0)
+        self.assertGreater(m1["rows"]["noi"][3], m0["rows"]["noi"][3])
+        recoverable = m1["rows"]["tax"][3] + m1["rows"]["insurance"][3] + m1["rows"]["rm"][3]
+        self.assertLessEqual(m1["rows"]["recoveries"][3], recoverable + 1e-6)
+        self.assertEqual(m1["rows"]["mgmt"][3], self.C.D.MGMT_FEE_EGI * m1["rows"]["egi"][3])   # never recovered
+        with self.assertRaises(ValueError):
+            self.C.validate(self.deal(recoveries="gross"))
+
+    # --- overlays ---
+    def test_overlay_validation(self):
+        bad = [self.yard(core=True), self.yard(exit_cap=0.07), self.yard(first_full_year=None),
+               self.yard(collected=[200000.0] * 11), self.yard(gpr=[1.0] * 10), self.yard(source=""),
+               self.yard(kind="land_sale"), self.yard(proceeds=[1.0] * 11), self.yard(name="A"),
+               self.yard(allin_capital=300000.0), self.yard(sf=1000.0), self.yard(extra=1)]
+        for o in bad:
+            with self.assertRaises(ValueError, msg=str(o)[:80]):
+                self.C.validate(self.deal(overlays=[o]))
+        self.C.validate(self.deal(overlays=[self.yard()]))
+        land = dict(name="land", kind="land_sale", proceeds=[0.0, 400000.0] + [0.0] * 9, source="test")
+        self.C.validate(self.deal(overlays=[land]))
+        with self.assertRaises(ValueError):
+            self.C.validate(self.deal(overlays=[land], entity_tax={"rate": 0.0825, "land_share": 0.2}))
+        with self.assertRaises(ValueError):
+            self.C.validate(self.deal(overlays=[{**land, "proceeds": [0.0] * 10 + [5.0]}]))
+
+    def test_yard_priced_through_every_leg(self):
+        base, yd = self.legs(self.deal()), self.legs(self.deal(overlays=[self.yard()]))
+        self.assertGreater(yd["legs_base"]["irr"], base["legs_base"]["irr"])
+        self.assertLess(yd["legs_downside"]["irr"], yd["legs_base"]["irr"])     # non-core: Lens Downside
+        self.assertLess(yd["legs_base"]["basis"], base["legs_base"]["basis"])  # yard capex in the Basis all-in
+        self.assertEqual(yd["binding_walk"], min(yd["base_walk"], yd["downside_walk"]))
+
+    def test_land_sale_is_cash_not_noi(self):
+        land = dict(name="land", kind="land_sale", proceeds=[0.0, 400000.0] + [0.0] * 9, source="test")
+        d0, d1 = self.deal(), self.deal(overlays=[land])
+        m0, m1 = self.C.model(d0, 3e6), self.C.model(d1, 3e6)
+        self.assertEqual(m0["rows"]["noi"], m1["rows"]["noi"])
+        self.assertAlmostEqual(m1["cf_pre_tax"][2] - m0["cf_pre_tax"][2], 400000.0)
+        self.assertAlmostEqual(self.C.model(d1, 3e6, True)["rows"]["proceeds"][1], 320000.0)
+        self.assertEqual(m0["exit_gross"], m1["exit_gross"])
+        r0, r1 = self.legs(d0), self.legs(d1)
+        self.assertEqual(r0["legs_base"]["yield"], r1["legs_base"]["yield"])
+        self.assertGreater(r1["legs_base"]["irr"], r0["legs_base"]["irr"])
+
+    def test_overlay_first_full_year_moves_stabilization(self):
+        d = self.deal(overlays=[self.yard(first_full_year=5)])
+        self.assertEqual(self.C._min_stab_year(d), 5)
+
+    def test_operating_conversion(self):
+        # round 5 HIGH: a whole-building conversion is never core
+        with self.assertRaises(ValueError):
+            self.C.validate(self.deal(components=[], overlays=[self.operating()],
+                                      cited_overrides={"overlay.storage.first_full_year": "test: operator lease-up", "overlay.storage.core": "t"}))
+        d = self.deal(components=[], overlays=[self.operating(core=False, exit_cap=0.08)],
+                      cited_overrides={"overlay.storage.first_full_year": "test: operator lease-up"})
+        self.C.validate(d)
+        self.assertEqual(d.sf, 40000.0)
+        r = self.legs(d)
+        self.assertTrue(r["majority_vacant"])
+        self.assertIn(">50% SF vacant at close", [k for k, _ in r["irr_floor_addons"]])
+        m = self.C.model(d, 2e6)
+        deficits = sum(max(0.0, -x) for x in m["component_noi"]["storage"][:3])
+        self.assertGreater(deficits, 0)
+        self.assertAlmostEqual(self.C.lease_up_allin(d, 2e6), m["allin"] + 1_500_000.0 + deficits)
+        # a whole-building conversion may be non-core (Gabriel ruling 2026-12-01): Downside applies, cap >= market
+        nc = self.deal(components=[], overlays=[self.operating(core=False, exit_cap=0.08)], cited_overrides={"overlay.storage.first_full_year": "test: operator lease-up"})
+        self.C.validate(nc)
+        r = self.legs(nc)
+        self.assertLess(r["legs_downside"]["irr"], r["legs_base"]["irr"])
+        with self.assertRaises(ValueError):
+            self.C.validate(self.deal(components=[], overlays=[self.operating(core=False, exit_cap=0.07)]))
+        # with lease components present, a building with no core use is still refused
+        with self.assertRaises(ValueError):
+            self.C.validate(self.deal(components=[dict(name="A", sf=20000, use_class="office", core=False,
+                                                       rent_psf=7.0, exit_cap=0.09)],
+                                      cited_overrides={"A.core": "t"}))
+
+    def test_v465_inputs_are_cited_departures(self):
+        d = self.deal(recoveries="nnn", property_tax={"profile": "at_price", "rate": 0.02, "tiers": [[None, 0.5]],
+                                                      "prior_value": 1.0, "lag_years": 1})
+        labels = self.C.departure_labels(d)
+        for lb in ("recoveries", "property_tax.tiers", "property_tax.lag_years"):
+            self.assertIn(lb, labels)
+        with self.assertRaises(ValueError):
+            self.C.validate(d)
+        d = self.C.replace(d, cited_overrides={lb: "t" for lb in labels})
+        r = self.legs(d)
+        self.assertTrue(any("recoveries raises legs" in f for f in r["flags"]))
+        self.assertTrue(any("property_tax.tiers raises legs" in f for f in r["flags"]))
+
+    def test_core_overlay_cap_below_market_is_cited_departure(self):
+        d = self.deal(overlays=[self.operating(exit_cap=0.07)])
+        labels = self.C.departure_labels(d)
+        for lb in ("overlay.storage.exit_cap", "overlay.storage.core"):
+            self.assertIn(lb, labels)
+        with self.assertRaises(ValueError):
+            self.C.validate(d)
+        d = self.C.replace(d, cited_overrides={lb: "test" for lb in labels})
+        r = self.legs(d)
+        self.assertTrue(any("overlay.storage.exit_cap raises legs" in f for f in r["flags"]))
+
+    def test_later_overlay_stabilization_is_cited_departure(self):
+        # round 4 H1: an overlay stabilizing after the building moves the Yield read to a later, grown year
+        d = self.deal(overlays=[self.yard(first_full_year=6)])
+        self.assertIn("overlay.yard.first_full_year", self.C.departure_labels(d))
+        with self.assertRaises(ValueError):
+            self.C.validate(d)
+        ref = dict(self.C.departures(d))["overlay.yard.first_full_year"]
+        self.assertEqual(ref.overlays[0]["first_full_year"], self.C._min_stab_year(self.C.replace(d, overlays=[])))
+        d = self.C.replace(d, cited_overrides={"overlay.yard.first_full_year": "test"})
+        self.C.validate(d)
+        r = self.legs(d)
+        self.assertTrue(any("overlay.yard.first_full_year" in f for f in r["flags"]))
+        # an overlay stabilizing with the building is no departure
+        same = self.deal(overlays=[self.yard(first_full_year=self.C._min_stab_year(self.deal()))])
+        self.assertNotIn("overlay.yard.first_full_year", self.C.departure_labels(same))
+
+    def test_opex_ratio_follows_each_case(self):
+        o = self.operating(core=False, exit_cap=0.08, opex=[10000.0] * 11, opex_ratio=0.35)
+        for down in (False, True):
+            ov = self.C._overlay_case(o, down)
+            for c, x in zip(ov["collected"], ov["opex"]):
+                self.assertAlmostEqual(x, max(0.35 * c, 10000.0))
+        self.assertLess(self.C._overlay_case(o, True)["opex"][6], self.C._overlay_case(o, False)["opex"][6])
+        for bad in (-0.1, 1.5):
+            d = self.deal(components=[], overlays=[self.operating(core=False, exit_cap=0.08, opex_ratio=bad)],
+                          cited_overrides={"overlay.storage.first_full_year": "test: operator lease-up"})
+            with self.assertRaises(ValueError):
+                self.C.validate(d)
+
+    # --- refute round 5 (Gabriel go 2026-12-02) ---
+    def test_overlay_flags_are_cited_departures(self):
+        o = dict(core=False, exit_cap=0.08)
+        d = self.deal(overlays=[self.operating(vacant_at_close=False, allin_capital=0.0, **o)])
+        labels = self.C.departure_labels(d)
+        for lb in ("overlay.storage.vacant_at_close", "overlay.storage.allin_capital"):
+            self.assertIn(lb, labels)
+        with self.assertRaises(ValueError):
+            self.C.validate(self.C.replace(d, cited_overrides={"overlay.storage.first_full_year": "t"}))
+        # allin_capital absent = every capital dollar through the first full year
+        ov = self.operating(**o)
+        del ov["allin_capital"]
+        dd = self.deal(overlays=[ov])
+        self.assertNotIn("overlay.storage.allin_capital", self.C.departure_labels(dd))
+        self.assertEqual(self.C._allin(ov, dd), 1_500_000.0)
+
+    def test_early_first_full_year_keeps_deficits(self):
+        o = dict(core=False, exit_cap=0.08)
+        late = self.deal(components=[], overlays=[self.operating(**o)], cited_overrides={"overlay.storage.first_full_year": "test: operator lease-up"})
+        early = self.deal(components=[], overlays=[self.operating(first_full_year=1, **o)])
+        self.assertNotIn("overlay.storage.first_full_year", self.C.departure_labels(early))
+        self.assertGreaterEqual(self.C.lease_up_allin(early, 2e6), self.C.lease_up_allin(late, 2e6) - 1e-6)
+
+    def test_overlay_exit_cap_checked_whenever_set(self):
+        g = [100000.0] * 10 + [0.0]
+        for cap in (-0.02, 100.0):
+            with self.assertRaises(ValueError):
+                self.C.validate(self.deal(overlays=[self.yard(gpr=g, collected=[0.0] + [90000.0] * 9 + [0.0],
+                                                              exit_cap=cap, first_full_year=1)]))
+
+    def test_judgment_addons(self):
+        d0 = self.deal()
+        d1 = self.deal(judgment_addons={"x": {"addon": 0.005, "reason": "test"}})
+        self.assertAlmostEqual(self.legs(d1)["irr_floor"] - self.legs(d0)["irr_floor"], 0.005)
+        for bad in ({"x": {"addon": -0.005, "reason": "t"}}, {"x": {"addon": 0.005, "reason": ""}},
+                    {"x": {"addon": 0.005}}):
+            with self.assertRaises(ValueError):
+                self.C.validate(self.deal(judgment_addons=bad))
+
 
 if __name__ == "__main__":
     unittest.main()
