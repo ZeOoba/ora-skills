@@ -1,0 +1,229 @@
+{
+ "_note": "Rule 17 (v4.65) tenant-profile catalog for single-tenant / whole-building users of shallow-bay industrial and flex. Ranges are [EST] screening defaults, not doctrine constants; calibrate at the December back-test.",
+ "profiles": [
+  {
+   "id": "contractor",
+   "name": "Electrical / mechanical / utility / site contractor (fleet + laydown)",
+   "sf": [
+    10000,
+    60000
+   ],
+   "min_clear": 14,
+   "sf_per_door": [
+    5000,
+    20000
+   ],
+   "yard_ac_per_10k": 0.45,
+   "yard_weight": 30,
+   "office_pct": [
+    0.08,
+    0.25
+   ],
+   "zones": [
+    "M",
+    "I",
+    "IG",
+    "IL",
+    "LI",
+    "GI",
+    "HI",
+    "C4",
+    "M1",
+    "M2"
+   ],
+   "res_penalty": 10,
+   "credit": "private local/regional",
+   "credit_case": "loss_2pct",
+   "rent_driver": "yard and drive-ins earn the rent",
+   "queries": [
+    "{metro} data center construction contractors 2026",
+    "{metro} electrical contractor expansion new facility",
+    "{metro} contractor yard outdoor storage demand"
+   ]
+  },
+  {
+   "id": "branch_dist",
+   "name": "Trade / building-products branch distributor (PVF, electrical, HVAC, plumbing)",
+   "sf": [
+    8000,
+    25000
+   ],
+   "min_clear": 16,
+   "sf_per_door": [
+    4000,
+    15000
+   ],
+   "yard_ac_per_10k": 0.2,
+   "yard_weight": 15,
+   "office_pct": [
+    0.05,
+    0.2
+   ],
+   "zones": [
+    "M",
+    "I",
+    "IG",
+    "IL",
+    "LI",
+    "C3",
+    "C4",
+    "M1",
+    "M2"
+   ],
+   "res_penalty": 5,
+   "credit": "national parent, local LLC",
+   "credit_case": "guaranty",
+   "rent_driver": "counter + warehouse; drive-to access",
+   "queries": [
+    "{metro} new branch opens supply distributor 2026",
+    "plumbing OR electrical OR HVAC supply distributor new location {metro}"
+   ]
+  },
+  {
+   "id": "fleet_service",
+   "name": "Fleet / service operator (waste, HVAC/plumbing service, equipment rental, towing)",
+   "sf": [
+    5000,
+    50000
+   ],
+   "min_clear": 14,
+   "sf_per_door": [
+    3000,
+    20000
+   ],
+   "yard_ac_per_10k": 0.6,
+   "yard_weight": 30,
+   "office_pct": [
+    0.05,
+    0.25
+   ],
+   "zones": [
+    "M",
+    "I",
+    "IG",
+    "HI",
+    "GI",
+    "M1",
+    "M2"
+   ],
+   "res_penalty": 20,
+   "credit": "private",
+   "credit_case": "loss_2pct",
+   "rent_driver": "yard, floor drains, wash bay",
+   "queries": [
+    "{metro} equipment rental new branch 2026",
+    "{metro} waste hauler OR service company new facility"
+   ]
+  },
+  {
+   "id": "light_mfg",
+   "name": "Light manufacturer / fabricator / defense or OEM supplier",
+   "sf": [
+    15000,
+    80000
+   ],
+   "min_clear": 18,
+   "sf_per_door": [
+    8000,
+    30000
+   ],
+   "yard_ac_per_10k": 0.1,
+   "yard_weight": 5,
+   "office_pct": [
+    0.05,
+    0.2
+   ],
+   "zones": [
+    "M",
+    "I",
+    "IG",
+    "IL",
+    "LI",
+    "GI",
+    "HI",
+    "M1",
+    "M2"
+   ],
+   "res_penalty": 15,
+   "credit": "mixed",
+   "credit_case": "guaranty",
+   "rent_driver": "power, clear height, column spacing",
+   "queries": [
+    "{metro} manufacturer expansion new plant 2026 jobs",
+    "{metro} state economic development project announced 2026"
+   ]
+  },
+  {
+   "id": "last_mile",
+   "name": "Last-mile / parcel delivery",
+   "sf": [
+    20000,
+    150000
+   ],
+   "min_clear": 24,
+   "sf_per_door": [
+    3000,
+    8000
+   ],
+   "yard_ac_per_10k": 0.4,
+   "yard_weight": 15,
+   "office_pct": [
+    0.02,
+    0.1
+   ],
+   "zones": [
+    "M",
+    "I",
+    "IG",
+    "IL",
+    "LI",
+    "M1",
+    "M2"
+   ],
+   "res_penalty": 20,
+   "credit": "national / 3PL",
+   "credit_case": "none",
+   "rent_driver": "van parking, docks, new product preferred",
+   "queries": [
+    "{metro} last mile delivery lease 2026"
+   ],
+   "min_year": 1985
+  },
+  {
+   "id": "distribution_3pl",
+   "name": "3PL / regional distribution",
+   "sf": [
+    50000,
+    1500000
+   ],
+   "min_clear": 28,
+   "sf_per_door": [
+    5000,
+    12000
+   ],
+   "yard_ac_per_10k": 0.2,
+   "yard_weight": 5,
+   "office_pct": [
+    0.02,
+    0.08
+   ],
+   "zones": [
+    "M",
+    "I",
+    "IG",
+    "IL",
+    "LI",
+    "M1",
+    "M2"
+   ],
+   "res_penalty": 20,
+   "credit": "national",
+   "credit_case": "none",
+   "rent_driver": "clear height, dock ratio, trailer parking",
+   "queries": [
+    "{metro} industrial market report largest leases {quarter}"
+   ],
+   "min_year": 1990
+  }
+ ]
+}
