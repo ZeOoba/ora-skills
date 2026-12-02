@@ -8,11 +8,14 @@ package-and-stage-skill v1.22-v1.24 established that a confirmed Save-skill
 install can be proven two ways: (a) the cache-directory CreationTime moves to
 (approximately) click time, all files sharing it -- a real teardown/recreate,
 not sync_appdata_mirror.py's in-place overwrite; (b) %LOCALAPPDATA%\\Claude\\Logs
-\\main.log's "Delta: N to download" -> "Sync complete: N downloaded" pair lands
-at that SAME second. Neither signal alone is conclusive (CreationTime can be of
+\\main.log's "Delta: N to download" -> "Sync complete: N downloaded" pair closes
+at that time. Neither signal alone is conclusive (CreationTime can be of
 uncertain provenance; the Local log's sync lines carry no skill name and the app
-re-triggers the same pending sync 2-4x a few seconds apart) -- only an exact-
-second match between the two is first-hand, skill-specific evidence. Doing this
+re-triggers the same pending sync 2-4x a few seconds apart) -- only a match between
+the two is first-hand, skill-specific evidence. The match was exact-second (+/-1s)
+until 2026-12-02; it now lets the Sync-complete line trail the CreationTime by up to
+SYNC_TRAIL (10s), because a cycle that retries another plugin's failing download
+logs "Sync complete" only after its retries (observed: 5-8s from Delta to close). Doing this
 by eye (register-scheduled-task v2.17, 2026-08-24) took a baseline capture, a
 post-install re-listing, and a manual eyeball of ~40 SkillsPlugin log lines.
 This scripts both halves.
@@ -34,8 +37,10 @@ Usage
         explicit --baseline "YYYY-MM-DD HH:MM:SS" for an ad hoc check with no
         prior `baseline` call). Prints one of:
           CONFIRMED    CreationTime moved AND a main.log Delta>=1/Sync-complete
-                       pair lands at the same second -- install proven.
-          MOVED-ONLY   CreationTime moved but no exact-second log line found
+                       pair closes from 1s before to SYNC_TRAIL (10s) after it --
+                       install proven.
+          MOVED-ONLY   CreationTime moved but no log line found from 1s before to
+                       SYNC_TRAIL (10s) after it
                        (main.log stale/rotated, or the match tolerance missed
                        it) -- treat as first-hand but uncorroborated.
           NO-CHANGE    CreationTime is unchanged from baseline -- no reimport
@@ -163,7 +168,17 @@ SYNC_RE = re.compile(r'Sync complete: (\d+) downloaded, (\d+) failed')
 # user-installed plugin(s)" then "Sync complete: 2 downloaded, 0 removed".
 REMOTE_SYNC_RE = re.compile(r'Sync complete: (\d+) downloaded, \d+ removed')
 
-TOLERANCE = timedelta(seconds=1)  # exact-second match, +/-1s for line-ordering jitter
+TOLERANCE = timedelta(seconds=1)  # how far the Sync-complete line may LEAD the CreationTime
+# The Sync-complete line closes the cycle, so it can trail the CreationTime it corroborates: the
+# store retries a failing download in the SAME cycle (1s, then 2s backoff) before it logs
+# "Sync complete". 2026-12-02: acquisition-underwriting's dir was recreated at 09:37:02 and the
+# cycle closed at 09:37:06 after disposition-om's EPERM retries -- a real install read MOVED-ONLY.
+# A line may trail by up to SYNC_TRAIL; it may still lead by only TOLERANCE.
+SYNC_TRAIL = timedelta(seconds=10)
+# A Delta line pairs with its own Sync-complete line when the cycle closes within CYCLE_SPAN.
+# It must cover SYNC_TRAIL plus the Delta's lead on the dir move (the 12-02 Delta was 1.8s ahead),
+# or the pairing step silently narrows the window SYNC_TRAIL promises (round-1 review, 2026-12-02).
+CYCLE_SPAN = SYNC_TRAIL + timedelta(seconds=2)
 
 # Build provenance (2026-11-28). precheck compares each entry with THIS checkout, so a
 # checkout behind the commit the package was built from reported correct packages as
@@ -620,19 +635,20 @@ def _sync_events(log_path: Path):
             got = (int(rm.group(1)), 0) if rm else None
         if got is not None and src in pending_delta:
             dts, dn = pending_delta.pop(src)
-            if abs((ts - dts).total_seconds()) <= 5:
+            if 0 <= (ts - dts).total_seconds() <= CYCLE_SPAN.total_seconds():
                 yield (ts, dn, *got)
 
 
 def _find_log_match(target: datetime) -> tuple[Path, datetime, int] | None:
     """First (log_path, timestamp, downloaded_n) with downloaded_n >= 1 whose
-    Sync-complete timestamp is within TOLERANCE of `target`. Local checked
+    Sync-complete timestamp lies in [target - TOLERANCE, target + SYNC_TRAIL]. Local checked
     first (it's the live one per the 2026-08-22 finding); Roaming as fallback."""
     for log_path in (LOCAL_LOG, ROAMING_LOG):
         for ts, delta_n, downloaded_n, failed_n in _sync_events(log_path):
             if downloaded_n < 1:
                 continue
-            if abs((ts - target).total_seconds()) <= TOLERANCE.total_seconds():
+            lag = (ts - target).total_seconds()
+            if -TOLERANCE.total_seconds() <= lag <= SYNC_TRAIL.total_seconds():
                 return (log_path, ts, downloaded_n)
     return None
 
@@ -715,11 +731,13 @@ def cmd_verify(skills: list[str], baseline_override: str | None) -> int:
             log_path, ts, n = match
             print(f'{skill}: CONFIRMED{first_install_note} -- CreationTime moved '
                   f'{baseline_label} -> {current.isoformat()}; {log_path.name} Sync complete: '
-                  f'{n} downloaded @ {ts.isoformat()} (exact-second match)')
+                  f'{n} downloaded @ {ts.isoformat()} '
+                  f'({"exact-second match" if abs((ts - current).total_seconds()) <= TOLERANCE.total_seconds() else f"closed {(ts - current).total_seconds():.0f}s after the dir moved"})')
         else:
             print(f'{skill}: MOVED-ONLY{first_install_note} -- CreationTime moved '
                   f'{baseline_label} -> {current.isoformat()}, but no corroborating main.log '
-                  f'Sync-complete line found within {TOLERANCE.total_seconds():.0f}s (main.log '
+                  f'Sync-complete line found from {TOLERANCE.total_seconds():.0f}s before to '
+                  f'{SYNC_TRAIL.total_seconds():.0f}s after (main.log '
                   f'may be stale -- check its own mtime before treating this as a negative '
                   f'finding)')
     return 1 if any_confirmed_missing else 0
