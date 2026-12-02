@@ -144,6 +144,10 @@ rct-table.local.json.*
 # which figure it collides with, so it is as private as the table.
 leak-scan-allow.local.json
 leak-scan-allow.local.json.*
+# County GIS registry overlay (acquisition-underwriting Rule 13): naming a county at intake reveals where ORA
+# is pursuing, so real entries stay private (see scripts/county_registry.json _schema.privacy).
+county_registry.local.json
+county_registry.local.json.*
 
 # In-flight temp file of tools/lint_skill_dollar_args.py --fix (2026-11-15 merge-gate finding)
 .lintfix-*.tmp

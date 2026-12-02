@@ -1,0 +1,40 @@
+{
+ "_schema": {
+  "note": "One entry per county, key = <STATE>-<County>. parcel_layer: ArcGIS MapServer/FeatureServer layer with polygons. aerial: ImageServer supporting exportImage. zoning: one entry per municipality whose zoning layer can cover parcels in the county (the tool queries every entry; parcels outside a layer return no districts). Record verified date; re-verify when a pull errors.",
+  "add_county": "Find the county GIS REST root (<host>/arcgis/rest/services?f=json), the parcel layer fields (layer?f=json), the aerial ImageServer, and the city zoning layer (ArcGIS Online search: /sharing/rest/search?q=<city> zoning). Test with one known parcel before committing.",
+  "privacy": "Real county entries are PRIVATE: adding a county at intake reveals where ORA is pursuing. Put them in county_registry.local.json (gitignored), resolved in this order: --registry-local, $ORA_COUNTY_REGISTRY_LOCAL, county_registry.local.json beside this script, ~/.ora-private/county-registry/county_registry.local.json. Overlay entries win over this file."
+ },
+ "_example": {
+  "verified": "YYYY-MM-DD",
+  "parcel_layer": {
+   "url": "https://<county-gis-host>/arcgis/rest/services/<Parcels>/MapServer/0",
+   "id_field": "<PARCEL_ID_FIELD>",
+   "address_field": "<SITUS_FIELD>",
+   "owner_field": "<OWNER_FIELD>",
+   "class_field": "<CLASS_FIELD>",
+   "deeded_acres_field": "<ACRES_FIELD>",
+   "tax_year_field": "<TAX_YEAR_FIELD>",
+   "value_fields": {
+    "land": "<LAND_VALUE_FIELD>",
+    "building": "<BLDG_VALUE_FIELD>",
+    "total": "<TOTAL_VALUE_FIELD>"
+   }
+  },
+  "aerial": {
+   "url": "https://<county-gis-host>/arcgis/rest/services/<Aerials>/ImageServer",
+   "year": 2024,
+   "source": "<County> <ST>"
+  },
+  "zoning": [
+   {
+    "jurisdiction": "City of <Name>",
+    "url": "https://<host>/arcgis/rest/services/Zoning/FeatureServer/0",
+    "code_field": "<ZONE_CODE_FIELD>",
+    "name_field": "<ZONE_NAME_FIELD>",
+    "extra_fields": [],
+    "ordinance_url": "<code library URL>"
+   }
+  ],
+  "notes": "<sale-history source, treasurer delinquency source, assessment quirks>"
+ }
+}
