@@ -23,7 +23,7 @@ import time
 import unittest
 import unittest.mock
 from contextlib import redirect_stdout
-from datetime import datetime
+from datetime import datetime, timedelta
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -194,6 +194,64 @@ class VerifyAbsentBaseline(FixtureTestCase):
         self.assertEqual(code, 0)
         self.assertIn('MOVED-ONLY', out)
         self.assertNotIn('(first install)', out, '--baseline path is not the ABSENT path')
+
+
+class SyncTrailWindow(FixtureTestCase):
+    """2026-12-02: the cycle that recreated the dir closed 4s later, after another plugin's
+    download retries. A trailing Sync-complete up to SYNC_TRAIL corroborates; a leading one
+    only within TOLERANCE; anything further, or with 0 downloaded, does not."""
+
+    T = datetime(2026, 12, 2, 9, 37, 2)
+
+    def _log_at(self, offset_s, downloaded=2, delta_offset_s=None):
+        fmt = lambda o: (self.T + timedelta(seconds=o)).strftime('%Y-%m-%d %H:%M:%S')
+        d = fmt(offset_s if delta_offset_s is None else delta_offset_s)
+        _write(self.local_log,
+               f'{d} [info] [RemotePluginManager] Delta: 0 to download, 0 to remove\n'
+               f'{fmt(offset_s)} [info] [RemotePluginManager] Sync complete: {downloaded} downloaded, 0 removed\n')
+
+    def test_real_12_02_timing_delta_ahead_of_the_dir(self):
+        # 09:37:01 Delta, 09:37:02.81 dir, 09:37:06 Sync complete
+        T = datetime(2026, 12, 2, 9, 37, 2, 814731)
+        _write(self.local_log,
+               '2026-12-02 09:37:01 [info] [RemotePluginManager] Delta: 0 to download, 0 to remove\n'
+               '2026-12-02 09:37:06 [info] [RemotePluginManager] Sync complete: 2 downloaded, 0 removed\n')
+        self.assertIsNotNone(rc._find_log_match(T))
+
+    def test_eight_second_retry_cycle_matches(self):
+        # the 2-retry cycles in the 12-02 log ran 8s from Delta to close
+        self._log_at(7, delta_offset_s=-1)
+        self.assertIsNotNone(rc._find_log_match(self.T))
+
+    def test_full_trail_with_delta_ahead_still_pairs(self):
+        lim = int(rc.SYNC_TRAIL.total_seconds())
+        self._log_at(lim, delta_offset_s=-1)
+        self.assertIsNotNone(rc._find_log_match(self.T), 'the pairing step must not narrow SYNC_TRAIL')
+
+    def test_a_sync_line_before_its_delta_never_pairs(self):
+        self._log_at(2, delta_offset_s=3)
+        self.assertIsNone(rc._find_log_match(self.T))
+
+    def test_trailing_by_four_seconds_matches(self):
+        self._log_at(4)
+        self.assertIsNotNone(rc._find_log_match(self.T))
+
+    def test_trailing_at_the_limit_matches_and_past_it_does_not(self):
+        lim = int(rc.SYNC_TRAIL.total_seconds())
+        self._log_at(lim)
+        self.assertIsNotNone(rc._find_log_match(self.T))
+        self._log_at(lim + 1)
+        self.assertIsNone(rc._find_log_match(self.T))
+
+    def test_leading_only_within_tolerance(self):
+        self._log_at(-1)
+        self.assertIsNotNone(rc._find_log_match(self.T))
+        self._log_at(-2)
+        self.assertIsNone(rc._find_log_match(self.T), 'a cycle that closed before the dir moved cannot have made it')
+
+    def test_zero_downloaded_never_matches(self):
+        self._log_at(3, downloaded=0)
+        self.assertIsNone(rc._find_log_match(self.T))
 
 
 class VerifyOrdinaryMoveUnaffected(FixtureTestCase):
