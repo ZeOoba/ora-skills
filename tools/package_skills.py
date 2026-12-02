@@ -506,7 +506,8 @@ STAGED_ARTIFACT_ALLOW = {'acquisition-underwriting/scripts/fixtures/rct-table.sy
 _PACKAGE_NAME_RE = re.compile(r'\.(skill|plugin)(\.(bak|old|orig|tmp|b64|zip))?$|\.(skill|plugin)~$', re.I)
 # The private table under its skill-format name or its authoritative master's name, plus
 # backups (`.bak`, `.old`). Data files only: `rct-table-format.md` is documentation.
-_PRIVATE_NAME_RE = re.compile(r'^(rct-table[^/]*|replacement-cost[^/]*)\.json([.~][^/]*)?$', re.I)
+# county_registry.local.json (acquisition-underwriting Rule 13) names the counties ORA is pursuing: private.
+_PRIVATE_NAME_RE = re.compile(r'^(rct-table[^/]*|replacement-cost[^/]*|county[_-]registry[^/]*local[^/]*)\.json([.~][^/]*)?$', re.I)
 _ZIP_MAGIC = b'PK\x03\x04'
 
 

@@ -475,6 +475,14 @@ class StagedArtifactCheck(unittest.TestCase):
                '_staging/replacement-cost.json', 'a/replacement-cost.json.old', 'p.plugin~']
         self.assertEqual(staged_artifact_violations(bad), bad)
 
+    def test_private_county_registry_overlay_blocked(self):
+        # acquisition-underwriting v4.63 Rule 13: the overlay names the counties ORA is pursuing.
+        bad = ['acquisition-underwriting/scripts/county_registry.local.json',
+               'county_registry.local.json.bak', 'x/COUNTY_REGISTRY.LOCAL.JSON',
+               'county-registry.local.json', 'county_registry.local (1).json', 'county_registry.local.bak.json']
+        self.assertEqual(staged_artifact_violations(bad), bad)
+        self.assertEqual(staged_artifact_violations(['acquisition-underwriting/scripts/county_registry.json']), [])
+
     def test_synthetic_fixture_and_lookalike_names_pass(self):
         # PR #260 review finding 4: suffix matching must be exact.
         ok = ['acquisition-underwriting/scripts/fixtures/rct-table.synthetic.json',
