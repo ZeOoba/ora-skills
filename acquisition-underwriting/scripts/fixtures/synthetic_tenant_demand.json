@@ -1,0 +1,85 @@
+{
+ "_note": "SYNTHETIC fixture. Building physicals, metro and marketing events are invented; durations and ask changes are set so the profile ranking, likelihood bands and the v4.40 override reproduce the source pursuit's run.",
+ "metro": "Example Metro",
+ "quarter": "Q3 2026",
+ "as_of": "2026-08-23",
+ "assumed_close": "2026-11-21",
+ "building": {
+  "name": "Example Flex Building",
+  "sf": 36000,
+  "clear_ft": 16.5,
+  "docks": 5,
+  "drive_ins": 1,
+  "office_sf": 6200,
+  "land_ac": 2.9,
+  "yard_ac": 1.5,
+  "zoning": "M",
+  "residential_adjacent": true,
+  "open_zoning_case": true,
+  "year_built": 1950
+ },
+ "marketing": [
+  {
+   "date": "2021-01-16",
+   "party": "Prior buyer (synthetic)",
+   "type": "sale_closed",
+   "price": null,
+   "terms": "recorded sale",
+   "source": "county"
+  },
+  {
+   "date": "2026-02-21",
+   "party": "Seller broker B",
+   "type": "sale",
+   "price": 4600000,
+   "terms": "sale ask",
+   "source": "synthetic"
+  },
+  {
+   "date": "2026-03-14",
+   "party": "Listing broker A",
+   "type": "lease",
+   "price": null,
+   "terms": "rate negotiable",
+   "source": "synthetic lease OM"
+  },
+  {
+   "date": "2026-06-11",
+   "party": "Seller broker B",
+   "type": "sale",
+   "price": 4430000,
+   "terms": "ask cut",
+   "source": "synthetic"
+  },
+  {
+   "date": "2026-08-23",
+   "party": "Seller broker B",
+   "type": "sale_or_lease",
+   "price": 4030000,
+   "terms": "sale or lease NNN",
+   "source": "synthetic OM"
+  }
+ ],
+ "evidence": [
+  {
+   "profile": "contractor",
+   "item": "Regional electrical-contractor demand rising (synthetic)",
+   "source": "trade press (synthetic)"
+  },
+  {
+   "profile": "branch_dist",
+   "item": "A national distributor opened a 14,000 SF branch in the metro (synthetic)",
+   "source": "trade press (synthetic)"
+  },
+  {
+   "profile": "light_mfg",
+   "item": "A light manufacturer expanded in the metro (synthetic)",
+   "source": "economic development (synthetic)"
+  },
+  {
+   "profile": "last_mile",
+   "item": "A 30,000 SF last-mile lease signed in the metro (synthetic)",
+   "source": "business journal (synthetic)"
+  }
+ ]
+}

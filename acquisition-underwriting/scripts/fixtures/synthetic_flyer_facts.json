@@ -1,0 +1,114 @@
+{
+ "_note": "SYNTHETIC fixture (invented parcel, brokers and physicals). Shape follows Pursuit P-42; values are set so every Rule 16 tie-out row lands in the same status band.",
+ "record": {
+  "source": "County GIS parcel 000-000001 / city zoning layer (synthetic)",
+  "fields": {
+   "parcel": "000-000001",
+   "building_sf": 36000,
+   "land_ac": 2.9,
+   "zoning": "M"
+  }
+ },
+ "secondary": [
+  {
+   "source": "CoStar (synthetic)",
+   "fields": {
+    "building_sf": 36000,
+    "land_ac": 2.86,
+    "office_sf": 4100,
+    "year_built": 1950,
+    "clear_ft": 16.5,
+    "docks": 5,
+    "drive_ins": 1,
+    "drive_in_size": "14'w x 14'h"
+   }
+  }
+ ],
+ "documents": [
+  {
+   "source": "Listing broker A lease OM (synthetic)",
+   "facts": [
+    {
+     "field": "building_sf",
+     "value": 36000,
+     "page": 3
+    },
+    {
+     "field": "building_sf",
+     "value": 34000,
+     "page": 4
+    },
+    {
+     "field": "office_sf",
+     "value": 6200,
+     "page": 3
+    },
+    {
+     "field": "land_ac",
+     "value": 2.86,
+     "page": 3
+    },
+    {
+     "field": "land_ac",
+     "value": 2.86,
+     "page": 4
+    },
+    {
+     "field": "year_built",
+     "value": 1950,
+     "page": 4
+    },
+    {
+     "field": "clear_ft",
+     "value": 16.5,
+     "page": 3
+    },
+    {
+     "field": "docks",
+     "value": 5,
+     "page": 3
+    },
+    {
+     "field": "drive_ins",
+     "value": 1,
+     "page": 3
+    },
+    {
+     "field": "drive_in_size",
+     "value": "16'",
+     "page": 3
+    },
+    {
+     "field": "zoning",
+     "value": "M1",
+     "page": 4
+    },
+    {
+     "field": "parcel",
+     "value": "000-000001",
+     "page": 4
+    }
+   ]
+  },
+  {
+   "source": "Seller broker B OM (synthetic)",
+   "facts": [
+    {
+     "field": "building_sf",
+     "value": 36000,
+     "page": 2
+    },
+    {
+     "field": "office_sf",
+     "value": 6200,
+     "page": 2
+    },
+    {
+     "field": "land_ac",
+     "value": 2.86,
+     "page": 2
+    }
+   ]
+  }
+ ]
+}
