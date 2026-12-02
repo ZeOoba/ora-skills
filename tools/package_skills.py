@@ -508,6 +508,9 @@ _PACKAGE_NAME_RE = re.compile(r'\.(skill|plugin)(\.(bak|old|orig|tmp|b64|zip))?$
 # backups (`.bak`, `.old`). Data files only: `rct-table-format.md` is documentation.
 # county_registry.local.json (acquisition-underwriting Rule 13) names the counties ORA is pursuing: private.
 _PRIVATE_NAME_RE = re.compile(r'^(rct-table[^/]*|replacement-cost[^/]*|county[_-]registry[^/]*local[^/]*)\.json([.~][^/]*)?$', re.I)
+# Any name that reads as a copy of the county registry overlay (`Copy of county_registry.local.json`,
+# `county-registry.local (1).json`, `county_registry_local.json`); the public `county_registry.json` does not match.
+_COUNTY_PRIVATE_RE = re.compile(r'county[ ._-]?registry[^/]*local', re.I)
 _ZIP_MAGIC = b'PK\x03\x04'
 
 
@@ -530,7 +533,7 @@ def staged_artifact_violations(files: list[str]) -> list[str]:
         if f in STAGED_ARTIFACT_ALLOW:
             continue
         base = f.rsplit('/', 1)[-1]
-        if _PACKAGE_NAME_RE.search(base) or _PRIVATE_NAME_RE.match(base):
+        if _PACKAGE_NAME_RE.search(base) or _PRIVATE_NAME_RE.match(base) or _COUNTY_PRIVATE_RE.search(base):
             out.append(f)
     return out
 
@@ -540,7 +543,10 @@ def _private_digests() -> set[str]:
     and the authoritative master), so a renamed copy is caught by content. Empty off-host."""
     import hashlib
     out = set()
-    for p in (private_dep_path(RCT_TABLE_FILE), rct_master_path()):
+    import os
+    env_overlay = os.environ.get(COUNTY_OVERLAY_ENV, '').strip()
+    for p in (private_dep_path(RCT_TABLE_FILE), rct_master_path(), COUNTY_OVERLAY_DEFAULT,
+              Path(env_overlay) if env_overlay else None):
         try:
             if p is not None and Path(p).is_file():
                 out.add(hashlib.sha256(_lf(Path(p).read_bytes())).hexdigest())
@@ -582,7 +588,7 @@ def staged_content_violations(files: list[str], read_blob, private_digests=None)
                 out.append(f'{f}: allowlisted fixture no longer carries "_synthetic": true')
             continue
         if digests and hashlib.sha256(_lf(data)).hexdigest() in digests:
-            out.append(f'{f}: byte-identical (line endings aside) to the private RCT table')
+            out.append(f'{f}: byte-identical (line endings aside) to a private file (RCT table or county overlay)')
             continue
         if data[:4] == _ZIP_MAGIC:
             try:
@@ -703,11 +709,70 @@ RCT_MASTER_ENV = 'ORA_RCT_TABLE_PATH'
 RCT_MASTER_ALIASES = {'Chicago Cook County IL': 'Chicago-Cook IL'}
 # Public C&W 2025 tiers the derivation parameters must reproduce the table from (always this tool's repo copy).
 RCT_CW_FILE = Path(__file__).resolve().parent.parent / 'acquisition-underwriting' / 'references' / 'cw-2025-construction-costs.json'
+# acquisition-underwriting Stage -1 Rule 13 county GIS registry overlay (2026-12-01): naming a county at
+# intake reveals where ORA is pursuing, so real entries are private. Shipped beside the script that reads it
+# (scripts/parcel_intake_pull.py resolves `county_registry.local.json` next to itself), from
+# $ORA_COUNTY_REGISTRY_LOCAL or the private folder below. Validated against the registry schema; a missing
+# or malformed overlay refuses the package, so the installed skill never ships a broken Rule 13 pull.
+COUNTY_OVERLAY_FILE = 'scripts/county_registry.local.json'
+COUNTY_OVERLAY_ENV = 'ORA_COUNTY_REGISTRY_LOCAL'
+COUNTY_OVERLAY_DEFAULT = Path.home() / '.ora-private' / 'county-registry' / 'county_registry.local.json'
 PRIVATE_LOCAL_DEPS = {
     skill: [RCT_TABLE_FILE] for skill in (
         'acquisition-underwriting', 'parcel-data-recovery', 'deal-comparison', 'loi-generation',
         'listing-enrichment-gate', 'county-parcel-screen', 'market-monitor')
 }
+PRIVATE_LOCAL_DEPS['acquisition-underwriting'] = [RCT_TABLE_FILE, COUNTY_OVERLAY_FILE]
+_PRIVATE_SOURCES_HINT = {
+    RCT_TABLE_FILE: 'See tools/RCT_TABLE.md.',
+    COUNTY_OVERLAY_FILE: 'The Rule 13 parcel pull would install without its county endpoints.',
+}
+
+
+def county_overlay_path() -> Path | None:
+    import os
+    env = os.environ.get(COUNTY_OVERLAY_ENV, '').strip()
+    if env:
+        return Path(env) if Path(env).is_file() else None   # an explicit path that is missing never falls back
+    return COUNTY_OVERLAY_DEFAULT if COUNTY_OVERLAY_DEFAULT.is_file() else None
+
+
+def county_overlay_problems(reg) -> list[str]:
+    """Schema problems in a county registry overlay (keys and field names only, never endpoints)."""
+    if not isinstance(reg, dict):
+        return ['top level is not an object']
+    counties = {k: v for k, v in reg.items() if not str(k).startswith('_')}
+    if not counties:
+        return ['no county entries']
+    out = []
+    for k, c in counties.items():
+        if re.match(r'^[A-Z]{2}-\S(.*\S)?$', str(k)):
+            kd = k
+        else:   # a malformed key may be a pasted endpoint: never echo it in full, in any message
+            kd = f'{str(k)[:12]!r}...'
+            out.append(f'{kd}: key is not <ST>-<County>')
+        if not isinstance(c, dict):
+            out.append(f'{kd}: entry is not an object')
+            continue
+        pl = c.get('parcel_layer')
+        if not isinstance(pl, dict) or any(not isinstance(pl.get(f), str) or not pl.get(f) for f in ('url', 'id_field', 'address_field')):
+            out.append(f'{kd}: parcel_layer needs url, id_field, address_field')
+        elif not pl['url'].startswith('https://'):
+            out.append(f'{kd}: parcel_layer.url is not https')
+        ae = c.get('aerial')
+        if not isinstance(ae, dict) or not isinstance(ae.get('url'), str) or not ae['url'].startswith('https://') \
+                or not ae['url'].rstrip('/').endswith('/ImageServer'):
+            out.append(f'{kd}: aerial.url must be an https ImageServer')
+        zs = c.get('zoning', [])
+        if not isinstance(zs, list):
+            out.append(f'{kd}: zoning is not a list')
+            continue
+        for i, z in enumerate(zs):
+            if not isinstance(z, dict) or any(not isinstance(z.get(f), str) or not z.get(f) for f in ('jurisdiction', 'url', 'code_field')):
+                out.append(f'{kd}: zoning[{i}] needs jurisdiction, url, code_field')
+            elif not z['url'].startswith('https://'):
+                out.append(f'{kd}: zoning[{i}].url is not https')
+    return out
 
 
 def rct_master_path() -> Path:
@@ -721,6 +786,8 @@ def private_dep_path(name: str, repo_root: Path = REPO) -> Path | None:
     private RCT folder (beside the authoritative replacement-cost.json). None when none exists. A clean
     worktree at origin/main has no repo-root copy, so it uses the private folder's."""
     import os
+    if name == COUNTY_OVERLAY_FILE:
+        return county_overlay_path()
     if name != RCT_TABLE_FILE:
         p = repo_root / name
         return p if p.is_file() else None
@@ -799,11 +866,27 @@ def private_dep_bytes(skill: str, name: str, repo_root: Path = REPO) -> bytes:
     version, or (when the master copy exists) different from the master copy. Never prints a figure."""
     src = private_dep_path(name, repo_root)
     if src is None:
+        if name == COUNTY_OVERLAY_FILE:
+            raise SystemExit(
+                f'{skill}: REFUSING to package -- private {name} not found (looked at ${COUNTY_OVERLAY_ENV}, '
+                f'{COUNTY_OVERLAY_DEFAULT}). {_PRIVATE_SOURCES_HINT[name]}')
         raise SystemExit(
             f'{skill}: REFUSING to package -- private {name} not found (looked at ${RCT_TABLE_ENV}, '
             f'{repo_root / name}, {rct_master_path()}). The skill would install without its RCT table '
             f'and fail closed on every basis test. See tools/RCT_TABLE.md.')
     data = src.read_bytes()
+    if name == COUNTY_OVERLAY_FILE:
+        if data.startswith(b'\xef\xbb\xbf'):
+            raise SystemExit(f'{skill}: REFUSING to package -- {src} starts with a UTF-8 byte-order mark; '
+                             f're-save it as UTF-8 without BOM (PowerShell 5 Set-Content -Encoding UTF8 adds one).')
+        try:
+            reg = json.loads(data.decode('utf-8'))
+        except (ValueError, UnicodeDecodeError) as e:
+            raise SystemExit(f'{skill}: REFUSING to package -- {src} is not valid JSON ({type(e).__name__}).')
+        bad = county_overlay_problems(reg)
+        if bad:
+            raise SystemExit(f'{skill}: REFUSING to package -- {src} fails the county registry schema '
+                             f'({len(bad)} problem(s): {"; ".join(bad[:6])}).')
     if name == RCT_TABLE_FILE:
         rct = _rct_module()
         try:
@@ -879,6 +962,8 @@ def is_bundled(rel_posix: str) -> bool:
     # A private file (PRIVATE_LOCAL_DEPS) is never taken from the skill dir walk: it is added from its
     # validated source instead, so a stray or stale copy inside a skill dir can never ship.
     if parts[-1].lower().startswith(RCT_TABLE_FILE):  # any depth, any case, any suffix (.bak, .old)
+        return False
+    if _COUNTY_PRIVATE_RE.search(parts[-1]):  # the private overlay under any copy/variant name, any depth
         return False
     if parts[-1] == 'PACKAGING-NOTE.md':
         return False

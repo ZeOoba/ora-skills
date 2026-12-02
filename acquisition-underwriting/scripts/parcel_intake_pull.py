@@ -161,19 +161,23 @@ def to_float(v):
         return None
 
 
+PRIVATE_OVERLAY = os.path.join(os.path.expanduser('~'), '.ora-private', 'county-registry', 'county_registry.local.json')
+
+
 def load_registry(public_path, local_path=None):
     """Public registry (schema + example) overlaid with the private county_registry.local.json."""
-    reg = {k: v for k, v in json.load(open(public_path, encoding='utf-8')).items() if not k.startswith('_')}
-    env = os.environ.get('ORA_COUNTY_REGISTRY_LOCAL')
+    reg = {k: v for k, v in json.load(open(public_path, encoding='utf-8-sig')).items() if not k.startswith('_')}
+    env = os.environ.get('ORA_COUNTY_REGISTRY_LOCAL', '').strip() or None   # same reading as the packager
     if env and not os.path.isfile(env):
         sys.exit(f'$ORA_COUNTY_REGISTRY_LOCAL points to a missing file: {env}')
-    cands = [local_path, env,
-             os.path.join(os.path.dirname(os.path.abspath(public_path)), 'county_registry.local.json'),
-             os.path.join(os.path.expanduser('~'), '.ora-private', 'county-registry', 'county_registry.local.json')]
+    # The private source outranks the copy packaged beside this script, so an endpoint fix there takes
+    # effect without a repackage; the packaged copy serves surfaces with no ~/.ora-private (Cowork).
+    cands = [local_path, env, PRIVATE_OVERLAY,
+             os.path.join(os.path.dirname(os.path.abspath(public_path)), 'county_registry.local.json')]
     used = None
     for cand in cands:
         if cand and os.path.isfile(cand):
-            reg.update({k: v for k, v in json.load(open(cand, encoding='utf-8')).items() if not k.startswith('_')})
+            reg.update({k: v for k, v in json.load(open(cand, encoding='utf-8-sig')).items() if not k.startswith('_')})
             used = cand
             break
     if local_path and used != local_path:
@@ -348,7 +352,7 @@ def main(argv=None):
     ap.add_argument('--out', required=True, help='deal folder; refused inside a git work tree')
     ap.add_argument('--building-sf', type=float, help='GROUND-FLOOR footprint SF (not total GBA incl. upper floors or mezzanine), for coverage and excess land')
     ap.add_argument('--registry', default=os.path.join(HERE, 'county_registry.json'))
-    ap.add_argument('--registry-local', help='private county overlay (default search: $ORA_COUNTY_REGISTRY_LOCAL, beside this script, ~/.ora-private/county-registry/)')
+    ap.add_argument('--registry-local', help='private county overlay (default search: $ORA_COUNTY_REGISTRY_LOCAL, ~/.ora-private/county-registry/, then the copy packaged beside this script)')
     a = ap.parse_args(argv)
     if not (a.parcel or a.address):
         sys.exit('--parcel or --address required')

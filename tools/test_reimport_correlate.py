@@ -437,7 +437,7 @@ class PrecheckUsesThePackagersDepLists(PrecheckTests):
             self.assertEqual(shared, {'scripts/ora_doc_qc.py': 'tools/ora_doc_qc.py'})
             self.assertEqual(private, [])
             shared, private = rc._packager_deps('acquisition-underwriting')
-            self.assertEqual(private, [ps.RCT_TABLE_FILE])
+            self.assertEqual(private, [ps.RCT_TABLE_FILE, ps.COUNTY_OVERLAY_FILE])
             self.assertEqual(shared.get('target-markets.json'), 'target-markets.json')
 
     _real_deps = staticmethod(rc._packager_deps)
