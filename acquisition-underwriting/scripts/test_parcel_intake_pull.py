@@ -532,17 +532,38 @@ class OverlayOrder(unittest.TestCase):
             json.dump({'XX-A': {'v': 'env'}}, open(envf, 'w'))
             flag = os.path.join(d, 'flag.json')
             json.dump({'XX-A': {'v': 'flag'}}, open(flag, 'w'))
+            home = os.path.join(d, 'home.json')
+            json.dump({'XX-A': {'v': 'home'}}, open(home, 'w'))
+            saved_home = PIP.PRIVATE_OVERLAY
+            self.addCleanup(setattr, PIP, 'PRIVATE_OVERLAY', saved_home)
+            PIP.PRIVATE_OVERLAY = os.path.join(d, 'no-home.json')
             old = os.environ.get('ORA_COUNTY_REGISTRY_LOCAL')
             self.addCleanup(lambda: os.environ.pop('ORA_COUNTY_REGISTRY_LOCAL', None) if old is None
                             else os.environ.__setitem__('ORA_COUNTY_REGISTRY_LOCAL', old))
             os.environ.pop('ORA_COUNTY_REGISTRY_LOCAL', None)
-            self.assertEqual(PIP.load_registry(pub)[0]['XX-A']['v'], 'beside')
+            self.assertEqual(PIP.load_registry(pub)[0]['XX-A']['v'], 'beside')   # no private source: packaged copy
+            PIP.PRIVATE_OVERLAY = home
+            self.assertEqual(PIP.load_registry(pub)[0]['XX-A']['v'], 'home')     # private source outranks it
+            os.environ['ORA_COUNTY_REGISTRY_LOCAL'] = '  '
+            self.assertEqual(PIP.load_registry(pub)[0]['XX-A']['v'], 'home')     # blank env reads as unset, as the packager does
             os.environ['ORA_COUNTY_REGISTRY_LOCAL'] = envf
             self.assertEqual(PIP.load_registry(pub)[0]['XX-A']['v'], 'env')
             self.assertEqual(PIP.load_registry(pub, flag)[0]['XX-A']['v'], 'flag')
             os.environ['ORA_COUNTY_REGISTRY_LOCAL'] = os.path.join(d, 'missing.json')
             with self.assertRaises(SystemExit):
                 PIP.load_registry(pub)
+
+
+class OverlayBom(unittest.TestCase):
+    def test_bom_overlay_is_read(self):
+        import tempfile
+        with tempfile.TemporaryDirectory() as d:
+            pub = os.path.join(d, 'county_registry.json')
+            json.dump({'_schema': {}}, open(pub, 'w'))
+            loc = os.path.join(d, 'o.json')
+            with open(loc, 'wb') as f:
+                f.write(b'\xef\xbb\xbf' + json.dumps({'XX-B': {'v': 1}}).encode())
+            self.assertEqual(PIP.load_registry(pub, loc)[0], {'XX-B': {'v': 1}})
 
 
 class Registry(unittest.TestCase):

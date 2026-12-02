@@ -2,7 +2,7 @@
  "_schema": {
   "note": "One entry per county, key = <STATE>-<County>. parcel_layer: ArcGIS MapServer/FeatureServer layer with polygons. aerial: ImageServer supporting exportImage. zoning: one entry per municipality whose zoning layer can cover parcels in the county (the tool queries every entry; parcels outside a layer return no districts). Record verified date; re-verify when a pull errors.",
   "add_county": "Find the county GIS REST root (<host>/arcgis/rest/services?f=json), the parcel layer fields (layer?f=json), the aerial ImageServer, and the city zoning layer (ArcGIS Online search: /sharing/rest/search?q=<city> zoning). Test with one known parcel before committing.",
-  "privacy": "Real county entries are PRIVATE: adding a county at intake reveals where ORA is pursuing. Put them in county_registry.local.json (gitignored), resolved in this order: --registry-local, $ORA_COUNTY_REGISTRY_LOCAL, county_registry.local.json beside this script, ~/.ora-private/county-registry/county_registry.local.json. Overlay entries win over this file."
+  "privacy": "Real county entries are PRIVATE: adding a county at intake reveals where ORA is pursuing. Put them in county_registry.local.json (gitignored), resolved in this order: --registry-local, $ORA_COUNTY_REGISTRY_LOCAL, ~/.ora-private/county-registry/county_registry.local.json, then the copy the packager ships beside this script (installed skills on surfaces with no ~/.ora-private). Overlay entries win over this file."
  },
  "_example": {
   "verified": "YYYY-MM-DD",
