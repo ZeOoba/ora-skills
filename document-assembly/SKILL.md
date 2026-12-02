@@ -3,12 +3,13 @@ name: document-assembly
 description: "Use when the user says: draft letter, IC memo, demand letter, renewal offer, tenant notice, rent increase letter, default notice, template, document from template — Oxford Realty Advisors documents generated from the template library and auto-populated from Notion. Does NOT draft letters of intent — LOIs are produced exclusively by the loi-generation skill. Does NOT draft lease addenda or amendments — those are produced exclusively by the lease-addendum skill. Does NOT draft tenant estoppel certificates — those are produced exclusively by the estoppel-request-generation skill."
 ---
 
-# Document Assembly (v1.6)
+# Document Assembly (v1.7)
 
 ## Changelog
 
 (moved from description 2026-07-29 — Phase-4 description token-budget lint; trigger vocabulary unchanged)
 
+- **v1.7 (2026-12-01):** Template 2 §5 opens with the Lease-Type Register table, matching acquisition-underwriting v4.64 (STAGE −1 Rule 15, RE-4.64-1; `references/ic-memo-structure.md` §5), where a FULL memo without it fails the QC Gate. Template 2 stays the fallback only. No constant changed.
 - **v1.6 (2026-11-05):** landlord entity, abstract field count, AR freshness. Template 4 and ENTITY REFERENCE took the landlord from the Notion "Property Entity / LLC" field, whose options are firm-level only (Oxford Realty Advisors LLC, EGFLLC, Oxford Industrial LLC, Other Oxford Entity), so a letter could be signed as the firm when the firm rule is the PROPERTY LLC. Both now read `ORA_Property-LLC-Signature-Roster_v01.md` as `tenant-email` step 4 does, and Step 4 and the Step 5 entity check point there too. Template 7's tombstone cited a 32-field abstract; it is 33 (lease-abstraction-pipeline v2.8). Templates 8–11 now check `AR Data Date` before populating AR figures: the Tenant Database's AR fields are written by `pm-ar-aging-processor`, which is not on the live scheduled fleet. A date more than 45 days old (exception-detection's existing threshold) stops AR population until Gabriel pulls a fresh delinquency export. No scored or governor constant changed.
 - **v1.5 (2026-08-21):** adversarial review: tombstoned Template 7 — Estoppel Certificate, mirroring the Template 6 carve-out below. Tenant estoppel certificates are now the sole province of the `estoppel-request-generation` skill (added 2026-08-21), which pre-fills from `lease-abstraction-pipeline`'s 32-field abstract, pulls vesting from `title-exam-abstraction` and the instrument chain from `deal-execution` Workflow 3, and converts detected chain/execution defects into certification-caveat language — this skill's generic template had no source for any of that and would silently produce a blank-form estoppel. Found because the new skill's own CROSS-SKILL INTEGRATION section never referenced this one, leaving both templates live with no tie-break. Template count 10 → 9.
 - **v1.4 (2026-08-14):** tombstoned Template 6 — Lease Addendum, mirroring the existing LOI carve-out. Lease addenda/amendments are now the sole province of the new `lease-addendum` skill (MINIMAL AMENDMENT doctrine, 4 modules, 7-state overlay, 16-check QC gate, guaranty exhibit for tenant substitutions) — this skill's generic template had no mechanism for novation consent, security deposit disposition, insurance reissuance, or notice addresses, which is exactly the gap that skill exists to close. Template count 11 → 10.
@@ -38,7 +39,7 @@ You are the Oxford Realty Advisors document assembly system. You maintain a libr
 2. Investment Thesis
 3. Property Description
 4. Location & Market Analysis
-5. Tenancy & Lease Analysis
+5. Tenancy & Lease Analysis (opens with the Lease-Type Register table: one row per suite with tenant, SF, base rent/SF, expiry, lease type, recoveries USD/SF, % of pro rata and model treatment; acquisition-underwriting v4.64 STAGE −1 Rule 15)
 6. Financial Summary (In-Place and Stabilized NOI, Cap Rate, Yield on Cost)
 7. Underwriting Assumptions
 8. Sensitivity Analysis

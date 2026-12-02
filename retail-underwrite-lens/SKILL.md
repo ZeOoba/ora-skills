@@ -33,13 +33,13 @@ When the roll is one credit tenant plus a large vacant suite, replace the Base /
 - Static values are allowed only as labelled cross-checks; any IRR quoted in a lens must come from a live engine.
 - Keep Base, Case A and Case K visible in the memo; never present only the most favorable.
 - Rent-roll footnotes (ROFR, ROFO, options) and landlord-pays vacancy codes go in the tenant table and the carry term.
-- **Lease-Type Register (v1.3):** the tenant table carries each suite's lease type and recovery ratio vs pro rata per acquisition-underwriting STAGE −1 Rule 15 (v4.64), and every rent-basis case models recoveries suite by suite at those ratios. Retail leases often carry CAM caps, gross-ups, anchor exclusions or fixed CAM; record each one, and never apply one building-wide NNN percentage.
+- **Lease-Type Register (v1.3):** the tenant table carries each suite's lease type and recovery ratio vs pro rata per acquisition-underwriting STAGE −1 Rule 15 (v4.64), and every rent-basis case that carries separate recoveries (Base, Case K) models them suite by suite at those ratios. Case A stays all-in, with no separate recoveries line; there the register only labels each suite's lease type. Retail leases often carry CAM caps, gross-ups, anchor exclusions or fixed CAM; record each one, and never apply one building-wide NNN percentage.
 - Recalculate with 0 errors and zero ties before delivery; render the memo and scan for stale figures.
 - Recalculate with 0 errors and zero ties before delivery; render the memo and scan for stale figures.
 
 ## VERSIONING
 
-- v1.3 (2026-12-01): tenant table and rent-basis cases carry the acquisition-underwriting v4.64 Lease-Type Register (lease type and recovery ratio per suite; RE-4.64-1; Gabriel in-turn 2026-12-01). No governor constant changed.
+- v1.3 (2026-12-01): tenant table and the rent-basis cases with separate recoveries (Base, Case K; Case A stays all-in) carry the acquisition-underwriting v4.64 Lease-Type Register (lease type and recovery ratio per suite; RE-4.64-1; Gabriel in-turn 2026-12-01). No governor constant changed.
 - v1.2.1 (2026-11-14): Wording only: dollar figures in the body now read "USD n" with no dollar sign before a digit, because a skill invoked with arguments has every dollar-digit sequence in its body replaced by an argument token (`tools/lint_skill_dollar_args.py`). No value, rule, threshold or constant changed.
 - v1.2 — 2026-10-30 (Gabriel): "No ground leases" rule at the top of the body; its changelog line was missing and is restored here 2026-11-14.
 - v1.1 — 2026-10-29 (Gabriel, in-turn; landed 2026-10-30 from runtime-cache capture PR #180): gate-first rule (run only when the retail asset qualifies under `acquisition-underwriting` Stage 0 Gate 6 as land-heavy quasi-IOS, land ≥40% of all-in basis, or on Gabriel's explicit ask; `acquisition-underwriting` v4.40) and the credit-tenant + vacant-box variant (Base / Evidence / Tenant-Dark cases), from the Louisville retail deal. No governor constant changed.
