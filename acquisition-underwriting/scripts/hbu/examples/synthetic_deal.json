@@ -1,0 +1,304 @@
+{
+  "_comment": "Fictional property used by the tests and as the template for a new deal. Every figure is invented. Copy it, replace every input and every source, and keep the real deal.json outside this repository.",
+  "schema_version": 2,
+  "deal": {
+    "id": "EX-HBU-1",
+    "title": "Example Plant (synthetic)",
+    "ask_price": 4200000,
+    "market": "Columbus OH",
+    "ust": 0.045,
+    "ust_source": "synthetic: FRED DGS10 trailing 30-day average would be cited here"
+  },
+  "building": {
+    "state": "OH",
+    "recoveries": "nnn",
+    "capex": 450000,
+    "sale_cost_pct": 0.02,
+    "insurance_psf": 0.35,
+    "rm_psf": 0.45,
+    "property_tax": {
+      "profile": "at_price",
+      "rate": 0.022,
+      "growth": 0.03,
+      "prior_value": 4500000,
+      "lag_years": 1,
+      "tiers": [
+        [
+          100000,
+          0.5
+        ],
+        [
+          null,
+          0.9
+        ]
+      ]
+    },
+    "year_built": 1988,
+    "construction_type": "tilt-up",
+    "adders": [],
+    "market_land_value": 600000,
+    "land_comp_count": 3,
+    "satellite": false,
+    "new_operating_competency": false,
+    "cited_overrides": {
+      "property_tax.growth": "synthetic: county reappraisal history, 3% (stricter than 2.5%)",
+      "ST.lease_term_m": "synthetic: 84-month single-tenant term per broker opinion",
+      "ST.downtime_m": "synthetic: 12 months marketing per broker opinion (stricter than 9)",
+      "MT_B.downtime_m": "synthetic: second suite delivered after the demise, 12 months",
+      "storage.main.rate_growth": "synthetic: storage operator rate study, 3%",
+      "recoveries": "synthetic: NNN lease form (rents in suite_sets are net)",
+      "overlay.storage_main.first_full_year": "synthetic: operator lease-up study, stabilized Year 4 (later than the default Year 3 ramp)",
+      "property_tax.tiers": "synthetic: state rollback schedule would be cited here",
+      "property_tax.lag_years": "synthetic: county reassessment cycle, seller's value on the roll one year",
+      "land_sale.excess.price_psf": "synthetic: three excess-land comps for the separable pad (smaller tract than the whole parcel)"
+    }
+  },
+  "site": {
+    "building_sf": 60000,
+    "parcel_sf": 300000,
+    "environmental_heavy_use": false,
+    "flood_determination": {
+      "result": "none",
+      "source": null
+    },
+    "survey_or_site_plan": true,
+    "survey_source": "synthetic: ALTA survey would be cited here",
+    "separable_sf": 120000
+  },
+  "suite_defaults": {
+    "use_class": "industrial",
+    "vacant_carry_psf": 0.3
+  },
+  "suite_sets": {
+    "ST": [
+      {
+        "name": "ST",
+        "sf": 60000,
+        "rent_psf": 6.0,
+        "downtime_m": 12,
+        "lease_term_m": 84
+      }
+    ],
+    "MT": [
+      {
+        "name": "MT_A",
+        "sf": 30000,
+        "rent_psf": 6.75
+      },
+      {
+        "name": "MT_B",
+        "sf": 30000,
+        "rent_psf": 6.75,
+        "downtime_m": 12
+      }
+    ]
+  },
+  "yards": {
+    "main": {
+      "sf": 80000,
+      "rate_psf": 1.1,
+      "start_month": 13,
+      "free_months": 2,
+      "vacancy": 0.1,
+      "rate_growth": 0.025,
+      "opex_psf": 0.05,
+      "opex_growth": 0.03,
+      "capex": 300000,
+      "exit_cap": 0.08,
+      "sources": {
+        "sf": "synthetic survey",
+        "rate_psf": "synthetic IOS comps",
+        "start_month": "synthetic plan",
+        "free_months": "default",
+        "vacancy": "default",
+        "rate_growth": "default",
+        "opex_psf": "synthetic estimate",
+        "opex_growth": "default",
+        "capex": "synthetic GC quote",
+        "exit_cap": "synthetic IOS cap comps",
+        "lc_pct": "default",
+        "lease_term_m": "default"
+      },
+      "lc_pct": 0.05,
+      "lease_term_m": 60
+    }
+  },
+  "land_sales": {
+    "excess": {
+      "sf": 100000,
+      "price_psf": 4.0,
+      "cost_pct": 0.06,
+      "year": 2,
+      "comp_count": 3,
+      "sources": {
+        "sf": "synthetic survey",
+        "price_psf": "synthetic land comps",
+        "cost_pct": "default",
+        "year": "default",
+        "comp_count": "synthetic land comp grid"
+      }
+    }
+  },
+  "storage_profiles": {
+    "main": {
+      "nrsf": 45000,
+      "rate_psf": 12.0,
+      "rate_growth": 0.03,
+      "occupancy": [
+        0.0,
+        0.4,
+        0.7,
+        0.86
+      ],
+      "other_income_pct": 0.03,
+      "expense_ratio": 0.35,
+      "min_opex": 120000,
+      "opex_growth": 0.03,
+      "conversion_cost": 1800000,
+      "exit_cap": 0.08,
+      "sources": {
+        "nrsf": "synthetic conversion plan",
+        "rate_psf": "synthetic rate survey",
+        "rate_growth": "synthetic rate study",
+        "occupancy": "synthetic lease-up study",
+        "other_income_pct": "synthetic operator",
+        "expense_ratio": "synthetic operator",
+        "min_opex": "synthetic operator",
+        "opex_growth": "default",
+        "conversion_cost": "synthetic GC quote",
+        "exit_cap": "synthetic storage sales (at or above the industrial cap)"
+      }
+    }
+  },
+  "strategies": [
+    {
+      "tag": "S1",
+      "name": "Single-tenant lease (doctrine)",
+      "doctrine": true,
+      "suites": "ST",
+      "evidence": {
+        "zoning_letter": "synthetic zoning letter",
+        "rent_support": "synthetic lease comps"
+      }
+    },
+    {
+      "tag": "S2",
+      "name": "Two-suite demise",
+      "suites": "MT",
+      "capex": 350000,
+      "evidence": {
+        "zoning_letter": "synthetic zoning letter",
+        "rent_support": "synthetic lease comps"
+      }
+    },
+    {
+      "tag": "S2Y",
+      "name": "Two-suite demise + IOS yard",
+      "suites": "MT",
+      "capex": 350000,
+      "yard": "main",
+      "evidence": {
+        "zoning_letter": "synthetic zoning letter",
+        "rent_support": "synthetic lease comps"
+      }
+    },
+    {
+      "tag": "S1L",
+      "name": "Single-tenant + excess-land sale",
+      "suites": "ST",
+      "land_sale": "excess",
+      "evidence": {
+        "zoning_letter": "synthetic zoning letter",
+        "rent_support": "synthetic lease comps"
+      }
+    },
+    {
+      "tag": "S3",
+      "name": "Self-storage conversion",
+      "storage": "main",
+      "judgment_addons": {
+        "storage_competency": {
+          "addon": 0.005,
+          "reason": "new operating competency (self-storage)"
+        }
+      },
+      "evidence": {
+        "zoning_letter": null,
+        "rent_support": "synthetic rate survey"
+      }
+    }
+  ],
+  "sensitivity": {
+    "bear": {
+      "rent_delta_psf": -0.5,
+      "downtime_delta_m": 3,
+      "exit_cap_delta": 0.005,
+      "capex_mult": 1.3
+    },
+    "bull": {
+      "rent_delta_psf": 0.5,
+      "downtime_delta_m": -3,
+      "exit_cap_delta": -0.0025,
+      "capex_mult": 1.0
+    }
+  },
+  "aftertax": {
+    "land_share": 0.2,
+    "ordinary_rate": 0.37,
+    "rate_1250": 0.25,
+    "cg_rate": 0.238,
+    "sources": {
+      "land_share": "synthetic assessor split",
+      "ordinary_rate": "synthetic",
+      "rate_1250": "IRC 1(h)(1)(E)",
+      "cg_rate": "20% + 3.8% NIIT"
+    }
+  },
+  "summary": {
+    "bridge_path": [
+      "S2",
+      "S2Y"
+    ]
+  },
+  "layout": {
+    "building": {
+      "length_ft": 300,
+      "depth_ft": 200
+    },
+    "options": [
+      {
+        "title": "Two suites at the center column line",
+        "strategy": "S2",
+        "budget_items": [
+          "docks",
+          "restrooms",
+          "office"
+        ],
+        "suites": [
+          {
+            "name": "MT_A",
+            "sf": 30000,
+            "office_sf": 2400,
+            "docks": 4,
+            "restroom": true,
+            "user_type": "distribution",
+            "new_docks": 0,
+            "new_restrooms": 0,
+            "new_office_sf": 0
+          },
+          {
+            "name": "MT_B",
+            "sf": 30000,
+            "office_sf": 2400,
+            "docks": 4,
+            "restroom": true,
+            "user_type": "distribution",
+            "new_docks": 2,
+            "new_restrooms": 1,
+            "new_office_sf": 2400
+          }
+        ]
+      }
+    ]
+  }
+}

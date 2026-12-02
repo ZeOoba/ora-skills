@@ -149,10 +149,20 @@ class ComponentDeal:
     environmental_heavy_use: Optional[bool] = None
     clean_phase_ii: bool = False
     new_operating_competency: Optional[bool] = None
+    # v4.66 (HBU engine, scripts/hbu): opt-in; absent = the v4.61 model exactly.
+    recoveries: Optional[str] = None      # "nnn": tenants reimburse property tax, insurance and R&M on their share,
+                                          # in rent-paying months only (free rent abates them too); management,
+                                          # reserves and fixed costs are never recovered
+    overlays: list = field(default_factory=list)   # precomputed non-lease lines: yard, land_sale, operating
+                                          # (see OVERLAY_KEYS / _validate_overlays); priced through every leg
+    judgment_addons: dict = field(default_factory=dict)   # {label: {"addon": decimal, "reason": text}}: per-deal
+                                          # judgment IRR add-ons; positive only, they never lower the floor
 
     @property
     def sf(self) -> float:
-        return sum(c.sf for c in self.components)
+        """Building SF: the components plus any operating overlay that occupies the building (a conversion)."""
+        return sum(c.sf for c in self.components) + sum(o.get("sf", 0.0) for o in self.overlays
+                                                        if o.get("kind") == "operating")
 
 
 # ---------- validation ----------
@@ -164,22 +174,158 @@ def _num(v, name, lo=None, hi=None):
         raise ValueError(f"{name} must be between {lo} and {hi} (got {v})")
 
 
+OVERLAY_KINDS = ("yard", "land_sale", "operating")
+OVERLAY_KEYS = {"name", "kind", "core", "sf", "vacant_at_close", "gpr", "collected", "opex", "capital",
+                "allin_capital", "proceeds", "exit_cap", "first_full_year", "source", "opex_ratio",
+                "ref_first_full_year"}
+OVERLAY_LINES = ("gpr", "collected", "opex", "capital", "proceeds")
+
+
+def _line(o: dict, key: str) -> list:
+    v = o.get(key)
+    return [0.0] * (D.HOLD_YEARS + 1) if v is None else v
+
+
+def _allin_default(o: dict, deal: "ComponentDeal") -> float:
+    """Overlay capital counted in the Basis / Yield all-in by default: every capital dollar through the later of its
+    own first full year and the deal's Yield year (v4.66 rounds 6-7: an understated first_full_year cannot drop
+    capital). A land sale has no stabilization: 0."""
+    if o.get("kind") == "land_sale":
+        return 0.0
+    return sum(_line(o, "capital")[: max(o["first_full_year"], _min_stab_year(deal))])
+
+
+def _allin(o: dict, deal: "ComponentDeal") -> float:
+    return o["allin_capital"] if o.get("allin_capital") is not None else _allin_default(o, deal)
+
+
+def _validate_overlays(deal: ComponentDeal) -> None:
+    """Overlays are precomputed annual lines for what a lease schedule cannot express: an outdoor-storage yard
+    (ground lease), an excess-land sale, an operating conversion (self-storage). Each line has 11 values (years
+    1..11). ora_walk applies the building vacancy floor, credit loss, management, shared-cost allocation (operating
+    overlays only: they occupy building SF), the Downside for non-core overlays, the exit cap and every leg. The
+    lines themselves come from the caller and must be sourced (`source`)."""
+    if not isinstance(deal.overlays, list):
+        raise ValueError("overlays must be a list")
+    ref = D.EXIT_CAPS.get(normalize_market(deal.market) or "", D.DEFAULT_EXIT_CAP)
+    seen = set()
+    for o in deal.overlays:
+        if not isinstance(o, dict):
+            raise ValueError("each overlay must be an object")
+        bad = set(o) - OVERLAY_KEYS
+        if bad:
+            raise ValueError(f"unknown overlay fields {sorted(bad)}")
+        n, k = o.get("name"), o.get("kind")
+        if not isinstance(n, str) or not n.strip() or "." in n or n in seen:
+            raise ValueError(f"overlay name {n!r} must be unique, non-empty and contain no '.'")
+        seen.add(n)
+        if k not in OVERLAY_KINDS:
+            raise ValueError(f"overlay {n}: kind must be one of {OVERLAY_KINDS}")
+        if not isinstance(o.get("source"), str) or not o["source"].strip():
+            raise ValueError(f"overlay {n}: source is required (where every line comes from)")
+        core = o.get("core", False)
+        if not isinstance(core, bool):
+            raise ValueError(f"overlay {n}: core must be true or false")
+        if core and k != "operating":
+            raise ValueError(f"overlay {n}: a {k} is never core (Mixed-Use Component Lens: outside the buy-box use)")
+        if core and not deal.components:
+            raise ValueError(f"overlay {n}: a deal with no lease components (a whole-building conversion) carries only "
+                             "non-core overlays (Gabriel ruling 2026-12-01)")
+        for key in OVERLAY_LINES:
+            v = _line(o, key)
+            if not isinstance(v, list) or len(v) != D.HOLD_YEARS + 1:
+                raise ValueError(f"overlay {n}.{key} must list {D.HOLD_YEARS + 1} values (years 1..11)")
+            for t, x in enumerate(v):
+                _num(x, f"overlay {n}.{key}[year {t + 1}]", 0)
+        gpr, col = _line(o, "gpr"), _line(o, "collected")
+        if any(c > g + 1e-6 for c, g in zip(col, gpr)):
+            raise ValueError(f"overlay {n}: collected exceeds gpr in some year")
+        if _line(o, "proceeds")[D.HOLD_YEARS] > 0:
+            raise ValueError(f"overlay {n}: proceeds in year 11 are outside the hold")
+        if k == "land_sale":
+            if any(gpr) or any(_line(o, "opex")) or o.get("exit_cap") is not None or o.get("sf"):
+                raise ValueError(f"overlay {n}: a land_sale carries proceeds (and capital) only")
+            if not any(_line(o, "proceeds")):
+                raise ValueError(f"overlay {n}: a land_sale needs proceeds")
+        elif any(_line(o, "proceeds")):
+            raise ValueError(f"overlay {n}: only a land_sale carries proceeds")
+        if k == "operating":
+            _num(o.get("sf"), f"overlay {n}.sf", 1)
+            if not isinstance(o.get("vacant_at_close"), bool):
+                raise ValueError(f"overlay {n}.vacant_at_close must be true or false (drives majority-vacant)")
+        elif o.get("sf") not in (None, 0, 0.0) or "vacant_at_close" in o:
+            raise ValueError(f"overlay {n}: only an operating overlay occupies building SF")
+        if k != "land_sale":
+            fy = o.get("first_full_year")
+            if isinstance(fy, bool) or not isinstance(fy, int) or not 1 <= fy < D.HOLD_YEARS:
+                raise ValueError(f"overlay {n}.first_full_year must be an integer 1-9 (first year at full operation; "
+                                 "the Yield leg never reads an earlier year)")
+            rf = o.get("ref_first_full_year")
+            if rf is not None and (isinstance(rf, bool) or not isinstance(rf, int) or not 1 <= rf < D.HOLD_YEARS):
+                raise ValueError(f"overlay {n}.ref_first_full_year must be an integer 1-9 (the builder's default)")
+            if gpr[D.HOLD_YEARS] > 0 and o.get("exit_cap") is None:
+                raise ValueError(f"overlay {n}.exit_cap is required (its year-11 NOI is capitalized)")
+            if o.get("exit_cap") is not None:      # validated whenever set: year-11 NOI divides by it either way
+                _num(o["exit_cap"], f"overlay {n}.exit_cap", 0.03, 0.20)
+                if not core and o["exit_cap"] < ref - 1e-12:
+                    raise ValueError(f"overlay {n}.exit_cap {o['exit_cap']:.2%} is below the market's industrial exit "
+                                     f"cap {ref:.2%}: a non-core cap is never below it (Mixed-Use Component Lens)")
+        if o.get("opex_ratio") is not None:   # opex = MAX(opex_ratio x collected, opex line) in each case
+            _num(o["opex_ratio"], f"overlay {n}.opex_ratio", 0, 1)
+            if k == "land_sale":
+                raise ValueError(f"overlay {n}: a land_sale carries no operating cost")
+        ac = o.get("allin_capital")
+        if ac is not None:
+            _num(ac, f"overlay {n}.allin_capital", 0)
+        else:
+            ac = 0.0
+        if ac > sum(_line(o, "capital")[: D.HOLD_YEARS]) + 0.5:
+            raise ValueError(f"overlay {n}.allin_capital exceeds its capital line (it is the part of that capital "
+                             "counted in the Basis and Yield all-in)")
+        if any(_line(o, "proceeds")) and deal.entity_tax is not None:
+            raise ValueError(f"overlay {n}: land-sale proceeds are not modeled under entity_tax (no land basis): "
+                             "price the sale outside the entity-tax floor test")
+    names = {c.name for c in deal.components}
+    if names & seen:
+        raise ValueError(f"overlay names collide with component names: {sorted(names & seen)}")
+
+
+def _validate_judgment(deal: ComponentDeal) -> None:
+    ja = deal.judgment_addons
+    if not isinstance(ja, dict):
+        raise ValueError("judgment_addons must map a label to {addon, reason}")
+    for label, v in ja.items():
+        if not isinstance(v, dict) or set(v) != {"addon", "reason"}:
+            raise ValueError(f"judgment_addons.{label} must be {{addon, reason}}")
+        _num(v["addon"], f"judgment_addons.{label}.addon", 0.0001, 0.05)
+        if not isinstance(v["reason"], str) or not v["reason"].strip():
+            raise ValueError(f"judgment_addons.{label}.reason is required")
+
+
 def validate(deal: ComponentDeal) -> None:
-    if not deal.components:
-        raise ValueError("components: at least one component is required")
+    _validate_overlays(deal)
+    _validate_judgment(deal)
+    if deal.recoveries not in (None, "nnn"):
+        raise ValueError("recoveries must be null or 'nnn'")
+    ops = [o for o in deal.overlays if o.get("kind") == "operating"]
+    if not deal.components and not ops:
+        raise ValueError("components: at least one component (or an operating overlay) is required")
     names = [c.name for c in deal.components]
     if len(set(names)) != len(names):
         raise ValueError("component names must be unique")
-    reserved = {"property_tax", "entity_tax", "stabilization_year", "all overrides together", *DEAL_DEFAULTS}
-    for n in names:
+    reserved = {"property_tax", "entity_tax", "stabilization_year", "all overrides together", "overlay", "recoveries",
+                *DEAL_DEFAULTS}
+    for n in names + [o["name"] for o in deal.overlays]:
         if not isinstance(n, str) or not n.strip() or "." in n or n in reserved:
             raise ValueError(f"component name {n!r} is reserved or contains '.': departure labels must not collide")
     for c in deal.components:
         if c.use_class not in USE_CLASSES:
             raise ValueError(f"{c.name}.use_class must be one of {sorted(USE_CLASSES)} (got {c.use_class!r}): it sets "
                              "the core and office-finish defaults")
-    if not any(c.core for c in deal.components):
+    if deal.components and not any(c.core for c in deal.components) and not any(o.get("core") for o in ops):
         raise ValueError("at least one component must be core (the buy-box use)")
+    # a whole-building conversion (no lease components) is the one case with no core use: it is priced non-core
+    # (Lens Downside, cap never below the market's industrial cap; Gabriel ruling 2026-12-01)
     for c in deal.components:
         _num(c.sf, f"{c.name}.sf", 1)
         _num(c.rent_psf, f"{c.name}.rent_psf", 0)
@@ -268,9 +414,22 @@ def validate(deal: ComponentDeal) -> None:
         _num(pt.get("growth", 0.025), "property_tax.growth", 0, 0.10)
         _num(pt.get("appeal_fee_pct", APPEAL_FEE_DEFAULT), "property_tax.appeal_fee_pct", 0, 1)
         unknown = set(pt) - {"profile", "close_date", "current_base", "assessor_value", "case", "addon_rate", "rate",
-                             "growth", "appeal_fee_pct"}
+                             "growth", "appeal_fee_pct", *AT_PRICE_EXTRAS}
         if unknown:
             raise ValueError(f"unknown property_tax fields {sorted(unknown)}")
+        extras = set(pt) & set(AT_PRICE_EXTRAS)
+        if extras and prof != "at_price":
+            raise ValueError(f"property_tax {sorted(extras)} apply to the at_price profile only")
+        if "prior_value" in pt or "lag_years" in pt:
+            if "prior_value" not in pt or "lag_years" not in pt:
+                raise ValueError("property_tax.prior_value and lag_years go together")
+            _num(pt["prior_value"], "property_tax.prior_value", 0)
+            ly = pt["lag_years"]
+            if isinstance(ly, bool) or not isinstance(ly, int) or not 0 <= ly <= 5:
+                raise ValueError("property_tax.lag_years must be an integer 0-5")
+        _num(pt.get("assess_add", 0.0), "property_tax.assess_add", 0)
+        if "tiers" in pt:
+            _taxable(1.0, pt["tiers"])   # raises on a malformed schedule
     if deal.stabilization_year is not None and deal.stabilization_year < tax_reset_year(deal):
         raise ValueError(f"stabilization_year {deal.stabilization_year} is before the tax reset year "
                          f"{tax_reset_year(deal)}: the Yield leg would read NOI billed on the seller's base (looser); "
@@ -300,10 +459,18 @@ def validate(deal: ComponentDeal) -> None:
         _num(et.get("cost_seg_15yr", 0.0), "entity_tax.cost_seg_15yr", 0, 1)
         if et.get("cost_seg_5yr", COST_SEG_DEFAULT[0]) + et.get("cost_seg_15yr", COST_SEG_DEFAULT[1]) > 1:
             raise ValueError("entity_tax cost-seg shares exceed 100%")
-    undeclared = [lb for lb in departure_labels(deal) if lb not in deal.cited_overrides]
+    labels = departure_labels(deal)
+    undeclared = [lb for lb in labels if lb not in deal.cited_overrides]
     if undeclared:
         raise ValueError(f"undeclared departures from doctrine defaults: {undeclared}. Use the default, or add each "
                          "label to cited_overrides with its source (lease, tenant, broker opinion, ruling)")
+    # v4.66: a citation must name a live departure; `<component>.exit_cap` stays citable (caps are judgment facts the
+    # solver asks to be cited, never a departure)
+    caps = {f"{c.name}.exit_cap" for c in deal.components}
+    stale = sorted(set(deal.cited_overrides) - set(labels) - caps)
+    if stale:
+        raise ValueError(f"cited_overrides {stale} cite no departure in this deal: remove them (a stale citation "
+                         "hides a removed input)")
 
 
 def _whole_view(deal: ComponentDeal) -> _WholeDeal:
@@ -330,6 +497,9 @@ def first_full_year(deal: ComponentDeal) -> int:
             d0 = c.downtime_m if c.downtime_m is not None else D.LEASE_UP_DOWNTIME_MONTHS
             pay = d0 + 1 + c.free_m                  # first paying month
             y = max(y, (pay - 2) // 12 + 2 if pay > 1 else 1)
+    for o in deal.overlays:      # v4.66: a yard or an operating conversion stabilizes in its own first full year
+        if o.get("kind") != "land_sale":
+            y = max(y, o["first_full_year"])
     return min(y, D.HOLD_YEARS - 1)
 
 
@@ -352,12 +522,14 @@ class _Sched:
     occ: list           # expected occupied share (leased or free)
     costs: list         # (model year, expected re-leasing cost, is_lease_up)
     vacant_at_close: bool
+    pay: list = None    # expected rent-paying share (leased and past the free months); NNN recoveries follow it
 
 
 def schedule(c: Component, flags: list, occ_cap: Optional[float] = None) -> _Sched:
     """Expected-value monthly schedule for one component (see the module docstring)."""
     cap = c.occ_cap if occ_cap is None else occ_cap
     rent, pot, occ = [0.0] * (MONTHS + 1), [0.0] * (MONTHS + 1), [0.0] * (MONTHS + 1)
+    pay = [0.0] * (MONTHS + 1)
     costs = []
     p, dm = _renewal_defaults(c, flags)
     mo_mkt = c.rent_psf * c.sf / 12
@@ -414,6 +586,7 @@ def schedule(c: Component, flags: list, occ_cap: Optional[float] = None) -> _Sch
             occ[m] += w * cap
             if k >= free:
                 rent[m] += w * cap * lv
+                pay[m] += w * cap
         e = s + term - 1
         if e >= MONTHS:
             return
@@ -448,10 +621,41 @@ def schedule(c: Component, flags: list, occ_cap: Optional[float] = None) -> _Sch
         w, r0 = pending.pop(key)
         s, free, off, bump, _ = key
         run(s, w, r0, free, off, bump, c.lease_term_m)
-    return _Sched(rent, pot, occ, costs, vacant)
+    return _Sched(rent, pot, occ, costs, vacant, pay)
 
 
 # ---------- property tax and entity tax ----------
+
+AT_PRICE_EXTRAS = ("prior_value", "lag_years", "assess_add", "tiers")
+
+
+def _taxable(v: float, tiers) -> float:
+    """Assessed value after assessment-ratio tiers: [[upper bound, ratio], ..., [null, ratio]], each ratio applied to
+    the slice of value up to its bound (e.g. a state rollback: the first slice at one ratio, the rest at another).
+    No tiers = the value itself."""
+    if tiers is None:
+        return v
+    if not isinstance(tiers, list) or not tiers:
+        raise ValueError("property_tax.tiers must be a non-empty list of [upper bound or null, ratio]")
+    out, lo = 0.0, 0.0
+    for i, tier in enumerate(tiers):
+        if not isinstance(tier, list) or len(tier) != 2:
+            raise ValueError("property_tax.tiers entries are [upper bound or null, ratio]")
+        hi, ratio = tier
+        _num(ratio, "property_tax.tiers ratio", 0.01, 1)
+        last = i == len(tiers) - 1
+        if last != (hi is None):
+            raise ValueError("property_tax.tiers: only the last tier is open-ended (null bound), and it must be")
+        if hi is not None:
+            _num(hi, "property_tax.tiers bound", 0)
+            if hi <= lo:
+                raise ValueError("property_tax.tiers bounds must increase")
+        top = v if hi is None else min(v, hi)
+        out += max(0.0, top - lo) * ratio
+        if hi is not None:
+            lo = hi
+    return out
+
 
 def _close(deal: ComponentDeal) -> Optional[date]:
     pt = deal.property_tax or {}
@@ -471,7 +675,16 @@ def tax_by_year(deal: ComponentDeal, price: float, flags: Optional[list] = None)
     g = pt.get("growth", 0.025)
     addon = pt.get("addon_rate", 0.0)
     if pt["profile"] == "at_price":
-        return [price * (pt["rate"] + addon) * (1 + g) ** t for t in range(years)], [0.0] * years
+        # v4.66: the doctrine bill is the price, reassessed, from Year 1. A seller's assessment still on the roll for
+        # `lag_years` can only raise it (MAX), `assess_add` (e.g. a conversion's added value) joins after the lag,
+        # and `tiers` applies assessment-ratio tiers (e.g. a state rollback) to the value before the rate.
+        lag, prior = pt.get("lag_years", 0), pt.get("prior_value", 0.0)
+        tiers = pt.get("tiers")
+        out = []
+        for t in range(years):
+            v = max(prior, price) if t < lag else price + pt.get("assess_add", 0.0)
+            out.append(_taxable(v, tiers) * (pt["rate"] + addon) * (1 + g) ** t)
+        return out, [0.0] * years
     P = _ptt()
     close = _close(deal)
     d = P.Deal(pt["profile"], close, price, pt["current_base"], pt["assessor_value"], rate=pt.get("rate"),
@@ -552,38 +765,79 @@ def _apply_case(deal: ComponentDeal, downside: bool) -> list:
     return out
 
 
+def _overlay_case(o: dict, downside: bool) -> dict:
+    """Lens Downside on a non-core overlay: potential -20%, collections capped at 45% of potential, exit cap
+    +100 bps, land-sale proceeds -20% ([EST], the component defaults). Core overlays are unchanged. With
+    `opex_ratio` the opex line is a floor and the cost is MAX(opex_ratio x collected, floor) on THIS case's
+    collections (v4.66 round 5: the Downside never carries Base-scale operating cost)."""
+    gpr, col, pro = _line(o, "gpr"), _line(o, "collected"), _line(o, "proceeds")
+    cap = o.get("exit_cap")
+    if downside and not o.get("core", False):
+        gpr = [g * (1 - DOWNSIDE_RENT_CUT) for g in gpr]
+        col = [min(c * (1 - DOWNSIDE_RENT_CUT), DOWNSIDE_OCC_CAP * g) for c, g in zip(col, gpr)]
+        pro = [x * (1 - DOWNSIDE_RENT_CUT) for x in pro]
+        cap = None if cap is None else cap + DOWNSIDE_EXIT_CAP_ADD
+    opex = _line(o, "opex")
+    if o.get("opex_ratio") is not None:
+        opex = [max(o["opex_ratio"] * c, f) for c, f in zip(col, opex)]
+    return {**o, "gpr": gpr, "collected": col, "proceeds": pro, "exit_cap": cap,
+            "opex": opex, "capital": _line(o, "capital")}
+
+
 def model(deal: ComponentDeal, price: float, downside: bool = False, flags: Optional[list] = None) -> dict:
     """Annual building and component lines, years 1..11, and the unlevered cash flows at `price`."""
     flags = [] if flags is None else flags
     comps = _apply_case(deal, downside)
     sch = [schedule(c, flags) for c in comps]
+    ovs = [_overlay_case(o, downside) for o in deal.overlays]
     years = D.HOLD_YEARS + 1
     eg = [(1 + deal.expense_growth) ** t for t in range(years)]
     tax, fee = tax_by_year(deal, price, flags)
     gba = deal.sf
     rows = {k: [0.0] * years for k in ("gpr", "collected", "downtime", "vacancy", "credit", "egi", "tax", "appeal_fee",
                                        "insurance", "rm", "reserves", "fixed", "services", "mgmt", "opex", "noi",
-                                       "capital", "lease_up_cost")}
+                                       "capital", "lease_up_cost", "recoveries", "overlay_opex", "proceeds")}
     comp_noi = {c.name: [0.0] * years for c in comps}
+    comp_noi.update({o["name"]: [0.0] * years for o in ovs})
+    nnn = deal.recoveries == "nnn"
     for t in range(years):
         ms = range(12 * t + 1, 12 * t + 13)
-        pot_i = [sum(s.pot[m] for m in ms) for s in sch]
-        col_i = [sum(s.rent[m] for m in ms) for s in sch]
+        recoverable = tax[t] + (deal.insurance_psf + deal.rm_psf) * gba * eg[t] if nnn else 0.0
+        rec_pot = [c.sf / gba * recoverable for c in comps]
+        rec_col = [rec_pot[i] * sum(s.pay[m] for m in ms) / 12 for i, s in enumerate(sch)]
+        pot_i = [sum(s.pot[m] for m in ms) + rec_pot[i] for i, s in enumerate(sch)]
+        col_i = [sum(s.rent[m] for m in ms) + rec_col[i] for i, s in enumerate(sch)]
         occ_i = [sum(s.occ[m] for m in ms) / 12 for s in sch]
+        pot_i += [o["gpr"][t] for o in ovs]
+        col_i += [o["collected"][t] for o in ovs]
         gpr, col = sum(pot_i), sum(col_i)
         down = gpr - col
-        vac = max(D.STRUCTURAL_VACANCY * gpr, down)      # every year (SKILL.md Rollover Block vacancy netting)
+        # vacancy floor every year (SKILL.md Rollover Block vacancy netting), applied PER USE (Gabriel ruling
+        # 2026-12-02): the lease components as one group, each overlay on its own, so an overlay's vacancy or its
+        # Downside collections cap never absorbs the suites' structural floor. No overlays = one group (v4.61).
+        groups = [list(range(len(comps)))] + [[len(comps) + j] for j in range(len(ovs))]
+        vac, extra_i = 0.0, [0.0] * len(pot_i)
+        for g in groups:
+            gg = sum(pot_i[i] for i in g)
+            gd = gg - sum(col_i[i] for i in g)
+            gv = max(D.STRUCTURAL_VACANCY * gg, gd)
+            vac += gv
+            for i in g:
+                extra_i[i] = (gv - gd) * pot_i[i] / gg if gg else 0.0
         credit = deal.credit_loss * col
         egi = gpr - vac - credit
-        extra = vac - down
-        egi_i = [col_i[i] * (1 - deal.credit_loss) - (extra * pot_i[i] / gpr if gpr else 0.0)
-                 for i in range(len(comps))]
+        egi_i = [col_i[i] * (1 - deal.credit_loss) - extra_i[i] for i in range(len(pot_i))]
         svc_i = [(c.services_psf * c.sf * occ_i[i] + c.vacant_carry_psf * c.sf * (1 - occ_i[i])) * eg[t]
                  for i, c in enumerate(comps)]
+        ov_opex = [o["opex"][t] for o in ovs]
         shared = (tax[t] + fee[t] + (deal.insurance_psf + deal.rm_psf + deal.reserves_psf) * gba * eg[t]
                   + deal.fixed_costs * eg[t])
         for i, c in enumerate(comps):
             comp_noi[c.name][t] = egi_i[i] - c.sf / gba * shared - svc_i[i] - deal.mgmt_pct * egi_i[i]
+        for j, o in enumerate(ovs):
+            i = len(comps) + j
+            share = o.get("sf", 0.0) / gba if o["kind"] == "operating" else 0.0
+            comp_noi[o["name"]][t] = egi_i[i] - share * shared - ov_opex[j] - deal.mgmt_pct * egi_i[i]
         R = rows
         R["gpr"][t], R["collected"][t], R["downtime"][t], R["vacancy"][t] = gpr, col, down, vac
         R["credit"][t], R["egi"][t], R["tax"][t], R["appeal_fee"][t] = credit, egi, tax[t], fee[t]
@@ -592,21 +846,30 @@ def model(deal: ComponentDeal, price: float, downside: bool = False, flags: Opti
         R["reserves"][t] = deal.reserves_psf * gba * eg[t]
         R["fixed"][t] = deal.fixed_costs * eg[t]
         R["services"][t] = sum(svc_i)
+        R["recoveries"][t] = sum(rec_col)
+        R["overlay_opex"][t] = sum(ov_opex)
         R["mgmt"][t] = deal.mgmt_pct * egi
-        R["opex"][t] = shared + sum(svc_i) + deal.mgmt_pct * egi
+        R["opex"][t] = shared + sum(svc_i) + sum(ov_opex) + deal.mgmt_pct * egi
         R["noi"][t] = egi - R["opex"][t]
-        R["capital"][t] = deal.capital_reserve * eg[t] if t < D.HOLD_YEARS else 0.0
+        R["capital"][t] = (deal.capital_reserve * eg[t] if t < D.HOLD_YEARS else 0.0) + sum(o["capital"][t] for o in ovs)
+        R["proceeds"][t] = sum(o["proceeds"][t] for o in ovs)
     for s in sch:
         for y, cost, lease_up in s.costs:
             if 1 <= y <= years:
                 rows["capital"][y - 1] += cost
                 if lease_up:
                     rows["lease_up_cost"][y - 1] += cost
+    ref = D.EXIT_CAPS.get(normalize_market(deal.market) or "", D.DEFAULT_EXIT_CAP)
     exit_gross = sum(comp_noi[c.name][D.HOLD_YEARS] / c.exit_cap for c in comps)
+    for o in ovs:
+        n11 = comp_noi[o["name"]][D.HOLD_YEARS]
+        if o["kind"] != "land_sale" and n11:
+            # an overlay with no year-11 income but a year-11 cost is capitalized at the market cap (stricter)
+            exit_gross += n11 / (o["exit_cap"] if o["exit_cap"] is not None else ref)
     # a year-11 re-leasing cost is a buyer credit off the proceeds (the hold's cash flows never carry it)
     net_sale = exit_gross * (1 - deal.sale_cost_pct) - rows["capital"][D.HOLD_YEARS]
     allin = price * (1 + D.CLOSING_COST + deal.acquisition_tax_pct) + deal.capex
-    cf = [-allin] + [rows["noi"][t] - rows["capital"][t] for t in range(D.HOLD_YEARS)]
+    cf = [-allin] + [rows["noi"][t] - rows["capital"][t] + rows["proceeds"][t] for t in range(D.HOLD_YEARS)]
     cf[-1] += net_sale
     ent = _entity_tax(deal, rows["noi"], rows["capital"], allin, net_sale)
     cf_after = [cf[0]] + [cf[t + 1] - ent[t] for t in range(D.HOLD_YEARS)]
@@ -680,6 +943,18 @@ def lease_up_allin(deal: ComponentDeal, price: float) -> float:
     opex_psf = m["rows"]["opex"][max(_stab_year(deal), _min_stab_year(deal)) - 1] / deal.sf
     carry = sum((c.downtime_m if c.downtime_m is not None else D.LEASE_UP_DOWNTIME_MONTHS) / 12 * opex_psf * c.sf
                 for c in deal.components if c.core and c.lease_expiry_month is None)
+    # v4.66 overlays: the capital they flag as lease-up / conversion capital, and an operating overlay vacant at
+    # close carries its own operating deficits (negative NOI, its share of building costs included) until its first
+    # full year
+    for o in deal.overlays:
+        carry += _allin(o, deal) if o["kind"] != "land_sale" else o.get("allin_capital") or 0.0
+        # every non-land overlay carries its pre-stabilization deficits (a yard's dark-period costs included)
+        if o["kind"] == "yard" or (o["kind"] == "operating" and o["vacant_at_close"]):
+            # every deficit year before stabilization, never fewer than the lines show: an understated
+            # first_full_year cannot drop a negative year from the all-in (round 6)
+            noi = m["component_noi"][o["name"]][: D.HOLD_YEARS]
+            last_neg = max((t + 1 for t, x in enumerate(noi) if x < 0), default=0)
+            carry += sum(max(0.0, -x) for x in noi[: max(o["first_full_year"] - 1, last_neg)])
     return m["allin"] + sum(m["rows"]["lease_up_cost"]) + carry
 
 
@@ -769,6 +1044,15 @@ def _looser_flags(deal: ComponentDeal, market: Optional[str], flags: list) -> No
         if c.core and c.exit_cap < ref - 1e-12:
             flags.append(f"{LOOSE}: {c.name} exit cap {c.exit_cap:.2%} below the market exit cap {ref:.2%}: "
                          "per-deal judgment, cite the ruling and the comps")
+    for o in deal.overlays:
+        if o.get("core") and o.get("exit_cap") is not None and o["exit_cap"] < ref - 1e-12:
+            flags.append(f"{LOOSE}: overlay {o['name']} exit cap {o['exit_cap']:.2%} below the market exit cap "
+                         f"{ref:.2%}: per-deal judgment, cite the ruling and the comps")
+        flags.append(f"Overlay {o['name']} ({o['kind']}{', core' if o.get('core') else ', non-core: Downside applies'})"
+                     f": lines from {o['source']}")
+    if deal.recoveries == "nnn":
+        flags.append("NNN recoveries modeled (tax, insurance, R&M on the paying share; management never recovered): "
+                     "cite the lease form")
     flags.append("Component exit caps are per-deal judgment (Mixed-Use Component Lens): cite each")
 
 
@@ -814,6 +1098,37 @@ def departures(deal: ComponentDeal) -> list:
             put("downtime_m", None)
         if c.core != _core_default(c):                # lens (c): office non-core, buy-box uses core
             put("core", _core_default(c))
+    ref = D.EXIT_CAPS.get(normalize_market(deal.market) or "", D.DEFAULT_EXIT_CAP)
+    for j, o in enumerate(deal.overlays):          # v4.66: a core overlay capped below the market's industrial cap
+        if o.get("core") and o.get("exit_cap") is not None and o["exit_cap"] < ref - 1e-12:
+            ovs = list(deal.overlays)
+            ovs[j] = {**o, "exit_cap": ref}
+            out.append((f"overlay.{o['name']}.exit_cap", replace(deal, overlays=ovs)))
+    for j, o in enumerate(deal.overlays):          # v4.66 round 6 (Gabriel go 2026-12-02)
+        def put_o(key, dv, j=j, o=o):
+            ovs = list(deal.overlays)
+            ovs[j] = {**o, key: dv}
+            out.append((f"overlay.{o['name']}.{key}", replace(deal, overlays=ovs)))
+        if o.get("core"):                          # core drops the Lens Downside: cited
+            put_o("core", False)
+        if o.get("kind") == "operating" and o.get("vacant_at_close") is False:   # drops majority-vacant + carry
+            put_o("vacant_at_close", True)
+        if (o.get("kind") != "land_sale" and o.get("allin_capital") is not None
+                and o["allin_capital"] < _allin_default(o, deal) - 0.5):     # capital kept out of the all-in
+            put_o("allin_capital", None)
+    # v4.66 (Gabriel go 2026-12-02): an overlay that stabilizes later than the building alone pushes the Yield leg
+    # to a later, rent-grown year, so its first_full_year is a cited departure; the reference reads the building's
+    # own year (the components and the tax reset, no overlays)
+    if any(o.get("kind") != "land_sale" for o in deal.overlays):
+        own = _min_stab_year(replace(deal, overlays=[], stabilization_year=None))
+        for j, o in enumerate(deal.overlays):
+            # the builder may name its own default year (a storage ramp stabilizes by Year 3 at its defaults):
+            # only a year later than both the building's and that default is a departure
+            ref_y = max(own, o.get("ref_first_full_year") or own)
+            if o.get("kind") != "land_sale" and o["first_full_year"] > ref_y:
+                ovs = list(deal.overlays)
+                ovs[j] = {**o, "first_full_year": ref_y}
+                out.append((f"overlay.{o['name']}.first_full_year", replace(deal, overlays=ovs)))
     for f, dv in DEAL_DEFAULTS.items():
         if getattr(deal, f) != dv:
             out.append((f, replace(deal, **{f: dv})))
@@ -822,6 +1137,13 @@ def departures(deal: ComponentDeal) -> list:
         for f, dv in TAX_DEFAULTS.items():
             if pt.get(f, dv) != dv:
                 out.append((f"property_tax.{f}", replace(deal, property_tax={**pt, f: dv})))
+        # v4.66: assessment tiers lower the bill and lag years delay an assessed-value add: cited and measured
+        if pt.get("tiers") is not None:
+            out.append(("property_tax.tiers", replace(deal, property_tax={k: v for k, v in pt.items() if k != "tiers"})))
+        if pt.get("lag_years", 0):
+            out.append(("property_tax.lag_years", replace(deal, property_tax={**pt, "lag_years": 0})))
+    if deal.recoveries is not None:     # v4.66: recoveries raise NOI; cite the lease form (rents must be net)
+        out.append(("recoveries", replace(deal, recoveries=None)))
     if deal.stabilization_year is not None:
         out.append(("stabilization_year", replace(deal, stabilization_year=None)))
     et = deal.entity_tax
@@ -859,6 +1181,12 @@ def _all_defaults(deal: ComponentDeal) -> ComponentDeal:
     return ref
 
 
+def _majority_vacant(deal: ComponentDeal) -> bool:
+    vac_close = (sum(c.sf for c in deal.components if c.lease_expiry_month is None)
+                 + sum(o["sf"] for o in deal.overlays if o["kind"] == "operating" and o["vacant_at_close"]))
+    return vac_close / deal.sf > 0.5
+
+
 def _override_flags(deal, r_floor, basis, legs_b, legs_d, flags) -> None:
     """Every departure from a doctrine default (the `departures` table) is measured: one at a time, per component
     together, and all together; reset to the default, both cases re-solved, LOOSER flagged when any leg was higher
@@ -887,7 +1215,10 @@ def _override_flags(deal, r_floor, basis, legs_b, legs_d, flags) -> None:
     for label, ref in [(lb, clamp(r)) for lb, r in trials]:
         up = []
         for case, legs, downside in (("Base", legs_b, False), ("Downside", legs_d, True)):
-            r = _legs(ref, downside, r_floor, basis)
+            # a reference that flips majority-vacant (vacant_at_close, downtime) gets its own add-on (round 7)
+            mv0, mv1 = _majority_vacant(deal), _majority_vacant(ref)
+            r_ref = r_floor + (D.MAJORITY_VACANT_PREMIUM if mv1 and not mv0 else 0.0)                 - (D.MAJORITY_VACANT_PREMIUM if mv0 and not mv1 else 0.0)
+            r = _legs(ref, downside, r_ref, basis)
             up += [f"{case} {k} +USD {legs[k] - r[k]:,.0f}" for k in legs if legs[k] > r[k] + 0.5]
         if up:
             cite = f" (cited: {cites[label]})" if label in cites else ""
@@ -902,11 +1233,11 @@ def solve_components(deal: ComponentDeal, ust: float) -> dict:
     flags: list = []
     market = normalize_market(deal.market)
     basis = basis_context(_whole_view(deal), market, flags)
-    vac_close = sum(c.sf for c in deal.components if c.lease_expiry_month is None)
-    mv = vac_close / deal.sf > 0.5
+    mv = _majority_vacant(deal)
     addons = _irr_addons(deal, market, flags)
-    r_floor = irr_floor(ust, mv, **addons)
-    if not any(not c.core for c in deal.components):
+    judgment = [(f"judgment: {k} ({v['reason']})", v["addon"]) for k, v in sorted(deal.judgment_addons.items())]
+    r_floor = irr_floor(ust, mv, **addons) + sum(v for _, v in judgment)
+    if not any(not c.core for c in deal.components) and not any(not o.get("core") for o in deal.overlays):
         flags.append("COMPONENT LENS: no non-core component — Downside equals Base")
     _looser_flags(deal, market, flags)
     derived = _min_stab_year(deal)
@@ -975,7 +1306,7 @@ def solve_components(deal: ComponentDeal, ust: float) -> dict:
         "legs_base": legs_b,
         "legs_downside": legs_d,
         "irr_floor": r_floor,
-        "irr_floor_addons": [[k, v] for k, v in irr_addons(mv, **addons)],
+        "irr_floor_addons": [[k, v] for k, v in irr_addons(mv, **addons) + judgment],
         "majority_vacant": mv,
         "tax_case": gov,
         "tax_profile": (pt or {}).get("profile"),
@@ -993,7 +1324,9 @@ def solve_components(deal: ComponentDeal, ust: float) -> dict:
     return out
 
 
-def from_dict(obj: dict) -> ComponentDeal:
+def from_dict(obj: dict, allow_overlays: bool = False) -> ComponentDeal:
+    """`overlays` are refused here (raw JSON / CLI): only the HBU builder (scripts/hbu) supplies them, from sourced
+    and gated inputs (Gabriel ruling 2026-12-02). The HBU layer passes allow_overlays=True."""
     from dataclasses import fields
     comp_fields = {f.name for f in fields(Component)}
     deal_fields = {f.name for f in fields(ComponentDeal)}
@@ -1002,6 +1335,11 @@ def from_dict(obj: dict) -> ComponentDeal:
     if unknown:
         raise ValueError(f"Unknown component-deal fields: {sorted(unknown)}")
     comps = []
+    if obj.get("overlays") and not allow_overlays:
+        raise ValueError("overlays are built only by the HBU engine (python -m hbu): its land gate, storage defaults "
+                         "and citations do not run on raw component JSON")
+    if "overlays" in obj:
+        obj = {**obj, "overlays": [dict(o) for o in obj["overlays"]]}
     for c in obj.get("components", []):
         c = {k: v for k, v in c.items() if not k.startswith("_")}
         bad = set(c) - comp_fields
