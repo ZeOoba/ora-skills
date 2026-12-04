@@ -76,6 +76,7 @@ Fields the packet must not invent: anything the engine derives itself (floors, v
 - One key per populated `input` field (a combined key such as `hasDock / dockCount` is fine). Value: the source cell or section, e.g. `Returns!B57 stabilized YoC at ask`, `IC memo §6 floor table`, `FEMA FIRM 39049C0310K (2008-06-17)`.
 - `left-null`: one string naming every omitted field the engine reads, each with the reason (`clearHeightFt: aerial estimate only [EST]; constructionType: not classified ...`).
 - Optional context keys used on the 2026-11-23 packets: `governingSource` (which workbook/memo version governs and what it supersedes), `sourceVerdict`, `sourceFloors`, `tieOutCaveat` (where the engine's result will differ from the run's, e.g. IRR-floor add-ons the contract has no input for).
+- Required from v4.67 (STAGE 3.5 block C): `completion` = the data-completeness line exactly as printed (`Inputs: 7 confirmed · 3 calculated · 4 estimated · 1 unknown — 47% confirmed`), and `dataDrag` = the data-drag line (`Combined as scored: 48 · if unverified inputs came in at mid-range: 55 · data drag: 7 pts`). Keep the wording exactly as shown. The check also accepts `|` for `·`, a hyphen or en dash for `—`, and a U+2212 minus or hyphen on a negative drag; digits are ASCII; the percent rounds half up (1 of 8 = 13%); all-zero counts are rejected. The command-center deal card does not read these yet (a planned importer change); until then they are for the reader and the check.
 - `notes` values are strings only.
 
 ## Example

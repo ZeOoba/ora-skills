@@ -124,6 +124,20 @@ class PromptText(unittest.TestCase):
         self.assertIn("basisClearsFloor:{type:'string', enum:['YES','NO','UNKNOWN']}", self.text)
         self.assertRegex(self.text, r"required:\['verdict','oneLineThesis','snapshot','basisRead','basisClearsFloor'")
 
+    def test_schema_requires_believe_list_and_broker_questions(self):
+        # v1.7: the brief carries the acquisition-underwriting STAGE 3.5 A/B slots.
+        self.assertIn("needToBelieve:{type:'array'", self.text)
+        self.assertIn("brokerQuestions:{type:'array', items:{type:'string'}}", self.text)
+        self.assertRegex(self.text, r"required:\[[^\]]*'needToBelieve','brokerQuestions'")
+        block = self.text[self.text.index("needToBelieve:{"):self.text.index("brokerQuestions:{")]
+        for key in ('belief', 'evidence', 'breakPoint', 'status'):
+            self.assertIn(f"{key}:{{type:'string'", block, key)
+        self.assertIn("enum:['CONFIRMED','ESTIMATE','UNKNOWN']", block)
+
+    def test_synthesis_prompt_asks_for_break_points_and_record_backed_questions(self):
+        self.assertIn('the value at which it stops working', self.text)
+        self.assertIn('what the marketing says and what the public record shows', self.text)
+
     def test_recon_and_lens_state_the_cap(self):
         self.assertIn('a floor miss caps the recommendation at NEEDS_MORE regardless of value-add upside', self.text)
         self.assertIn('A floor miss caps the verdict at NEEDS_MORE but is not an automatic kill.', self.text)
