@@ -99,8 +99,13 @@ const BRIEF_SCHEMA = {
     killRisks:{type:'array', items:{type:'string'}},
     preMortem:{type:'string'},
     openItems:{type:'array', items:{type:'string'}},
+    needToBelieve:{type:'array', items:{type:'object', additionalProperties:false, properties:{
+      belief:{type:'string'}, evidence:{type:'string'}, breakPoint:{type:'string'},
+      status:{type:'string', enum:['CONFIRMED','ESTIMATE','UNKNOWN']}
+    }, required:['belief','evidence','breakPoint','status']}},
+    brokerQuestions:{type:'array', items:{type:'string'}},
     confidence:{type:'string', enum:['low','medium','high']}
-  }, required:['verdict','oneLineThesis','snapshot','basisRead','basisClearsFloor','killRisks','preMortem','openItems','confidence']
+  }, required:['verdict','oneLineThesis','snapshot','basisRead','basisClearsFloor','killRisks','preMortem','openItems','needToBelieve','brokerQuestions','confidence']
 }
 
 // ---- Phase 1: recon fan-out ----
@@ -116,7 +121,7 @@ ${PROPERTY}`,
   { schema:RECON_SCHEMA, phase:'Recon', label:'recon', model:'opus' }
 )
 if (!recon) {
-  return { verdict:'NEEDS_MORE', oneLineThesis:'recon returned no output — re-run.', killRisks:[], preMortem:'n/a', openItems:['re-run recon'], confidence:'low' }
+  return { verdict:'NEEDS_MORE', oneLineThesis:'recon returned no output — re-run.', killRisks:[], preMortem:'n/a', openItems:['re-run recon'], needToBelieve:[], brokerQuestions:[], confidence:'low' }
 }
 const reconStr = JSON.stringify(recon, null, 2)
 
@@ -139,7 +144,7 @@ phase('Synthesize')
 const synth = await agent(
   `You are the lead acquisitions analyst. Synthesize the FINAL one-page pre-screen from the recon brief and the independent adversarial verifications below. Weight verifiers over the recon where they conflict (they did their own research).
 
-Apply ORA basis discipline to the verdict. Clearing the floor is NECESSARY for PURSUE; value-add upside never substitutes for it. Rules: basis at/above MARKET-SPECIFIC replacement AND no credible value-add path to >8% stabilized yield-on-cost -> PASS; all-in basis (price + 2% closing + CapEx + lease-up carry; [est] where unknown) that clears the vintage-ramp floor (65% at/below 1995 -> 60% at/above 2005, linear between, as a discount below the construction-type-adjusted MARKET-SPECIFIC replacement LOW) -> PURSUE, unless the kill-risks warrant a lower verdict; all-in basis that misses the vintage-ramp floor -> NEEDS_MORE at most, regardless of value-add upside (with a credible value-add path, say what re-priced basis would clear the floor and underwrite the upside). A floor miss caps the verdict but is not an automatic kill: do NOT hard-kill on basis alone when a real value-add path exists. Set basisClearsFloor to YES only when the all-in basis clears the floor on the evidence, NO when it misses, UNKNOWN when replacement cost or basis cannot be established; any answer other than YES caps the verdict at NEEDS_MORE. Give the basis read explicitly, the kill-risks, the single most-likely failure mode (pre-mortem), and concrete open items to confirm before underwriting (clear height, environmental/Phase I, zoning, lot/yard, authoritative SF). Be concise — Gabriel reads fast. Do NOT underwrite (no DSCR/LTV/IRR) — this is a screen.
+Apply ORA basis discipline to the verdict. Clearing the floor is NECESSARY for PURSUE; value-add upside never substitutes for it. Rules: basis at/above MARKET-SPECIFIC replacement AND no credible value-add path to >8% stabilized yield-on-cost -> PASS; all-in basis (price + 2% closing + CapEx + lease-up carry; [est] where unknown) that clears the vintage-ramp floor (65% at/below 1995 -> 60% at/above 2005, linear between, as a discount below the construction-type-adjusted MARKET-SPECIFIC replacement LOW) -> PURSUE, unless the kill-risks warrant a lower verdict; all-in basis that misses the vintage-ramp floor -> NEEDS_MORE at most, regardless of value-add upside (with a credible value-add path, say what re-priced basis would clear the floor and underwrite the upside). A floor miss caps the verdict but is not an automatic kill: do NOT hard-kill on basis alone when a real value-add path exists. Set basisClearsFloor to YES only when the all-in basis clears the floor on the evidence, NO when it misses, UNKNOWN when replacement cost or basis cannot be established; any answer other than YES caps the verdict at NEEDS_MORE. Give the basis read explicitly, the kill-risks, the single most-likely failure mode (pre-mortem), and concrete open items to confirm before underwriting (clear height, environmental/Phase I, zoning, lot/yard, authoritative SF). needToBelieve: one row per input the verdict rests on (market rent, vacancy, CapEx, land/yard, any entitlement or acreage the thesis needs), each with its evidence and its break-point, the value at which it stops working (e.g. the rent below which the stabilized yield on cost falls under the bar stated above), and status CONFIRMED / ESTIMATE / UNKNOWN. brokerQuestions: one question per open item or conflict, each stating what the marketing says and what the public record shows, then asking for the document that settles it; largest effect on value first. Be concise — Gabriel reads fast. Do NOT underwrite (no DSCR/LTV/IRR) — this is a screen.
 
 === RECON BRIEF ===
 ${reconStr}

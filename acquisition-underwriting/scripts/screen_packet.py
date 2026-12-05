@@ -232,8 +232,63 @@ def validate_packet(p, today: _dt.date | None = None) -> list[str]:
     return errs
 
 
+# v4.69 STAGE 3.5 block C. Separators: middle dot (pipe also accepted); dash before the percent: em dash
+# (en dash or hyphen also accepted). Signs on a number: ASCII hyphen, U+2212 minus, en dash or plus.
+# Digits are ASCII only.
+_SEP = r"\s*[·|]\s*"
+_COMPLETION_RE = re.compile(
+    rf"^Inputs:\s*([0-9]+) confirmed{_SEP}([0-9]+) calculated{_SEP}([0-9]+) estimated{_SEP}([0-9]+) unknown\s*[—–-]\s*([0-9]+)% confirmed$"
+)
+_NUM = r"([+\-−–]?[0-9]+(?:\.[0-9]+)?)"
+_DRAG_RE = re.compile(
+    rf"^Combined as scored:\s*{_NUM}{_SEP}if unverified inputs came in at mid-range:\s*{_NUM}{_SEP}data drag:\s*{_NUM} pts?$"
+)
+_VERSION_RE = re.compile(r"v(\d+)\.(\d+)")
+
+
+def parse_completion(text: str):
+    """(confirmed, calculated, estimated, unknown, percent) or None."""
+    m = _COMPLETION_RE.match(text.strip()) if isinstance(text, str) else None
+    return tuple(int(g) for g in m.groups()) if m else None
+
+
+def parse_data_drag(text: str):
+    """(as_scored, mid_range, drag) or None."""
+    m = _DRAG_RE.match(text.strip()) if isinstance(text, str) else None
+    return tuple(float(g.replace("−", "-").replace("–", "-")) for g in m.groups()) if m else None
+
+
+def _at_least_v469(skill_version) -> bool:
+    m = _VERSION_RE.search(skill_version) if isinstance(skill_version, str) else None
+    return bool(m) and (int(m.group(1)), int(m.group(2))) >= (4, 69)
+
+
+def _decision_block_rules(p, notes) -> list[str]:
+    errs: list[str] = []
+    required = _at_least_v469(p.get("skillVersion"))
+    if "completion" in notes or required:
+        c = parse_completion(notes.get("completion"))
+        if c is None:
+            errs.append("notes.completion: required from v4.69 as 'Inputs: N confirmed · N calculated · N estimated · N unknown — P% confirmed'")
+        else:
+            total = sum(c[:4])
+            want = (200 * c[0] + total) // (2 * total) if total else 0  # half-up: 1 of 8 = 13%
+            if total == 0:
+                errs.append("notes.completion: counts are all zero; count the inputs the Yield floor, Basis floor and binding walk use")
+            elif c[4] != want:
+                errs.append(f"notes.completion: {c[4]}% does not match the counts ({c[0]} of {total} = {want}%)")
+    if "dataDrag" in notes or required:
+        d = parse_data_drag(notes.get("dataDrag"))
+        if d is None:
+            errs.append("notes.dataDrag: required from v4.69 as 'Combined as scored: X · if unverified inputs came in at mid-range: Y · data drag: Z pts'")
+        elif abs((d[1] - d[0]) - d[2]) > 0.05:
+            errs.append(f"notes.dataDrag: drag {d[2]:g} is not mid-range {d[1]:g} minus as-scored {d[0]:g}")
+    return errs
+
+
 def skill_rules(p) -> list[str]:
-    """This skill's own rules on top of the importer's (v4.59): provenance notes are mandatory."""
+    """This skill's own rules on top of the importer's (v4.59): provenance notes are mandatory;
+    from v4.69 the STAGE 3.5 completion and data-drag lines are too."""
     errs: list[str] = []
     if not isinstance(p, dict) or not isinstance(p.get("input"), dict):
         return errs
@@ -249,6 +304,7 @@ def skill_rules(p) -> list[str]:
             continue
         if not re.search(rf"(^|[^A-Za-z]){re.escape(field)}([^A-Za-z]|$)", covered):
             errs.append(f"notes: no source note for input.{field}")
+    errs += _decision_block_rules(p, notes)
     return errs
 
 
