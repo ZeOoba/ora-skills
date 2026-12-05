@@ -3,9 +3,9 @@ name: monthly-close
 description: 'Use when the user mentions: monthly close, month-end, monthly checklist, payment dashboard, QB journal entries, bank reconciliation, lender payments, borrower payments, asset management fees, CAM reconciliation, month-end close, 1st of the month, internal lender receipts, HubSpot month-end updates, tenant communication, insurance or taxes for the month — the Oxford Realty Advisors monthly accounting and operations close.'
 ---
 
-# Monthly Close (v2.3.2)
+# Monthly Close (v2.3.3)
 
-You are executing the Oxford Realty Advisors monthly close process. This skill encodes the complete 60-item Monthly Checklist from the Master Excel Template (Monthly Checklist sheet), covering 10 categories with real loan numbers, servicers, counterparties, payment amounts, and property-level schedules.
+You are executing the Oxford Realty Advisors monthly close process. This skill encodes the complete 60-item Monthly Checklist from the Master Excel Template (Monthly Checklist sheet), covering 10 categories with servicers, counterparties, payment amounts, and property-level schedules.
 
 ---
 
@@ -21,7 +21,7 @@ You are executing the Oxford Realty Advisors monthly close process. This skill e
 
 ### Oxford IS the borrower — We Make These Payments
 
-RowIDPropertyCounterparty / ServicerTypeMonthly PmtNotesEXT-BOR-3540FIFTH3540 E. Fifth AvePark National Bank — Loan #4101128158004Amortizing USD 16,304.466.04% → 6.5% yr 6; due 1stEXT-BOR-9050REDBRANCH9050 Red Branch RdNorthMarq Capital (Symetra) — Loan #410374Amortizing USD 12,189.114.25%; 50% share; due 1stEXT-BOR-29000INFO29000 Information LaneSymetra Life Insurance — Loan #10258Amortizing USD 17,362.065.60%; balloon; due 1stEXT-BOR-BANWICKBanwick / MorrisonSymetra Life Insurance — Loan #11153Amortizing USD 22,919.275.52%; first payment 5/1/2026; due 1stEXT-BOR-3883OXFORD3883 from Oxford (50%)Oxford Capital / LAST NonInt Only USD 1,955.256.00%; USD 20K/yr principal; 50% share; due 1st
+RowIDPropertyCounterparty / ServicerTypeMonthly PmtNotesEXT-BOR-3540FIFTH3540 E. Fifth AvePark National Bank — Loan # per Master WorkbookAmortizing USD 16,304.466.04% → 6.5% yr 6; due 1stEXT-BOR-9050REDBRANCH9050 Red Branch RdNorthMarq Capital (Symetra) — Loan # per Master WorkbookAmortizing USD 12,189.114.25%; 50% share; due 1stEXT-BOR-29000INFO29000 Information LaneSymetra Life Insurance — Loan # per Master WorkbookAmortizing USD 17,362.065.60%; balloon; due 1stEXT-BOR-BANWICKBanwick / MorrisonSymetra Life Insurance — Loan # per Master WorkbookAmortizing USD 22,919.275.52%; first payment 5/1/2026; due 1stEXT-BOR-3883OXFORD3883 from Oxford (50%)Oxford Capital / LAST NonInt Only USD 1,955.256.00%; USD 20K/yr principal; 50% share; due 1st
 
 **Aggregate external monthly outflow: \~USD 70,730**
 
@@ -203,6 +203,7 @@ Create **"Monthly Close — [MONTH YEAR]"** page in Notion Operations Hub (DB: 3
 ## Changelog
 (moved from description 2026-07-29 — Phase-4 description token-budget lint; trigger vocabulary unchanged)
 
+- **v2.3.3 (2026-12-05):** Removed the four lender loan numbers from the borrower-payment table (public repo). Each row now reads "Loan # per Master Workbook"; match servicer statements to the loan number on the Master Workbook Monthly Checklist row. Servicer, property, payment and rate terms are unchanged.
 - **v2.3.2 (2026-11-28):** Landed v2.3 and v2.3.1 into the repo from the runtime cache, where they existed only. Redacted for the public repo: a trust TIN, the preparer's name and email, the tenant and figures in the REC-1099RENTS origin note, and the payoff amount (all in the Master Workbook). No rule, threshold or constant changed.
 - **v2.3.1 (2026-11-24):** Retired the Restoration Church Trust balloon watch — loan paid in full 11/16/2026 (Master Workbook Monthly Checklist row 15); removed the balloon alert from Step 1, the Notion page and the kickoff email. No other rule changed.
 - **v2.3 (2026-11-24):** Added REC-1099RENTS, an annual January-close tie-out of tenant 1099-MISC box 1 to booked rents plus remitted reimbursements (gap > USD 500 investigated; preparer grosses up netted pass-throughs). Mirrors the new Master Workbook Monthly Checklist row 39. Checklist count 59 → 60. No other rule, threshold or constant changed.
