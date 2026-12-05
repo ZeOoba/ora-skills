@@ -185,63 +185,63 @@ COMPLETION = "Inputs: 7 confirmed · 3 calculated · 4 estimated · 1 unknown �
 DRAG = "Combined as scored: 48 · if unverified inputs came in at mid-range: 55 · data drag: 7 pts"
 
 
-def v467(p):
-    p["skillVersion"] = "acquisition-underwriting v4.67 SCREEN"
+def v468(p):
+    p["skillVersion"] = "acquisition-underwriting v4.68 SCREEN"
     p["notes"]["completion"] = COMPLETION
     p["notes"]["dataDrag"] = DRAG
 
 
 class DecisionBlockNotes(unittest.TestCase):
-    """v4.67 STAGE 3.5 block C: completion and dataDrag notes (format and arithmetic)."""
+    """v4.68 STAGE 3.5 block C: completion and dataDrag notes (format and arithmetic)."""
 
-    def test_v467_packet_with_both_lines_passes(self):
-        self.assertEqual(SP.skill_rules(mutate(v467)), [])
+    def test_v468_packet_with_both_lines_passes(self):
+        self.assertEqual(SP.skill_rules(mutate(v468)), [])
 
-    def test_v467_packet_needs_both_lines(self):
+    def test_v468_packet_needs_both_lines(self):
         for key in ("completion", "dataDrag"):
-            p = mutate(v467)
+            p = mutate(v468)
             p["notes"].pop(key)
             self.assertTrue(any(f"notes.{key}" in e for e in SP.skill_rules(p)), key)
 
-    def test_pre_v467_packets_are_not_required_to_carry_them(self):
+    def test_pre_v468_packets_are_not_required_to_carry_them(self):
         self.assertEqual(SP.skill_rules(GOOD), [])
 
     def test_malformed_completion_is_rejected(self):
-        p = mutate(v467)
+        p = mutate(v468)
         p["notes"]["completion"] = "about half confirmed"
         self.assertTrue(any("notes.completion" in e for e in SP.skill_rules(p)))
 
     def test_completion_percent_must_match_its_counts(self):
-        p = mutate(v467)
+        p = mutate(v468)
         p["notes"]["completion"] = COMPLETION.replace("47%", "80%")
         self.assertTrue(any("notes.completion" in e for e in SP.skill_rules(p)))
 
     def test_data_drag_must_equal_the_difference(self):
-        p = mutate(v467)
+        p = mutate(v468)
         p["notes"]["dataDrag"] = DRAG.replace("7 pts", "9 pts")
         self.assertTrue(any("notes.dataDrag" in e for e in SP.skill_rules(p)))
 
     def test_ascii_separators_are_accepted(self):
-        p = mutate(v467)
+        p = mutate(v468)
         p["notes"]["completion"] = "Inputs: 7 confirmed | 3 calculated | 4 estimated | 1 unknown - 47% confirmed"
         p["notes"]["dataDrag"] = "Combined as scored: 48 | if unverified inputs came in at mid-range: 55 | data drag: 7 pts"
         self.assertEqual(SP.skill_rules(p), [])
 
     def test_percent_rounds_half_up(self):
-        p = mutate(v467)
+        p = mutate(v468)
         p["notes"]["completion"] = "Inputs: 1 confirmed · 3 calculated · 3 estimated · 1 unknown — 13% confirmed"
         self.assertEqual(SP.skill_rules(p), [])
         p["notes"]["completion"] = p["notes"]["completion"].replace("13%", "12%")
         self.assertTrue(any("notes.completion" in e for e in SP.skill_rules(p)))
 
     def test_all_zero_counts_are_rejected(self):
-        p = mutate(v467)
+        p = mutate(v468)
         p["notes"]["completion"] = "Inputs: 0 confirmed · 0 calculated · 0 estimated · 0 unknown — 0% confirmed"
         self.assertTrue(any("all zero" in e for e in SP.skill_rules(p)))
 
     def test_negative_drag_with_any_minus_sign(self):
         for minus in ("-", "−", "–"):
-            p = mutate(v467)
+            p = mutate(v468)
             p["notes"]["dataDrag"] = f"Combined as scored: 58 · if unverified inputs came in at mid-range: 55 · data drag: {minus}3 pts"
             self.assertEqual(SP.skill_rules(p), [], repr(minus))
 
@@ -249,7 +249,7 @@ class DecisionBlockNotes(unittest.TestCase):
         self.assertIsNone(SP.parse_completion("Inputs: ٧ confirmed · 3 calculated · 4 estimated · 1 unknown — 47% confirmed"))
 
     def test_version_boundaries(self):
-        for version, required in (("v4.66", False), ("v4.67", True), ("v4.7", False), ("v4.100", True), ("v10.1", True)):
+        for version, required in (("v4.66", False), ("v4.67", False), ("v4.68", True), ("v4.7", False), ("v4.100", True), ("v10.1", True)):
             p = mutate(lambda p: p.__setitem__("skillVersion", f"acquisition-underwriting {version} SCREEN"))
             self.assertEqual(any("notes.completion" in e for e in SP.skill_rules(p)), required, version)
 
