@@ -1,5 +1,5 @@
 ---
-name: ora-business-search
+name: "ora-business-search"
 description: "Use before browsing, listing or grepping ORA's OneDrive Business folder for any fact, document or file: query the full-text index first, then fall back to Microsoft 365 search."
 ---
 
@@ -25,6 +25,7 @@ If the Business folder is not connected, ask Gabriel to connect it ("Add folder"
    python3 search.py roof warranty --ext pdf -n 30
    python3 search.py "roof warranty" --names                          # file/folder names only
    python3 search.py --status                                # coverage
+   python3 search.py --empty --folder "Northwood"            # 0-byte files (broken downloads)
    ```
    Run several targeted queries (entity names, defined terms, account numbers, addresses, counterparties) before concluding something is absent. Try synonyms and prefixes (`recapt*`, `"Site Access Fee"`, `"duration of the Company"`).
 2. **Read only the hits.** Open the specific files the index returned to confirm wording and cite them. Never cite a snippet alone for a legal or financial term; read the clause.
@@ -40,6 +41,9 @@ If the Business folder is not connected, ask Gabriel to connect it ("Add folder"
 | deferred_large | Over 5 MB, name only | Use M365 search or read the file directly |
 | pending | Not yet read | Use M365 search |
 | dup | Identical copy indexed elsewhere | Hits show the indexed copy; the same file exists in other folders |
+| empty | 0-byte file (failed download or sync placeholder); name only | The document is not actually on file. Say so, list it with `--empty`, and ask Gabriel to re-download it; never cite it as evidence |
+
+Before relying on a property's diligence file set (OMs, underwriting, DD checklists), run `search.py --empty --folder "<property folder>"`. disposition-om runs this check automatically when `OM_INDEX_DB` is set.
 
 The index is a snapshot: check `--status` for the last scan date. Anything changed after that date may be stale or missing, so confirm recent items (last few weeks) in M365 search or the file itself.
 
@@ -53,7 +57,8 @@ python3 build_index.py "<Business path>" business_fts.sqlite --ocr --budget 140
 ```
 Rules:
 - Build in a **local working copy** (e.g. `$HOME/fts/`), never inside the OneDrive folder.
-- Copy the finished `.sqlite` back into `_Search Index`. Writes to the mount run at ~0.6 MB/s, so copy in resumable `dd` chunks (`iflag=skip_bytes oflag=seek_bytes conv=notrunc`), `cmp` the result, then rename it into place.
+- Copy the finished `.sqlite` back into `_Search Index`. Checkpoint first (`pragma wal_checkpoint(TRUNCATE)`, then `journal_mode=delete`). Copy in resumable `dd` chunks (`iflag=skip_bytes oflag=seek_bytes conv=notrunc`) to `business_fts.sqlite.new`, `cmp` the result, then rename it into place. Write speed varies (measured ~0.6 MB/s earlier; a 158 MB copy took seconds on 12/1/2026), so size chunks to stay under one call either way.
+- v1.1 `--scan` marks 0-byte files `empty` (and migrates older rows); a file that later gains content is re-queued on the next scan.
 - In device_bash, keep each pass under ~150 s. Background processes do not survive between calls.
 - Never delete files in the Business folder without Gabriel's explicit request.
 
