@@ -417,7 +417,7 @@ The installer writes shims into the clone's untracked `<git-common-dir>/ora-hook
 | `pre-commit` | Blocks: `target-markets.json` change without a `version` bump; frontmatter gate on staged skills; stray `.skill`/`.plugin` inside a skill folder. Advisory: `repo_first_check.py --check-staged` rescues a cache copy that is ahead of the repo, then `sync_appdata_mirror.py --check-staged` copies staged skills into the Cowork cache |
 | `post-commit` | Records cache-stale skills in `PENDING_REIMPORT.md` and re-syncs existing Code mirrors (fail-open) |
 | `post-merge`, `post-rewrite` | Sweeps all Code mirrors and syncs the Cowork cache for the changed range (`main` only) |
-| `pre-push` | Runs `prepush_confidential_scan.py` against everything the push makes new (messages, diffs, file contents including archives, paths, refs). Fails closed on an unreadable roster or git error; terms are never printed |
+| `pre-push` | Runs `prepush_confidential_scan.py` against everything the push makes new (messages, diffs, file contents including archives, paths, refs). Checks the active-deal roster and, deal or no deal, the private `~/.ora-private/exposure-denylist.json` (absent: skipped with a note). Fails closed on an unreadable roster, a broken denylist or a git error; terms are never printed |
 
 Local-only hooks depend on the Windows AppData runtime cache and do nothing useful in a cloud
 checkout. `git commit --no-verify` and `git push --no-verify` exist for emergencies; CI re-runs the
