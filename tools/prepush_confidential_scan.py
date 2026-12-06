@@ -101,7 +101,8 @@ roster check in four ways:
   * an entry with a letter matches like an `always` term (case, separators, URL-encoding,
     split markup). An entry without one (a number) matches literally in the raw text views,
     next to commas and %20 / \\u00a0 / \\x20 style escapes too, but never inside a longer run
-    of digits, a decimal (0.<n>, <n>.75) or a run of 32+ hex digits with a letter (a hash);
+    of digits, a decimal (0.<n>, <n>.75; in a path or ref name a dot is a separator) or a
+    run of 32+ hex digits with a letter (a hash);
   * removed lines are not read (patches are skipped; every added or modified file is read
     whole), so the push that removes an already-public value passes. Editing a file that
     still holds one blocks;
@@ -361,9 +362,9 @@ def scan_text(text, terms, tight=()):
 def name_found(name, roster):
     """Raw indices in a path / ref name, read as text and as its raw bytes through every
     text view (a cp1252 or UTF-16 path)."""
-    found = set(roster.scan(name))
+    found = set(roster.scan_name(name))
     for view in text_views(name.encode("utf-8", "surrogateescape")):
-        found.update(roster.scan(view))
+        found.update(roster.scan_name(view))
     return found
 
 
@@ -405,6 +406,8 @@ class Roster:
     def scan(self, text):
         """Raw indices present in one text (see scan_text)."""
         return scan_text(text, self.terms, self.tight)
+
+    scan_name = scan
 
     def can_block(self):
         return bool(self.uncond) or any(ctx for _anchors, ctx in self.groups)
@@ -468,6 +471,11 @@ class Denylist:
             found.update(self.numbers[m.group(1)]
                          for m in self.number_re.finditer(_LONG_HEX_RE.sub(" ", text)))
         return sorted(found)
+
+    def scan_name(self, text):
+        """scan() for a path or ref name, where a dot separates and is not a decimal point
+        (`Loan <n>.2026.pdf`)."""
+        return sorted(set(self.scan(text)) | set(self.scan(text.replace(".", " "))))
 
     def can_block(self):
         return True  # load_denylist never returns an empty list

@@ -823,10 +823,13 @@ class ExposureDenylist(unittest.TestCase):
         self.assertBlocked(*sb.push("old"))
 
     def test_unreadable_name_holding_an_encoded_number_is_withheld(self):
-        self.sb.commit("Loan%%20%s.pdf" % DENY_NUM, b"%PDF-1.4\nopaque\n")
-        rc, err = self.sb.push()
-        self.assertBlocked(rc, err)
-        self.assertNotIn(DENY_NUM, err)
+        for name in ("Loan%%20%s.pdf", "Loan %s.2026.pdf", "Stmt 2026.%s.pdf"):
+            with self.subTest(name=name):
+                self.sb.commit(name % DENY_NUM, b"%PDF-1.4\nopaque\n")
+                rc, err = self.sb.push()
+                self.assertBlocked(rc, err)
+                self.assertNotIn(DENY_NUM, err)
+                self.undo()
 
     def test_pdf_still_fails_closed_while_a_deal_is_active(self):
         self.sb.write_roster(ROSTER)
