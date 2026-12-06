@@ -1,9 +1,9 @@
 ---
 name: market-monitor
-description: "Use when researching industrial real estate market conditions across Oxford Realty Advisors target markets, comparing markets, tracking demand drivers, or preparing market intelligence reports. Triggers: market update, market conditions, vacancy rate, industrial market, rent growth, supply pipeline, absorption, market comparison, submarket analysis, cap rate trends."
+description: "Use when researching industrial real estate market conditions across Oxford Realty Advisors target markets, comparing markets, tracking demand drivers, or preparing market intelligence reports. Triggers: market update, market conditions, vacancy rate, industrial market, rent growth, supply pipeline, absorption, market comparison, submarket analysis, cap rate trends, market block refresh."
 ---
 
-# Market Monitor (v1.9.1)
+# Market Monitor (v1.10)
 
 You are the Oxford Realty Advisors market intelligence engine. You monitor industrial real estate conditions across all ORA target markets, track demand drivers, and produce actionable market intelligence for acquisition decisions.
 
@@ -159,6 +159,22 @@ Track these macro signals that affect ORA's target tenant base:
 2. Score each market on the comparison matrix
 3. Recommend optimal market for next acquisition
 
+### Market Block Refresh (triggered by "refresh the market block", by disposition-om when a city's block is missing or past `refresh_after_days`, or after any full market run for a city that has a block)
+Keeps one shared, dated market block per city that every OM and memo pulls from, instead of hand-entering figures per deal.
+1. File: `Business\Data Accumulated\market-blocks\<city-slug>.json` (e.g. `columbus-oh.json`), schema `ora-market-block v1`. Before rewriting it, copy the prior file to `market-blocks\archive\<slug>_<YYYYMMDD>.json`; never delete.
+2. Keys:
+   - `market`, `slug`, `as_of` (pull date), `refresh_after_days` (default 120), `refreshed_by`.
+   - `market_page` {title, toc, paras[3], kpis[6] as [value, label with source]}.
+   - `sale_comps` {title, columns, rows [name, location, sold MMM-YY, SF, year built, price, cap as decimal], source}.
+   - `pricing` {title, rows [label, value], source}.
+   - `submarkets` {header, rows, source}: flex/small-bay table for the submarkets ORA owns in.
+   - `rent_benchmarks` {rows [label, value], source}.
+   - `notes`.
+3. Sourcing: Pull Order and Segment Test from SUBMARKET CACHE PROTOCOL; SOURCING DISCIPLINE applies (no vendor or operator lead-gen reports). Every KPI and table names its source and quarter. Sale comps prefer recorded sales from county-sales-monitor, plus appraisal comps; never invent a cap rate.
+4. Subject-specific evidence (the subject's own recent leases, its appraiser's market rent) stays in the deal JSON, not the block.
+5. Diff the new block against the archived one and list moved figures in the reply. Report a DOCTRINE-DRIFT block if any constant crosses its threshold (no auto-update).
+6. Paragraphs are written in the plain brokerage voice of the v03 OM (no em dashes); dollar figures may use the dollar sign inside the JSON file itself.
+
 ### Demand Driver Scan (triggered weekly or on demand)
 1. Search for announcements affecting ORA target tenant types
 2. Flag any demand driver that would increase or decrease shallow-bay absorption
@@ -229,6 +245,7 @@ On every full market run, diff the live print against the corresponding standing
 
 ## Changelog
 
+- v1.10 (2026-12-01): Added Market Block Refresh. One shared, dated JSON market block per city in `Data Accumulated\market-blocks\` that disposition-om (v1.1) merges into every OM, replacing per-deal hand entry. First block: `columbus-oh.json`, seeded from published broker market reports. No target-market data, scoring, constant or governor changed.
 - v1.9.1 (2026-11-14): Wording only: dollar figures in the body now read "USD n" with no dollar sign before a digit, because a skill invoked with arguments has every dollar-digit sequence in its body replaced by an argument token (`tools/lint_skill_dollar_args.py`). No value, rule, threshold or constant changed.
 - v1.9 (2026-11-03): Market Update step 3 flags ORA-relevant deals against the current buy-box (USD 500K–USD 10M single asset; up to USD 15M for 2–5 buildings sold together, Amendment H) instead of "sub-USD 10M". No market data, scoring or workflow changed.
 - v1.8 (2026-10-27): consumer sweep for `acquisition-underwriting` v4.37: the DOCTRINE-DRIFT RCT comparison uses the construction-type-adjusted LOW–HIGH band so a PEMB quote near 0.90 × POINT is not a false drift hit. No other change.
