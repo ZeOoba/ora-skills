@@ -245,7 +245,7 @@ On every full market run, diff the live print against the corresponding standing
 
 ## Changelog
 
-- v1.10 (2026-12-01): Added Market Block Refresh. One shared, dated JSON market block per city in `Data Accumulated\market-blocks\` that disposition-om (v1.1) merges into every OM, replacing per-deal hand entry. First block: `columbus-oh.json`, seeded from the Banwick/Morrison OM sources (C&W MarketBeat Q3 2026, Colliers, Matthews, C&W appraisal March 2026). No target-market data, scoring, constant or governor changed.
+- v1.10 (2026-12-01): Added Market Block Refresh. One shared, dated JSON market block per city in `Data Accumulated\market-blocks\` that disposition-om (v1.1) merges into every OM, replacing per-deal hand entry. First block: `columbus-oh.json`, seeded from published broker market reports. No target-market data, scoring, constant or governor changed.
 - v1.9.1 (2026-11-14): Wording only: dollar figures in the body now read "USD n" with no dollar sign before a digit, because a skill invoked with arguments has every dollar-digit sequence in its body replaced by an argument token (`tools/lint_skill_dollar_args.py`). No value, rule, threshold or constant changed.
 - v1.9 (2026-11-03): Market Update step 3 flags ORA-relevant deals against the current buy-box (USD 500K–USD 10M single asset; up to USD 15M for 2–5 buildings sold together, Amendment H) instead of "sub-USD 10M". No market data, scoring or workflow changed.
 - v1.8 (2026-10-27): consumer sweep for `acquisition-underwriting` v4.37: the DOCTRINE-DRIFT RCT comparison uses the construction-type-adjusted LOW–HIGH band so a PEMB quote near 0.90 × POINT is not a false drift hit. No other change.
