@@ -33,7 +33,7 @@ git tooling that keeps the library itself honest.
 
 | | |
 |---|---|
-| Live skills | 107 top-level folders with a `SKILL.md` (recount: `ls */SKILL.md \| wc -l`) |
+| Live skills | 109 top-level folders with a `SKILL.md` (recount: `ls */SKILL.md \| wc -l`) |
 | Shared data | [`target-markets.json`](target-markets.json), the canonical buy-box market list, injected into 8 skills at package time |
 | Shared code | [`tools/ora_doc_qc.py`](tools/ora_doc_qc.py), the document-QC harness, injected into 5 QC skills as `scripts/ora_doc_qc.py` |
 | Tooling | [`tools/`](tools): packaging, CI gates, drift and mirror sync, hooks, 26 `tools/test_*.py` suites |
@@ -81,7 +81,7 @@ derived copies; Cowork only picks up a change when a packaged `.skill` is import
 
 ## Skill catalog
 
-107 skills, grouped by domain. One more, `personal-portfolio`, is kept local-only and gitignored because it holds personal (non-firm) financial data. Purposes are condensed from each skill's frontmatter `description`;
+109 skills, grouped by domain. One more, `personal-portfolio`, is kept local-only and gitignored because it holds personal (non-firm) financial data. Purposes are condensed from each skill's frontmatter `description`;
 the `SKILL.md` is authoritative. Expand a group to browse it.
 
 <details open>
@@ -190,12 +190,13 @@ the `SKILL.md` is authoritative. Expand a group to browse it.
 </details>
 
 <details>
-<summary><strong>Finance, capital and reporting</strong> (8)</summary>
+<summary><strong>Finance, capital and reporting</strong> (9)</summary>
 
 | Skill | Purpose |
 |---|---|
 | `debt-management` | Refinancing, lender selection, term sheets, covenants, hedging; sole path for payoff statements |
 | `disposition-analysis` | Hold, refinance, 1031 or sell decision engine (defaults to hold plus cash-out refinance) |
+| `disposition-om` | Seller-side Offering Memorandum, live-formula cash-flow model and seller CA for an ORA sale; the sell decision itself is `disposition-analysis` |
 | `cash-position-monitor` | Multi-entity consolidated cash position across the QuickBooks entity files |
 | `monthly-close` | Monthly accounting and operations close checklist |
 | `annual-cycle` | Year-end close, annual budget, tax planning and audit prep |
@@ -279,7 +280,7 @@ the Claude platform at runtime and are deliberately not vendored here.
 
 ```text
 ora-skills/
-├── <skill>/                 one folder per skill (90)
+├── <skill>/                 one folder per skill (109)
 │   ├── SKILL.md             required: frontmatter + procedure
 │   ├── references/          optional lookup data and doctrine
 │   ├── scripts/             optional helpers (and their test_*.py suites)
