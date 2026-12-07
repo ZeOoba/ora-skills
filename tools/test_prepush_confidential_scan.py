@@ -10,11 +10,13 @@ ora-pm (layout is detected below).
     python <dir>/test_prepush_confidential_scan.py
 """
 import bz2
+import contextlib
 import gzip
 import importlib.util
 import io
 import json
 import os
+import re
 import shutil
 import stat
 import subprocess
@@ -595,6 +597,54 @@ class PushGate(unittest.TestCase):
         self.sb.git(self.sb.work, "push", "-q", "--no-verify", "origin", "HEAD:refs/heads/tmp")
         self.assertAllowed(*self.sb.push(":refs/heads/tmp"))
 
+    def test_ref_that_moves_during_the_scan_is_blocked(self):
+        # Over http git resolves the ref NAME again after the hook, so a commit that lands on
+        # the branch meanwhile would be sent unscanned.
+        sb = self.sb
+        roster = os.path.join(sb.home, ".claude", "hooks", "confidential-terms.json")
+        seed = sb.out("rev-parse", "HEAD")
+        real = scan.scan_ref
+
+        def moving(*a, **kw):
+            out = real(*a, **kw)
+            sb.git(sb.work, "commit", "-q", "--no-verify", "--allow-empty", "-m", "later")
+            return out
+
+        def run(source, scan_ref):
+            sha = sb.out("rev-parse", "HEAD")
+            line = "%s %s refs/heads/main %s\n" % (source or sha, sha, seed)
+            err = io.StringIO()
+            with mock.patch.object(scan, "scan_ref", scan_ref), contextlib.redirect_stderr(err):
+                return self._main_in_sandbox(stdin_text=line, roster=roster), err.getvalue()
+
+        sb.commit("a.md", "clean\n", msg="fix typo")
+        for source in ("refs/heads/main", "HEAD", "HEAD^{/fix typo}"):
+            with self.subTest(source=source):
+                rc, err = run(source, real)
+                self.assertEqual(rc, 0, err)
+                self.assertNotIn("moved", err)
+        self.assertEqual(run("refs/heads/gone", real)[0], 1)
+        for source in ("refs/heads/main", "HEAD"):
+            with self.subTest(source=source, moved=True):
+                rc, err = run(source, moving)
+                self.assertEqual(rc, 1)
+                self.assertIn("moved", err)
+        self.assertEqual(run(None, moving)[0], 0)  # pushed by sha: nothing to re-resolve
+
+    def test_roster_check_still_reads_removed_lines_and_advertised_merges(self):
+        sb = self.sb
+        sb.git(sb.work, "push", "-q", "--no-verify", "origin", "main:refs/heads/old")
+        sb.git(sb.work, "branch", "old", "main")
+        sb.commit("notes.md", "a\n%s\n" % TERM)
+        sb.git(sb.work, "push", "-q", "--no-verify", "origin", "main")
+        sb.commit("notes.md", "a\n")
+        self.assertBlocked(*sb.push())  # the patch shows the removed line
+        sb.git(sb.work, "push", "-q", "--no-verify", "origin", "main")
+        sb.write_denylist(DENYLIST)  # so the destination is asked for an existing ref too
+        sb.git(sb.work, "checkout", "-q", "old")
+        sb.git(sb.work, "merge", "-q", "--no-ff", "-m", "catch up", "main")
+        self.assertBlocked(*sb.push("old"))
+
     # --- ref names with Unicode line / space separators ----------------------------------
     # git accepts these in ref names (check-ref-format rc=0). str.splitlines() breaks a line
     # on U+0085 / U+2028 / U+2029 and str.split() on U+00A0 / U+3000 / ..., so a ref line
@@ -680,6 +730,16 @@ def _zip(**members):
     return buf.getvalue()
 
 
+def _tar(mode, *members):
+    buf = io.BytesIO()
+    with tarfile.open(fileobj=buf, mode=mode) as tf:
+        for name, data in members:
+            info = tarfile.TarInfo(name)
+            info.size = len(data)
+            tf.addfile(info, io.BytesIO(data))
+    return buf.getvalue()
+
+
 class ExposureDenylist(unittest.TestCase):
     """~/.ora-private/exposure-denylist.json blocks on its own, with NO active deal."""
 
@@ -695,6 +755,8 @@ class ExposureDenylist(unittest.TestCase):
         self.assertIn("pre-push BLOCKED", err)
         for s in (DENY_ADDR, DENY_ADDR.replace(" ", ""), DENY_ADDR.replace(" ", "-"), TERM):
             self.assertNotIn(s.lower(), err.lower(), "a private string was echoed")
+        # commit ids are printed and can hold any five digits
+        self.assertNotIn(DENY_NUM, re.sub("[0-9a-f]{12,}", "", err), "a private number was echoed")
 
     def assertAllowed(self, rc, err):
         self.assertEqual(rc, 0, "push should have been allowed:\n" + err)
@@ -717,7 +779,8 @@ class ExposureDenylist(unittest.TestCase):
     def test_number_is_blocked(self):
         for text in ("loan %s.", "loan #%s", "LN%s", "bal %s.00", '{"n": %s}',
                      "1,%s,250", "First Bank,%s,2026-01-01", "[1,%s,2]", "q=loan%%20%s",
-                     "q=loan%%2520%s", "loan\\u00a0%s", "loan\\x20%s", "%%23%s"):
+                     "q=loan%%2520%s", "loan\\u00a0%s", "loan\\x20%s", "%%23%s",
+                     "q=loan%%252520%s"):
             with self.subTest(text=text):
                 self.sb.commit("notes.md", (text % DENY_NUM) + "\n")
                 self.assertBlocked(*self.sb.push())
@@ -778,15 +841,120 @@ class ExposureDenylist(unittest.TestCase):
         self.sb.commit("pack.zip", bytes(raw))
         self.assertBlocked(*self.sb.push())
         self.undo()
+        self.sb.commit("pack.tar", _tar("w", ("a.pdf", b"%PDF-1.4\nopaque"), (
+            "b.docx", _zip(d__xml="<w:t>%s</w:t>" % DENY_ADDR))))
+        self.assertBlocked(*self.sb.push())
+
+    def test_partly_readable_compressed_files_are_still_checked(self):
+        members = (("a.pdf", b"%PDF-1.4\nopaque"), ("b.txt", DENY_ADDR.encode()))
+        nested = DENY_ADDR.encode()
+        for _ in range(scan.MAX_DEPTH + 1):
+            nested = gzip.compress(nested)
+        for name, data in (("pack.tgz", _tar("w:gz", *members)),
+                           ("pack.tbz", _tar("w:bz2", *members)),
+                           ("pack.txz", _tar("w:xz", *members)),
+                           ("broken.zip", b"PK\x03\x04 " + DENY_ADDR.encode()),
+                           ("past-the-depth-limit.gz", nested)):
+            with self.subTest(name=name):
+                self.sb.commit(name, data)
+                rc, err = self.sb.push()
+                self.assertBlocked(rc, err)
+                self.assertIn("not fully readable", err)
+                self.undo()
+
+    def test_denylist_also_runs_while_a_deal_is_active(self):
+        self.sb.write_roster(ROSTER)
+        self.sb.commit("notes.md", "%s, loan %s\n" % (DENY_ADDR, DENY_NUM))
+        rc, err = self.sb.push()
+        self.assertBlocked(rc, err)
+        self.assertIn("exposure-denylist", err)
+
+    def test_dot_next_to_a_number_separates_in_every_name_and_message(self):
+        sb, name = self.sb, "Loan-%s.2026" % DENY_NUM
+        link = tarfile.TarInfo("link")
+        link.type, link.linkname = tarfile.SYMTYPE, name
         buf = io.BytesIO()
         with tarfile.open(fileobj=buf, mode="w") as tf:
-            for name, data in (("a.pdf", b"%PDF-1.4\nopaque"),
-                               ("b.docx", _zip(d__xml="<w:t>%s</w:t>" % DENY_ADDR))):
-                info = tarfile.TarInfo(name)
-                info.size = len(data)
-                tf.addfile(info, io.BytesIO(data))
-        self.sb.commit("pack.tar", buf.getvalue())
-        self.assertBlocked(*self.sb.push())
+            tf.addfile(link)
+        gz = io.BytesIO()
+        with gzip.GzipFile(filename=name + ".txt", mode="wb", fileobj=gz) as f:
+            f.write(b"ok")
+        for label, data in (("zip", _zip(**{name: "ok"})), ("tar", _tar("w", (name, b"ok"))),
+                            ("tgz", _tar("w:gz", (name, b"ok"))), ("tar link", buf.getvalue()),
+                            ("gzip header", gz.getvalue())):
+            with self.subTest(label):
+                sb.commit("pack.bin", data)
+                self.assertBlocked(*sb.push())
+                self.undo()
+        sb.commit("a.md", "clean\n", msg="Merge branch '%s'" % name)
+        self.assertBlocked(*sb.push())
+        self.undo()
+        sb.git(sb.work, "tag", "-a", name, "-m", "x")
+        self.assertBlocked(*sb.push(sb.out("rev-parse", name) + ":refs/tags/clean"))
+        sb.commit("a.md", "clean\n")
+        self.assertBlocked(*sb.push("HEAD:refs/heads/" + name))
+        sb.commit("a.md", DENY_ADDR)  # so a message that prints the ref name is written too
+        for local in (name, "x-" + DENY_NUM):
+            sb.git(sb.work, "branch", local)
+            rc, err = sb.push("refs/heads/%s:refs/heads/clean" % local)
+            self.assertBlocked(rc, err)
+            self.assertIn("ref NAME", err)
+            self.assertIn("commits being pushed on " + scan.WITHHELD, err)
+
+    def test_ordinary_versions_and_decimals_in_a_message_are_allowed(self):
+        self.sb.commit("a.md", "clean\n", msg="v4.66.1: cap 0.0825, 6.0718, 1.%s2, 2026.12.06"
+                       % DENY_NUM)
+        self.assertAllowed(*self.sb.push())
+
+    def test_dotted_entry_in_a_name_is_blocked_and_withheld(self):
+        parcel = "49-07-103.004"  # invented
+        self.sb.write_denylist({"strings": [parcel]})
+        for name in ("Parcel %s.pdf", "Parcel %s.2026.pdf", "2026.%s.pdf"):
+            with self.subTest(name=name):
+                self.sb.commit(name % parcel, b"%PDF-1.4\nopaque\n")
+                rc, err = self.sb.push()
+                self.assertBlocked(rc, err)
+                self.assertNotIn(parcel, err)
+                self.undo()
+
+    def advance_remote(self, ref):
+        """A commit on the destination's `ref` that this clone does not have."""
+        sb = self.sb
+        new = sb.git(sb.remote, "commit-tree", "main^{tree}", "-p", "main", "-m",
+                     "by someone else " + ref).stdout.decode().strip()
+        sb.git(sb.remote, "update-ref", ref, new)
+
+    def test_unfetched_remote_branch_says_fetch_not_bypass(self):
+        sb = self.sb
+        sb.git(sb.work, "push", "-q", "--no-verify", "origin", "main:refs/heads/feat")
+        self.advance_remote("refs/heads/feat")
+        sb.commit("a.md", "clean\n")
+        rc, err = sb.push("--force", "main:refs/heads/feat")
+        self.assertBlocked(rc, err)
+        self.assertIn("`git rev-list` failed for the pushed range (remote sha unknown locally? "
+                      "run `git fetch`", err)
+        self.assertNotIn("verify by hand", err)
+        rng = scan.RevRange([sb.out("rev-parse", "HEAD"), "^" + "1" * 40])
+        for read in (scan.range_commits, scan.range_blobs):
+            with self.assertRaisesRegex(scan.Unscannable, "git fetch"):
+                read(rng, sb.work)
+
+    def test_unfetched_main_is_named_as_the_cause(self):
+        sb, note = self.sb, "has branch commits this clone has not fetched"
+        sb.commit("notes.md", DENY_ADDR + "\n")
+        sb.commit("notes.md", "scrubbed\n")
+        sb.git(sb.work, "push", "-q", "--no-verify", "origin", "main")
+        self.advance_remote("refs/heads/main")
+        self.advance_remote("refs/pull/1/head")  # never fetched by default: not worth a note
+        sb.commit("a.md", "clean\n")
+        rc, err = sb.push("HEAD:refs/heads/feat")
+        self.assertBlocked(rc, err)
+        self.assertIn(note, err)
+        self.assertIn("git fetch", err)
+        sb.git(sb.work, "fetch", "-q", "origin")
+        rc, err = sb.push("HEAD:refs/heads/feat")
+        self.assertAllowed(rc, err)
+        self.assertNotIn(note, err)
 
     def test_submodule_path_is_checked(self):
         sb = self.sb
@@ -888,15 +1056,31 @@ class ExposureDenylist(unittest.TestCase):
             f.write("x")
         with self.assertRaises(scan.DenylistError):
             scan.load_denylist(path)
+        os.remove(d)
+        target = os.path.join(self.sb.root, "moved-away")
+        os.mkdir(target)
+        if os.name == "nt":  # a junction needs no privilege
+            subprocess.run(["cmd", "/c", "mklink", "/J", d, target], check=True,
+                           capture_output=True)
+        else:
+            os.symlink(target, d, target_is_directory=True)
+        self.assertIsNone(scan.load_denylist(path))
+        os.rmdir(target)  # the folder is a dangling link
+        with self.assertRaises(scan.DenylistError):
+            scan.load_denylist(path)
+        (os.rmdir if os.name == "nt" else os.remove)(d)
 
     def test_long_number_entry_matches_and_decompression_cap_holds(self):
         n = "7" + "12345678" * 4
         self.assertEqual(scan.Denylist([n]).scan("acct %s." % n), [0])
         blob = _zip(a__bz2=bz2.compress(b"x" * 5000), b__txt="y" * 5000)
         skipped, budget = [], [1000]
-        texts = scan.expand(blob, budget, skipped=skipped)
+        with mock.patch.object(zipfile.ZipFile, "open", autospec=True,
+                               side_effect=zipfile.ZipFile.open) as opened:
+            scan.expand(blob, budget, skipped=skipped)
         self.assertTrue(skipped)
-        self.assertFalse(any("yyyy" in x for x in texts), "read past the cap")
+        self.assertEqual([c.args[1].filename for c in opened.call_args_list], ["a.bz2"],
+                         "a member was read after the cap was hit")
 
 
 CTX_ROSTER = {
@@ -1008,6 +1192,19 @@ class ContextAndEncoding(unittest.TestCase):
     def test_anchor_in_path_and_term_inside_docx_is_blocked(self):
         self.sb.commit("%s_memo.docx" % ANCHOR, self._docx(CTX_TERM))
         self.assertBlocked(*self.sb.push())
+
+    def test_anchor_in_message_and_term_in_submodule_path_is_blocked(self):
+        sb = self.sb
+        sb.git(sb.work, "update-index", "--add", "--cacheinfo",
+               "160000,%s,%s" % (sb.out("rev-parse", "HEAD"), CTX_TERM.replace(" ", "-")))
+        sb.git(sb.work, "commit", "-q", "--no-verify", "-m", "re " + ANCHOR)
+        # The patch holds the path too; without it only the pooled submodule path is left.
+        with mock.patch.object(scan.Roster, "patches", False):
+            roster = scan.load_roster(os.path.join(sb.home, ".claude", "hooks",
+                                                   "confidential-terms.json"))
+            msgs = scan.scan_ref("HEAD", sb.out("rev-parse", "HEAD"), "refs/heads/main",
+                                 sb.out("rev-parse", "origin/main"), roster, [], sb.work)
+        self.assertTrue(msgs)
 
     def test_anchor_in_message_and_term_inside_gzip_is_blocked(self):
         self.sb.commit("log.txt.gz", gzip.compress(("x %s y" % CTX_TERM).encode()),
