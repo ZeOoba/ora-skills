@@ -26,12 +26,18 @@ and write a `parse_row` keyed on your search key. Fresh session per worker;
 throttle >=0.5s; checkpoint JSON (sandbox calls are 45s — resume across calls).
 
 CLI: python3 apex_owner_pull.py henrico <csv_in> <id_column> <ckpt.json> [budget_s]
-     python3 apex_owner_pull.py --smoke   (live Henrico 3-GPIN validation)
+     python3 apex_owner_pull.py --smoke   (live Henrico validation; cases come from the
+     untracked _SMOKE_FILE below, {"<GPIN>": "<owner surname>"}; no file = FAIL)
 """
 import urllib.request, urllib.parse, ssl, re, http.cookiejar, json, time, sys, os, csv, html as htmlmod
 
 _CTX = ssl.create_default_context(); _CTX.check_hostname = False; _CTX.verify_mode = ssl.CERT_NONE
 _HD = {'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124 Safari/537.36'}
+
+# Real parcel ids and owner names never live in this tracked file (public repo).
+_SMOKE_FILE = os.environ.get(
+    'ORA_APEX_SMOKE',
+    r'C:\Users\Owner\.claude\skills\county-parcel-screen\data\apex-smoke.local.json')
 
 COUNTIES = {
     'henrico': {
@@ -121,11 +127,18 @@ def bulk(county, keys, ckpt_path, budget_s=38.0, throttle=0.6):
 
 if __name__ == '__main__':
     if '--smoke' in sys.argv:
-        expect = {'774-749-2132': 'SLOVAK', '771-754-2766': 'RUBISCO', '775-745-7183': 'BERTOZZI'}
+        try:
+            with open(_SMOKE_FILE, encoding='utf-8') as f:
+                expect = json.load(f)
+        except (OSError, ValueError) as e:
+            sys.exit(f'SMOKE FAIL: cannot load cases from {_SMOKE_FILE} ({e})')
+        if not (isinstance(expect, dict) and expect
+                and all(k.strip() and isinstance(v, str) and v.strip() for k, v in expect.items())):
+            sys.exit(f'SMOKE FAIL: {_SMOKE_FILE} needs a non-empty {{GPIN: surname}} object')
         bad = 0
         for g, want in expect.items():
             st, own, situs = recover_one(COUNTIES['henrico'], g)
-            ok = st == 'OK' and want in own.upper()
+            ok = st == 'OK' and want.upper() in own.upper()
             bad += (not ok)
             print(f'{"OK " if ok else "FAIL"} {g} -> [{st}] {own} | {situs}')
             time.sleep(0.7)

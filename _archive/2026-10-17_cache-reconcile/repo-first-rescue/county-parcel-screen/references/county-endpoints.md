@@ -31,7 +31,7 @@
   files carry an `IsValid` field ('T'/'F') that IS well-populated and is the usable non-arms-length signal.
 - **⚠ CORRECTION 2026-09-18 — `IsValid` is NOT usable; never filter arms-length sales on it.** The bullet above
   is wrong and is superseded. On the 2026-09-18 ring-screen pull `IsValid` reads **'F' on 98 of 129 primary rows,
-  including plainly arm's-length recorded deeds** (e.g. a $1,160,000 warranty deed) — so it is well-populated but
+  including plainly arm's-length recorded deeds** (e.g. ordinary warranty deeds at full price) — so it is well-populated but
   NOT a valid arms-length gate. Use the skill's own **$25,000 nominal-transfer rule** instead (step 5: sub-$25K
   transfer = UNKNOWN-HOLD, 16 pts). Same pull re-confirmed the GIS layer's own `VALID` field, and its in-layer
   delinquency fields `TOTPRVTXTOD` / `TOTCNTTXOD`, are **100% null across all 600 ring parcels** — delinquency
@@ -58,7 +58,7 @@
 ## Butler County OH (West Chester/Liberty Twp) — CSV GOLD, WAF-GATED  [v01 RUN 2026-06-09]
 - REST: https://maps.butlercountyauditor.org/arcgis/rest/services/PARCELSEARCH/MapServer/0
   (layer name CURRENTPARCELS, maxRec 1000, pagination OK w/ resultOffset+orderByFields=OBJECTID).
-  Fields: PIN ('A0700005000027'), OWNER, LOCATION, LUC (string), CLASS ('I' for all 300-399),
+  Fields: PIN ('A' + 13 digits), OWNER, LOCATION, LUC (string), CLASS ('I' for all 300-399),
   ACRES, MAILNAM1/2/MAILADR1-3, CA31_YRBLT (REAL year built — YRBLT/SFLA are RESIDENTIAL ONLY, 0
   for industrial), LANDVAL (LAND value only), SALEDT ('DD-MON-YY')/PRICE + VSALEDT/VPRICE (valid
   sale)/VSALEVAL ('0'=valid arm's-length), ASR (auditor assessment-sales ratio %, ~59 median),
@@ -85,7 +85,7 @@
 
 ## Clermont County OH (Batavia) — THIN
 - REST: https://maps.clermontauditor.org/arcgis/rest/services/Parcels/ParcelsWM/MapServer/0
-  Fields: PIN (dotted '413215F117.' — opaque string), FULLADDR, OWN1/OWN2, MAIL1/MADDR1-3, LUC, ACRES.
+  Fields: PIN (dotted '000000X000.' — opaque string), FULLADDR, OWN1/OWN2, MAIL1/MADDR1-3, LUC, ACRES.
   NO values/SF/sales in layer. Sales join: .../Sales/ParSales/MapServer/12 (PIN,PRICE,SALEDATE,SALETYPE).
 - No public bulk tax extract. Values/SF: ClermontParcels.zip DBF (81MB, untested) at
   maps.clermontcountyohio.gov/gis/, or CAMA extract by request from auditor GIS dept, or
@@ -118,8 +118,8 @@
   component uncomputable (rescale 90->100); estate_v2 fires only on C/O names (0 hits != 0 estates);
   institutional-NAME exclusion runs on C/O text only -> add a PORTFOLIO-SIZE proxy (>=10 parcels at one
   mailing addr = VERIFY-INSTITUTIONAL). RECOVER names Stage 2: SDAT Real Property Search (SDATWEBADR) or
-  mdlandrec.net (MD Land Records). St John Properties + 2560/2066 Lord Baltimore Dr = BW-corridor industrial
-  portfolios caught by the portfolio proxy.
+  mdlandrec.net (MD Land Records). St John Properties and one other BW-corridor industrial
+  portfolio were caught by the portfolio proxy.
 - Industrial product CIUSE: 50000 Warehouse, 50710 WH Condominium, 51000 WH Distribution, 52000 WH
   (Loft/R&D/Flex), 55000 Manufacturing = 1,263 product parcels. EXCLUDE 53000 Mini-Storage, 56000 Tank Farm,
   57000 Cement, 54000 Truck Terminal. (LU='I' alone over-pulls vacant/yard — filter on product CIUSE.)
@@ -157,8 +157,8 @@
         ... AND CONVEY1=1 (arms-length improved)                      ->   150  (53.8%)
 
   A 40-row sample returned `TRADATE` on 38, each with `CONSIDR1`, `CONVEY1` and
-  `DR1LIBER`/`DR1FOLIO` — e.g. `1401159305` TRADATE 19861009 (a 40-year hold),
-  `1401165852` TRADATE 20130926 / CONSIDR1 null / CONVEY1 4 (a re-titling, NOT a purchase).
+  `DR1LIBER`/`DR1FOLIO` — e.g. one parcel with a 1980s TRADATE (a ~40-year hold)
+  and one with a 2010s TRADATE / CONSIDR1 null / CONVEY1 4 (a re-titling, NOT a purchase); ids redacted.
   **`TRADATE` is the transfer date. `SDATDATE` (2026MAY) and `MDPVDATE` (2026MAR) are extract
   VINTAGE stamps and `LASTASSD` is the assessment cycle — reading any of those three as the
   transfer date is the trap that produced the false gap.** The field was already documented in
@@ -256,7 +256,7 @@ publishes commercial building SF. Score on reduced observable scales and say so.
 ALL-MARKET LESSON (caught in KC, applies everywhere): the estate regex \bESTATE\b false-positives
 on corporate 'X REAL ESTATE LLC' names (~45% of KC estate hits were bogus). Fix: negative
 lookbehind (?<!REAL\s) + negative lookahead for (LLC|INC|CORP|CO|GROUP|HOLDINGS|INVESTMENT) —
-preserves 'ESTATE OF JOHN SMITH'/'SMITH ESTATE', kills 'WENDL REAL ESTATE LLC'. Re-audit
+preserves 'ESTATE OF JOHN SMITH'/'SMITH ESTATE', kills 'SAMPLE REAL ESTATE LLC'. Re-audit
 Columbus/Cincinnati estate lists for the same contamination on next pass.
 
 ## Jackson County MO (KCMO core) — RICH CAMA TABLE, QUERY QUIRK
@@ -278,7 +278,7 @@ Columbus/Cincinnati estate lists for the same contamination on next pass.
   paging while `exceededTransferLimit` is true, and advance the offset by the ACTUAL row count returned, not by
   the page size. Caught on the 2026-09-18 ring screen only because a `returnCountOnly` control query was run —
   run that control query and reconcile against it. Source: `2026-09-18_RingScreen-JacksonMO_Summary_v01.md` §2.
-- Fields: parcel_number ('29-320-30-03-00-0-00-000' 23-char dashed), property_id, situs_address/_city/_zip,
+- Fields: parcel_number ('00-000-00-00-00-0-00-000' 23-char dashed), property_id, situs_address/_city/_zip,
   landuse_cd/_descr, total_sqft (= LAND SF, NOT building — verified), year_built (0% for commercial),
   Market_Value_Total + 4 past years (Ascend pastyr1-4), Comm_Impr/Comm_Land, Assessed_Val_*,
   owner_info ('OWNER1 | OWNER2' pipe-joined), address_compl (tax mail, pipe-joined), Exemption

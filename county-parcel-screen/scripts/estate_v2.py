@@ -84,7 +84,7 @@ def estate_v2(name):
     # JOHNSON 2014 TRUST — year tokens allowed here)
     m = re.search(r'^(.*?)\s?TRUST(EES)?$', s)
     if m:
-        toks = [t for t in m.group(1).split() if t not in ('THE', '&')]  # '&' allowed: CHARLES I COLBY & RUTH COLBY TRUST (Polk 2026-06-09 audit)
+        toks = [t for t in m.group(1).split() if t not in ('THE', '&')]  # '&' allowed: JOHN A SMITH & JANE SMITH TRUST (Polk 2026-06-09 audit)
         if toks and all(t.isalpha() or t.isdigit() for t in toks):
             return True
     return False

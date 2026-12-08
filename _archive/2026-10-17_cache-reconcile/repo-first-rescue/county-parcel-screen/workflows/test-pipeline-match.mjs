@@ -97,7 +97,7 @@ const cases = [
   ['Clean unrelated industrial parcel → no match',
     { owner: 'SAMPLE PARCEL HOLDINGS LLC', siteAddress: '123 Example Industrial Way, Carlisle OH 45005' }, null],
   ['Different route number, same county → no false road match',
-    { owner: 'RF&T PROPERTIES LLC', siteAddress: 'STATE ROUTE 132, Clermont County OH' }, null],
+    { owner: 'SAMPLE ROUTE HOLDINGS LLC', siteAddress: 'STATE ROUTE 132, Clermont County OH' }, null],
 ]
 
 let pass = 0, fail = 0
