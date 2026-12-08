@@ -78,7 +78,7 @@ These are list rows, not unique properties, except the Baltimore City 2026 count
 Traps:
 - Baltimore City `USEGROUP` M = apartments, NOT industrial. Industrial flag = USEGROUP I or zoning I-1/I-2/MI/IMU-1/
   IMU-2. Several USEGROUP I parcels are zoned R-8 (legacy use code); verify.
-- Baltimore City liens are mostly trivial (one 18,956 SF parcel carried $767). Weight by lien size and repeat
+- Baltimore City liens are mostly trivial (one in-band parcel carried under $1K). Weight by lien size and repeat
   appearance, not presence.
 - SDAT conveyance code 4 decodes to "Private non-arms-length transfer such as a foreclosure, gift or auction (4)".
   This resolves the undocumented `CONVEY1=4` note in county-endpoints.md. It lumps gifts and intra-family transfers
@@ -107,22 +107,22 @@ pre-cancellation snapshot and amounts may be restated [re-publication UNVERIFIED
 (16th Circuit) suit-based sale of parcels 3+ years delinquent, not a Collector certificate sale. Watch
 jacksongov.org (Delinquent Land Tax Sale page) and 16thcircuit.org for a new date, then re-pull the petition.
 
-Proof pull (2026 petition): 579 suits / 579 parcels / $6.52M due; 566 joined to CAMA, 13 unmatched (suits
-I2026-00362 to -00365, ~$204.8K; likely retired or replatted numbers - check the Collector). Only 56 rows (9.7%)
+Proof pull (2026 petition): 579 suits / 579 parcels / $6.52M due; 566 joined to CAMA, 13 unmatched (suit
+numbers and amounts redacted; likely retired or replatted numbers - check the Collector). Only 56 rows (9.7%)
 commercial/industrial, 2 industrial. The bulk CAMA table carries NO building SF (`total_sqft` is land SF), so
 the <50K SF test cannot run in bulk; fit counts use a proxy (industrial 32xx or flex-adjacent 2262/2235/2240/2241
 with `Comm_Impr` $150K-$7M) and are [UNVERIFIED] until the per-parcel record card is read (see the Assessor
-portal row above). One true industrial passes: Lead P-24 (Raytown; 3216 wholesale trade; case number, land SF,
+portal row above). One true industrial passes: Lead P-24 (city, use code, case number, land SF,
 improvement value, owner and amount due redacted).
 
-Worked example, 2026-10-02: the record card for Lead P-24 shows a structure-398 warehouse, one building, Total
+Worked example, 2026-10-02: the record card for Lead P-24 shows a warehouse, one building, Total
 Under Roof under the 50K SF cap, an effective year later than the built year, a grade, and an improvement name that
 may identify the occupant (verify). Confirmed under the 50K SF cap; specifics redacted.
 - Values tab: current market value (income approach; land and building split), assessed value, and a multi-year
   history; read total and building-only market value per SF of building. These are county ASSESSMENTS in a
   non-disclosure state, not prices; an earlier-year CAMA figure used before the card was read is superseded
   (figures redacted).
-- Sales tab: one recorded sale, 2004-03-31, $350,000, trustee's deed, land and building, valid sale (certificate
+- Sales tab: one recorded sale, trustee's deed, land and building, valid sale (certificate
   of value), from a trust to the current owner LLC. A long hold (20+ years) at 2026-10-02; names, date and price redacted.
 - Checks: the never-call/affiliate guard (`data/pipeline-guard.local.json`, last modified 2026-06-11),
   institutional-owner screen, Notion, HubSpot and Outlook all returned no hit by name and address; those are

@@ -65,7 +65,7 @@
         "type": "Feature Layer",
         "geometry_type": "esriGeometryPolygon"
       },
-      "notes": "PIN format 'A0700005000027'. VALUE20 null for all industrial — use bulk Owners CSV for value, this layer for geometry only."
+      "notes": "PIN format 'A' + 13 digits. VALUE20 null for all industrial — use bulk Owners CSV for value, this layer for geometry only."
     },
     "clermont_oh": {
       "market": "Cincinnati OH",

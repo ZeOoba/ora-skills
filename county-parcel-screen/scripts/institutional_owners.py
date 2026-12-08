@@ -5,10 +5,10 @@ exclusion module (v1.0, 2026-06-09).
 Replaces the ad-hoc substring regex used in market runs 1-8. Motivated by two audit
 findings: (a) fund-style naming slipped the brand list — 'G&I XI BKG POOL III LLC'
 (DRA Advisors fund, Kent Co MI 2026-06-09) was only caught by a human-pattern read;
-(b) bare-token matching false-positived — 'DUKE COMBINED LLC' (Henrico, likely a
-local LLC, NOT Duke Realty which was absorbed by Prologis 2022), '2665 N BROOKFIELD
-RD' (street name), 'FREDERICK WOLFGANG INDUS' (truncated INDUSTRIES), 'MAHOOZI VA
-PROPERTIES' (mail on Brookfield Corporate Dr).
+(b) bare-token matching false-positived — a bare-DUKE LLC (likely a
+local LLC, NOT Duke Realty which was absorbed by Prologis 2022), a mailing address on
+a BROOKFIELD road (street name), an owner name ending in INDUS (truncated INDUSTRIES), and a
+local LLC with mail on a Brookfield-named drive. Private-owner self-test names are synthetic.
 
 API:
   screen_owner(name)        -> ('EXCLUDE', canonical) | ('VERIFY', canonical) | (None, None)
@@ -16,9 +16,9 @@ API:
                                for affiliate clustering, F9 agent-mail, NOT auto-exclude)
   ora_never_call(name)      -> ('ORA-SELF', m) | ('NEVER-CALL', m) | (None, None)
 Doctrine: EXCLUDE = drop from prospect pool. VERIFY = keep, flag VERIFY-INSTITUTIONAL,
-adjudicate before outreach (the DUKE COMBINED lesson: never silently drop on a weak token).
-ORA-SELF (per Gabriel 2026-06-10): KEEP + flag ORA-AFFILIATED, never drop — 'OXFORD CAMPUS
-I LLC' mail-name FP showed drops lose real prospects. NEVER-CALL (deal counterparties) = drop.
+adjudicate before outreach (the bare-DUKE lesson: never silently drop on a weak token).
+ORA-SELF (per Gabriel 2026-06-10): KEEP + flag ORA-AFFILIATED, never drop — an OXFORD-named
+third-party mail-name FP showed drops lose real prospects. NEVER-CALL (deal counterparties) = drop.
 """
 import datetime
 import json
@@ -73,7 +73,7 @@ FUND_MORPH = [
     (r'\b(FUND|REIT|PORTFOLIO)\s+[IVXL]{2,6}\b\s*(LLC|LP)?', 'numbered fund/REIT vehicle'),
 ]
 
-# ---- TIER 2: VERIFY — ambiguous tokens, never auto-exclude (DUKE COMBINED lesson) ----
+# ---- TIER 2: VERIFY — ambiguous tokens, never auto-exclude (bare-DUKE lesson) ----
 TIER2 = [
     (r'\bDUKE\b',     'bare DUKE (Duke Realty defunct 2022 — most bare-DUKE LLCs are local; verify)'),
     (r'\bLINK\b',     'bare LINK (only LINK LOGISTICS is institutional)'),
@@ -84,7 +84,7 @@ TIER2 = [
     (r'\bEQT\b',      'bare EQT (also oil/gas and local initials)'),
     (r'\bGOODMAN\b',  'Goodman Group vs personal surname — verify'),
     (r'\b(VENTURES|CAPITAL|PARTNERS|REALTY|PROPERTIES|HOLDINGS|INVESTORS|EQUITIES)\s+(?:[IVX]{2,5}|[0-9]{1,2})\b',
-     'fund-series morphology: entity-word + standalone series numeral (LIBERTY CAPITAL PARTNERS III, NL VENTURES XII — Columbus 2026-07-24; VERIFY not EXCLUDE, local sponsors also number their vehicles)'),
+     'fund-series morphology: entity-word + standalone series numeral (NL VENTURES XII — Columbus 2026-07-24; VERIFY not EXCLUDE, local sponsors also number their vehicles)'),
 ]
 
 # ---- Tax-agent mail (F9 flag — mail is agent, not principal; never an exclusion) ----
@@ -93,7 +93,7 @@ AGENT_MAIL = [
     (r'\bPARADIGM\s+TAX\b', 'Paradigm Tax Group'), (r'\bMARVIN\s+F\s+POER\b', 'Marvin F. Poer'),
 ]
 
-# Street-suffix guard for MAIL-field matching (the '2665 N BROOKFIELD RD' lesson):
+# Street-suffix guard for MAIL-field matching (the BROOKFIELD-road lesson):
 _ST_SUFFIX = r'(RD|ROAD|DR|DRIVE|ST|STREET|AVE|AVENUE|LN|LANE|BLVD|CT|COURT|CIR|PKWY|PARKWAY|PL|WAY|HWY|TRL)'
 
 # ---- ORA self / never-call ----
@@ -227,14 +227,14 @@ if __name__ == '__main__':
         ('AIC INCOME FUND II FRANKLIN LLC', 'EXCLUDE'),
         ('FIRST INDUSTRIAL LP', 'EXCLUDE'),
         ('DUKE REALTY LIMITED PARTNERSHIP', 'EXCLUDE'),
-        ('DUKE COMBINED LLC', 'VERIFY'),                   # the Henrico FP-direction
-        ('LINK PROPERTIES OF RICHMOND LLC', 'VERIFY'),
-        ('FREDERICK WOLFGANG INDUS', 'VERIFY'),            # truncation
-        ('SMP PARTNERSHIP LLP', None),
-        ('TNT KALAMAZOO ENTERPRISES LLC', None),
-        ('INDUSTRIAL ROW PROPERTIES LLC', None),          # INDUSTR... must NOT hit INDUS token
+        ('DUKE SAMPLE LLC', 'VERIFY'),                     # the bare-DUKE FP-direction
+        ('LINK PROPERTIES OF ANYTOWN LLC', 'VERIFY'),
+        ('JOHN SAMPLE INDUS', 'VERIFY'),            # truncation
+        ('ABC PARTNERSHIP LLP', None),
+        ('ABC ANYTOWN ENTERPRISES LLC', None),
+        ('INDUSTRIAL SAMPLE PROPERTIES LLC', None),          # INDUSTR... must NOT hit INDUS token
         ('BROOKFIELD PROPERTIES LOGISTICS LP', 'EXCLUDE'),
-        ('MAHOOZI VA PROPERTIES LLC', None),
+        ('SAMPLE VA PROPERTIES LLC', None),
     ]
     bad = 0
     for name, want in cases:
@@ -242,7 +242,7 @@ if __name__ == '__main__':
         ok = got == want
         bad += (not ok)
         print(f'{"OK " if ok else "FAIL"} {name!r:48} -> {got} ({canon})')
-    m_cases = [('2665 N BROOKFIELD RD', None), ('C/O PARADIGM TAX GROUP', 'F9-AGENT-MAIL'),
+    m_cases = [('1234 N BROOKFIELD RD', None), ('C/O PARADIGM TAX GROUP', 'F9-AGENT-MAIL'),
                ('BROOKFIELD ASSET MGMT, 250 VESEY ST', 'VERIFY')]
     for t, want in m_cases:
         got, canon = screen_mail(t)
