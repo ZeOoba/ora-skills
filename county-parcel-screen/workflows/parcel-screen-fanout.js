@@ -32,7 +32,7 @@ export const meta = {
 //   addresses + known never-call seller counterparties:
 //     - exact-address match  -> HARD DROP (it's an asset we're already on)
 //     - counterparty name     -> HARD DROP (never cold-call a live seller)
-//     - same-street near-match-> KEEP but flag ROAD-REVIEW (the Shevers lesson:
+//     - same-street near-match-> KEEP but flag ROAD-REVIEW (the same-road lesson:
 //                                a shared road is not proof of the same asset)
 //
 // OUTPUT: structured ranked call-list (JSON). Workbook delivery (skill step 9,

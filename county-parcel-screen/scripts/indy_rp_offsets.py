@@ -14,11 +14,16 @@ with z.open(z.namelist()[0]) as f:
 
 print("n rows", len(rows))
 r = rows[0]
+# Landmarks are matched by shape, never by a real owner's name, ZIP or date (public repo).
+def first(pat, start=0):
+    m = re.compile(pat).search(r, start)
+    return m.start() if m else -1
+zip1 = first(r'\d{5}-\d{4}')
 landmarks = {
-    'zip1(46052)': r.find('46052-0000'),
-    'owner(EAVEY)': r.find('EAVEY'),
+    'zip1': zip1,
+    'owner': first(r'[A-Z]{2,}', zip1 + 10) if zip1 >= 0 else -1,  # first word after the situs ZIP
     'flags(NNNN)': r.find('NNNNNNNNNANNB'),
-    'isodate': r.find('2021-09-09'),
+    'isodate': first(r'\d{4}-\d{2}-\d{2}'),
 }
 print(landmarks)
 
