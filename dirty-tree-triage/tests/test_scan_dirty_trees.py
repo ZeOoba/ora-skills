@@ -224,6 +224,156 @@ class PrimaryIsNotFirstFound(GitFixture):
         self.assertEqual(roles["occ-1"]["role"], "stray")
 
 
+class NestedWorktreesAreEnumerated(GitFixture):
+    """The 2026-12-09 run reported 10 linked worktrees while `git worktree list`
+    across the roster returned 69: the home-folder scan only sees direct
+    children of root, and most worktrees live in nested folders
+    (ora-worktrees/, <repo>/.claude/worktrees/, AppData/Local/Temp/claude/...).
+    Every primary's own worktree list is now enumerated too."""
+
+    def _nested_worktree(self, main, rel, *add_args):
+        dest = self.root.joinpath(*rel.split("/"))
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        self._git(main, "worktree", "add", "-q", *add_args, str(dest))
+        return dest
+
+    def _discover(self, roster=None):
+        result = sdt.discover_clones_by_remote(root=str(self.root), roster=list(roster or []))
+        self.assertNotIn("error", result)
+        return result
+
+    def _linked(self, result):
+        return {Path(w["path"]).name: w for w in result["linked_worktrees"]}
+
+    def _registered(self, main):
+        out = self._git(main, "worktree", "list", "--porcelain")
+        return [Path(l[len("worktree "):]).name for l in out.splitlines() if l.startswith("worktree ")]
+
+    def test_nested_worktree_of_roster_repo_is_reported(self):
+        canon = self._clone("canon")
+        self._nested_worktree(canon, "canon-worktrees/deep/feat-a", "-b", "feat/a")
+
+        wt = self._linked(self._discover(roster=[str(canon)]))["feat-a"]
+
+        self.assertEqual(wt["role"], "worktree")
+        self.assertEqual(wt["branch"], "feat/a")
+        self.assertIs(wt["detached"], False)
+        self.assertEqual(Path(wt["main_worktree"]).resolve(), canon.resolve())
+        self.assertIs(wt["dirty"], False)
+        self.assertEqual(wt["dirty_count"], 0)
+        self.assertIs(wt["merged"], True)
+        self.assertIs(wt["locked"], False)
+        self.assertIs(wt["missing"], False)
+        self.assertRegex(wt["last_commit_date"], r"^\d{4}-\d{2}-\d{2}T")
+
+    def test_nested_worktree_of_primary_found_by_remote_grouping_is_reported(self):
+        # No roster: canon is only known because it shares a remote with a re-clone.
+        canon = self._clone("canon")
+        self._clone("canon-1")
+        wt = self._nested_worktree(canon, "nested/wts/feat-b", "-b", "feat/b")
+        (wt / "wip.txt").write_text("wip\n", encoding="utf-8")
+
+        entry = self._linked(self._discover())["feat-b"]
+
+        self.assertEqual(entry["branch"], "feat/b")
+        self.assertIs(entry["dirty"], True)
+        self.assertEqual(entry["dirty_count"], 1)
+
+    def test_locked_worktree_reports_locked_and_reason(self):
+        canon = self._clone("canon")
+        wt = self._nested_worktree(canon, "nested/locked-wt", "-b", "feat/l")
+        self._git(canon, "worktree", "lock", "--reason", "session in flight", str(wt))
+
+        entry = self._linked(self._discover(roster=[str(canon)]))["locked-wt"]
+
+        self.assertIs(entry["locked"], True)
+        self.assertEqual(entry["locked_reason"], "session in flight")
+
+    def test_detached_worktree_with_no_containing_ref(self):
+        # A commit made on a detached HEAD lives in no branch/tag: removing the
+        # worktree would orphan it. head_in_any_ref must say so.
+        canon = self._clone("canon")
+        wt = self._nested_worktree(canon, "nested/detached-orphan", "--detach")
+        (wt / "orphan.txt").write_text("x\n", encoding="utf-8")
+        self._git(wt, "add", "orphan.txt")
+        self._git(wt, "commit", "-q", "-m", "orphan commit")
+
+        entry = self._linked(self._discover(roster=[str(canon)]))["detached-orphan"]
+
+        self.assertIsNone(entry["branch"])
+        self.assertIs(entry["detached"], True)
+        self.assertIs(entry["head_in_any_ref"], False)
+        self.assertEqual(entry["head_contained_by_refs"], [])
+        self.assertIs(entry["merged"], False)
+
+    def test_detached_worktree_at_main_tip_is_contained(self):
+        canon = self._clone("canon")
+        self._nested_worktree(canon, "nested/detached-tip", "--detach")
+
+        entry = self._linked(self._discover(roster=[str(canon)]))["detached-tip"]
+
+        self.assertIs(entry["detached"], True)
+        self.assertIs(entry["head_in_any_ref"], True)
+        self.assertIn("refs/heads/main", entry["head_contained_by_refs"])
+
+    def test_worktree_whose_folder_is_missing_is_reported_and_not_pruned(self):
+        canon = self._clone("canon")
+        wt = self._nested_worktree(canon, "nested/gone-wt", "-b", "feat/gone")
+        shutil.rmtree(wt)
+
+        entry = self._linked(self._discover(roster=[str(canon)]))["gone-wt"]
+
+        self.assertIs(entry["missing"], True)
+        self.assertTrue(entry["prunable"])
+        self.assertEqual(entry["branch"], "feat/gone")
+        self.assertIsNone(entry["dirty"])
+        self.assertIsNone(entry["dirty_count"])
+        self.assertRegex(entry["last_commit_date"], r"^\d{4}-\d{2}-\d{2}T")
+        # Report-only: the scan must not prune the stale registration.
+        self.assertIn("gone-wt", self._registered(canon))
+
+    def test_home_scan_worktree_is_not_reported_twice(self):
+        canon = self._clone("canon")
+        self._worktree(canon, "canon-wt-top", "feat/top")
+        self._nested_worktree(canon, "nested/canon-wt-deep", "-b", "feat/deep")
+
+        result = self._discover(roster=[str(canon)])
+        linked = self._linked(result)
+        group_paths = {Path(c["path"]).name: c for g in result["remote_groups_with_duplicates"]
+                       for c in g["clones"]}
+
+        self.assertNotIn("canon-wt-top", linked)
+        self.assertIn("canon-wt-deep", linked)
+        self.assertEqual(group_paths["canon-wt-top"]["role"], "worktree")
+        # Home-scan worktrees carry the same enriched fields.
+        self.assertIs(group_paths["canon-wt-top"]["locked"], False)
+        self.assertIn("last_commit_date", group_paths["canon-wt-top"])
+        self.assertEqual(result["linked_worktrees_total"], 2)
+
+    def test_managed_build_root_worktree_is_not_reported_twice(self):
+        # A `-deploy-build` root is itself a registered worktree; it keeps its
+        # managed role in the group and must not reappear as a linked worktree.
+        canon = self._clone("canon")
+        self._worktree(canon, "canon-deploy-build", "deploy")
+        self._clone("canon-1")
+
+        result = self._discover(roster=[str(canon)])
+
+        self.assertNotIn("canon-deploy-build", self._linked(result))
+        self.assertEqual(result["linked_worktrees_total"], 1)
+
+    def test_roster_entry_that_is_a_worktree_does_not_duplicate(self):
+        # Two roster spellings of one repository (main + its linked worktree)
+        # share one worktree list; each worktree must still appear once.
+        canon = self._clone("canon")
+        deep = self._nested_worktree(canon, "nested/deep-1", "-b", "feat/d1")
+
+        result = self._discover(roster=[str(canon), str(deep)])
+
+        names = [Path(w["path"]).name for w in result["linked_worktrees"]]
+        self.assertEqual(names.count("deep-1"), 1)
+
+
 class TrivialHintsMatchDirectoriesNotFilenames(unittest.TestCase):
     """The 2026-09-22 run bucketed a spec doc and a memory file as
     `untracked-trivial` because "scratch" appeared in their FILENAMES. The hints
