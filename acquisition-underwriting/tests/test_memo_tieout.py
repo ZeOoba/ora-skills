@@ -464,6 +464,17 @@ class TieOutTests(unittest.TestCase):
         for text in ("The loan is 65% LTV.", "The loan is 65%-LTV.", "The loan is 65% (LTV)."):   # bound: 65% against 60%
             got = self.status(self._run([text])[0])
             self.assertEqual([s for _, s in got], ["CONFLICT"], (text, got))
+        for tag in ("", " [EST]"):                                              # a percent figure, then LTV
+            got = self.status(self._run([f"Levered IRR of 60%{tag}. LTV is 60%."])[0])
+            self.assertEqual([s for _, s in got], ["CONFLICT", "TIED"], (tag, got))
+
+    def test_a_kit_memo_metric_word_after_a_full_stop_does_not_bind_either(self):   # superscript tags (format v2 kit)
+        for p in ("Equity multiple of 1.32x [FORECAST]. DSCR of 1.32x.", "Equity multiple of 1.32x. DSCR of 1.32x.",
+                  "Levered IRR of 60% [EST]. LTV is 60%."):
+            memo = self.tmp / "KitStop_ICMemo_v1.0.docx"
+            kit.start("h"); kit.para(p); kit.save(str(memo))
+            got = [r.status for r in mt.run(memo, self.model)[0]]
+            self.assertEqual(got, ["CONFLICT", "TIED"], (p, got))
 
 
 if __name__ == "__main__":
