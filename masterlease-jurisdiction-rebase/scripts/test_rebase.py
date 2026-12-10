@@ -551,7 +551,7 @@ class PowerRightsRebaseTests(unittest.TestCase):
                 rep = json.loads(r.stdout)[0]
                 self.assertEqual(rep["failures"], [])
                 self.assertEqual(rep["form"]["power_rights"], "ENFORCED")
-                self.assertEqual(rep["checks_run"], 68 if "_v2.8_" in path.name else 73)
+                self.assertEqual(rep["checks_run"], 68 if "_v2.8_" in path.name else 75)  # 75 since lease-form-qc v2.12 (L1, R1)
                 body = "\n".join(p.text for p in Document(str(path)).paragraphs)
                 missing = [k for k, m in POWER_MARKERS.items() if m not in body]
                 self.assertEqual(missing, [])
