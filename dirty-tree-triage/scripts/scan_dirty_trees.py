@@ -244,6 +244,10 @@ def _worktree_admin_dirs(common_dir):
         except OSError:
             continue
         if gitfile:
+            # worktree.useRelativePaths writes a path relative to the admin
+            # dir; resolving it against the scanner's cwd misses the lookup.
+            if not os.path.isabs(gitfile):
+                gitfile = os.path.normpath(os.path.join(str(admin), gitfile))
             out[_path_key(os.path.dirname(gitfile))] = str(admin)
     return out
 
@@ -449,7 +453,9 @@ def discover_clones_by_remote(root=CLONE_ROOT, roster=None):
                 # Not registered with any repo we listed -- still fill the schema.
                 wt_in_groups.add(key)
                 c.setdefault("detached", c.get("branch") is None)
-                c.setdefault("dirty_count", _dirty_state(c["path"])[1])
+                # Replace _worktree_details' unchecked `dirty` with the
+                # identity-checked pair (top level only: no admin dir known).
+                c["dirty"], c["dirty_count"] = _dirty_state(c["path"])
                 for k in ("locked", "missing"):
                     c.setdefault(k, False)
                 for k in ("locked_reason", "prunable", "last_commit_date"):
