@@ -1082,6 +1082,116 @@ class CliParsing(unittest.TestCase):
                 self._parse(*argv)
             self.assertNotEqual(cm.exception.code, 0)
 
+    def test_claim_and_release_reconcile_route_to_reconcile_cmd(self):
+        with mock.patch.object(rfc, 'reconcile_cmd', return_value=0) as cmd, \
+                mock.patch.object(rfc, 'run') as run:
+            self.assertEqual(rfc.main(['--claim-reconcile', 'deal-execution',
+                                       '--purpose', 'land v1.19']), 0)
+            cmd.assert_called_with('claim', 'deal-execution', purpose='land v1.19', force=False)
+            rfc.main(['--release-reconcile', 'deal-execution'])
+            cmd.assert_called_with('release', 'deal-execution', purpose=None, force=False)
+            run.assert_not_called()
+
+    def test_reconcile_flags_conflict_with_sweep_modes_and_names(self):
+        import contextlib
+        import io
+        for argv in (('--claim-reconcile', 'a', 'b'), ('--claim-reconcile', 'a', '--all'),
+                     ('--release-reconcile', 'a', '--check-staged'),
+                     ('--claim-reconcile', 'a', '--release-reconcile', 'a'),
+                     ('--purpose', 'x'), ('--force',)):
+            with contextlib.redirect_stderr(io.StringIO()), \
+                    self.assertRaises(SystemExit) as cm:
+                self._parse(*argv)
+            self.assertEqual(cm.exception.code, 2, argv)
+
+
+class ReconcileOwnership(FixtureTestCase):
+    """Who is reconciling a rescued skill. The SWEEP never claims (it runs in whichever
+    session happened to sweep, usually not the one that will reconcile); it REPORTS the
+    reconcile-<skill> claim, and the reconciling session claims with --claim-reconcile.
+    2026-12-10: an unpushed deal-execution reconcile commit had no findable owner."""
+
+    def setUp(self):
+        super().setUp()
+        from test_reimport_claims import FakeLib
+        import reimport_claims
+        self.lib = FakeLib()
+        patcher = mock.patch.object(reimport_claims, 'load_lib', lambda: self.lib)
+        patcher.start()
+        self.addCleanup(patcher.stop)
+        _commit(self.repo, 'demo-skill/SKILL.md', 'name: demo-skill\n', 'init')
+
+    def _sweep(self):
+        import contextlib
+        import io
+        _write(self.cache / 'demo-skill' / 'SKILL.md', 'name: demo-skill\nplatform edit\n')
+        buf = io.StringIO()
+        with contextlib.redirect_stderr(buf), contextlib.redirect_stdout(io.StringIO()):
+            rfc.run(False, repo_root=self.repo, cache_root=self.cache,
+                    ledger_path=self.tmp / 'ledger.md', rescue_dir=self.tmp / 'rescue')
+        return next(ln for ln in buf.getvalue().splitlines() if 'Reconcile owner' in ln)
+
+    def test_unclaimed_rescue_prints_the_claim_command_and_does_not_claim(self):
+        line = self._sweep()
+        self.assertIn('none', line)
+        self.assertIn('--claim-reconcile demo-skill', line)
+        self.assertEqual(self.lib.claims, {})          # the sweep never claims
+
+    def test_rescue_names_another_sessions_claim(self):
+        self.lib.claims['reconcile-demo-skill'] = {
+            'session_id': 'abc123', 'host_session_id': 'local_xyz',
+            'description': 'landing v1.19', 'age_minutes': 6.0}
+        line = self._sweep()
+        self.assertIn('abc123', line)
+        self.assertIn('local_xyz', line)
+        self.assertIn('landing v1.19', line)
+        self.assertIn('6 min ago', line)
+
+    def test_rescue_recognises_this_sessions_own_claim(self):
+        self.lib.claims['reconcile-demo-skill'] = {'session_id': 'session-me',
+                                                   'description': 'mine', 'age_minutes': 1.0}
+        self.assertIn('this session', self._sweep())
+
+    def test_claim_work_unavailable_is_reported_not_hidden(self):
+        import reimport_claims
+        with mock.patch.object(reimport_claims, 'load_lib', lambda: None):
+            self.assertIn('unknown', self._sweep())
+
+    def _cmd(self, action, skill='demo-skill', **kw):
+        import contextlib
+        import io
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out), contextlib.redirect_stderr(out):
+            code = rfc.reconcile_cmd(action, skill, repo_root=self.repo, **kw)
+        return code, out.getvalue()
+
+    def test_claim_reconcile_claims_with_the_skill_dir_as_paths(self):
+        code, out = self._cmd('claim', purpose='land v1.19')
+        self.assertEqual(code, 0, out)
+        c = self.lib.claims['reconcile-demo-skill']
+        self.assertEqual(c['session_id'], 'session-me')
+        self.assertEqual(c['description'], 'land v1.19')
+        self.assertIn(str((self.repo / 'demo-skill').resolve()), c['paths'])
+
+    def test_claim_reconcile_refused_by_a_foreign_claim_exits_3_unless_forced(self):
+        self.lib.claims['reconcile-demo-skill'] = {'session_id': 'other', 'description': 'x'}
+        code, out = self._cmd('claim')
+        self.assertEqual(code, 3, out)
+        self.assertIn('other', out)
+        code, out = self._cmd('claim', force=True)
+        self.assertEqual(code, 0, out)
+        self.assertEqual(self.lib.claims['reconcile-demo-skill']['session_id'], 'session-me')
+
+    def test_unknown_skill_exits_2_and_claims_nothing(self):
+        code, _ = self._cmd('claim', skill='no-such-skill')
+        self.assertEqual(code, 2)
+        self.assertEqual(self.lib.claims, {})
+
+    def test_release_reconcile_exit_codes(self):
+        self._cmd('claim')
+        self.assertEqual(self._cmd('release')[0], 0)
+        self.assertEqual(self._cmd('release')[0], 1)   # nothing of ours left to release
+
 
 if __name__ == '__main__':
     unittest.main()

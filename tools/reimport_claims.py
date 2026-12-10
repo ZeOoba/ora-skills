@@ -123,14 +123,97 @@ def claim(skill: str, purpose: str, lib=None) -> str | None:
 
 
 def release(skill: str, lib=None) -> bool:
-    """Release this session's claim on the skill's reimport; never another session's."""
+    """Release this session's claim on the skill's reimport; never another session's.
+    (Reconcile claims below have their own release_reconcile.)"""
+    return _release_slug(slug(skill), lib)
+
+
+# --- Reconcile claims (2026-12-10) -------------------------------------------------------
+# A rescued cache copy (repo_first_check: CACHE-AHEAD / DIVERGENT / REPO-MISSING) needs ONE
+# session to reconcile it into the repo. On 2026-12-10 an unpushed deal-execution reconcile
+# commit sat in a worktree with no session, claim or PR pointing at it, so a closing sweep
+# could not tell whether anyone owned the drift. The RECONCILING session claims
+# `reconcile-<skill>` (repo_first_check.py --claim-reconcile); every sweep that rescues the
+# skill prints the holder. The sweep itself never claims: it runs in whichever session
+# swept, usually not the one that will reconcile, and would name the wrong owner.
+#
+# Unlike reimport claims these carry `paths` (the skill dir), so shared-checkout-guard warns
+# other sessions editing the skill, and they REFUSE another session's live claim (claim_work's
+# own posture) unless forced -- there is no build/install handoff to protect here.
+RECONCILE_PREFIX = 'reconcile-'
+
+
+def reconcile_slug(skill: str) -> str:
+    return f'{RECONCILE_PREFIX}{skill}'
+
+
+def reconcile_holder(skill: str, lib=None):
+    """The live reconcile claim on this skill (ANY session, this one included), or None.
+    None also when claim_work is unavailable -- callers that must tell those apart check
+    load_lib() themselves."""
+    lib = lib if lib is not None else load_lib()
+    if lib is None:
+        return None
+    try:
+        return lib.find_claim(reconcile_slug(skill)) or None
+    except Exception:
+        return None
+
+
+def is_own(c, lib=None) -> bool:
+    lib = lib if lib is not None else load_lib()
+    return bool(lib is not None and c and not _foreign(lib, c)
+                and lib.attributable_session(c) is not None)
+
+
+def describe_holder(c) -> str:
+    age = c.get('age_minutes')
+    age_txt = f'{age:.0f} min ago' if isinstance(age, (int, float)) else 'at an unknown time'
+    host = f', host {c["host_session_id"]}' if c.get('host_session_id') else ''
+    return f'session {c.get("session_id")}{host}, claimed {age_txt} ("{c.get("description", "")}")'
+
+
+def claim_reconcile(skill: str, purpose: str, paths, lib=None, force: bool = False):
+    """Claim reconciling this skill for this session. Returns (ok, message).
+    Refuses another session's live claim unless force=True (then recorded as prior_claim,
+    reason "force"). Fail-open: when claim_work is unavailable returns (True, notice)."""
+    lib = lib if lib is not None else load_lib()
+    if lib is None:
+        return True, (f'claim_work is not available here -- reconcile claim for {skill} '
+                      f'not recorded; proceed, but say in the PR who is reconciling')
+    try:
+        c = lib.find_claim(reconcile_slug(skill))
+        foreign = bool(c) and _foreign(lib, c)
+        if foreign and not force:
+            return False, (f'{skill}: reconcile already CLAIMED by {describe_holder(c)}. '
+                           f'Coordinate with that session. If it has stopped, re-run with '
+                           f'--force to take the claim over.')
+        lib.write_claim(reconcile_slug(skill), lib.own_session_id(), purpose,
+                        title=f'reconcile {skill}', cwd=os.getcwd(), paths=list(paths),
+                        host_session_id=lib.own_host_session_id(),
+                        prior_claim=c if foreign else None,
+                        prior_claim_reason='force' if foreign else None)
+    except Exception as exc:  # a claim hiccup must never block the reconcile itself
+        return True, f'reconcile claim for {skill} not written ({type(exc).__name__}: {exc})'
+    if foreign:
+        return True, (f'reconcile claim for {skill} TAKEN OVER from session '
+                      f'{c.get("session_id")} ("{c.get("description", "")}")')
+    return True, f'reconcile claim for {skill} recorded for this session ({reconcile_slug(skill)})'
+
+
+def release_reconcile(skill: str, lib=None) -> bool:
+    """Release this session's reconcile claim on the skill; never another session's."""
+    return _release_slug(reconcile_slug(skill), lib)
+
+
+def _release_slug(claim_slug: str, lib=None) -> bool:
     lib = lib if lib is not None else load_lib()
     if lib is None:
         return False
     try:
-        c = lib.find_claim(slug(skill))
+        c = lib.find_claim(claim_slug)
         if not c or _foreign(lib, c):
             return False
-        return bool(lib.release_claim(slug(skill)))
+        return bool(lib.release_claim(claim_slug))
     except Exception:
         return False
