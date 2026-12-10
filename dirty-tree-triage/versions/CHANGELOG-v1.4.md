@@ -1,0 +1,3 @@
+# dirty-tree-triage changelog archive: v1.4
+
+- v1.4 (2026-09-22): the 2026-09-22 run bucketed `docs/2026-09-18_eos-plan-gate-scratch-exclusion_spec.md` and a memory file (`feedback_website_canonical_slug_blocks_scratchpad_and_memory.md`) as `untracked-trivial`. Root cause: `classify()` substring-matched `TRIVIAL_HINTS` against the whole path, so "scratch" in a FILENAME counted. Hints now match the directory part only; the temp-file markers `.tmp` and `tmpindex` (new `FILENAME_TRIVIAL_HINTS`) still match filenames. Backslash paths are normalized. New `TrivialHintsMatchDirectoriesNotFilenames` tests (6). Still report-only.
