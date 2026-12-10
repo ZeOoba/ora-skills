@@ -45,14 +45,32 @@ CLONE_ROOT = r"C:\Users\Owner"
 MANAGED_BUILD_ROOT_HINTS = ("-deploy-build",)
 
 
-def _git_remote_origin(repo_path):
-    proc = subprocess.run(
-        ["git", "-C", str(repo_path), "remote", "get-url", "origin"],
-        capture_output=True, text=True, check=False,
-    )
-    if proc.returncode != 0:
+# Per-call ceiling for one git command. A hung git (network credential prompt,
+# a stale lock on a dying disk) must not hang the whole scan.
+GIT_TIMEOUT_SECONDS = 60
+
+
+def _run_git(repo_path, *args):
+    """Run one read-only git command. Returns the CompletedProcess, or None on
+    timeout / OSError.
+
+    Report-only: `--no-optional-locks` (and GIT_OPTIONAL_LOCKS=0) stops `git
+    status` from refreshing the stat cache and taking index.lock in worktrees
+    other sessions are working in. Output is decoded as UTF-8 so non-ASCII
+    paths round-trip on Windows."""
+    env = dict(os.environ, GIT_OPTIONAL_LOCKS="0")
+    try:
+        return subprocess.run(
+            ["git", "--no-optional-locks", "-C", str(repo_path), *args],
+            capture_output=True, text=True, encoding="utf-8", errors="replace",
+            check=False, timeout=GIT_TIMEOUT_SECONDS, env=env,
+        )
+    except (subprocess.TimeoutExpired, OSError):
         return None
-    return proc.stdout.strip()
+
+
+def _git_remote_origin(repo_path):
+    return _git_out(repo_path, "remote", "get-url", "origin")
 
 
 def _is_linked_worktree(repo_path):
@@ -81,11 +99,10 @@ def _path_key(path):
 
 
 def _git_out(repo_path, *args):
-    proc = subprocess.run(
-        ["git", "-C", str(repo_path), *args],
-        capture_output=True, text=True, check=False,
-    )
-    return proc.stdout.strip() if proc.returncode == 0 else None
+    proc = _run_git(repo_path, *args)
+    if proc is None or proc.returncode != 0:
+        return None
+    return proc.stdout.strip()
 
 
 def _main_worktree(repo_path):
@@ -125,11 +142,8 @@ def _worktree_details(repo_path):
     default_ref = _default_branch_ref(repo_path)
     merged = None
     if default_ref:
-        proc = subprocess.run(
-            ["git", "-C", str(repo_path), "merge-base", "--is-ancestor", "HEAD", default_ref],
-            capture_output=True, text=True, check=False,
-        )
-        merged = {0: True, 1: False}.get(proc.returncode)
+        proc = _run_git(repo_path, "merge-base", "--is-ancestor", "HEAD", default_ref)
+        merged = None if proc is None else {0: True, 1: False}.get(proc.returncode)
     upstream_gone = None
     if branch:
         track = _git_out(repo_path, "for-each-ref", "--format=%(upstream)|%(upstream:track)",
@@ -197,11 +211,8 @@ def _commit_facts(repo_path, sha, branch, detached):
     default_ref = _default_branch_ref(repo_path)
     facts["merged_against"] = default_ref
     if default_ref:
-        proc = subprocess.run(
-            ["git", "-C", str(repo_path), "merge-base", "--is-ancestor", sha, default_ref],
-            capture_output=True, text=True, check=False,
-        )
-        facts["merged"] = {0: True, 1: False}.get(proc.returncode)
+        proc = _run_git(repo_path, "merge-base", "--is-ancestor", sha, default_ref)
+        facts["merged"] = None if proc is None else {0: True, 1: False}.get(proc.returncode)
     if branch:
         track = _git_out(repo_path, "for-each-ref", "--format=%(upstream)|%(upstream:track)",
                          f"refs/heads/{branch}")
@@ -220,10 +231,16 @@ def _commit_facts(repo_path, sha, branch, detached):
     return facts
 
 
-def _dirty_state(worktree_path):
-    """(dirty, dirty_count) -- (None, None) when the folder is missing or git
-    cannot read it."""
-    if not Path(worktree_path).is_dir():
+def _dirty_state(worktree_path, prunable=None):
+    """(dirty, dirty_count) -- (None, None) when the folder is missing, git
+    marks the worktree prunable, git cannot read it, or git resolves the path
+    to some OTHER work tree. The last case is a nested worktree whose `.git`
+    file is gone: git walks up to the parent repo, which reads clean (folder
+    gitignored) or reports the parent's own changes."""
+    if prunable or not Path(worktree_path).is_dir():
+        return None, None
+    top = _git_out(worktree_path, "rev-parse", "--show-toplevel")
+    if top is None or _path_key(top) != _path_key(worktree_path):
         return None, None
     status = _git_out(worktree_path, "status", "--porcelain=v1")
     if status is None:
@@ -234,7 +251,7 @@ def _dirty_state(worktree_path):
 
 def _linked_worktree_entry(repo_path, main_path, wt):
     path = wt["path"]
-    dirty, dirty_count = _dirty_state(path)
+    dirty, dirty_count = _dirty_state(path, wt["prunable"])
     entry = {
         "path": path,
         "role": "worktree",
@@ -258,20 +275,31 @@ def enumerate_linked_worktrees(repo_paths):
     `git worktree list --porcelain` -- wherever it lives on disk, including
     worktrees whose folder is gone. Repositories are de-duplicated by git
     common dir (a main checkout and its linked worktree share one list).
-    Returns {path_key: entry}. Read-only: never prunes, removes or moves."""
-    seen_common, found = set(), {}
+    Returns ({path_key: entry}, [error]). A repo that is missing, is not a
+    git repo, or whose worktree list cannot be read is recorded as an error,
+    never skipped silently. Read-only: never prunes, removes or moves."""
+    seen_common, found, errors, seen_err = set(), {}, [], set()
+
+    def _err(repo, why):
+        if _path_key(repo) not in seen_err:
+            seen_err.add(_path_key(repo))
+            errors.append({"repo": str(repo), "error": why})
+
     for repo in repo_paths:
         if not Path(repo).exists():
+            _err(repo, "path does not exist")
             continue
         common = _common_dir_key(repo)
-        if not common or common in seen_common:
+        if not common:
+            _err(repo, "not a git repository (git rev-parse --git-common-dir failed)")
+            continue
+        if common in seen_common:
             continue
         seen_common.add(common)
         out = _git_out(repo, "worktree", "list", "--porcelain")
-        if not out:
-            continue
-        wts = _parse_worktree_porcelain(out)
+        wts = _parse_worktree_porcelain(out) if out else []
         if not wts:
+            _err(repo, "git worktree list --porcelain failed or returned nothing")
             continue
         main_path = wts[0]["path"]
         for wt in wts[1:]:
@@ -280,7 +308,7 @@ def enumerate_linked_worktrees(repo_paths):
             key = _path_key(wt["path"])
             if key not in found:
                 found[key] = _linked_worktree_entry(repo, main_path, wt)
-    return found
+    return found, errors
 
 
 def discover_clones_by_remote(root=CLONE_ROOT, roster=None):
@@ -361,7 +389,7 @@ def discover_clones_by_remote(root=CLONE_ROOT, roster=None):
                 sources.append(c["path"])
             if c.get("main_worktree"):
                 sources.append(c["main_worktree"])
-    all_worktrees = enumerate_linked_worktrees(sources)
+    all_worktrees, worktree_list_errors = enumerate_linked_worktrees(sources)
 
     # Dedup against the home-folder scan: any path already listed in a group
     # (worktree, or a managed build root that is itself a registered worktree)
@@ -394,6 +422,7 @@ def discover_clones_by_remote(root=CLONE_ROOT, roster=None):
         "remote_groups_with_duplicates": groups,
         "linked_worktrees": linked,
         "linked_worktrees_total": len(wt_in_groups | set(all_worktrees)),
+        "worktree_list_errors": worktree_list_errors,
         "unreachable": unreachable,
     }
 
@@ -426,10 +455,9 @@ def scan_repo(repo_path):
     if not (repo / ".git").exists():
         return {"repo": str(repo), "error": "not a git repo (no .git)"}
 
-    branch_proc = subprocess.run(
-        ["git", "-C", str(repo), "status", "--porcelain=v1", "--branch"],
-        capture_output=True, text=True, check=False,
-    )
+    branch_proc = _run_git(repo, "status", "--porcelain=v1", "--branch")
+    if branch_proc is None:
+        return {"repo": str(repo), "error": "git status failed (timeout or git not runnable)"}
     if branch_proc.returncode != 0:
         return {"repo": str(repo), "error": branch_proc.stderr.strip()}
 
@@ -472,6 +500,8 @@ def _format_worktree(w):
         line += f"  LOCKED({w.get('locked_reason') or 'no reason'})"
     if w.get("missing"):
         line += "  FOLDER-MISSING"
+    if w.get("prunable"):
+        line += f"  PRUNABLE({w['prunable']})"
     return line
 
 
@@ -533,6 +563,8 @@ def main():
                   f" report-only -- nothing pruned, removed or moved) ===")
             for w in linked:
                 print("  " + _format_worktree(w))
+            for e in clone_discovery.get("worktree_list_errors", []):
+                print(f"  WORKTREE-LIST ERROR {e['repo']}: {e['error']}")
             if clone_discovery["unreachable"]:
                 print(f"  unreachable (no readable origin remote): {clone_discovery['unreachable']}")
 
