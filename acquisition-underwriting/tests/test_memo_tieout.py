@@ -10,6 +10,8 @@ import openpyxl
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "scripts"))
 import memo_tieout as mt  # noqa: E402
+import ora_memo_kit as kit  # noqa: E402
+import ora_memo_v3 as v3  # noqa: E402
 
 
 def make_docx(path: Path, paragraphs):
@@ -391,6 +393,66 @@ class TieOutTests(unittest.TestCase):
     def test_range_dash_is_not_a_negative_sign(self):
         claims = mt.extract_claims(["band $9.00-$9.60 and $1.1M-$1.2M"], [])
         self.assertTrue(all(c.value > 0 for c in claims), [(c.text, c.value) for c in claims])
+
+
+    # ---- v4.72: memos built with ora_memo_kit print source tags as superscript letters
+    RIGHT = ("Purchase price of $1,150,000", "DSCR of 1.32x", "Rentable area of 24,500 SF", "Levered IRR of 14.1%", "Equity multiple of 2.08x")
+    WRONG = ("Purchase price of $1,385,000", "DSCR of 1.92x", "Rentable area of 26,000 SF", "Levered IRR of 18.1%", "Equity multiple of 2.91x")
+
+    def _kit(self, lines, tag):
+        memo = self.tmp / "Kit_ICMemo_v1.0.docx"
+        kit.start("h")
+        for ln in lines:
+            kit.para(f"{ln}{tag}.")
+        kit.table(["Metric", "Value"], [["DSCR", lines[1].split()[-1] + tag]], [2, 2])
+        kit.save(str(memo))
+        return [(r.claim.text, r.claim.value, r.status) for r in mt.run(memo, self.model)[0]]
+
+    def test_source_tags_of_the_memo_kit_do_not_change_the_result(self):
+        for lines in (self.RIGHT, self.WRONG):
+            plain = self._kit(lines, "")
+            self.assertEqual(len(plain), 6, plain)
+            self.assertEqual(all(s == "TIED" for _, _, s in plain), lines is self.RIGHT, plain)
+            for tag in (" [EST]", " [FORECAST]", " [DATA-GAP]", " [UNVERIFIED]", " [SPECULATIVE]", " [EST: broker] [UNVERIFIED]"):
+                self.assertEqual(self._kit(lines, tag), plain, tag)
+
+    def test_only_superscript_source_letters_are_left_out(self):
+        memo = self.tmp / "m.docx"
+        run = lambda t, sup=False: ("<w:r>" + ('<w:rPr><w:vertAlign w:val="superscript"/></w:rPr>' if sup else "") + f'<w:t xml:space="preserve">{t}</w:t></w:r>')
+        sub = '<w:r><w:rPr><w:vertAlign w:val="subscript"/></w:rPr><w:t>E</w:t></w:r>'
+        body = run("Suite ") + run("E") + run(" on the 4") + run("th", True) + run(" floor") + run("EU", True) + run(" NOI") + sub
+        with zipfile.ZipFile(memo, "w") as z:
+            z.writestr("word/document.xml", '<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">'
+                       f"<w:body><w:p>{body}</w:p></w:body></w:document>")
+        self.assertEqual(mt.read_docx_paragraphs(memo), ["Suite E on the 4th floor NOIE"])
+
+
+    # ---- v4.72 gate round 12 (F-152): format v3 memos keep the tags inline as written
+    def _v3(self, lines, tag):
+        memo = self.tmp / "V3_ICMemo_v1.0.docx"
+        v3.start()
+        v3.kpi_grid([("DSCR", lines[1].split()[-1] + tag, "base case", False)] * 4)
+        for ln in lines:
+            v3.para(f"{ln}{tag}.", lead="Reading.")
+        v3.table(["Metric", "Value"], [["DSCR", lines[1].split()[-1] + tag]], [2, 2])
+        v3.save(str(memo))
+        return [(r.claim.text, r.claim.value, r.status) for r in mt.run(memo, self.model)[0]]
+
+    def test_inline_source_tags_of_a_v3_memo_do_not_change_the_result(self):
+        for lines in (self.RIGHT, self.WRONG):
+            plain = self._v3(lines, "")
+            self.assertGreaterEqual(len(plain), 6, plain)
+            self.assertEqual(all(s == "TIED" for _, _, s in plain), lines is self.RIGHT, plain)
+            for tag in (" [EST]", " [FORECAST]", " [DATA-GAP]", " [UNVERIFIED]", " [SPECULATIVE]", " [EST: broker] [UNVERIFIED]", " [SPECULATIVE: seller] [SPECULATIVE]"):
+                self.assertEqual([(v, s) for _, v, s in self._v3(lines, tag)], [(v, s) for _, v, s in plain], tag)
+
+
+    def test_a_tag_between_a_figure_and_its_metric_word_keeps_the_binding(self):   # gate round 13
+        base = self.status(self._run(["The loan is sized at 8.39% LTV on the purchase."])[0])
+        self.assertEqual([s for _, s in base], ["CONFLICT"], base)
+        for tag in (" [EST]", " [FORECAST]", " [DATA-GAP]", " [UNVERIFIED]", " [SPECULATIVE]", " [EST: broker OM, page 4]"):
+            got = self.status(self._run([f"The loan is sized at 8.39%{tag} LTV on the purchase."])[0])
+            self.assertEqual([s for _, s in got], [s for _, s in base], tag)
 
 
 if __name__ == "__main__":

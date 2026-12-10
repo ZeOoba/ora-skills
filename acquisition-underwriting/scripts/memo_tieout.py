@@ -158,6 +158,21 @@ class Result:
 
 
 # ---------------------------------------------------------------- memo parsing
+# ora_memo_kit prints [EST], [FORECAST], [DATA-GAP], [UNVERIFIED] and [SPECULATIVE] as a superscript letter right after
+# the figure. Read as text it would join the figure ("$1,250,000E", "1.92xE"), which is then misread or skipped (v4.72).
+SOURCE_MARK = re.compile(r"[EFGUS]+")
+
+
+def _source_marks(p) -> set:
+    """the text elements of paragraph p that hold only source markers."""
+    marks = set()
+    for r in p.iter(f"{W_NS}r"):
+        va = r.find(f"{W_NS}rPr/{W_NS}vertAlign")
+        if va is not None and va.get(f"{W_NS}val") == "superscript":
+            marks.update(t for t in r.iter(f"{W_NS}t") if SOURCE_MARK.fullmatch(t.text or ""))
+    return marks
+
+
 def read_docx_paragraphs(path: Path) -> list[str]:
     """Body plus footnotes/endnotes. Raises ValueError on anything that is not a readable .docx."""
     try:
@@ -171,10 +186,11 @@ def read_docx_paragraphs(path: Path) -> list[str]:
             for part in parts:
                 root = ET.fromstring(z.read(part))
                 for p in root.iter(f"{W_NS}p"):
+                    marks = _source_marks(p)
                     txt = "".join(
                         (t.text or "") if t.tag == f"{W_NS}t" else "\t"
                         for t in p.iter()
-                        if t.tag in (f"{W_NS}t", f"{W_NS}tab")
+                        if t.tag in (f"{W_NS}t", f"{W_NS}tab") and t not in marks
                     ).strip()
                     if txt:
                         paras.append(txt)
@@ -225,6 +241,9 @@ def _metric_for(before: str, after: str, kind: str) -> tuple[str | None, int]:
     return best, (len(before) - best_pos if best else 999)
 
 
+# A provenance tag written inline after a figure (format v3 keeps them as written).
+INLINE_TAG = re.compile(r"\s*\[(?:EST|FORECAST|DATA-GAP|UNVERIFIED|SPECULATIVE)(?::[^\]]*)?\]", re.I)
+
 # A keyword this close binds the figure to its metric ("DSCR of 1.25x", "NOI: $250,000").
 BIND_DISTANCE = 15
 
@@ -232,24 +251,28 @@ BIND_DISTANCE = 15
 def extract_claims(paragraphs: list[str], ignore: list[re.Pattern]) -> list[Claim]:
     claims: list[Claim] = []
     for pi, para in enumerate(paragraphs):
-        # Short paragraphs are usually table cells: borrow the previous cell as label context.
-        prev = paragraphs[pi - 1] if pi and len(para) < 30 else ""
+        # Short paragraphs are usually table cells: borrow the previous cell as label context. Source tags written
+        # inline (format v3: "1.32x [EST: broker]") do not count toward the length (v4.72).
+        prev = paragraphs[pi - 1] if pi and len(INLINE_TAG.sub("", para)) < 30 else ""
         for m in CLAIM_RE.finditer(para):
             raw = m.group(0).strip()
             if any(rx.search(raw) for rx in ignore):
                 continue
             s, e = m.start(), m.end()
+            # The words around a figure are read with inline source tags left out, so "65% [EST] LTV" binds
+            # the figure to LTV as "65% LTV" does (v4.72 gate round 13).
+            pre, post = INLINE_TAG.sub("", para[max(0, s - 120): s]), INLINE_TAG.sub("", para[e: e + 120])
             lead = (prev[-48:] + " / ") if prev else ""
-            before = lead + para[max(0, s - 48): s]
-            after = para[e: e + 16]
+            before = lead + pre[-48:]
+            after = post[:16]
             ctx = (lead + para[max(0, s - 70): e + 40]).replace("\n", " ")
-            in_range = bool(RANGE_PRE.search(para[max(0, s - 12): s]) or RANGE_POST.match(para[e: e + 8])
-                            or BETWEEN_PRE.search(para[max(0, s - 40): s]))
-            approx = bool(APPROX_PRE.search(para[max(0, s - 16): s]))
+            in_range = bool(RANGE_PRE.search(pre[-12:]) or RANGE_POST.match(post[:8])
+                            or BETWEEN_PRE.search(pre[-40:]))
+            approx = bool(APPROX_PRE.search(pre[-16:]))
             # Only a threshold word hugging the figure ("floor of 1.25x", "1.25x minimum") makes it a
             # threshold statement; "against the lender's minimum, DSCR is 1.25x" reports a result.
-            threshold = bool(re.search(THRESH_RE.pattern + r"\s*(?:of|at|is|:)?\s*\$?$", para[max(0, s - 24): s], re.I)
-                             or NEXT_THRESH_RE.match(para[e: e + 16]))
+            threshold = bool(re.search(THRESH_RE.pattern + r"\s*(?:of|at|is|:)?\s*\$?$", pre[-24:], re.I)
+                             or NEXT_THRESH_RE.match(post[:16]))
             # Qualifiers and area types come only from text after the previous figure, so
             # "Exit cap 8.0%; going-in cap 8.0%" does not leak "exit" into the second figure.
             own = before[-40:]
