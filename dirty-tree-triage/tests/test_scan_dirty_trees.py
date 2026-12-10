@@ -485,6 +485,103 @@ class ReviewFixesV181(WorktreeHelpers):
         self.assertIs(entry["dirty"], False)
 
 
+class IdentityGuardV182(WorktreeHelpers):
+    """Review of #348: the v1.8.1 B1 tests were all caught by the earlier
+    `prunable` return, so nothing exercised the identity check itself. Each
+    case here is one git does NOT mark prunable, so only an identity check
+    (does git resolve this path to THIS registered worktree?) can catch it."""
+
+    def _assert_unknown(self, entry):
+        self.assertIsNone(entry["prunable"])  # proves prunable didn't short-circuit
+        self.assertIsNone(entry["dirty"])
+        self.assertIsNone(entry["dirty_count"])
+
+    def test_locked_worktree_with_deleted_git_file(self):
+        canon = self._clone("canon")
+        (canon / ".gitignore").write_text("wts/\n", encoding="utf-8")
+        self._git(canon, "add", ".gitignore")
+        self._git(canon, "commit", "-q", "-m", "ignore wts")
+        wt = self._nested_worktree(canon, "canon/wts/locked-broken", "-b", "feat/lb")
+        self._git(canon, "worktree", "lock", "--reason", "held", str(wt))
+        (wt / ".git").unlink()
+        (wt / "wip.txt").write_text("wip\n", encoding="utf-8")
+
+        self._assert_unknown(self._linked(self._discover(roster=[str(canon)]))["locked-broken"])
+
+    def test_git_file_replaced_by_empty_folder(self):
+        canon = self._clone("canon")
+        (canon / ".gitignore").write_text("wts/\n", encoding="utf-8")
+        self._git(canon, "add", ".gitignore")
+        self._git(canon, "commit", "-q", "-m", "ignore wts")
+        wt = self._nested_worktree(canon, "canon/wts/emptydir", "-b", "feat/ed")
+        self._git(canon, "worktree", "lock", str(wt))
+        (wt / ".git").unlink()
+        (wt / ".git").mkdir()
+        (wt / "wip.txt").write_text("wip\n", encoding="utf-8")
+
+        self._assert_unknown(self._linked(self._discover(roster=[str(canon)]))["emptydir"])
+
+    def test_folder_recloned_from_unrelated_repo(self):
+        # --show-toplevel matches the path here; only a git-dir identity check
+        # sees that the folder is now a different repository.
+        canon = self._clone("canon")
+        wt = self._nested_worktree(canon, "n/wt", "-b", "feat")
+        (wt / "wip.txt").write_text("wip\n", encoding="utf-8")
+        shutil.rmtree(wt)
+        other_remote = self.tmp / "other.git"
+        self._git(self.tmp, "init", "-q", "--bare", "-b", "main", str(other_remote))
+        self._git(self.tmp, "clone", "-q", str(other_remote), str(wt))
+
+        entry = self._linked(self._discover(roster=[str(canon)]))["wt"]
+
+        self.assertEqual(entry["branch"], "feat")
+        self._assert_unknown(entry)
+
+    def test_healthy_worktree_still_reads_dirty(self):
+        canon = self._clone("canon")
+        wt = self._nested_worktree(canon, "n/healthy", "-b", "feat/h")
+        (wt / "wip.txt").write_text("wip\n", encoding="utf-8")
+
+        entry = self._linked(self._discover(roster=[str(canon)]))["healthy"]
+
+        self.assertIs(entry["dirty"], True)
+        self.assertEqual(entry["dirty_count"], 1)
+
+
+class LinkedWorktreeProbeFailureIsUnknown(GitFixture):
+    """If the git-dir probe in `_is_linked_worktree` fails (timeout), a
+    home-folder linked worktree must not be classed as a full clone
+    (`stray`/`primary`); its role is `unknown`."""
+
+    def test_probe_failure_gives_unknown_role(self):
+        canon = self._clone("canon")
+        self._worktree(canon, "canon-wt", "feat/x")
+        real = sdt._run_git
+
+        def flaky(repo_path, *args):
+            if "--git-dir" in args and "--git-common-dir" in args and Path(repo_path).name == "canon-wt":
+                return None
+            return real(repo_path, *args)
+
+        try:
+            sdt._run_git = flaky
+            result = sdt.discover_clones_by_remote(root=str(self.root), roster=[])
+        finally:
+            sdt._run_git = real
+        roles = {Path(c["path"]).name: c["role"]
+                 for g in result["remote_groups_with_duplicates"] for c in g["clones"]}
+
+        self.assertEqual(roles["canon-wt"], "unknown")
+        self.assertEqual(roles["canon"], "primary")
+
+    def test_is_linked_worktree_is_tristate(self):
+        canon = self._clone("canon")
+        wt = self._worktree(canon, "canon-wt", "feat/x")
+        self.assertIs(sdt._is_linked_worktree(str(wt)), True)
+        self.assertIs(sdt._is_linked_worktree(str(canon)), False)
+        self.assertIsNone(sdt._is_linked_worktree(str(self.tmp / "nope")))
+
+
 class TrivialHintsMatchDirectoriesNotFilenames(unittest.TestCase):
     """The 2026-09-22 run bucketed a spec doc and a memory file as
     `untracked-trivial` because "scratch" appeared in their FILENAMES. The hints

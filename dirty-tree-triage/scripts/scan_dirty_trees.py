@@ -76,13 +76,18 @@ def _git_remote_origin(repo_path):
 def _is_linked_worktree(repo_path):
     """True for a `git worktree add` checkout: its private git dir
     (.git/worktrees/<name>) differs from the shared common dir. A submodule
-    also has a `.git` file, but its git dir IS its common dir."""
+    also has a `.git` file, but its git dir IS its common dir.
+
+    Tri-state: None when git could not answer (timeout, unreadable), so the
+    caller reports the role as `unknown` rather than guessing full clone."""
     out = _git_out(repo_path, "rev-parse", "--path-format=absolute",
                    "--git-dir", "--git-common-dir")
     if not out:
-        return False
+        return None
     lines = out.splitlines()
-    return len(lines) == 2 and _path_key(lines[0]) != _path_key(lines[1])
+    if len(lines) != 2:
+        return None
+    return _path_key(lines[0]) != _path_key(lines[1])
 
 
 def _normalize_remote(url):
@@ -193,11 +198,6 @@ def _parse_worktree_porcelain(text):
     return entries
 
 
-def _common_dir_key(repo_path):
-    out = _git_out(repo_path, "rev-parse", "--path-format=absolute", "--git-common-dir")
-    return _path_key(out) if out else None
-
-
 def _commit_facts(repo_path, sha, branch, detached):
     """Commit-level facts read from the shared repository, so they work even
     when the worktree's folder is gone: last commit date, merged, upstream_gone,
@@ -231,17 +231,44 @@ def _commit_facts(repo_path, sha, branch, detached):
     return facts
 
 
-def _dirty_state(worktree_path, prunable=None):
-    """(dirty, dirty_count) -- (None, None) when the folder is missing, git
-    marks the worktree prunable, git cannot read it, or git resolves the path
-    to some OTHER work tree. The last case is a nested worktree whose `.git`
-    file is gone: git walks up to the parent repo, which reads clean (folder
-    gitignored) or reports the parent's own changes."""
+def _worktree_admin_dirs(common_dir):
+    """{path_key(worktree folder): admin dir} from `<common>/worktrees/*/gitdir`
+    -- the git dir each registered linked worktree is supposed to resolve to."""
+    out = {}
+    base = Path(common_dir) / "worktrees"
+    if not base.is_dir():
+        return out
+    for admin in base.iterdir():
+        try:
+            gitfile = (admin / "gitdir").read_text(encoding="utf-8", errors="replace").strip()
+        except OSError:
+            continue
+        if gitfile:
+            out[_path_key(os.path.dirname(gitfile))] = str(admin)
+    return out
+
+
+def _dirty_state(worktree_path, prunable=None, expected_git_dir=None, expected_common_dir=None):
+    """(dirty, dirty_count) -- (None, None) = unknown. Unknown when the folder
+    is missing, git marks the worktree prunable, git cannot read it, or the
+    identity check fails: git must resolve the path to its own top level AND
+    to the registered worktree's admin git dir (`expected_git_dir`, else at
+    least the repo's common dir). That catches a missing/broken `.git` (git
+    walks up to a parent repo) and a folder re-cloned from another repo (top
+    level matches, git dir does not)."""
     if prunable or not Path(worktree_path).is_dir():
         return None, None
-    top = _git_out(worktree_path, "rev-parse", "--show-toplevel")
-    if top is None or _path_key(top) != _path_key(worktree_path):
+    ident = _git_out(worktree_path, "rev-parse", "--path-format=absolute",
+                     "--show-toplevel", "--git-dir", "--git-common-dir")
+    lines = ident.splitlines() if ident else []
+    if len(lines) != 3 or _path_key(lines[0]) != _path_key(worktree_path):
         return None, None
+    if expected_git_dir is not None:
+        if _path_key(lines[1]) != _path_key(expected_git_dir):
+            return None, None
+    elif expected_common_dir is not None:
+        if _path_key(lines[2]) != _path_key(expected_common_dir):
+            return None, None
     status = _git_out(worktree_path, "status", "--porcelain=v1")
     if status is None:
         return None, None
@@ -249,9 +276,12 @@ def _dirty_state(worktree_path, prunable=None):
     return bool(n), n
 
 
-def _linked_worktree_entry(repo_path, main_path, wt):
+def _linked_worktree_entry(repo_path, main_path, wt, admin_dirs=None, common_dir=None):
     path = wt["path"]
-    dirty, dirty_count = _dirty_state(path, wt["prunable"])
+    dirty, dirty_count = _dirty_state(
+        path, wt["prunable"],
+        expected_git_dir=(admin_dirs or {}).get(_path_key(path)),
+        expected_common_dir=common_dir)
     entry = {
         "path": path,
         "role": "worktree",
@@ -289,7 +319,8 @@ def enumerate_linked_worktrees(repo_paths):
         if not Path(repo).exists():
             _err(repo, "path does not exist")
             continue
-        common = _common_dir_key(repo)
+        common_raw = _git_out(repo, "rev-parse", "--path-format=absolute", "--git-common-dir")
+        common = _path_key(common_raw) if common_raw else None
         if not common:
             _err(repo, "not a git repository (git rev-parse --git-common-dir failed)")
             continue
@@ -302,12 +333,13 @@ def enumerate_linked_worktrees(repo_paths):
             _err(repo, "git worktree list --porcelain failed or returned nothing")
             continue
         main_path = wts[0]["path"]
+        admin_dirs = _worktree_admin_dirs(common_raw)
         for wt in wts[1:]:
             if wt["bare"]:
                 continue
             key = _path_key(wt["path"])
             if key not in found:
-                found[key] = _linked_worktree_entry(repo, main_path, wt)
+                found[key] = _linked_worktree_entry(repo, main_path, wt, admin_dirs, common_raw)
     return found, errors
 
 
@@ -359,9 +391,15 @@ def discover_clones_by_remote(root=CLONE_ROOT, roster=None):
             entry = {"path": p}
             if any(hint in p.lower() for hint in MANAGED_BUILD_ROOT_HINTS):
                 entry["role"] = "managed-build-root"
-            elif (Path(p) / ".git").is_file() and _is_linked_worktree(p):
-                entry["role"] = "worktree"
-                entry.update(_worktree_details(p))
+            elif (Path(p) / ".git").is_file():
+                linked = _is_linked_worktree(p)
+                if linked:
+                    entry["role"] = "worktree"
+                    entry.update(_worktree_details(p))
+                elif linked is None:
+                    # Can't tell worktree from full clone: never guess
+                    # `stray`/`primary` for it.
+                    entry["role"] = "unknown"
             entries.append(entry)
 
         full_clones = [e for e in entries if "role" not in e]
@@ -403,7 +441,9 @@ def discover_clones_by_remote(root=CLONE_ROOT, roster=None):
             if extra:
                 wt_in_groups.add(key)
                 for k, v in extra.items():
-                    if k not in ("path", "role", "main_worktree"):
+                    if k in ("dirty", "dirty_count"):
+                        c[k] = v  # identity-checked value replaces the unchecked one
+                    elif k not in ("path", "role", "main_worktree"):
                         c.setdefault(k, v)
             elif c["role"] == "worktree":
                 # Not registered with any repo we listed -- still fill the schema.
