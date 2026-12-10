@@ -224,12 +224,8 @@ class PrimaryIsNotFirstFound(GitFixture):
         self.assertEqual(roles["occ-1"]["role"], "stray")
 
 
-class NestedWorktreesAreEnumerated(GitFixture):
-    """The 2026-12-09 run reported 10 linked worktrees while `git worktree list`
-    across the roster returned 69: the home-folder scan only sees direct
-    children of root, and most worktrees live in nested folders
-    (ora-worktrees/, <repo>/.claude/worktrees/, AppData/Local/Temp/claude/...).
-    Every primary's own worktree list is now enumerated too."""
+class WorktreeHelpers(GitFixture):
+    """Helpers only -- no tests, so subclasses don't re-run each other's."""
 
     def _nested_worktree(self, main, rel, *add_args):
         dest = self.root.joinpath(*rel.split("/"))
@@ -248,6 +244,14 @@ class NestedWorktreesAreEnumerated(GitFixture):
     def _registered(self, main):
         out = self._git(main, "worktree", "list", "--porcelain")
         return [Path(l[len("worktree "):]).name for l in out.splitlines() if l.startswith("worktree ")]
+
+
+class NestedWorktreesAreEnumerated(WorktreeHelpers):
+    """The 2026-12-09 run reported 10 linked worktrees while `git worktree list`
+    across the roster returned 69: the home-folder scan only sees direct
+    children of root, and most worktrees live in nested folders
+    (ora-worktrees/, <repo>/.claude/worktrees/, AppData/Local/Temp/claude/...).
+    Every primary's own worktree list is now enumerated too."""
 
     def test_nested_worktree_of_roster_repo_is_reported(self):
         canon = self._clone("canon")
@@ -372,6 +376,113 @@ class NestedWorktreesAreEnumerated(GitFixture):
 
         names = [Path(w["path"]).name for w in result["linked_worktrees"]]
         self.assertEqual(names.count("deep-1"), 1)
+
+
+class ReviewFixesV181(WorktreeHelpers):
+    """Adversarial review of #347 (v1.8): a broken nested worktree read the
+    PARENT repo's status, plain `git status` rewrote other sessions' indexes,
+    failures were silent, and non-ASCII paths decoded wrong."""
+
+    def test_broken_nested_worktree_is_not_reported_clean(self):
+        # Parent ignores .claude/worktrees/, so once the worktree's .git file is
+        # gone, `git -C inner status` resolves to the parent and reads clean.
+        canon = self._clone("canon")
+        (canon / ".gitignore").write_text(".claude/worktrees/\n", encoding="utf-8")
+        self._git(canon, "add", ".gitignore")
+        self._git(canon, "commit", "-q", "-m", "ignore worktrees")
+        inner = canon / ".claude" / "worktrees" / "inner"
+        inner.parent.mkdir(parents=True)
+        self._git(canon, "worktree", "add", "-q", "-b", "feat/inner", str(inner))
+        (inner / ".git").unlink()
+        (inner / "wip.txt").write_text("wip\n", encoding="utf-8")
+
+        entry = self._linked(self._discover(roster=[str(canon)]))["inner"]
+
+        self.assertIsNone(entry["dirty"])
+        self.assertIsNone(entry["dirty_count"])
+        self.assertTrue(entry["prunable"])
+        self.assertIn("PRUNABLE(", sdt._format_worktree(entry))
+
+    def test_broken_worktree_does_not_report_parent_dirt(self):
+        canon = self._clone("canon")
+        inner = canon / "sub" / "inner2"
+        inner.parent.mkdir(parents=True)
+        self._git(canon, "worktree", "add", "-q", "-b", "feat/inner2", str(inner))
+        (inner / ".git").unlink()
+        (canon / "parent-wip.txt").write_text("x\n", encoding="utf-8")
+
+        entry = self._linked(self._discover(roster=[str(canon)]))["inner2"]
+
+        self.assertIsNone(entry["dirty"])
+
+    def test_scan_does_not_rewrite_a_worktree_index(self):
+        # Report-only: a stat-dirty tracked file makes plain `git status`
+        # refresh and rewrite the index of a worktree another session owns.
+        canon = self._clone("canon")
+        wt = self._nested_worktree(canon, "nested/idx-wt", "-b", "feat/idx")
+        index = Path(self._git(wt, "rev-parse", "--path-format=absolute", "--git-dir").strip()) / "index"
+        readme = wt / "README.md"
+        st = readme.stat()
+        os.utime(readme, ns=(st.st_atime_ns, st.st_mtime_ns + 5_000_000_000))
+        before = index.stat().st_mtime_ns
+
+        self._discover(roster=[str(canon)])
+        sdt.scan_repo(str(wt))
+
+        self.assertEqual(index.stat().st_mtime_ns, before)
+
+    def test_roster_repo_that_cannot_be_listed_is_recorded(self):
+        notarepo = self.tmp / "not-a-repo"
+        notarepo.mkdir()
+        missing = self.tmp / "does-not-exist"
+
+        result = self._discover(roster=[str(notarepo), str(missing)])
+
+        errs = {Path(e["repo"]).name: e for e in result["worktree_list_errors"]}
+        self.assertIn("not-a-repo", errs)
+        self.assertIn("does-not-exist", errs)
+
+    def test_git_timeout_or_oserror_returns_none(self):
+        real = sdt.subprocess.run
+        try:
+            def hang(*a, **k):
+                raise sdt.subprocess.TimeoutExpired(cmd=a[0], timeout=k.get("timeout"))
+            sdt.subprocess.run = hang
+            self.assertIsNone(sdt._git_out(str(self.tmp), "status"))
+            def boom(*a, **k):
+                raise OSError("git not found")
+            sdt.subprocess.run = boom
+            self.assertIsNone(sdt._git_out(str(self.tmp), "status"))
+        finally:
+            sdt.subprocess.run = real
+
+    def test_every_git_call_has_a_timeout_and_no_optional_locks(self):
+        seen = []
+        real = sdt.subprocess.run
+        def spy(cmd, *a, **k):
+            seen.append((cmd, k))
+            return real(cmd, *a, **k)
+        canon = self._clone("canon")
+        self._nested_worktree(canon, "nested/spy-wt", "-b", "feat/spy")
+        try:
+            sdt.subprocess.run = spy
+            self._discover(roster=[str(canon)])
+            sdt.scan_repo(str(canon))
+        finally:
+            sdt.subprocess.run = real
+        self.assertTrue(seen)
+        for cmd, k in seen:
+            self.assertIsNotNone(k.get("timeout"), cmd)
+            self.assertIn("--no-optional-locks", cmd, cmd)
+
+    def test_non_ascii_worktree_path(self):
+        canon = self._clone("canon")
+        self._nested_worktree(canon, "nested/caf\u00e9-wt", "-b", "feat/cafe")
+
+        entry = self._linked(self._discover(roster=[str(canon)]))["caf\u00e9-wt"]
+
+        self.assertIs(entry["missing"], False)
+        self.assertIs(entry["dirty"], False)
 
 
 class TrivialHintsMatchDirectoriesNotFilenames(unittest.TestCase):
