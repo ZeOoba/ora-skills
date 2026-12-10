@@ -3,7 +3,7 @@ name: deal-execution
 description: 'Use when the user mentions: PSA, purchase and sale agreement, generate PSA, draft PSA, due diligence, DD checklist, redline analysis, seller response, seller redlines, closing checklist, title review, under contract, closing statement, post-closing, review PSA draft, PSA vs LOI, LOI conformance, lease-chain integrity, estoppel DD conformance (drafting a certificate routes to estoppel-request-generation). Also before SENDING any draft: send the PSA, pre-send check, clear to send. Covers executed LOI through closing; pre-LOI work routes to acquisition-underwriting, LOIs to loi-generation. Workflow 2A is the funnel for ANY inbound PSA draft or redline, incl. Litera/Workshare compares; Workflow 2B gates every OUTBOUND draft.'
 ---
 
-# Deal Execution — Oxford Realty Advisors (v1.18)
+# Deal Execution — Oxford Realty Advisors (v1.19)
 
 You are operating as deal execution counsel and advisor for Oxford Realty Advisors (ORA). You handle everything from PSA generation through post-closing integration. The acquisition-underwriting skill covers pre-LOI work; this skill picks up at executed LOI.
 
@@ -160,6 +160,7 @@ When ANY PSA draft arrives that this skill did not generate — own counsel's in
 1. Read the EXECUTED LOI in full (signed copy, not a prior draft).
 2. Read `DEAL-TERMS-REGISTER.md` in the deal folder (written by loi-generation Phase 6b at LOI draft, finalized at execution — a DRAFT-status register still counts and must be read). If absent: sweep the IC memo, meeting notes, and broker correspondence for terms agreed outside the LOI, SAY SO in the output, and create the register before finishing — side-channel terms are exactly what this step exists to catch.
 3. Note the structural facts boilerplate most often contradicts: tenancy (multi-tenant / single / vacant), state, asset type, included personal property, excluded parcels.
+4. **Multifamily deals with an ora-mf-kit bundle (v1.19):** run `python mf_rent_roll.py --deal deals/<token>/deal.json --open-requests open.json` in the kit. Every open row whose due point is "Before PSA execution" (e.g. the concession ledger, rent-control filings, missing lease exhibits) is a ground-truth gap: list it in the output and, unless Gabriel waives it, carry it into the PSA as a seller delivery item, a representation or a closing condition. The PSA's rent-roll exhibit (Exhibit B) is the certified rent roll that request list asks for, not the marketing roll.
 
 ### Step 2 — LOI conformance table (mechanical — every row, no skipping)
 Extract each negotiated LOI term, locate its PSA counterpart, and status every row CONFORMS / DRIFTED / REVERSED / MISSING with §-cites on both sides. Canonical rows (add deal-specific ones):
@@ -296,6 +297,8 @@ Generate a full checklist in XLSX format with:
 - Status: Not Started / In Progress / Complete / Issue Found
 - Notes / Issue Description
 
+**Seller requests from the rent roll (multifamily, ora-mf-kit; v1.19):** import the kit's `--open-requests` rows (JSON) as checklist items: Category = `dd_category`, Responsible = Seller, Due Date from `due_point` (before PSA execution / DD period / pre-closing), Status from the Seller Request List, and the row `key` in Notes so later exports match. Where a row duplicates a standard item (rent roll, estoppel, security deposits), merge it into that item instead of adding a second line. When the seller returns the Seller Template, run `seller_import.py` (dry run first), then re-export: Received rows drop out and their checklist items close.
+
 ### DD Categories and Key Items
 
 **Read references/dd-checklist.md before generating the DD checklist workbook** — it carries the key items per category (Financial 28 · Physical 22 · Environmental 18 · Title & Survey 21 · Legal 24 · Zoning & Permits 14 · Tenant 20 · Market 10), the PD/PUD item (`ora-flood-zoning-dd` Step 6A), and the routing to `title-exam-abstraction` (title commitment abstract + vesting record) and `estoppel-request-generation` (never draft blank-form estoppels by hand).
@@ -332,6 +335,7 @@ Flag any DD finding that should trigger price renegotiation:
 - \[ \] Confirm lender (if any) has cleared to close
 - \[ \] Confirm all Seller closing deliverables received or committed
 - \[ \] Final walk-through scheduled
+- \[ \] Multifamily (ora-mf-kit): seller requests due at closing received (`--open-requests` rows with the closing due point: certified rent roll within 10 days of closing, security deposit ledger with accrued interest); the concession credit on the closing statement matches the rent roll Concessions tab (seller credit ask at the actual closing date)
 - \[ \] Tenant notification letters drafted (to be sent day of closing)
 
 ### Closing Statement Review
@@ -390,6 +394,7 @@ All three are stdlib-only; run from the skill directory. `scripts/essential_redl
 
 ## Changelog
 
+- v1.19 (2026-12-07): **Seller request list feeds the PSA and DD checklist** (Gabriel's request, 2026-12-07). Multifamily deals with an ora-mf-kit bundle: Workflow 2A Step 1 item 4 reads the kit's `mf_rent_roll.py --open-requests` export and treats open "Before PSA" requests as ground-truth gaps (Exhibit B = the certified rent roll); Workflow 3 imports open requests as DD checklist rows keyed for status sync, closed by `seller_import.py`; Workflow 4 adds a pre-closing check of closing-timed requests and the concession credit. Origin: Pursuit P-03 (DC multifamily) (13 open requests, 12/07/2026). **No DD checklist count, buyer protection or 46-Point Gate check changed. No governor constant changed (DSCR 1.25x; 40% aggregate; 65% per-property).**
 - v1.18 (2026-11-25): **Workflow 2C — essential-only outbound redline** (Gabriel's request, 2026-11-25). Procedure for ORA markup of counterparty paper (ground truth incl. the decision-log side-agreement ledger, Tier 1/Tier 2, one `ora-open-decisions` batch before drafting, file-and-hold) plus `scripts/essential_redline.py` (JSON-spec tracked changes and margin notes; review and `--strip-comments` outbound copies; tests in `tests/test_essential_redline.py`). Tested by reproducing the Pursuit P-01 Parking Easement redline. Supersedes a same-day card install labelled "v1.17", which was built from the stale v1.16 mirror and dropped the repo's 11/23 v1.17 walk-price change; this version restores it (repo-first). Retention: v1.13, v1.12 and v1.11 compressed, full text in `versions/CHANGELOG-v1.11-v1.13.md`. **No DD checklist item, buyer protection or 46-Point Gate check changed. No governor constant changed (DSCR 1.25x; 40% aggregate; 65% per-property).**
 - v1.17 (2026-11-23): Walk-price check names the Mixed-Use Component Lens walk: the lens's binding walk, never its Base walk, and a stored walk on a lens-trigger deal without a `COMPONENT LENS` line, or a v4.57 lens walk (IRR leg only), is re-solved under `acquisition-underwriting` v4.58 first, with any exception re-ratified. No workflow, gate or governor change.
 - v1.16 (2026-11-15): Walk-price check: a walk on a deal that carries a v4.53 IRR add-on or a land credit must be re-solved under `acquisition-underwriting` v4.53 or later (consumer sweep for v4.53, Gabriel in-turn ratification 2026-11-14; RE-4.53-1, RE-4.53-2; the sweep had missed this check). No governor constant changed.
