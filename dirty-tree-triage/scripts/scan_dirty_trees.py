@@ -147,6 +147,142 @@ def _worktree_details(repo_path):
     }
 
 
+def _parse_worktree_porcelain(text):
+    """`git worktree list --porcelain` -> list of dicts, main worktree first.
+    Keys: path, head, branch (short name or None), detached, bare, locked,
+    locked_reason, prunable (reason string or None)."""
+    entries, cur = [], None
+    for line in text.splitlines():
+        if not line.strip():
+            cur = None
+            continue
+        key, _, val = line.partition(" ")
+        if key == "worktree":
+            cur = {"path": val, "head": None, "branch": None, "detached": False,
+                   "bare": False, "locked": False, "locked_reason": None, "prunable": None}
+            entries.append(cur)
+        elif cur is None:
+            continue
+        elif key == "HEAD":
+            cur["head"] = val
+        elif key == "branch":
+            cur["branch"] = val[len("refs/heads/"):] if val.startswith("refs/heads/") else val
+        elif key == "detached":
+            cur["detached"] = True
+        elif key == "bare":
+            cur["bare"] = True
+        elif key == "locked":
+            cur["locked"] = True
+            cur["locked_reason"] = val or None
+        elif key == "prunable":
+            cur["prunable"] = val or "prunable"
+    return entries
+
+
+def _common_dir_key(repo_path):
+    out = _git_out(repo_path, "rev-parse", "--path-format=absolute", "--git-common-dir")
+    return _path_key(out) if out else None
+
+
+def _commit_facts(repo_path, sha, branch, detached):
+    """Commit-level facts read from the shared repository, so they work even
+    when the worktree's folder is gone: last commit date, merged, upstream_gone,
+    and -- for a detached HEAD -- which refs contain it (none = the commits
+    exist only in that worktree's HEAD and its reflog)."""
+    facts = {"last_commit_date": None, "merged": None, "merged_against": None,
+             "upstream_gone": None}
+    if not sha:
+        return facts
+    facts["last_commit_date"] = _git_out(repo_path, "log", "-1", "--format=%cI", sha)
+    default_ref = _default_branch_ref(repo_path)
+    facts["merged_against"] = default_ref
+    if default_ref:
+        proc = subprocess.run(
+            ["git", "-C", str(repo_path), "merge-base", "--is-ancestor", sha, default_ref],
+            capture_output=True, text=True, check=False,
+        )
+        facts["merged"] = {0: True, 1: False}.get(proc.returncode)
+    if branch:
+        track = _git_out(repo_path, "for-each-ref", "--format=%(upstream)|%(upstream:track)",
+                         f"refs/heads/{branch}")
+        if track is not None:
+            upstream, _, state = track.partition("|")
+            facts["upstream_gone"] = (state == "[gone]") if upstream else None
+    if detached:
+        refs = _git_out(repo_path, "for-each-ref", "--format=%(refname)", "--contains", sha)
+        if refs is None:
+            facts["head_contained_by_refs"] = None
+            facts["head_in_any_ref"] = None
+        else:
+            names = [r for r in refs.splitlines() if r]
+            facts["head_contained_by_refs"] = names
+            facts["head_in_any_ref"] = bool(names)
+    return facts
+
+
+def _dirty_state(worktree_path):
+    """(dirty, dirty_count) -- (None, None) when the folder is missing or git
+    cannot read it."""
+    if not Path(worktree_path).is_dir():
+        return None, None
+    status = _git_out(worktree_path, "status", "--porcelain=v1")
+    if status is None:
+        return None, None
+    n = len([l for l in status.splitlines() if l.strip()])
+    return bool(n), n
+
+
+def _linked_worktree_entry(repo_path, main_path, wt):
+    path = wt["path"]
+    dirty, dirty_count = _dirty_state(path)
+    entry = {
+        "path": path,
+        "role": "worktree",
+        "branch": wt["branch"],
+        "detached": wt["detached"],
+        "dirty": dirty,
+        "dirty_count": dirty_count,
+        "locked": wt["locked"],
+        "locked_reason": wt["locked_reason"],
+        "prunable": wt["prunable"],
+        "missing": not Path(path).exists(),
+        "head": wt["head"],
+        "main_worktree": main_path,
+    }
+    entry.update(_commit_facts(repo_path, wt["head"], wt["branch"], wt["detached"]))
+    return entry
+
+
+def enumerate_linked_worktrees(repo_paths):
+    """For each repository in `repo_paths`, list every linked worktree via
+    `git worktree list --porcelain` -- wherever it lives on disk, including
+    worktrees whose folder is gone. Repositories are de-duplicated by git
+    common dir (a main checkout and its linked worktree share one list).
+    Returns {path_key: entry}. Read-only: never prunes, removes or moves."""
+    seen_common, found = set(), {}
+    for repo in repo_paths:
+        if not Path(repo).exists():
+            continue
+        common = _common_dir_key(repo)
+        if not common or common in seen_common:
+            continue
+        seen_common.add(common)
+        out = _git_out(repo, "worktree", "list", "--porcelain")
+        if not out:
+            continue
+        wts = _parse_worktree_porcelain(out)
+        if not wts:
+            continue
+        main_path = wts[0]["path"]
+        for wt in wts[1:]:
+            if wt["bare"]:
+                continue
+            key = _path_key(wt["path"])
+            if key not in found:
+                found[key] = _linked_worktree_entry(repo, main_path, wt)
+    return found
+
+
 def discover_clones_by_remote(root=CLONE_ROOT, roster=None):
     """Enumerate every direct child of `root` holding a `.git`, group by
     normalized `origin` remote, and classify each member of a group sharing
@@ -160,7 +296,13 @@ def discover_clones_by_remote(root=CLONE_ROOT, roster=None):
       full clone found.
     - `stray` -- any other full clone (an independent re-clone).
 
-    Does not recurse past one level (repo internals are not walked)."""
+    The folder walk does not recurse past one level. Linked worktrees living
+    anywhere else (nested folders, session scratchpads, missing folders) are
+    then found by asking every roster repo and every grouped full clone / main
+    worktree for `git worktree list --porcelain`; they come back under
+    `linked_worktrees` (de-duplicated against the groups above, whose worktree
+    entries get the same enriched fields), with `linked_worktrees_total`
+    counting both. Report-only: nothing is pruned, removed or moved."""
     root_path = Path(root)
     if not root_path.is_dir():
         return {"error": f"not a directory: {root}"}
@@ -207,9 +349,51 @@ def discover_clones_by_remote(root=CLONE_ROOT, roster=None):
         classified = [{"path": e.pop("path"), "role": e.pop("role"), **e} for e in entries]
         groups.append({"remote": remote, "clones": classified})
 
+    # Nested worktrees: the home-folder scan above only sees direct children of
+    # root, but most worktrees live deeper (ora-worktrees/, <repo>/.claude/
+    # worktrees/, session scratchpads under AppData/Local/Temp). Ask every
+    # roster repo and every full clone / main worktree in a group for its own
+    # worktree list.
+    sources = [p for p in (DEFAULT_REPOS if roster is None else roster)]
+    for g in groups:
+        for c in g["clones"]:
+            if c["role"] in ("primary", "stray"):
+                sources.append(c["path"])
+            if c.get("main_worktree"):
+                sources.append(c["main_worktree"])
+    all_worktrees = enumerate_linked_worktrees(sources)
+
+    # Dedup against the home-folder scan: any path already listed in a group
+    # (worktree, or a managed build root that is itself a registered worktree)
+    # is enriched in place and not repeated below.
+    in_groups, wt_in_groups = set(), set()
+    for g in groups:
+        for c in g["clones"]:
+            key = _path_key(c["path"])
+            in_groups.add(key)
+            extra = all_worktrees.get(key)
+            if extra:
+                wt_in_groups.add(key)
+                for k, v in extra.items():
+                    if k not in ("path", "role", "main_worktree"):
+                        c.setdefault(k, v)
+            elif c["role"] == "worktree":
+                # Not registered with any repo we listed -- still fill the schema.
+                wt_in_groups.add(key)
+                c.setdefault("detached", c.get("branch") is None)
+                c.setdefault("dirty_count", _dirty_state(c["path"])[1])
+                for k in ("locked", "missing"):
+                    c.setdefault(k, False)
+                for k in ("locked_reason", "prunable", "last_commit_date"):
+                    c.setdefault(k, None)
+    linked = sorted((v for k, v in all_worktrees.items() if k not in in_groups),
+                    key=lambda e: _path_key(e["path"]))
+
     return {
         "root": str(root_path),
         "remote_groups_with_duplicates": groups,
+        "linked_worktrees": linked,
+        "linked_worktrees_total": len(wt_in_groups | set(all_worktrees)),
         "unreachable": unreachable,
     }
 
@@ -272,6 +456,25 @@ def scan_repo(repo_path):
     }
 
 
+def _format_worktree(w):
+    yn = {True: "yes", False: "no", None: "unknown"}
+    dirty = yn[w.get("dirty")]
+    if w.get("dirty_count"):
+        dirty += f"({w['dirty_count']})"
+    line = (f"[worktree] {w['path']}  branch={w.get('branch') or 'DETACHED'}  dirty={dirty}"
+            f"  merged={yn[w.get('merged')]} (vs {w.get('merged_against') or '?'})"
+            f"  last_commit={w.get('last_commit_date') or '?'}")
+    if w.get("upstream_gone"):
+        line += "  upstream=gone"
+    if w.get("detached") and "head_in_any_ref" in w:
+        line += f"  head_in_any_ref={yn[w['head_in_any_ref']]}"
+    if w.get("locked"):
+        line += f"  LOCKED({w.get('locked_reason') or 'no reason'})"
+    if w.get("missing"):
+        line += "  FOLDER-MISSING"
+    return line
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--repo", action="append", dest="repos", default=None,
@@ -283,7 +486,7 @@ def main():
 
     repos = args.repos or DEFAULT_REPOS
     results = [scan_repo(r) for r in repos]
-    clone_discovery = None if args.no_clone_discovery else discover_clones_by_remote()
+    clone_discovery = None if args.no_clone_discovery else discover_clones_by_remote(roster=repos)
 
     if args.json:
         print(json.dumps({"dirty_scan": results, "clone_discovery": clone_discovery}, indent=2))
@@ -318,15 +521,18 @@ def main():
             for g in groups:
                 print(f"  remote: {g['remote']}")
                 for c in g["clones"]:
-                    line = f"    [{c['role']}] {c['path']}"
                     if c["role"] == "worktree":
-                        merged = {True: "yes", False: "no", None: "unknown"}[c["merged"]]
-                        dirty = {True: "yes", False: "no", None: "unknown"}[c["dirty"]]
-                        line += (f"  branch={c['branch'] or '(detached)'}  dirty={dirty}"
-                                 f"  merged={merged} (vs {c['merged_against'] or '?'})")
-                        if c["upstream_gone"]:
-                            line += "  upstream=gone"
+                        line = "    " + _format_worktree(c)
+                    else:
+                        line = f"    [{c['role']}] {c['path']}"
                     print(line)
+            linked = clone_discovery.get("linked_worktrees", [])
+            print()
+            print(f"=== linked worktrees outside the home-folder scan: {len(linked)}"
+                  f" (of {clone_discovery.get('linked_worktrees_total', len(linked))} total;"
+                  f" report-only -- nothing pruned, removed or moved) ===")
+            for w in linked:
+                print("  " + _format_worktree(w))
             if clone_discovery["unreachable"]:
                 print(f"  unreachable (no readable origin remote): {clone_discovery['unreachable']}")
 
