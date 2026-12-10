@@ -211,13 +211,16 @@ def _kind_of(m: re.Match) -> str:
 
 def _metric_for(before: str, after: str, kind: str) -> tuple[str | None, int]:
     """(metric, chars between keyword and figure). A metric word right after the figure
-    ("65% LTV") wins at distance 0; else the nearest one before it."""
+    ("65% LTV") wins at distance 0; else the nearest one before it. Only spaces, a hyphen or an
+    opening bracket may sit between the figure and that word: "1.32x. DSCR of ..." starts a new
+    sentence, so DSCR does not bind the figure before the full stop (v4.72 gate)."""
     trailing = None
     for key, rx in METRIC_RE.items():
         if kind not in METRIC_KINDS[key]:
             continue
         m = rx.search(after)
-        if m and m.start() <= 3 and (trailing is None or m.start() < trailing[1]):
+        if (m and m.start() <= 3 and TRAIL_GAP.fullmatch(after[:m.start()])
+                and (trailing is None or m.start() < trailing[1])):
             trailing = (key, m.start())
     if trailing:
         return trailing[0], 0
@@ -243,6 +246,8 @@ def _metric_for(before: str, after: str, kind: str) -> tuple[str | None, int]:
 
 # A provenance tag written inline after a figure (format v3 keeps them as written).
 INLINE_TAG = re.compile(r"\s*\[(?:EST|FORECAST|DATA-GAP|UNVERIFIED|SPECULATIVE)(?::[^\]]*)?\]", re.I)
+# What may sit between a figure and a metric word after it for the word to bind the figure.
+TRAIL_GAP = re.compile(r"[\s\-–(]*")
 
 # A keyword this close binds the figure to its metric ("DSCR of 1.25x", "NOI: $250,000").
 BIND_DISTANCE = 15

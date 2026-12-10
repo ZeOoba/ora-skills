@@ -455,5 +455,16 @@ class TieOutTests(unittest.TestCase):
             self.assertEqual([s for _, s in got], [s for _, s in base], tag)
 
 
+    def test_a_metric_word_after_a_full_stop_does_not_bind_the_figure_before_it(self):   # v4.72 gate
+        for tag in ("", " [FORECAST]", " [EST: broker]"):
+            got = self.status(self._run([f"Equity multiple of 1.32x{tag}. DSCR of 1.32x."])[0])
+            self.assertEqual([s for _, s in got], ["CONFLICT", "TIED"], (tag, got))
+            got = self.status(self._run([f"Equity multiple of 2.08x{tag}; DSCR of 1.32x."])[0])
+            self.assertEqual([s for _, s in got], ["TIED", "TIED"], (tag, got))
+        for text in ("The loan is 65% LTV.", "The loan is 65%-LTV.", "The loan is 65% (LTV)."):   # bound: 65% against 60%
+            got = self.status(self._run([text])[0])
+            self.assertEqual([s for _, s in got], ["CONFLICT"], (text, got))
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)
