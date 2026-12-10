@@ -548,6 +548,79 @@ class IdentityGuardV182(WorktreeHelpers):
         self.assertEqual(entry["dirty_count"], 1)
 
 
+class AdminDirIdentityV183(WorktreeHelpers):
+    """Review of #350: nothing exercised the per-worktree admin-dir check --
+    the common-dir fallback alone passed every test -- and a relative
+    `gitdir` (worktree.useRelativePaths) was resolved against the scanner's
+    cwd, so the admin-dir lookup silently missed."""
+
+    def _admin_dir(self, wt):
+        return Path(self._git(wt, "rev-parse", "--path-format=absolute", "--git-dir").strip())
+
+    def _cross_point(self, wt_a, wt_b, relative):
+        # A's .git now names B's admin dir: same repo (common dir matches),
+        # top level is still A, but git reads B's index/HEAD.
+        admin_b = self._admin_dir(wt_b)
+        target = os.path.relpath(admin_b, wt_a) if relative else str(admin_b)
+        gitfile = wt_a / ".git"
+        # Rewrite in place: Windows refuses "w" (create/truncate) on the
+        # hidden .git file git creates for a worktree.
+        with open(gitfile, "r+", encoding="utf-8") as f:
+            f.seek(0)
+            f.write(f"gitdir: {target}\n")
+            f.truncate()
+
+    def test_git_file_pointing_at_another_worktree_is_unknown(self):
+        canon = self._clone("canon")
+        a = self._nested_worktree(canon, "n/wt-a", "-b", "feat/a")
+        b = self._nested_worktree(canon, "n/wt-b", "-b", "feat/b")
+        (b / "b-wip.txt").write_text("b\n", encoding="utf-8")
+        self._cross_point(a, b, relative=False)
+
+        entry = self._linked(self._discover(roster=[str(canon)]))["wt-a"]
+
+        self.assertIsNone(entry["prunable"])
+        self.assertIsNone(entry["dirty"])
+        self.assertIsNone(entry["dirty_count"])
+
+    def test_cross_pointing_worktree_under_relative_paths_is_unknown(self):
+        canon = self._clone("canon")
+        self._git(canon, "config", "worktree.useRelativePaths", "true")
+        a = self._nested_worktree(canon, "relwts/R1", "-b", "feat/r1")
+        b = self._nested_worktree(canon, "relwts/R2", "-b", "feat/r2")
+        admin_a = self._admin_dir(a)
+        gitdir_line = (admin_a / "gitdir").read_text(encoding="utf-8").strip()
+        self.assertFalse(os.path.isabs(gitdir_line), gitdir_line)  # fixture really is relative
+        (b / "b-wip.txt").write_text("b\n", encoding="utf-8")
+        self._cross_point(a, b, relative=True)
+
+        entry = self._linked(self._discover(roster=[str(canon)]))["R1"]
+
+        self.assertIsNone(entry["prunable"])
+        self.assertIsNone(entry["dirty"])
+
+    def test_healthy_worktree_under_relative_paths_reads_dirty(self):
+        canon = self._clone("canon")
+        self._git(canon, "config", "worktree.useRelativePaths", "true")
+        wt = self._nested_worktree(canon, "relwts/ok", "-b", "feat/ok")
+        (wt / "wip.txt").write_text("wip\n", encoding="utf-8")
+
+        entry = self._linked(self._discover(roster=[str(canon)]))["ok"]
+
+        self.assertIs(entry["dirty"], True)
+        self.assertEqual(entry["dirty_count"], 1)
+
+    def test_admin_dirs_resolve_relative_gitdir_against_admin_dir(self):
+        canon = self._clone("canon")
+        self._git(canon, "config", "worktree.useRelativePaths", "true")
+        wt = self._nested_worktree(canon, "relwts/map", "-b", "feat/map")
+        common = self._git(canon, "rev-parse", "--path-format=absolute", "--git-common-dir").strip()
+
+        mapping = sdt._worktree_admin_dirs(common)
+
+        self.assertIn(sdt._path_key(str(wt)), mapping)
+
+
 class LinkedWorktreeProbeFailureIsUnknown(GitFixture):
     """If the git-dir probe in `_is_linked_worktree` fails (timeout), a
     home-folder linked worktree must not be classed as a full clone
