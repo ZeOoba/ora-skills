@@ -1276,6 +1276,14 @@ class StrictExit(FixtureTestCase):
                        ledger_path=self.ledger, rescue_dir=self.rescue_dir, strict=True)
         self.assertNotEqual(code, 0)
 
+    def test_strict_with_reconcile_modes_is_a_usage_error(self):
+        import contextlib
+        import io
+        for mode in ('--claim-reconcile', '--release-reconcile'):
+            with self.assertRaises(SystemExit) as e, contextlib.redirect_stderr(io.StringIO()):
+                rfc.main([mode, 'demo-skill', '--strict'])
+            self.assertEqual(e.exception.code, 2)
+
     def test_cli_strict_flag_reaches_run(self):
         with mock.patch.object(rfc, 'run', return_value=4) as r:
             self.assertEqual(rfc.main(['--strict']), 4)

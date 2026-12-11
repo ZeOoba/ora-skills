@@ -791,7 +791,9 @@ modes:
                         release this session's reconcile claim once the reconcile has
                         landed. Exit 1 when this session holds none.
 
-Advisory: exits 0 whatever it finds (2 only for unknown skill names / bad usage).
+Advisory: a sweep exits 0 whatever it finds (2 for unknown skill names / bad usage).
+--strict: exit 4 on CACHE-AHEAD / REPO-MISSING / DIVERGENT, 5 when a cache root is
+unreadable. Reconcile modes: 3 when another session holds the claim.
 """
 
 
@@ -826,6 +828,8 @@ def main(argv: list[str] | None = None) -> int:
     # 131aac6; same failure the blank-name guard below blocks for --only "").
     reconcile = (a.claim_reconcile if a.claim_reconcile is not None
                  else a.release_reconcile)
+    if a.strict and reconcile is not None:
+        ap.error('--strict applies to sweeps, not --claim-reconcile / --release-reconcile')
     if (a.purpose is not None or a.force) and a.claim_reconcile is None:
         ap.error('--purpose and --force only apply to --claim-reconcile')
     if reconcile is not None:
