@@ -106,8 +106,35 @@ class ReviewBundle(unittest.TestCase):
         self.assertFalse(self.out.exists())
 
     def test_unsafe_path_is_refused(self):
-        with self.assertRaises(RuntimeError):
-            rb._safe('../escape.txt')
+        for bad in ('../escape.txt', 'x\\..\\..\\escape.txt', 'C:/x.txt', 'a:stream',
+                    '/abs.txt', 'a//b', './a'):
+            with self.assertRaises(RuntimeError, msg=bad):
+                rb._safe(bad)
+
+    def test_backslash_tree_entry_cannot_escape_and_leaves_nothing(self):
+        blob = subprocess.run(['git', '-C', str(self.repo), 'hash-object', '-w', '--stdin'],
+                              input='pwn\n', capture_output=True, text=True,
+                              check=True).stdout.strip()
+        tree = subprocess.run(['git', '-C', str(self.repo), 'mktree'],
+                              input=f'100644 blob {blob}\tx\\..\\..\\escaped.txt\n',
+                              capture_output=True, text=True, check=True).stdout.strip()
+        evil = _g(self.repo, 'commit-tree', tree, '-p', self.base, '-m', 'evil')
+        buf = io.StringIO()
+        with contextlib.redirect_stderr(buf):
+            code = rb.main(['--repo', str(self.repo), '--head', evil, '--base', self.base,
+                            '--out', str(self.out)])
+        self.assertEqual(code, 1)
+        self.assertFalse((self.tmp / 'escaped.txt').exists())
+        self.assertFalse(self.out.exists())
+        self.assertFalse(self.out.with_name(self.out.name + '.partial').exists())
+
+    def test_non_ascii_name(self):
+        (self.repo / 'caf\u00e9.txt').write_text('x\n', encoding='utf-8')
+        _g(self.repo, 'add', '-A')
+        _g(self.repo, 'commit', '-q', '-m', 'accent')
+        code, _, err = self._run()
+        self.assertEqual(code, 0, err)
+        self.assertTrue((self.out / 'head' / 'caf\u00e9.txt').is_file())
 
 
 if __name__ == '__main__':

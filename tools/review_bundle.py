@@ -22,6 +22,8 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import os
+import shutil
 import subprocess
 import sys
 from datetime import datetime, timezone
@@ -41,16 +43,21 @@ def _commit(repo: Path, rev: str) -> str:
 
 
 def _safe(rel: str) -> PurePosixPath:
+    """A git path safe to write under a bundle root on Windows too: no backslash (Windows
+    treats it as a separator, so `x\\..\\..` escaped the root -- review of 31b7d9e), no drive
+    or stream colon, no absolute path, no `..`."""
     p = PurePosixPath(rel)
-    if p.is_absolute() or '..' in p.parts:
+    if (not rel or '\\' in rel or ':' in rel or p.is_absolute() or '..' in p.parts
+            or any(part in ('', '.') for part in rel.split('/'))):
         raise RuntimeError(f'refusing an unsafe path from git: {rel!r}')
     return p
 
 
 def _changes(repo: Path, base: str, head: str) -> list[dict]:
     """[{status, path, old_path}] from git diff --name-status -z -M (renames kept as one row)."""
-    raw = _git(repo, 'diff', '--name-status', '-z', '-M', base, head)
-    parts = [x for x in raw.split('\0')]
+    # bytes, decoded as UTF-8: git emits UTF-8 names, the locale codec (cp1252) does not
+    raw = _git(repo, 'diff', '--name-status', '-z', '-M', base, head, binary=True)
+    parts = raw.decode('utf-8', 'surrogateescape').split('\0')
     out, i = [], 0
     while i < len(parts) and parts[i]:
         st = parts[i]
@@ -66,6 +73,8 @@ def _changes(repo: Path, base: str, head: str) -> list[dict]:
 def _write_blob(repo: Path, rev: str, rel: str, root: Path) -> str:
     data = _git(repo, 'show', f'{rev}:{rel}', binary=True)
     dest = root.joinpath(*_safe(rel).parts)
+    if not dest.resolve().is_relative_to(root.resolve()):
+        raise RuntimeError(f'refusing a path outside the bundle: {rel!r}')
     dest.parent.mkdir(parents=True, exist_ok=True)
     dest.write_bytes(data)
     return hashlib.sha256(data).hexdigest()
@@ -79,7 +88,20 @@ def build(repo: Path, head: str, base: str | None, out: Path) -> dict:
         base_sha = _commit(repo, base)
     if out.exists():
         raise RuntimeError(f'{out} already exists -- pick a new folder')
+    final, out = out, out.with_name(out.name + '.partial')
+    if out.exists():
+        raise RuntimeError(f'{out} exists (an earlier failed run?) -- remove it first')
     out.mkdir(parents=True)
+    try:
+        manifest = _fill(repo, base_sha, head_sha, out)
+    except BaseException:
+        shutil.rmtree(out, ignore_errors=True)   # never leave a half bundle behind
+        raise
+    os.replace(out, final)
+    return manifest
+
+
+def _fill(repo: Path, base_sha: str, head_sha: str, out: Path) -> dict:
     (out / 'diff.patch').write_bytes(_git(repo, 'diff', '--binary', base_sha, head_sha,
                                           binary=True))
     files = []
