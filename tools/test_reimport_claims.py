@@ -171,6 +171,86 @@ class RealClaimWork(unittest.TestCase):
             self.assertTrue(claims.release('demo-skill', lib=self.lib))
         self.assertEqual(os.listdir(self.tmp), [])
 
+    def test_reconcile_claim_refuse_force_and_release_against_the_real_library(self):
+        ok, _ = claims.claim_reconcile('demo-skill', 'reconcile', paths=[self.tmp], lib=self.lib)
+        self.assertTrue(ok)
+        self.assertEqual(claims.reconcile_holder('demo-skill', lib=self.lib)['session_id'],
+                         'test-session-A')
+        with mock.patch.dict(os.environ, {'CLAUDE_CODE_SESSION_ID': 'test-session-B'}):
+            ok, msg = claims.claim_reconcile('demo-skill', 'mine', paths=[], lib=self.lib)
+            self.assertFalse(ok)
+            self.assertIn('test-session-A', msg)
+            self.assertFalse(claims.release_reconcile('demo-skill', lib=self.lib))
+            ok, _ = claims.claim_reconcile('demo-skill', 'take', paths=[], lib=self.lib, force=True)
+            self.assertTrue(ok)
+            prior = self.lib.read_prior_claim('reconcile-demo-skill')
+            self.assertEqual(prior['session_id'], 'test-session-A')
+            self.assertEqual(self.lib.read_prior_claim_reason('reconcile-demo-skill'), 'force')
+            self.assertTrue(claims.release_reconcile('demo-skill', lib=self.lib))
+        ok, _ = claims.claim_reconcile('demo-skill', 'reconcile', paths=[], lib=self.lib)
+        self.assertTrue(claims.release_reconcile('demo-skill', lib=self.lib))
+        self.assertIsNone(claims.reconcile_holder('demo-skill', lib=self.lib))
+
+
+class ReconcileClaim(unittest.TestCase):
+    """reconcile-<skill>: the session reconciling a rescued cache copy claims it, so the next
+    sweep can name the owner (2026-12-10: an unpushed deal-execution reconcile commit sat in a
+    worktree with no session or claim pointing at it)."""
+
+    def test_claim_writes_the_reconcile_slug_with_paths_for_this_session(self):
+        lib = FakeLib()
+        ok, msg = claims.claim_reconcile('demo-skill', 'reconcile cache v1.19',
+                                         paths=['/r/demo-skill'], lib=lib)
+        self.assertTrue(ok)
+        c = lib.claims['reconcile-demo-skill']
+        self.assertEqual(c['session_id'], 'session-me')
+        self.assertEqual(c['paths'], ['/r/demo-skill'])
+        self.assertNotIn('reimport-demo-skill', lib.claims)
+
+    def test_claim_refuses_another_sessions_live_claim_without_force(self):
+        lib = FakeLib()
+        lib.claims['reconcile-demo-skill'] = {'session_id': 'other', 'description': 'theirs',
+                                              'age_minutes': 4.0}
+        ok, msg = claims.claim_reconcile('demo-skill', 'mine', paths=[], lib=lib)
+        self.assertFalse(ok)
+        self.assertIn('other', msg)
+        self.assertIn('--force', msg)
+        self.assertEqual(lib.claims['reconcile-demo-skill']['session_id'], 'other')
+
+    def test_force_takes_over_and_records_the_prior_claim(self):
+        lib = FakeLib()
+        lib.claims['reconcile-demo-skill'] = {'session_id': 'other', 'description': 'theirs'}
+        ok, msg = claims.claim_reconcile('demo-skill', 'mine', paths=[], lib=lib, force=True)
+        self.assertTrue(ok)
+        c = lib.claims['reconcile-demo-skill']
+        self.assertEqual(c['session_id'], 'session-me')
+        self.assertEqual(c['prior_claim']['session_id'], 'other')
+        self.assertEqual(c['prior_claim_reason'], 'force')
+        self.assertIn('TAKEN OVER', msg)
+
+    def test_holder_reports_own_and_foreign_claims(self):
+        lib = FakeLib()
+        self.assertIsNone(claims.reconcile_holder('demo-skill', lib=lib))
+        claims.claim_reconcile('demo-skill', 'mine', paths=[], lib=lib)
+        self.assertEqual(claims.reconcile_holder('demo-skill', lib=lib)['session_id'], 'session-me')
+
+    def test_release_only_releases_this_sessions_claim(self):
+        lib = FakeLib()
+        lib.claims['reconcile-demo-skill'] = {'session_id': 'other', 'description': 'theirs'}
+        self.assertFalse(claims.release_reconcile('demo-skill', lib=lib))
+        self.assertIn('reconcile-demo-skill', lib.claims)
+        lib.claims['reconcile-demo-skill']['session_id'] = 'session-me'
+        self.assertTrue(claims.release_reconcile('demo-skill', lib=lib))
+        self.assertEqual(lib.released, ['reconcile-demo-skill'])
+
+    def test_fail_open_when_claim_work_is_unavailable(self):
+        with mock.patch.object(claims, 'load_lib', lambda: None):
+            ok, msg = claims.claim_reconcile('demo-skill', 'x', paths=[])
+            self.assertTrue(ok)
+            self.assertIn('not available', msg)
+            self.assertIsNone(claims.reconcile_holder('demo-skill'))
+            self.assertFalse(claims.release_reconcile('demo-skill'))
+
 
 if __name__ == '__main__':
     unittest.main()

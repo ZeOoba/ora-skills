@@ -553,6 +553,62 @@ def rescue(skill: str, rels: list[str], cache_root: Path = CACHE_ROOT,
         return None
 
 
+def _reconcile_owner_line(skill: str) -> str:
+    """Who is reconciling this skill, read from its reconcile-<skill> claim (2026-12-10).
+    REPORT only: the sweep runs in whichever session swept, usually not the one that will
+    reconcile, so claiming here would name the wrong owner. Never raises."""
+    try:
+        import reimport_claims as rc
+        if rc.load_lib() is None:
+            return ('Reconcile owner: unknown (claim_work is not available here, so claims '
+                    'cannot be read).')
+        c = rc.reconcile_holder(skill, strict=True)   # a read failure must not read as "none"
+        if c is None:
+            return (f'Reconcile owner: none claimed. The session that reconciles it claims it '
+                    f'first: python tools/repo_first_check.py --claim-reconcile {skill} '
+                    f'--purpose "<what/why>"')
+        if rc.is_own(c):
+            return f'Reconcile owner: this session ({rc.describe_holder(c)}).'
+        if not rc.is_attributable(c):
+            return (f'Reconcile owner: an unattributable claim ({rc.describe_holder(c)}) -- no '
+                    f'session can be identified; the reconciling session may claim over it with '
+                    f'--claim-reconcile {skill}.')
+        return (f'Reconcile owner: {rc.describe_holder(c)}. Coordinate with that session '
+                f'before touching {skill}.')
+    except Exception as exc:              # an ownership read must never break a sweep
+        return f'Reconcile owner: unknown (claim read failed: {type(exc).__name__}).'
+
+
+def reconcile_cmd(action: str, skill: str, repo_root: Path = REPO, purpose: str | None = None,
+                  force: bool = False) -> int:
+    """--claim-reconcile / --release-reconcile. Exit 0 done, 3 refused by another session's
+    claim, 2 unknown skill, 1 nothing of this session's to release."""
+    import reimport_claims as rc
+    if skill not in set(all_skill_dirs(repo_root)):
+        print(f'repo_first_check: unknown skill: {skill} -- no skill dir with a SKILL.md in '
+              f'{repo_root}', file=sys.stderr)
+        return 2
+    if action == 'release':
+        if rc.load_lib() is None:         # fail open, same as --claim-reconcile
+            print(f'repo_first_check: claim_work is not available here -- no reconcile claim '
+                  f'on {skill} to release')
+            return 0
+        if rc.release_reconcile(skill):
+            print(f'repo_first_check: released the reconcile claim on {skill}')
+            return 0
+        print(f'repo_first_check: no reconcile claim on {skill} held by this session',
+              file=sys.stderr)
+        return 1
+    # Both the sweeping checkout's and the primary's skill dir, so a reconcile done in a
+    # worktree is covered by shared-checkout-guard as well as edits in the primary.
+    paths = sorted({str((Path(repo_root) / skill).resolve()),
+                    str((_primary_checkout(repo_root) / skill).resolve())})
+    ok, msg = rc.claim_reconcile(skill, purpose or f'reconcile {skill} rescue into the repo',
+                                 paths=paths, force=force)
+    print(f'repo_first_check: {msg}', file=sys.stdout if ok else sys.stderr)
+    return 0 if ok else 3
+
+
 def run(check_staged: bool, repo_root: Path = REPO, cache_root: Path = CACHE_ROOT,
         ledger_path: Path = LEDGER, rescue_dir: Path = RESCUE_DIR,
         rpm_root: Path | None = None, only: list[str] | None = None) -> int:
@@ -658,6 +714,7 @@ def run(check_staged: bool, repo_root: Path = REPO, cache_root: Path = CACHE_ROO
             print(f'   (the "-{Path(repo_root).resolve().name}" suffix names the checkout that ran '
                   f'this sweep, not the branch the cache was installed from)', file=sys.stderr)
             print('   Reconcile it into the repo before relying on either store.', file=sys.stderr)
+        print(f'   {_reconcile_owner_line(skill)}', file=sys.stderr)
 
     if only is not None:
         # Partial view: never the ledger (see run()'s docstring). Full sweeps own it.
@@ -716,6 +773,15 @@ modes:
                         post-Save-skill check. Unknown names exit 2.
   --check-staged        pre-commit hook: only skills staged in the commit, quiet,
                         offline, never the ledger.
+  --claim-reconcile SKILL [--purpose TEXT] [--force]
+                        run by the session that will RECONCILE a rescued skill into
+                        the repo: claims reconcile-SKILL (claim_work, 2h TTL, with the
+                        skill dir as paths). Every sweep that rescues SKILL prints the
+                        holder. Exit 3 when another session holds it (--force takes
+                        it over). Sweeps never claim.
+  --release-reconcile SKILL
+                        release this session's reconcile claim once the reconcile has
+                        landed. Exit 1 when this session holds none.
 
 Advisory: exits 0 whatever it finds (2 only for unknown skill names / bad usage).
 """
@@ -736,7 +802,26 @@ def main(argv: list[str] | None = None) -> int:
                       help='explicit full sweep (the default with no names)')
     mode.add_argument('--check-staged', action='store_true',
                       help='pre-commit mode: staged skills only')
+    mode.add_argument('--claim-reconcile', metavar='SKILL',
+                      help='claim reconciling SKILL for this session (see modes below)')
+    mode.add_argument('--release-reconcile', metavar='SKILL',
+                      help="release this session's reconcile claim on SKILL")
+    ap.add_argument('--purpose', help='with --claim-reconcile: what the reconcile is')
+    ap.add_argument('--force', action='store_true',
+                    help="with --claim-reconcile: take over another session's claim")
     a = ap.parse_args(argv)
+    # `is not None`, never truthiness: an empty $SKILL ("") must reach reconcile_cmd's
+    # unknown-skill exit 2, not fall through to a full ledger-REPLACING sweep (review of
+    # 131aac6; same failure the blank-name guard below blocks for --only "").
+    reconcile = (a.claim_reconcile if a.claim_reconcile is not None
+                 else a.release_reconcile)
+    if (a.purpose is not None or a.force) and a.claim_reconcile is None:
+        ap.error('--purpose and --force only apply to --claim-reconcile')
+    if reconcile is not None:
+        if a.skills or a.only:
+            ap.error('--claim-reconcile / --release-reconcile take exactly one skill')
+        return reconcile_cmd('claim' if a.claim_reconcile else 'release',
+                             reconcile.strip().strip('/\\'), purpose=a.purpose, force=a.force)
     names: list[str] = []
     for n in [*a.skills, *(x for v in a.only for x in v.split(','))]:
         n = n.strip().strip('/\\')

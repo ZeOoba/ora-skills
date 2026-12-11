@@ -47,10 +47,11 @@ if [ "${OS:-}" != "Windows_NT" ]; then
 fi
 # test_reimport_claims.py's RealClaimWork class is skipUnless the real ~/.claude claim library
 # exists (it lives in the separate ora-claude-config repo, which CI never checks out). Where the
-# library is present it runs and the baseline stays zero. RealClaimWork has ONE test method --
-# adding a second one makes CI report skipped=2 and fail, which is the intended alarm.
+# library is present it runs and the baseline stays zero. RealClaimWork has TWO test methods
+# (reimport claims; reconcile claims, added 2026-12-10 with --claim-reconcile) -- adding a
+# third makes CI report skipped=3 and fail, which is the intended alarm.
 if [ ! -f "$HOME/.claude/hooks/lib/claim_work.py" ]; then
-  ALLOWED_SKIPS="$ALLOWED_SKIPS tools/test_reimport_claims.py=1"
+  ALLOWED_SKIPS="$ALLOWED_SKIPS tools/test_reimport_claims.py=2"
 fi
 
 # Plain-assert check scripts with no unittest runner; each prints `all checks passed`
