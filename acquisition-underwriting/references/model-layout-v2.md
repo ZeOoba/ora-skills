@@ -1,0 +1,32 @@
+# Underwriting Workbook — Layout v2 (9 tabs)
+
+Piloted on Pursuit P-07 (Kansas City) (Models v16–v18, 2026-12-02/03; acquisition-underwriting v4.67; Gabriel's decisions 2026-12-02: consolidate scenarios into summary + live blocks + dropdown viewer, native Excel charts, pilot then standardize). Replaces the 7-tab + one-PF-tab-per-scenario layout. **No doctrine changes:** every floor, walk, scenario and tie-out is computed exactly as before; only where the cells live changes.
+
+## Tabs (in this order)
+| # | Tab | Contents | Built from |
+|---|---|---|---|
+| 1 | **Dashboard** | 6 KPI tiles (price, all-in, YoC vs floor, 10-yr unlevered IRR vs floor, binding walk + overage, P(exec)); floor-test table with PASS/FLAG colors; price-ladder bar chart (walk legs vs offers); IRR-by-scenario chart (green clears / red below, floor line); NOI-by-year table + line chart (Base, As operated, Renew, worst case); "How to read" box; hyperlinked tab index. Native Excel charts reading Dashboard cells (live). | new |
+| 2 | **Assumptions** | Every input in plain English: live value (=Inputs), unit, why this value, source, confidence (Signed document · Public record · ORA decision · Market data · ORA estimate · Data gap, color-coded), "if it is wrong" (live scenario IRR). Built by `scripts/assumptions_tab.py` from `scripts/assumption_register.json` + deal overrides. | new |
+| 3 | **Inputs** | Engine sheet, unchanged rows (sources column wrapped, frozen header). | Inputs |
+| 4 | **Property & Leases** | Area_Breakdown (rows 1–20), Lease-Type Register (from row 22), OpEx & Carrying Cost (from row 34). | 3 tabs |
+| 5 | **Cash Flow Base** | Full annual pro forma, lease as written; parameter rows grouped/collapsed with plain-English labels (code names in hidden column A); annual rows in $000; frozen year row. | PF_Base |
+| 6 | **Scenario Viewer** | Same layout; a gold dropdown (E2) pulls any scenario's parameters via CHOOSE → full year-by-year detail on demand. | new |
+| 7 | **Scenarios** | Summary (rows 1–19) + expected-value rows (21–30) + jump-to index; then one live block per scenario and walk proof, each collapsed under a header row. | Sensitivity, EV_Rollover, PF_* , Walk_IRR_* |
+| 8 | **Returns, Debt & Tax** | Floor tests, walk legs, scorecard (rows 1–61; notes merged E:N); after-tax section from row 65. | Returns, After_Tax |
+| 9 | **QC & Sources** | Version log, tie-out/lint record, simplifications, source list. | QC_Log |
+
+## How to build
+1. Build the v2 tabs directly. Each scenario's pro forma is a block on `Scenarios` at the row offset `ora_model_kit.standard_move_map(scenario_sheets)` gives it (EV_Rollover at 20, the first scenario block at 33, one 132-row block per scenario; block row = offset + the classic PF row); `PF_Base` becomes `Cash Flow Base`, `Returns` and `After_Tax` become `Returns, Debt & Tax`. **Rent roll space:** the standard map leaves the Rent Roll 12 rows on `Property & Leases` (22–33). For a longer one, pass `extra={'OpEx & Carrying Cost': ('Property & Leases', <offset>)}` with an offset of at least 21 + the Rent Roll's last row, and use that same map for `final_ref` and `translate_expected`; `translate_expected` refuses two checks that land on one cell. Add the `Scenario Viewer` sheet, whose parameter cells are `=CHOOSE(MATCH($E$2,list,0), 'Cash Flow Base'!$C$r, Scenarios!$C$r, ...)`.
+2. **No automated mover in v4.72.** The v4.67 `consolidate()` mover, which folded a classic one-sheet-per-scenario workbook into this layout, is out of the repo pending its redesign (Gabriel, 2026-12-05: merge-gate rounds 3 and 4 each found a formula it moved silently wrong). If a v2 workbook is folded from a classic one by any other means, recalculate both and confirm every tie-out value matches before release.
+3. Add Dashboard, charts and conditional formats last, addressing the final cells (`final_ref()` converts a classic-layout address).
+4. `assumptions_tab.build(...)`; notes on key figures with `add_note` (Dashboard tiles + every FLAG, Returns key rows, Cash Flow Base IRR/sale/reimbursement/dark-year NOI, Inputs levers).
+5. Formatting: `pass_fail_cf` on every status cell; `autoheight` on every tab (Excel fits a plain text row that has no saved height when it opens the file, but not merged cells or formulas); on a Tenant_Demand tab (`tenant_demand.py` writes it without either) run `pass_fail_cf` on its FLAG cells and `autoheight(ws, first=1)`; `landscape` print setup; tab colors (Dashboard/Assumptions gold, Inputs blue, outputs navy, QC gray).
+6. Tie-out: uw_tieout runs on the final addresses. Expected values generated in the classic layout are converted with `translate_expected(expected, standard_move_map(...))`.
+7. **Release gate:** `scripts/release_check.py` (recalc → uw_tieout → `xlsx_format_lint.py` → memo page check) and only then copy to the release file name.
+
+## Standard inputs added in v2
+- `fee_pct` — buyer-paid broker commission (% of price); capitalized into all-in; the workbook's walks are solved net of it (`price = (all-in − capex0) / (1 + close_pct + fee_pct)`). 0 when the seller pays its broker. **Solver parity:** `ora_walk` component mode carries it inside `acquisition_tax_pct` (pass transfer tax + fee; both are percent-of-price costs in the all-in). The whole-deal solver has no fee input: with `fee_pct` > 0, tie the walk out in component mode, or report the whole-deal walk as gross of the fee [FLAG].
+- Price-case scenarios for live negotiations (LOI as sent, prior proposal, seller counter) sit in Scenarios beside the doctrine cases.
+
+## Lint rules (xlsx_format_lint.py — FAIL blocks release)
+not-recalculated (>2% of formulas uncached) · formula-error (hidden cells included) · text-cut (unwrapped text longer than the room Excel gives it: its own column or merge plus the empty, unmerged cells it spills into, to the right, to the left when right-aligned, both ways when centred) · wrap-clipped (wrapped text at least half a line taller than its row, or than the rows of a vertical merge; both are estimates from the brand fonts' letter widths, so still look at every tab once) · status-uncolored (a PASS / SOLVED / FLAG / FAIL / CHECK / FLOOR-FLAGGED cell that does not carry exactly the two rules `pass_fail_cf` writes; a hand-made rule, a static fill or any further conditional format on the cell fails) · layout (missing v2 tab; Dashboard without chart or notes). WARN: number-general, off-brand-font, input-not-blue, no-freeze.

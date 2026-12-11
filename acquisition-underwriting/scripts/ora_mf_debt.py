@@ -193,7 +193,7 @@ def _after_tax_unlevered(allin, cfbu, net_sale, t, exemption, land_share):
 def live_walk_allin(cfbu, net_sale, floor, t=0.0, exemption=0.0, land_share=0.0):
     """Closed-form all-in basis A at which after-tax unlevered NPV at `floor` is zero (SKILL.md Live walk, v4.56).
     Exact when entity tax is positive every year and the sale produces a gain; status CHECK otherwise (re-solve the
-    walk by bisection in ora_walk). Price = (A - day-1 capital) / (1 + closing %), applied by the caller.
+    walk by bisection in ora_walk). Price = (A - day-1 capital) / (1 + closing % + buyer-paid fee %), applied by the caller.
     Returns dict(allin, status, irr) where irr is the self-check IRR re-run on the real MAX() cash flows."""
     n = len(cfbu); k = (1 - land_share) / 27.5
     d = [(1 + floor) ** -y for y in range(1, n + 1)]

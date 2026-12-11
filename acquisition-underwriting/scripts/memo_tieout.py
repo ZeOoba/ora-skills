@@ -135,6 +135,8 @@ class Claim:
     year: str | None = None  # "Year 1 DSCR": prefer cells labelled for the same year
     quals: list[str] = field(default_factory=list)  # going-in / exit / levered / stabilized ...
     sf_type: str | None = None  # rentable / land / building ... for SF figures
+    held: bool = False    # a metric word right after the figure was not allowed to bind it, and nothing else did:
+                          # the figure is UNTIED, never tied by value to some other cell (fail closed, v4.72 gate)
 
 
 @dataclass
@@ -158,6 +160,21 @@ class Result:
 
 
 # ---------------------------------------------------------------- memo parsing
+# ora_memo_kit prints [EST], [FORECAST], [DATA-GAP], [UNVERIFIED] and [SPECULATIVE] as a superscript letter right after
+# the figure. Read as text it would join the figure ("$1,250,000E", "1.92xE"), which is then misread or skipped (v4.72).
+SOURCE_MARK = re.compile(r"[EFGUS]+")
+
+
+def _source_marks(p) -> set:
+    """the text elements of paragraph p that hold only source markers."""
+    marks = set()
+    for r in p.iter(f"{W_NS}r"):
+        va = r.find(f"{W_NS}rPr/{W_NS}vertAlign")
+        if va is not None and va.get(f"{W_NS}val") == "superscript":
+            marks.update(t for t in r.iter(f"{W_NS}t") if SOURCE_MARK.fullmatch(t.text or ""))
+    return marks
+
+
 def read_docx_paragraphs(path: Path) -> list[str]:
     """Body plus footnotes/endnotes. Raises ValueError on anything that is not a readable .docx."""
     try:
@@ -171,10 +188,11 @@ def read_docx_paragraphs(path: Path) -> list[str]:
             for part in parts:
                 root = ET.fromstring(z.read(part))
                 for p in root.iter(f"{W_NS}p"):
+                    marks = _source_marks(p)
                     txt = "".join(
                         (t.text or "") if t.tag == f"{W_NS}t" else "\t"
                         for t in p.iter()
-                        if t.tag in (f"{W_NS}t", f"{W_NS}tab")
+                        if t.tag in (f"{W_NS}t", f"{W_NS}tab") and t not in marks
                     ).strip()
                     if txt:
                         paras.append(txt)
@@ -193,18 +211,26 @@ def _kind_of(m: re.Match) -> str:
     return next(k for k in ("money", "pct", "mult", "sf") if m.group(k))
 
 
-def _metric_for(before: str, after: str, kind: str) -> tuple[str | None, int]:
-    """(metric, chars between keyword and figure). A metric word right after the figure
-    ("65% LTV") wins at distance 0; else the nearest one before it."""
-    trailing = None
+def _metric_for(before: str, after: str, kind: str) -> tuple[str | None, int, bool]:
+    """(metric, chars between keyword and figure, held).
+    held: a metric word sits right after the figure (only punctuation and spaces between, TRAIL_NEAR) but
+    TRAIL_GAP rejects the gap. The caller fails that figure closed when nothing else binds it. A metric word right after the figure
+    ("65% LTV") wins at distance 0; else the nearest one before it. Only spaces, a hyphen or an
+    opening bracket may sit between the figure and that word (TRAIL_GAP): "1.32x. DSCR of ..." starts a new
+    sentence, so DSCR does not bind the figure before the full stop (v4.72 gate)."""
+    trailing, held = None, False
     for key, rx in METRIC_RE.items():
         if kind not in METRIC_KINDS[key]:
             continue
         m = rx.search(after)
-        if m and m.start() <= 3 and (trailing is None or m.start() < trailing[1]):
+        if not m or not TRAIL_NEAR.fullmatch(after[:m.start()]):
+            continue
+        if not _trail_ok(after[:m.start()], after[m.end():]):
+            held = True
+        elif trailing is None or m.start() < trailing[1]:
             trailing = (key, m.start())
     if trailing:
-        return trailing[0], 0
+        return trailing[0], 0, False
     best, best_pos, best_start = None, -1, -1
     for key, rx in METRIC_RE.items():
         if kind not in METRIC_KINDS[key]:
@@ -219,10 +245,26 @@ def _metric_for(before: str, after: str, kind: str) -> tuple[str | None, int]:
         ok = METRIC_KINDS[best]
         between = [m for m in CLAIM_RE.finditer(before[best_pos:]) if _kind_of(m) in ok]
         trailing = [m for m in CLAIM_RE.finditer(before[:best_start])
-                    if best_start - 2 <= m.end() <= best_start and _kind_of(m) in ok]
+                    if best_start - 2 <= m.end() <= best_start and _kind_of(m) in ok
+                    and _trail_ok(before[m.end():best_start], before[best_pos:])]   # same rule as the binding above
         if between or trailing:  # only a figure of a kind the metric describes can own it
-            return None, 999
-    return best, (len(before) - best_pos if best else 999)
+            return None, 999, held
+    return best, (len(before) - best_pos if best else 999), held
+
+
+# A provenance tag written inline after a figure (format v3 keeps them as written).
+INLINE_TAG = re.compile(r"\s*\[(?:EST|FORECAST|DATA-GAP|UNVERIFIED|SPECULATIVE)(?::[^\]]*)?\]", re.I)
+# Spaces, then one optional hyphen or opening bracket ("65% LTV", "65%-LTV", "65% (LTV)"). A spaced
+# dash or an en dash starts a new clause ("1.32x - DSCR of 1.32x"), so the word after it does not bind (v4.72 gate).
+TRAIL_GAP = re.compile(r"\s*(?:-|\()?")
+# A metric word this close after a figure (no letters or digits between) either binds it or holds it.
+TRAIL_NEAR = re.compile(r"[^\w]{0,6}")
+
+
+def _trail_ok(gap: str, rest: str) -> bool:
+    """A metric word after a figure binds it across `gap` (TRAIL_GAP). Across an opening bracket the bracket
+    must hold only the word: "65% (LTV)" binds, "1.32x (DSCR 1.32x)" does not (that bracket has its own figure)."""
+    return bool(TRAIL_GAP.fullmatch(gap)) and ("(" not in gap or re.match(r"\s*\)", rest) is not None)
 
 
 # A keyword this close binds the figure to its metric ("DSCR of 1.25x", "NOI: $250,000").
@@ -232,24 +274,28 @@ BIND_DISTANCE = 15
 def extract_claims(paragraphs: list[str], ignore: list[re.Pattern]) -> list[Claim]:
     claims: list[Claim] = []
     for pi, para in enumerate(paragraphs):
-        # Short paragraphs are usually table cells: borrow the previous cell as label context.
-        prev = paragraphs[pi - 1] if pi and len(para) < 30 else ""
+        # Short paragraphs are usually table cells: borrow the previous cell as label context. Source tags written
+        # inline (format v3: "1.32x [EST: broker]") do not count toward the length (v4.72).
+        prev = paragraphs[pi - 1] if pi and len(INLINE_TAG.sub("", para)) < 30 else ""
         for m in CLAIM_RE.finditer(para):
             raw = m.group(0).strip()
             if any(rx.search(raw) for rx in ignore):
                 continue
             s, e = m.start(), m.end()
+            # The words around a figure are read with inline source tags left out, so "65% [EST] LTV" binds
+            # the figure to LTV as "65% LTV" does (v4.72 gate round 13).
+            pre, post = INLINE_TAG.sub("", para[max(0, s - 120): s]), INLINE_TAG.sub("", para[e: e + 120])
             lead = (prev[-48:] + " / ") if prev else ""
-            before = lead + para[max(0, s - 48): s]
-            after = para[e: e + 16]
+            before = lead + pre[-48:]
+            after = post[:16]
             ctx = (lead + para[max(0, s - 70): e + 40]).replace("\n", " ")
-            in_range = bool(RANGE_PRE.search(para[max(0, s - 12): s]) or RANGE_POST.match(para[e: e + 8])
-                            or BETWEEN_PRE.search(para[max(0, s - 40): s]))
-            approx = bool(APPROX_PRE.search(para[max(0, s - 16): s]))
+            in_range = bool(RANGE_PRE.search(pre[-12:]) or RANGE_POST.match(post[:8])
+                            or BETWEEN_PRE.search(pre[-40:]))
+            approx = bool(APPROX_PRE.search(pre[-16:]))
             # Only a threshold word hugging the figure ("floor of 1.25x", "1.25x minimum") makes it a
             # threshold statement; "against the lender's minimum, DSCR is 1.25x" reports a result.
-            threshold = bool(re.search(THRESH_RE.pattern + r"\s*(?:of|at|is|:)?\s*\$?$", para[max(0, s - 24): s], re.I)
-                             or NEXT_THRESH_RE.match(para[e: e + 16]))
+            threshold = bool(re.search(THRESH_RE.pattern + r"\s*(?:of|at|is|:)?\s*\$?$", pre[-24:], re.I)
+                             or NEXT_THRESH_RE.match(post[:16]))
             # Qualifiers and area types come only from text after the previous figure, so
             # "Exit cap 8.0%; going-in cap 8.0%" does not leak "exit" into the second figure.
             own = before[-40:]
@@ -284,11 +330,12 @@ def extract_claims(paragraphs: list[str], ignore: list[re.Pattern]) -> list[Clai
                 val = float(num) * scale
                 half = 0.5 * 10 ** (-_decimals(num)) * scale
                 kind = "sf"
-            metric, dist = ("sf", 999) if kind == "sf" else _metric_for(before, after, kind)
+            metric, dist, held = ("sf", 999, False) if kind == "sf" else _metric_for(before, after, kind)
             claims.append(Claim(raw, kind, val, half, ctx, metric, pi + 1, in_range, num, approx, threshold,
                                 bound=bool(metric) and kind != "sf" and dist <= BIND_DISTANCE,
                                 year=ym[-1] if ym else None, quals=sorted(quals),
-                                sf_type=sf_type[-1].lower() if kind == "sf" and sf_type else None))
+                                sf_type=sf_type[-1].lower() if kind == "sf" and sf_type else None,
+                                held=held and not (metric and dist <= BIND_DISTANCE)))
     return claims
 
 
@@ -414,6 +461,11 @@ def _soft(cl: Claim) -> str:
 def tie(claims: list[Claim], cells: list[Cell], near_pct: float) -> list[Result]:
     results: list[Result] = []
     for cl in claims:
+        if cl.held:  # fail closed: the memo puts a metric word on this figure that the binding rule cannot read
+            results.append(Result(cl, "UNTIED", note=_soft(cl) + "a metric word follows this figure across a dash, "
+                                  "bracket or sentence break, so it is not tied by value; write it as '1.32x DSCR' "
+                                  "or 'DSCR of 1.32x'"))
+            continue
         eligible = [c for c in cells if _eligible(cl, c)]
         labelled = [c for c in eligible if _labelled(c, cl.metric)]
         # No false pass: a figure the memo attaches to a metric ties ONLY to a cell labelled with that
