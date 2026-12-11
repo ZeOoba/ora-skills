@@ -426,6 +426,18 @@ class TieOutTests(unittest.TestCase):
                        f"<w:body><w:p>{body}</w:p></w:body></w:document>")
         self.assertEqual(mt.read_docx_paragraphs(memo), ["Suite E on the 4th floor NOIE"])
 
+    def test_a_superscript_footnote_digit_run_is_left_out(self):   # v4.73: "1.32x" + superscript "1" read as "1.32x1" hid the figure
+        memo = self.tmp / "m.docx"
+        run = lambda t, sup=False: ("<w:r>" + ('<w:rPr><w:vertAlign w:val="superscript"/></w:rPr>' if sup else "") + f'<w:t xml:space="preserve">{t}</w:t></w:r>')
+        body = run("Returns 1.92x") + run("12", True) + run(" – DSCR.")
+        with zipfile.ZipFile(memo, "w") as z:
+            z.writestr("word/document.xml", '<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">'
+                       f"<w:body><w:p>{body}</w:p></w:body></w:document>")
+        self.assertEqual(mt.read_docx_paragraphs(memo), ["Returns 1.92x – DSCR."])
+        model = self.tmp / "ORA_IRR_Coincide_v1.0.xlsx"
+        make_xlsx(model, self.COINCIDING, ("Occupancy", "LTV"))
+        self.assertEqual([r.status for r in mt.run(memo, model)[0]], ["UNTIED"])
+
 
     # ---- v4.72 gate round 12 (F-152): format v3 memos keep the tags inline as written
     def _v3(self, lines, tag):
@@ -529,7 +541,235 @@ class TieOutTests(unittest.TestCase):
         ("Equity multiple of 1.92x. DSCR of 1.32x.", ["TIED", "TIED"]),
         ("Occupancy is 65%. LTV is 60%.", ["TIED", "TIED"]),
         ("The loan is 60% (LTV).", ["TIED"]),
+        # round-4 review: held forms the suite did not cover
+        ("Returns 1.92x ... (DSCR).", ["UNTIED"]),
+        ("LTV 60% vs 65% – LTV.", ["TIED", "UNTIED"]),
+        ("Equity multiple over the full hold is 1.92x – DSCR.", ["UNTIED"]),
+        # v4.73 R4: a metric word longer than the old 16-character window still binds the figure
+        ("Returns 1.32x (equity multiple).", ["CONFLICT"]),
+        ("Returns 1.92x (debt service coverage).", ["CONFLICT"]),
+        ("Returns 1.92x (debt service coverage ratio).", ["UNTIED"]),   # bracket holds more than the word: held
+        ("Returns 1.92x (equity multiple).", ["TIED"]),
+        # v4.73: a named metric further on in the same sentence fails the figure closed
+        ("Returns 1.92x — the DSCR.", ["UNTIED"]),
+        ("Returns 1.92x (on a DSCR basis).", ["UNTIED"]),
+        ("Returns 1.92x, which is the DSCR.", ["UNTIED"]),
+        ("Returns 1.92x (see DSCR).", ["UNTIED"]),
+        ("Returns 1.92x — i.e. DSCR.", ["UNTIED"]),
+        ("Returns 65% – i.e. LTV.", ["UNTIED"]),
+        ("Returns 65%, the loan-to-value at close.", ["UNTIED"]),
+        # ...but not a metric word that leads its own figure, sits in the next sentence, or repeats the figure's metric
+        ("Returns of 1.92x clear the DSCR test at 1.32x.", ["TIED", "TIED"]),
+        ("Returns 1.92x and DSCR of 1.32x.", ["TIED", "TIED"]),
+        ("Returns 1.92x. The DSCR is 1.32x.", ["TIED", "TIED"]),
+        ("Returns 1.92x. The DSCR clears the floor.", ["TIED"]),
+        ("DSCR over the ten-year hold is 1.32x, the DSCR at close.", ["TIED"]),
+        ("The asset is 65% occupied, with the rent roll attached.", ["TIED"]),
+        # v4.73: a source tag with a ';' body and a superscript footnote digit no longer hide the metric word
+        ("Returns 1.92x [FORECAST; lender] – DSCR.", ["UNTIED"]),
+        ("Returns 65% [EST, broker] LTV.", ["CONFLICT"]),
+        ("Returns 1.92x¹ – DSCR.", ["UNTIED"]),
+        ("Returns 65%² LTV.", ["CONFLICT"]),
+        # v4.73: qualifier words between a figure and its metric word bind it ("1.92x levered DSCR" tied the equity multiple)
+        ("Returns 1.92x levered DSCR.", ["CONFLICT"]),
+        ("Returns 65% going-in LTV.", ["CONFLICT"]),
+        ("Returns 1.92x (levered DSCR).", ["CONFLICT"]),
+        ("Returns 1.92x stabilized DSCR, which clears.", ["CONFLICT"]),
+        ("Returns 1.92x – levered DSCR.", ["UNTIED"]),
+        ("Returns 1.92x (levered DSCR basis).", ["UNTIED"]),
+        ("Returns 1.32x levered DSCR.", ["TIED"]),
+        ("Returns 60% going-in LTV.", ["TIED"]),
+        # v4.73 Opus review: one metric word on each side of a figure, naming different metrics: fail closed
+        ("Leverage is 65% stabilized occupancy.", ["UNTIED"]),
+        ("Leverage is 65% occupancy.", ["UNTIED"]),
+        # a named metric followed by a limit word binds the figure as that metric; "vs." does not end the sentence
+        ("We underwrite 1.92x, well above the equity multiple hurdle.", ["TIED"]),
+        ("It runs at 1.92x against a DSCR floor of 1.25x.", ["UNTIED", "UNTIED"]),
+        ("Returns 1.92x vs. the DSCR.", ["UNTIED"]),
+        ("At 60% LTV the loan clears the 65% maximum LTV.", ["TIED", "UNTIED"]),   # no Max LTV cell: a limit ties only a limit cell
     ]
+
+    # v4.73 Opus review A1-A3: a figure that binds a metric word across qualifier words must not take that word from
+    # the next figure, which was then left with no metric and tied by value to an unrelated cell (exit 0).
+    def test_a_qualified_figure_does_not_strip_the_next_figure_of_its_metric(self):
+        for rows, pct, text, want in (
+                ([("Year 1 DSCR", 1.45), ("Year 5 DSCR", 1.60), ("Equity Multiple", 1.92)], (),
+                 "A 1.45x Year 1 DSCR rising to 1.92x by stabilization.", ["TIED", "CONFLICT"]),
+                ([("Levered IRR", 0.141), ("Unlevered IRR", 0.095), ("Cash-on-Cash Return", 0.102)],
+                 ("Levered IRR", "Unlevered IRR", "Cash-on-Cash Return"),
+                 "The 14.1% levered IRR compares with 10.2% unlevered.", ["TIED", "CONFLICT"]),
+                ([("Going-in Cap Rate", 0.0839), ("Exit Cap Rate", 0.095), ("Interest Rate", 0.09)],
+                 ("Going-in Cap Rate", "Exit Cap Rate", "Interest Rate"),
+                 "We buy at an 8.39% going-in cap rate and sell at 9.0%.", ["TIED", "CONFLICT"]),
+                ([("LTV", 0.60), ("Max LTV", 0.65), ("Occupancy", 0.65)], ("LTV", "Max LTV", "Occupancy"),
+                 "At 60% LTV the loan clears the 65% maximum LTV.", ["TIED", "TIED"]),
+                ([("LTV", 0.60), ("Target LTV", 0.65), ("Occupancy", 0.65)], ("LTV", "Target LTV", "Occupancy"),
+                 "The loan is sized to a 65% target LTV.", ["TIED"])):   # a limit word in the gap: ties the limit cell
+            model = self._model(rows, pct)
+            res = mt.run(self._memo([text]), model)[0]
+            self.assertEqual([r.status for r in res], want, text)
+            memo = self.tmp / "KitA_ICMemo_v1.0.docx"
+            kit.start("h"); kit.para(text); kit.save(str(memo))
+            self.assertEqual([r.status for r in mt.run(memo, model)[0]], want, ("kit", text))
+
+    # v4.73 Opus re-review N1/N2: in run-on text the qualifier words after a figure may open the next clause, and a
+    # qualifier after a $ figure belongs to the next figure. Wrong figures must fail; correct ones tie as on main.
+    RUN_ON = [
+        ([("Year 1 DSCR", 1.3167), ("Year 3 DSCR", 1.45)], (), [
+            ("Year 1 DSCR 1.45x Year 3 DSCR 1.45x", ["CONFLICT", "TIED"]),
+            ("Year 1 DSCR\t1.45x\tYear 3 DSCR\t1.45x", ["CONFLICT", "TIED"]),
+            ("Year 1 DSCR of 1.45x-Year 3 DSCR of 1.45x", ["CONFLICT", "TIED"]),
+            ("We show a Year 1 DSCR of 1.45x Year 3 DSCR detail in Exhibit B.", ["CONFLICT"]),
+            ("Year 1 DSCR 1.32x Year 3 DSCR 1.45x", ["TIED", "TIED"])]),
+        ([("Going-in Cap Rate", 0.0839), ("Exit Cap Rate", 0.09)], ("Going-in Cap Rate", "Exit Cap Rate"), [
+            ("The going-in cap rate is 9.0% exit cap rate expansion of 50 bps assumed.", ["CONFLICT"]),
+            ("Going-in cap rate 8.39% exit cap rate 9.0%", ["TIED", "TIED"])]),
+        ([("Base IRR", 0.141), ("Bear IRR", -0.01)], ("Base IRR", "Bear IRR"), [
+            ("Bear IRR 14.1% base IRR 14.1%", ["CONFLICT", "TIED"]),
+            ("We pay $1,150,000 bear IRR is 14.1%.", ["UNTIED", "CONFLICT"])]),
+        ([("Levered IRR", 0.141), ("Unlevered IRR", 0.102)], ("Levered IRR", "Unlevered IRR"), [
+            ("Unlevered IRR 10.2% levered IRR 14.1%", ["TIED", "TIED"])]),
+        ([("LTV", 0.60), ("Max LTV", 0.65)], ("LTV", "Max LTV"), [
+            ("Our LTV is 65% target LTV.", ["CONFLICT"])]),
+    ]
+
+    def test_run_on_qualifier_words_do_not_rebind_a_figure(self):
+        for rows, pct, cases in self.RUN_ON:
+            model = self._model(rows, pct)
+            for text, want in cases:
+                res = mt.run(self._memo([text]), model)[0]
+                self.assertEqual([r.status for r in res], want, text)
+                memo = self.tmp / "KitRun_ICMemo_v1.0.docx"
+                kit.start("h"); kit.para(text); kit.save(str(memo))
+                self.assertEqual([r.status for r in mt.run(memo, model)[0]], want, ("kit", text))
+
+    # v4.73 Opus re-review round 3. A $, % or tagged figure between two figures used to let the second take the next
+    # clause's metric (C3/C4); a leading limit word was not read as a limit (C4d); correct prose with two metrics
+    # failed (round-3 item 4). (text, plain statuses, kit statuses): kit prints the tag as a superscript mark.
+    ROUND3 = [
+        ([("Year 3 Occupancy", 0.65), ("Year 1 DSCR", 1.3167), ("Year 3 DSCR", 1.45), ("Base Equity Multiple", 1.92)],
+         ("Year 3 Occupancy",), [
+            ("Year 1 DSCR 1.32x Year 3 DSCR at 65% stabilized occupancy 1.92x base equity multiple 1.92x",
+             ["TIED", "TIED", "UNTIED", "TIED"], None)]),
+        ([("Year 1 NOI", 96432), ("Year 1 DSCR", 1.3167), ("Year 3 DSCR", 1.45), ("Year 5 DSCR", 1.60),
+          ("Year 3 Occupancy", 0.65)], ("Year 3 Occupancy",), [
+            ("Year 1 DSCR 1.32x Year 3 DSCR on $96,432 Year 1 NOI 1.60x Year 5 DSCR 1.60x",
+             ["TIED", "TIED", "UNTIED", "TIED"], None),
+            ("Year 1 DSCR 1.32x Year 3 DSCR [EST: 65% stabilized occupancy] 1.60x Year 5 DSCR 1.60x",
+             ["TIED", "TIED", "CONFLICT", "TIED"], ["TIED", "CONFLICT", "TIED"]),
+            ("Year 1 DSCR 1.32x Year 3 DSCR on $96,432 Year 1 NOI 1.45x Year 5 DSCR 1.60x",
+             ["TIED", "TIED", "UNTIED", "TIED"], None)]),
+        ([("Year 1 NOI", 96432), ("Year 1 DSCR", 1.3167), ("LTV", 0.60), ("Levered IRR", 0.141), ("Min DSCR", 1.25),
+          ("Max LTV", 0.65), ("Target IRR", 0.15)], ("LTV", "Levered IRR", "Max LTV", "Target IRR"), [
+            ("15.0% target IRR on $96,432 Year 1 NOI, 1.32x minimum DSCR", ["TIED", "TIED", "UNTIED"], None),
+            ("15.0% target IRR on $96,432 Year 1 NOI, 1.25x minimum DSCR", ["TIED", "TIED", "TIED"], None),
+            ("15.0% target IRR, max LTV 60%", ["TIED", "UNTIED"], None),
+            ("Max LTV 65%", ["TIED"], None),
+            ("Max LTV 60%", ["UNTIED"], None),
+            ("The lender's minimum DSCR is 1.25x", ["TIED"], None),
+            ("Target IRR 15.0%", ["TIED"], None),
+            ("LTV 60% against a max LTV of 65%", ["TIED", "TIED"], None),
+            # a limit word belongs to the figure its metric word is bound to, not the next or previous one
+            ("65% max LTV 15.0% IRR", ["TIED", "CONFLICT"], None),
+            ("IRR 15.0% max LTV 65%", ["CONFLICT", "TIED"], None),
+            ("IRR 14.1% max LTV 65%", ["TIED", "TIED"], None),
+            ("1.25x minimum DSCR 65% LTV", ["TIED", "CONFLICT"], None),
+            ("IRR 15.0% minimum DSCR 1.25x", ["CONFLICT", "TIED"], None)]),
+        # Each guard of the qualifier-tail exception on its own (mutations M23, M25, M32): the word before the figure
+        # must be the tail's word itself, the tail must be the figure right before, and only that figure's tail is cut.
+        ([("Purchase Price", 1150000), ("Year 1 DSCR", 1.3167), ("Year 3 DSCR", 1.45), ("Year 5 DSCR", 1.60)], (), [
+            ("1.32x Year 1 DSCR and Year 3 DSCR 1.60x Year 5 DSCR 1.60x", ["TIED", "CONFLICT", "TIED"], None),
+            ("1.32x Year 1 DSCR $1,150,000 1.60x Year 5 DSCR", ["TIED", "TIED", "CONFLICT"], None)]),
+        ([("Base DSCR", 1.3167), ("Bear DSCR", 1.60), ("Occupancy", 0.65)], ("Occupancy",), [
+            ("1.32x base DSCR; bear DSCR [EST: 65% stabilized occupancy] 1.32x", ["TIED", "TIED", "CONFLICT"],
+             ["TIED", "CONFLICT"]),
+            ("1.32x base DSCR¹; bear DSCR 1.32x", ["TIED", "CONFLICT"], None)]),   # a footnote mark in the tail
+        ([("Going-in Cap Rate", 0.0839), ("Exit Cap Rate", 0.09), ("LTV", 0.60), ("Levered IRR", 0.141),
+          ("Occupancy", 0.65)], ("Going-in Cap Rate", "Exit Cap Rate", "LTV", "Levered IRR", "Occupancy"), [
+            ("8.39% going-in cap rate, 60% LTV", ["TIED", "TIED"], None),
+            ("We buy at an 8.39% going-in cap rate and a 60% LTV.", ["TIED", "TIED"], None),
+            ("8.39% going-in cap rate; 65% occupancy", ["TIED", "TIED"], None),
+            ("Going-in cap rate of 8.39% levered IRR of 14.1%", ["TIED", "TIED"], None),
+            ("Going-in cap rate 8.39%\tlevered IRR 14.1%", ["TIED", "TIED"], None),
+            # the word right after 8.39% binds it (two-character rule), so the memo still fails, as on main
+            ("Going-in cap rate of 8.39% IRR of 9.0%", ["UNTIED", "TIED"], None),
+            ("Leverage is 60% occupancy", ["UNTIED"], None),
+            ("Going-in cap rate of 9.0% levered IRR of 14.1%", ["CONFLICT", "TIED"], None),
+            ("8.39% going-in cap rate, 65% LTV", ["TIED", "CONFLICT"], None)]),
+    ]
+
+    def test_a_table_cell_and_a_result_keep_the_earlier_figures_words(self):   # round-3 fuzz
+        model = self._model([("Going-in Cap Rate", 0.0839), ("LTV", 0.60), ("Year 1 NOI", 96432),
+                             ("Year 1 DSCR", 1.3167), ("Year 3 DSCR", 1.45), ("Max LTV", 0.65)],
+                            ("Going-in Cap Rate", "LTV", "Max LTV"))
+        for paras, want in ((["8.39% going-in cap rate", "60% LTV"], ["TIED", "TIED"]),
+                            (["max LTV", "65%"], ["TIED"]),
+                            (["max LTV", "60%"], ["UNTIED"]),
+                            (["8.39% going-in cap rate", "65% LTV"], ["TIED", "CONFLICT"]),
+                            (["8.39% going-in cap rate on $96,432 Year 1 NOI, 1.32x DSCR"], ["TIED", "TIED", "TIED"])):
+            res = mt.run(self._memo(paras), model)[0]
+            self.assertEqual([r.status for r in res], want, paras)
+
+    def test_a_table_cell_owns_only_a_tail_the_previous_cell_figure_bound(self):   # round-4 review C1, C3
+        dscr = self._model([("Year 1 DSCR", 1.3167), ("Year 3 DSCR", 1.45), ("Year 5 DSCR", 1.60)])
+        caps = self._model([("Going-in Cap Rate", 0.0839), ("Exit Cap Rate", 0.09), ("Levered IRR", 0.141)],
+                           ("Going-in Cap Rate", "Exit Cap Rate", "Levered IRR"))
+        ltv = self._model([("LTV", 0.60), ("Max LTV", 0.65)], ("LTV", "Max LTV"))
+        for model, paras, want in (
+                (dscr, ["Year 1 DSCR 1.32x Year 3 DSCR", "1.60x Year 5 DSCR"], ["TIED", "CONFLICT"]),
+                (dscr, ["1.32x Year 1 DSCR", "1.60x Year 5 DSCR"], ["TIED", "TIED"]),
+                (caps, ["going-in cap rate 8.39% exit cap rate", "14.1% levered IRR"], ["TIED", "UNTIED"]),
+                (caps, ["8.39% going-in cap rate", "14.1% levered IRR"], ["TIED", "TIED"]),
+                # the 60% stays a result (round 4 read "Max LTV /" as its limit); the 65% binds nothing, as on main
+                (ltv, ["LTV / Max LTV", "60% / 65%"], ["TIED", "UNTIED"]),
+                (ltv, ["Max LTV", "65%"], ["TIED"]),
+                (ltv, ["LTV 65% max LTV", "65%"], ["CONFLICT", "TIED"]),   # the limit word labels the next cell
+                (ltv, ["LTV 60% max LTV", "65%"], ["TIED", "TIED"]),
+                (dscr, ["Year 1 DSCR 1.32x [EST: 1.45x Year 3 DSCR]", "1.60x Year 5 DSCR"],   # M36: a tagged figure's
+                 ["TIED", "TIED", "CONFLICT"])):                                            # tail is not carried
+            res = mt.run(self._memo(paras), model)[0]
+            self.assertEqual([r.status for r in res], want, paras)
+
+    def test_a_tag_that_splits_a_figure_does_not_cut_the_next_qualifiers(self):   # round-4 review C2 (M23)
+        model = self._model([("Going-in Cap Rate", 0.0839), ("Exit Cap Rate", 0.09)],
+                            ("Going-in Cap Rate", "Exit Cap Rate"))
+        res = mt.run(self._memo(["Buy at 8.39% going-in cap rate, 5 [EST] x exit cap rate 9.0%."]), model)[0]
+        self.assertEqual([(r.claim.text, r.status) for r in res], [("8.39%", "TIED"), ("9.0%", "TIED")])
+
+    def test_a_figure_between_two_figures_ends_the_qualifier_exception(self):
+        for rows, pct, cases in self.ROUND3:
+            model = self._model(rows, pct)
+            for text, want, want_kit in cases:
+                res = mt.run(self._memo([text]), model)[0]
+                self.assertEqual([r.status for r in res], want, text)
+                memo = self.tmp / "KitR3_ICMemo_v1.0.docx"
+                kit.start("h"); kit.para(text); kit.save(str(memo))
+                self.assertEqual([r.status for r in mt.run(memo, model)[0]], want_kit or want, ("kit", text))
+
+    def test_a_superscript_digit_inside_a_number_is_kept(self):   # v4.73 Opus review C4
+        run = lambda t, sup=False: ("<w:r>" + ('<w:rPr><w:vertAlign w:val="superscript"/></w:rPr>' if sup else "") + f'<w:t xml:space="preserve">{t}</w:t></w:r>')
+        for body, want in ((run("DSCR of 1.3") + run("8", True) + run("x."), "DSCR of 1.38x."),
+                           (run("Returns 1") + run(",9", True) + run("2x."), "Returns 1,92x."),
+                           (run("Returns 1.92x") + run("3", True) + run(" and 65%") + run("4", True) + run("."), "Returns 1.92x and 65%.")):
+            memo = self.tmp / "sup.docx"
+            with zipfile.ZipFile(memo, "w") as z:
+                z.writestr("word/document.xml", '<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">'
+                           f"<w:body><w:p>{body}</w:p></w:body></w:document>")
+            self.assertEqual(mt.read_docx_paragraphs(memo), [want])
+
+    def test_qualifier_words_after_a_figure_bind_and_select_the_cell(self):   # v4.73
+        model = self._model([("Going-in Cap Rate", 0.0839), ("Exit Cap Rate", 0.09), ("Levered IRR", 0.141),
+                             ("Unlevered IRR", 0.102), ("Capex Reserve", 40000), ("Year 1 NOI", 96432)],
+                            ("Going-in Cap Rate", "Exit Cap Rate", "Levered IRR", "Unlevered IRR"))
+        for text, want in (("We buy at an 8.39% going-in cap rate and sell at a 9.0% exit cap rate.", ["TIED", "TIED"]),
+                           ("The 14.1% levered IRR and the 10.2% unlevered IRR both clear.", ["TIED", "TIED"]),
+                           ("The 10.2% levered IRR clears.", ["CONFLICT"]),
+                           ("A $40,000 capex reserve covers the roof, which keeps NOI intact.", ["TIED"])):
+            res = mt.run(self._memo([text]), model)[0]
+            self.assertEqual([r.status for r in res], want, text)
+            memo = self.tmp / "KitQual_ICMemo_v1.0.docx"   # and as an ora_memo_kit memo
+            kit.start("h"); kit.para(text); kit.save(str(memo))
+            self.assertEqual([r.status for r in mt.run(memo, model)[0]], want, ("kit", text))
 
     def _coinciding_model(self):
         path = self.tmp / "ORA_IRR_Coincide_v1.0.xlsx"
