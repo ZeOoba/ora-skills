@@ -3,7 +3,7 @@ name: masterlease-jurisdiction-rebase
 description: "Use when the user mentions: new master lease version, rebase the lease templates, regenerate the MD/MO templates, jurisdiction overlay, conform the lease to a state, state-conformed lease template, update property lease forms, lease template for Easton / Salisbury / Northwood / Raytown / Columbia, or uploads a new ORA_MasterLease_ShallowBayIndustrial_v*.docx or ORA_MasterLease_ShallowBay_MultiTenantMG_v*.docx (v2.x NNN / v3.x MG lines, read from the footer tag). Also use when adding a NEW property or state overlay, or converting a property to NNN. Rebases Oxford Realty Advisors jurisdiction-conformed Master Lease property templates onto a new master revision in one command, and generates state-conformed (MD/MO) property templates from the OH-anchored master. Companion to lease-form-qc (which QCs drafted leases); this skill produces the templates leases are drafted FROM."
 ---
 
-# Master Lease Jurisdiction Rebase — Oxford Realty Advisors (v1.10)
+# Master Lease Jurisdiction Rebase — Oxford Realty Advisors (v1.11)
 
 One-command regeneration of state-conformed property lease templates whenever the
 controlled master (`ORA_MasterLease_ShallowBayIndustrial_v*.docx`) revs. Built from the
@@ -262,7 +262,7 @@ unchanged (legal name). Easton: SDAT 01-088645 (27,000 SF) + 01-088742 (21,000 S
 ZIP 21601 confirmed. Salisbury payee/PM (**2026-10-08, Gabriel: rent paid to the property manager,
 not Landlord**): SVN Miller Commercial Real Estate, 206 East Main Street, Salisbury, MD 21801 (SVN
 staff email signatures, M. Messick 10/2/26 and T. Spicer-Davis 10/6/26); `properties.json` MD-SBY
-`payment_direction` + `pm_block` corrected 2026-10-15 (v1.9), ATTN Brady Smith unchanged. Morrison (OH-MOR): Franklin County parcel 010-208204, 31,200 SF, ZIP 43213. 9050 Red Branch Road's Howard County SDAT Tax Account No. is unresolved — direct
+`payment_direction` + `pm_block` corrected 2026-10-15 (v1.9), ATTN Brady Smith unchanged. Morrison (OH-MOR): Franklin County parcel 010-208204, 31,200 SF, ZIP 43213. Banwick (OH-BAN, v1.11): parcel 010-181360, 24,000 SF, ZIP 43232. Zettler (OH-ZET, v1.11): building, RSF and parcel are tokens until the denominator conflict is resolved. 9050 Red Branch Road's Howard County SDAT Tax Account No. is unresolved — direct
 SDAT query did not return content programmatically as of 2026-08-04; left tokenized.
 ZIPs, suites, parcel/tax-account numbers, per-building Northwood RSF, and the Raytown PM
 block are deliberately tokenized: fill at drafting time from the county record or PM
@@ -347,6 +347,17 @@ ANCHOR DRIFT failures follow the same never-loosen rule as `rebase.py`.
 
 **Retention rule:** keep the 6 most recent versions as full inline entries, each capped at ~2,000 characters. Adding a 7th compresses the oldest to a one-line pointer here and moves its full text, newest first, into a `versions/CHANGELOG-vA-vB.md` file named for the range it holds (open a new range file once the latest is closed out; repo-only, excluded from packaging), in the same edit that adds the new entry.
 
+- v1.11 (2026-12-10): Two Columbus MG-line properties added to `config/properties.json`, so new
+  Sepich deals draft from a property template instead of the last tenant's executed lease.
+  **OH-BAN** (2800–2826 Banwick Road, Columbus 43232, 24,000 RSF, Franklin County parcel
+  010-181360; sourced from the Fellow Global 2802 Banwick lease). **OH-ZET** (2000–2026 Zettler
+  Road, 43232) keeps building, RSF and parcel as tokens on purpose: the SE Butler lease defines
+  2012–2026 Zettler as 16,800 RSF, the Spirit Medical lease a three-parcel 29,542 RSF project, and
+  the rent roll 30,256 SF. Both are home-state (OH; no overlay) with OH-MOR's entity, PM and payment
+  facts. Tests: `MG_ADDED_KEYS` joins the config and `--all` emit checks but not v3.0 text parity
+  (no v3.0_expected fixture); `--all` on v3.1 now emits 6 MG templates. Rebasing the production
+  v3.1 master reproduces the canonical Morrison template exactly (0 differing lines). No anchor,
+  rule or overlay changed.
 - v1.10 (2026-10-15): (0) **Run-formatting parity is a standard post-check** (`format_parity()`,
   `check_format_parity()`; see its section) and five v2.x anchors were re-keyed after it found
   bold-fill / un-bolded-term defects in the production MD-COL and OH-ST-NNN v2.7 templates (text
@@ -406,13 +417,7 @@ ANCHOR DRIFT failures follow the same never-loosen rule as `rebase.py`.
   working as designed. 6/6 tests green; engine variant output text-identical to
   the 2026-08-04 hand-built canonical.
 
-- v1.5 (2026-08-04): Phase-3 close of the v2.5→v2.6 revision cycle. (1) Parity fixture
-  swapped v2.5 → v2.6 (accepted-changes copy of the redline master); v2.6 rebase of all
-  four properties ran with ZERO anchor drift — no rekey needed, v1.3 anchor set carries
-  forward unchanged. (2) `--out` is now `required=True` in packaged source — closes the
-  v1.4 PENDING one-liner. (3) `scripts/ora_docx_redline.py` added (see section above).
-  All 6 tests green against the v2.6 fixture.
-
+- v1.5 (2026-08-04): Phase-3 close of the v2.5→v2.6 revision cycle. Full text: `versions/CHANGELOG-v1.5.md`.
 - v1.4 (2026-08-04): Workspace & output hygiene section added. Full text: `versions/CHANGELOG-v1.0-v1.4.md`.
 - v1.3 (2026-08-04): Anchors rekeyed to master v2.5 (external-review adjudication). Full text: `versions/CHANGELOG-v1.0-v1.4.md`.
 - v1.2 (2026-08-04): Added the per-property `lease_structure` NNN override (opt-in only). Full text: `versions/CHANGELOG-v1.0-v1.4.md`.

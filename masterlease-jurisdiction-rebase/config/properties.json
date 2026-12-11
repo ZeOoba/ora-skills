@@ -116,5 +116,51 @@
   "v3_0": {
    "_note": "v3.0 MG line (home state). Parcel reference derived from 'parcel' (Franklin County Auditor Parcel No. 010-208204); Ohio-only signature note retained."
   }
+ },
+ "OH-BAN": {
+  "state_code": "OH",
+  "home_state": true,
+  "entity": "FAIRGROUND VILLAGE CENTER, LLC",
+  "entity_state": "Maryland",
+  "label": "OH-Columbus-2800-2826BanwickRoad",
+  "premises": "[UNIT ADDRESS — 2800 to 2826] Banwick Road, Columbus, Ohio 43232",
+  "building_def": "the building known as 2800–2826 Banwick Road, Columbus, Ohio 43232, containing 24,000 square feet of rentable area",
+  "project_def": null,
+  "share_denominator": "bears to the total rentable square footage of the Building, being 24,000 square feet ",
+  "parcel": "010-181360",
+  "payment_direction": "to Kohr Royer Griffith, 1480 Dublin Rd, Columbus, OH 43215, through the tenant online portal, payable to Landlord,",
+  "pm_block": [
+   "COPY TO:Kohr Royer Griffith",
+   "1480 Dublin Rd",
+   "Columbus, OH 43215",
+   "ATTN: Paul Trautman"
+  ],
+  "_provenance_note": "2026-12-10. Entity + MD formation, PM/payment (Kohr Royer Griffith, 1480 Dublin Rd) and building facts (2800–2826 Banwick Road, Columbus, Ohio 43232, 24,000 RSF, Franklin County parcel 010-181360) from the Fellow Global Distribution lease (2802 Banwick, 12.10.2026) Basic Lease Information. Building is on the Symetra Morrison/Banwick loan (Mortgage s.22.3). FVC Maryland formation still to be confirmed against the FVC operating agreement (Leases project handoff, data gap). Home-state (OH): no overlay.",
+  "v3_0": {
+   "_note": "v3.0 MG line (home state). Parcel reference derived from 'parcel'."
+  }
+ },
+ "OH-ZET": {
+  "state_code": "OH",
+  "home_state": true,
+  "entity": "FAIRGROUND VILLAGE CENTER, LLC",
+  "entity_state": "Maryland",
+  "label": "OH-Columbus-2000-2026ZettlerRoad",
+  "premises": "[UNIT ADDRESS — 2000 to 2026] Zettler Road, Columbus, Ohio 43232",
+  "building_def": "the building known as [BUILDING — 2000–2010 OR 2012–2026] Zettler Road, Columbus, Ohio 43232, containing [BUILDING RSF] square feet of rentable area",
+  "project_def": null,
+  "share_denominator": "bears to the total rentable square footage of the Building, being [BUILDING RSF] square feet ",
+  "parcel": "[ZETTLER PARCEL NO.]",
+  "payment_direction": "to Kohr Royer Griffith, 1480 Dublin Rd, Columbus, OH 43215, through the tenant online portal, payable to Landlord,",
+  "pm_block": [
+   "COPY TO:Kohr Royer Griffith",
+   "1480 Dublin Rd",
+   "Columbus, OH 43215",
+   "ATTN: Paul Trautman"
+  ],
+  "_provenance_note": "2026-12-10. Entity, MD formation and PM/payment as OH-MOR (same landlord and manager, per the SE Butler 2016 Zettler lease 12.7.2026). Building facts are left as tokens on purpose: the SE Butler lease defines 2012–2026 Zettler as 16,800 RSF, the Spirit Medical lease (2002 Zettler) describes a three-parcel project of 29,542 RSF, and the rent roll shows 30,256 SF. Resolve the building split, RSF and parcel(s) before filling. Not on the Symetra loan [verify]. Home-state (OH): no overlay.",
+  "v3_0": {
+   "_note": "v3.0 MG line (home state). Building, RSF and parcel are drafting tokens until the Zettler denominator conflict is resolved."
+  }
  }
 }
