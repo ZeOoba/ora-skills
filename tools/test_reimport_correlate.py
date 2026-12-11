@@ -3169,6 +3169,8 @@ class PrecheckOriginAhead(_OriginFixture):
         def stalled(cmd, *a, **kw):
             if 'fetch' in cmd:
                 self.assertTrue(kw.get('timeout'), 'fetch must carry a timeout')
+                self.assertIs(kw.get('stdout'), subprocess.DEVNULL, 'piped output defeats the timeout on Windows')
+                self.assertNotIn('capture_output', kw)
                 raise subprocess.TimeoutExpired(cmd, kw['timeout'])
             return real(cmd, *a, **kw)
         _make_pkg(self.pkg, 'demo-skill', self._good_entries())

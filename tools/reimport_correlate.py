@@ -918,10 +918,18 @@ def _build_provenance(pkg: Path) -> tuple[str | None, bool]:
 def _git_repo(*args: str, timeout: float | None = None) -> subprocess.CompletedProcess | None:
     # timeout (network calls only): a stalled remote must become a WARN, not a hung precheck;
     # GIT_TERMINAL_PROMPT=0 so a credential prompt fails instead of waiting (review of 3cb5fa7).
-    env = dict(os.environ, GIT_TERMINAL_PROMPT='0') if timeout else None
+    # Output goes to DEVNULL when timed (only the return code is used): on Windows, timeout=
+    # with captured pipes still waits for the git-remote-* helper holding them (review of
+    # 66e1470: a 3s timeout returned after 20s).
+    if timeout:
+        try:
+            return subprocess.run(['git', '-C', str(REPO), *args], stdout=subprocess.DEVNULL,
+                                  stderr=subprocess.DEVNULL, timeout=timeout,
+                                  env=dict(os.environ, GIT_TERMINAL_PROMPT='0'))
+        except (OSError, ValueError, subprocess.TimeoutExpired):
+            return None
     try:
-        return subprocess.run(['git', '-C', str(REPO), *args], capture_output=True, text=True,
-                              timeout=timeout, env=env)
+        return subprocess.run(['git', '-C', str(REPO), *args], capture_output=True, text=True)
     except (OSError, ValueError, subprocess.TimeoutExpired):
         return None
 
