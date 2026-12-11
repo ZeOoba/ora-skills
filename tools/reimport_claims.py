@@ -216,7 +216,9 @@ def claim_reconcile(skill: str, purpose: str, paths, lib=None, force: bool = Fal
     if foreign:
         return True, (f'reconcile claim for {skill} TAKEN OVER from session '
                       f'{c.get("session_id")} ("{c.get("description", "")}").'
-                      + _release_hint(reconcile_slug(skill), c.get('session_id')))
+                      + _release_hint(reconcile_slug(skill), c.get('session_id'))
+                      + f' (When this reconcile is done, `repo_first_check.py --release-reconcile '
+                      f'{skill}` releases it without refusing.)')
     return True, f'reconcile claim for {skill} recorded for this session ({reconcile_slug(skill)})'
 
 

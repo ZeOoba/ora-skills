@@ -241,6 +241,7 @@ class ReconcileClaim(unittest.TestCase):
         self.assertIn('REFUSE', msg)
         self.assertIn('restore reconcile-demo-skill', msg)
         self.assertIn('release reconcile-demo-skill --force', msg)
+        self.assertIn('--release-reconcile demo-skill', msg)
 
     def test_holder_reports_own_and_foreign_claims(self):
         lib = FakeLib()
