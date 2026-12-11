@@ -181,6 +181,13 @@ class RealClaimWork(unittest.TestCase):
             self.assertFalse(ok)
             self.assertIn('test-session-A', msg)
             self.assertFalse(claims.release_reconcile('demo-skill', lib=self.lib))
+            ok, _ = claims.claim_reconcile('demo-skill', 'take', paths=[], lib=self.lib, force=True)
+            self.assertTrue(ok)
+            prior = self.lib.read_prior_claim('reconcile-demo-skill')
+            self.assertEqual(prior['session_id'], 'test-session-A')
+            self.assertEqual(self.lib.read_prior_claim_reason('reconcile-demo-skill'), 'force')
+            self.assertTrue(claims.release_reconcile('demo-skill', lib=self.lib))
+        ok, _ = claims.claim_reconcile('demo-skill', 'reconcile', paths=[], lib=self.lib)
         self.assertTrue(claims.release_reconcile('demo-skill', lib=self.lib))
         self.assertIsNone(claims.reconcile_holder('demo-skill', lib=self.lib))
 

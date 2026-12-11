@@ -147,17 +147,25 @@ def reconcile_slug(skill: str) -> str:
     return f'{RECONCILE_PREFIX}{skill}'
 
 
-def reconcile_holder(skill: str, lib=None):
+def reconcile_holder(skill: str, lib=None, strict: bool = False):
     """The live reconcile claim on this skill (ANY session, this one included), or None.
     None also when claim_work is unavailable -- callers that must tell those apart check
-    load_lib() themselves."""
+    load_lib() themselves. strict=True lets a claim-read error propagate, so a reporter can
+    say "unknown" instead of a false "none claimed"."""
     lib = lib if lib is not None else load_lib()
     if lib is None:
         return None
     try:
         return lib.find_claim(reconcile_slug(skill)) or None
     except Exception:
+        if strict:
+            raise
         return None
+
+
+def is_attributable(c, lib=None) -> bool:
+    lib = lib if lib is not None else load_lib()
+    return bool(lib is not None and c and lib.attributable_session(c) is not None)
 
 
 def is_own(c, lib=None) -> bool:

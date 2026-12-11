@@ -1092,6 +1092,16 @@ class CliParsing(unittest.TestCase):
             cmd.assert_called_with('release', 'deal-execution', purpose=None, force=False)
             run.assert_not_called()
 
+    def test_empty_reconcile_skill_never_becomes_a_full_sweep(self):
+        # Review of 131aac6: `--claim-reconcile ""` was falsy and fell through to
+        # run(only=None) -- a full sweep that REPLACES the shared ledger.
+        for flag in ('--claim-reconcile', '--release-reconcile'):
+            with mock.patch.object(rfc, 'reconcile_cmd', return_value=2) as cmd, \
+                    mock.patch.object(rfc, 'run') as run:
+                self.assertEqual(rfc.main([flag, '']), 2, flag)
+                run.assert_not_called()
+                self.assertEqual(cmd.call_args.args[1], '')
+
     def test_reconcile_flags_conflict_with_sweep_modes_and_names(self):
         import contextlib
         import io
@@ -1156,6 +1166,32 @@ class ReconcileOwnership(FixtureTestCase):
         import reimport_claims
         with mock.patch.object(reimport_claims, 'load_lib', lambda: None):
             self.assertIn('unknown', self._sweep())
+
+    def test_a_failed_claim_read_says_unknown_and_never_breaks_the_sweep(self):
+        def boom(slug):
+            raise RuntimeError('claims dir locked')
+        self.lib.find_claim = boom
+        line = self._sweep()
+        self.assertIn('unknown', line)
+        self.assertNotIn('none claimed', line)
+        self.assertTrue(rfc._newest_rescue(self.tmp / 'rescue' / 'demo-skill'))
+
+    def test_unattributable_claim_is_labelled_not_attributed(self):
+        self.lib.claims['reconcile-demo-skill'] = {'session_id': '?', 'description': 'x'}
+        line = self._sweep()
+        self.assertIn('unattributable', line)
+        self.assertNotIn('Coordinate with that session', line)
+
+    def test_release_fails_open_when_claim_work_is_unavailable(self):
+        import reimport_claims
+        with mock.patch.object(reimport_claims, 'load_lib', lambda: None):
+            self.assertEqual(self._cmd('release')[0], 0)
+            self.assertEqual(self._cmd('claim')[0], 0)
+
+    def test_empty_and_dotted_skill_names_exit_2(self):
+        for name in ('', '.', '..'):
+            self.assertEqual(self._cmd('claim', skill=name)[0], 2, name)
+        self.assertEqual(self.lib.claims, {})
 
     def _cmd(self, action, skill='demo-skill', **kw):
         import contextlib

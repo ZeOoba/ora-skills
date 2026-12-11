@@ -562,13 +562,17 @@ def _reconcile_owner_line(skill: str) -> str:
         if rc.load_lib() is None:
             return ('Reconcile owner: unknown (claim_work is not available here, so claims '
                     'cannot be read).')
-        c = rc.reconcile_holder(skill)
+        c = rc.reconcile_holder(skill, strict=True)   # a read failure must not read as "none"
         if c is None:
             return (f'Reconcile owner: none claimed. The session that reconciles it claims it '
                     f'first: python tools/repo_first_check.py --claim-reconcile {skill} '
                     f'--purpose "<what/why>"')
         if rc.is_own(c):
             return f'Reconcile owner: this session ({rc.describe_holder(c)}).'
+        if not rc.is_attributable(c):
+            return (f'Reconcile owner: an unattributable claim ({rc.describe_holder(c)}) -- no '
+                    f'session can be identified; the reconciling session may claim over it with '
+                    f'--claim-reconcile {skill}.')
         return (f'Reconcile owner: {rc.describe_holder(c)}. Coordinate with that session '
                 f'before touching {skill}.')
     except Exception as exc:              # an ownership read must never break a sweep
@@ -585,6 +589,10 @@ def reconcile_cmd(action: str, skill: str, repo_root: Path = REPO, purpose: str 
               f'{repo_root}', file=sys.stderr)
         return 2
     if action == 'release':
+        if rc.load_lib() is None:         # fail open, same as --claim-reconcile
+            print(f'repo_first_check: claim_work is not available here -- no reconcile claim '
+                  f'on {skill} to release')
+            return 0
         if rc.release_reconcile(skill):
             print(f'repo_first_check: released the reconcile claim on {skill}')
             return 0
@@ -802,10 +810,14 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument('--force', action='store_true',
                     help="with --claim-reconcile: take over another session's claim")
     a = ap.parse_args(argv)
-    reconcile = a.claim_reconcile or a.release_reconcile
-    if (a.purpose is not None or a.force) and not a.claim_reconcile:
+    # `is not None`, never truthiness: an empty $SKILL ("") must reach reconcile_cmd's
+    # unknown-skill exit 2, not fall through to a full ledger-REPLACING sweep (review of
+    # 131aac6; same failure the blank-name guard below blocks for --only "").
+    reconcile = (a.claim_reconcile if a.claim_reconcile is not None
+                 else a.release_reconcile)
+    if (a.purpose is not None or a.force) and a.claim_reconcile is None:
         ap.error('--purpose and --force only apply to --claim-reconcile')
-    if reconcile:
+    if reconcile is not None:
         if a.skills or a.only:
             ap.error('--claim-reconcile / --release-reconcile take exactly one skill')
         return reconcile_cmd('claim' if a.claim_reconcile else 'release',
