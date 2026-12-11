@@ -898,11 +898,13 @@ class PublishStatusRepoRef(unittest.TestCase):
         def stalled(cmd, *a, **kw):
             if 'fetch' in cmd:
                 self.assertTrue(kw.get('timeout'), 'fetch must carry a timeout')
+                self.assertIs(kw.get('stdout'), self._sp.DEVNULL)
                 raise self._sp.TimeoutExpired(cmd, kw['timeout'])
             return real(cmd, *a, **kw)
         with m.patch('subprocess.run', side_effect=stalled):
             line = sdr.repo_ref_line(self.repo, fetch=True)
         self.assertIn(self.c1[:12], line)
+        self.assertIn('fetch failed', line)
 
     def test_no_origin_main_says_so(self):
         line = sdr.repo_ref_line(self.repo, fetch=False)

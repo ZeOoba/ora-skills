@@ -719,28 +719,35 @@ def repo_ref_line(repo_root: Path = REPO, fetch: bool = True) -> str:
     head = (_git_text(repo_root, 'rev-parse', 'HEAD') or '').strip()
     if not head:
         return f'compared against: {repo_root} (not a git checkout; HEAD unknown)'
+    stale = ''
     if fetch:
         # Bounded (review of 6cc1d29): a stalled remote must not hang a publish-status run.
+        # DEVNULL, not captured pipes: on Windows a timed-out fetch otherwise waits for the
+        # git-remote-* helper still holding them (review of 7d8e3b8).
         import os
         import subprocess
         try:
-            subprocess.run(['git', '-C', str(repo_root), 'fetch', '-q', 'origin', 'main'],
-                           capture_output=True, text=True, timeout=FETCH_TIMEOUT_S,
-                           env=dict(os.environ, GIT_TERMINAL_PROMPT='0'))
+            rc_ = subprocess.run(['git', '-C', str(repo_root), 'fetch', '-q', 'origin', 'main'],
+                                 stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                                 timeout=FETCH_TIMEOUT_S,
+                                 env=dict(os.environ, GIT_TERMINAL_PROMPT='0')).returncode
         except (OSError, ValueError, subprocess.TimeoutExpired):
-            pass
+            rc_ = None
+        if rc_ != 0:
+            stale = " (fetch failed: local origin/main, may be stale)"
+
     om = (_git_text(repo_root, 'rev-parse', '--verify', '-q', 'refs/remotes/origin/main') or '').strip()
     if not om:
         return f'compared against: {repo_root} HEAD {head[:12]} (no origin/main to compare)'
     if om == head:
-        return f'compared against: {repo_root} HEAD {head[:12]} = origin/main'
+        return f'compared against: {repo_root} HEAD {head[:12]} = origin/main{stale}'
     counts = (_git_text(repo_root, 'rev-list', '--left-right', '--count',
                         f'{head}...{om}') or '').split()
     ahead, behind = (counts + ['?', '?'])[:2]
     fix = ('git merge --ff-only origin/main and re-run before citing them.' if ahead == '0' else
            'run from a checkout at origin/main before citing them.')
     return (f'compared against: {repo_root} HEAD {head[:12]}. WARNING: HEAD is {behind} behind '
-            f'and {ahead} ahead of origin/main {om[:12]}; the verdicts above describe this '
+            f'and {ahead} ahead of origin/main {om[:12]}{stale}; the verdicts above describe this '
             f'checkout, not main. {fix}')
 
 def main() -> None:
