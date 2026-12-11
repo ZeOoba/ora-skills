@@ -191,7 +191,9 @@ def cmd_close(skills: list[str], note: str | None, clear: bool, sweep: bool,
     if sweep:
         print("== closing sweep")
         rc = 0
-        for args in (["repo_first_check.py"], ["frontmatter_sweep.py"],
+        # --strict (2026-12-11): the default sweep always exits 0, so "exit 0" here hid a
+        # DIVERGENT deal-execution. Strict exits 4 on CACHE-AHEAD/REPO-MISSING/DIVERGENT.
+        for args in (["repo_first_check.py", "--strict"], ["frontmatter_sweep.py"],
                      ["verify_installed_cache.py", *skills]):
             r = _run([str(TOOLS / args[0]), *args[1:]], echo=False)
             tail = (r.stdout + r.stderr).strip().splitlines()[-1:] or [""]
