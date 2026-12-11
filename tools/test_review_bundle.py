@@ -136,6 +136,45 @@ class ReviewBundle(unittest.TestCase):
         self.assertEqual(code, 0, err)
         self.assertTrue((self.out / 'head' / 'caf\u00e9.txt').is_file())
 
+    def _crafted(self, names):
+        """A commit on base whose tree holds exactly `names` (each its own content)."""
+        lines = []
+        for n in names:
+            blob = subprocess.run(['git', '-C', str(self.repo), 'hash-object', '-w', '--stdin'],
+                                  input=f'content of {n}\n', capture_output=True, text=True,
+                                  check=True).stdout.strip()
+            lines.append(f'100644 blob {blob}\t{n}\n')
+        # bytes: text-mode stdin on Windows turns \n into \r\n, naming the file 'A.txt\r'
+        tree = subprocess.run(['git', '-C', str(self.repo), 'mktree'],
+                              input=''.join(lines).encode('utf-8'), capture_output=True,
+                              check=True).stdout.decode().strip()
+        return _g(self.repo, 'commit-tree', tree, '-p', self.base, '-m', 'crafted')
+
+    def _run_rev(self, rev):
+        buf = io.StringIO()
+        with contextlib.redirect_stderr(buf):
+            code = rb.main(['--repo', str(self.repo), '--head', rev, '--base', self.base,
+                            '--out', str(self.out)])
+        return code, buf.getvalue()
+
+    def test_case_colliding_names_fail_cleanly(self):
+        code, err = self._run_rev(self._crafted(['A.txt', 'a.txt']))
+        if code == 0:   # only acceptable when both files really exist with their own bytes
+            self.assertEqual((self.out / 'head' / 'A.txt').read_text(), 'content of A.txt\n')
+            self.assertEqual((self.out / 'head' / 'a.txt').read_text(), 'content of a.txt\n')
+            return
+        self.assertEqual(code, 1)
+        self.assertIn('collides', err)
+        self.assertFalse(self.out.exists())
+        self.assertFalse(self.out.with_name(self.out.name + '.partial').exists())
+
+    def test_windows_hostile_names_are_refused(self):
+        for bad in ('NUL', 'con.txt', 'sub/COM1.log', 'a.txt.', 'b.txt ', '.. /x.txt'):
+            with self.assertRaises(RuntimeError, msg=bad):
+                rb._safe(bad)
+        for ok in ('a..b.txt', 'console.txt', 'nul_report.md', '.gitignore'):
+            rb._safe(ok)
+
 
 if __name__ == '__main__':
     unittest.main()

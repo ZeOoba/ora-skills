@@ -47,10 +47,18 @@ def _safe(rel: str) -> PurePosixPath:
     treats it as a separator, so `x\\..\\..` escaped the root -- review of 31b7d9e), no drive
     or stream colon, no absolute path, no `..`."""
     p = PurePosixPath(rel)
+    parts = rel.split('/')
+    # Windows also strips a trailing dot or space ('a.txt.' is 'a.txt', '.. ' made literal
+    # undeletable dirs) and maps device names (NUL, CON, COM1...) to devices (review of 01604b3).
     if (not rel or '\\' in rel or ':' in rel or p.is_absolute() or '..' in p.parts
-            or any(part in ('', '.') for part in rel.split('/'))):
+            or any(part in ('', '.') or part[-1] in '. ' for part in parts)
+            or any(part.split('.')[0].upper() in _DEVICES for part in parts)):
         raise RuntimeError(f'refusing an unsafe path from git: {rel!r}')
     return p
+
+
+_DEVICES = {'CON', 'PRN', 'AUX', 'NUL', *(f'COM{i}' for i in range(1, 10)),
+            *(f'LPT{i}' for i in range(1, 10))}
 
 
 def _changes(repo: Path, base: str, head: str) -> list[dict]:
@@ -76,7 +84,15 @@ def _write_blob(repo: Path, rev: str, rel: str, root: Path) -> str:
     if not dest.resolve().is_relative_to(root.resolve()):
         raise RuntimeError(f'refusing a path outside the bundle: {rel!r}')
     dest.parent.mkdir(parents=True, exist_ok=True)
-    dest.write_bytes(data)
+    try:
+        # exclusive create: on a case-insensitive disk 'a.txt' must never overwrite 'A.txt'
+        # and leave the manifest describing bytes that are not there (review of 01604b3)
+        with open(dest, 'xb') as fh:
+            fh.write(data)
+    except FileExistsError:
+        raise RuntimeError(f'{rel!r} collides with a file already in the bundle (case-insensitive '
+                           f'disk?) -- review this commit from diff.patch or on a case-sensitive '
+                           f'filesystem') from None
     return hashlib.sha256(data).hexdigest()
 
 
@@ -94,10 +110,12 @@ def build(repo: Path, head: str, base: str | None, out: Path) -> dict:
     out.mkdir(parents=True)
     try:
         manifest = _fill(repo, base_sha, head_sha, out)
-    except BaseException:
+        os.replace(out, final)
+    except BaseException as exc:
         shutil.rmtree(out, ignore_errors=True)   # never leave a half bundle behind
+        if isinstance(exc, OSError):
+            raise RuntimeError(f'{type(exc).__name__}: {exc}') from exc
         raise
-    os.replace(out, final)
     return manifest
 
 
