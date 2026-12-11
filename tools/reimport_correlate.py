@@ -180,6 +180,52 @@ SYNC_TRAIL = timedelta(seconds=10)
 # or the pairing step silently narrows the window SYNC_TRAIL promises (round-1 review, 2026-12-02).
 CYCLE_SPAN = SYNC_TRAIL + timedelta(seconds=2)
 
+# main.log clock offset (2026-12-11). The desktop app writes main.log timestamps on a clock
+# that need not be local time: on 2026-12-11 every line read one hour BEHIND local (the file's
+# mtime was 15:42:52 EST while its newest line read 14:42:52), so three real Save-skill
+# installs (15:40:18-21 dir moves, Sync-complete lines logged 14:40:18-22) read MOVED-ONLY by
+# exactly 3600s. The cache CreationTime is local, so each log's offset is calibrated from the
+# file's own mtime against its newest timestamped line -- never hard-coded. Only whole
+# quarter-hours within OFFSET_MAX, with a residual within OFFSET_SLACK, are applied; any other
+# gap (a log not written for days, a test fixture) means offset 0 and the old comparison.
+OFFSET_STEP = timedelta(minutes=15)
+OFFSET_MAX = timedelta(hours=14)
+OFFSET_SLACK = timedelta(seconds=30)
+_ANY_TS = re.compile(r'^(\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}) ')
+_TAIL_BYTES = 65536
+
+
+def _log_offset(log_path: Path) -> timedelta:
+    """Local time minus the log's clock: add it to a parsed log timestamp to get local
+    time. timedelta(0) when the log is absent, has no timestamped line in its tail, or
+    the mtime-to-newest-line gap is not a whole quarter-hour within OFFSET_MAX."""
+    try:
+        st = log_path.stat()
+        with open(log_path, 'rb') as fh:
+            fh.seek(max(0, st.st_size - _TAIL_BYTES))
+            tail = fh.read().decode('utf-8', errors='replace').splitlines()
+    except OSError:
+        return timedelta(0)
+    newest = None
+    for line in reversed(tail):
+        m = _ANY_TS.match(line)
+        if not m:
+            continue
+        try:
+            newest = datetime.strptime(m.group(1), '%Y-%m-%d %H:%M:%S')
+        except ValueError:
+            continue
+        break
+    if newest is None:
+        return timedelta(0)
+    gap = datetime.fromtimestamp(st.st_mtime) - newest
+    if abs(gap) > OFFSET_MAX + OFFSET_SLACK:
+        return timedelta(0)
+    offset = round(gap / OFFSET_STEP) * OFFSET_STEP
+    if abs(gap - offset) > OFFSET_SLACK:
+        return timedelta(0)
+    return offset
+
 # Build provenance (2026-11-28). precheck compares each entry with THIS checkout, so a
 # checkout behind the commit the package was built from reported correct packages as
 # "content MISMATCH vs repo (stale package)" and a skill new in that commit as "no repo
@@ -609,19 +655,23 @@ def _sync_events(log_path: Path):
     (Delta and its Sync-complete share the same or an adjacent timestamp in
     every observed sample) rather than assuming a fixed line offset.
 
+    Timestamps are shifted by _log_offset() into local time, the clock the cache
+    CreationTime is read on.
+
     Two components run this cycle: [SkillsPlugin] (the legacy skills cache) and
     [RemotePluginManager] (rpm store plugins, where most skills now install). Each
     pairs only with its own Delta, so one component's cycle never borrows the
     other's. RemotePluginManager logs no failed count; it is reported as 0."""
     if not log_path.is_file():
         return
+    shift = _log_offset(log_path)
     lines = log_path.read_text(errors='replace').splitlines()
     pending_delta: dict[str, tuple[datetime, int]] = {}
     for line in lines:
         m = LOG_LINE.match(line)
         if not m:
             continue
-        ts = datetime.strptime(m.group('ts'), '%Y-%m-%d %H:%M:%S')
+        ts = datetime.strptime(m.group('ts'), '%Y-%m-%d %H:%M:%S') + shift
         src, msg = m.group('src'), m.group('msg')
         dm = DELTA_RE.search(msg)
         if dm:
@@ -1175,6 +1225,9 @@ def _log_report(tail: int) -> None:
             continue
         age = now - datetime.fromtimestamp(lp.stat().st_mtime)
         print(f'  log {lp}: last write {age.total_seconds() / 60:.0f} min ago')
+        off = _log_offset(lp)
+        if off:
+            print(f'    log clock offset {off.total_seconds() / 3600:+.2f} h applied (calibrated from the file mtime); times below are local')
         for ts, dn, downloaded, failed in list(_sync_events(lp))[-tail:]:
             print(f'    {ts.isoformat()} Delta {dn} / downloaded {downloaded} / failed {failed}')
 

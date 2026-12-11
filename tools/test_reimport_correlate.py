@@ -254,6 +254,65 @@ class SyncTrailWindow(FixtureTestCase):
         self.assertIsNone(rc._find_log_match(self.T))
 
 
+class LogClockOffset(FixtureTestCase):
+    """2026-12-11: main.log written one hour behind local time. The offset is calibrated
+    from the file mtime against its newest line, and never widens the match window."""
+
+    T = datetime(2026, 12, 11, 15, 40, 21, 175765)
+
+    def _log(self, lines_at, mtime_at, downloaded=1):
+        fmt = lambda d: d.strftime('%Y-%m-%d %H:%M:%S')
+        _write(self.local_log,
+               f'{fmt(lines_at)} [info] [RemotePluginManager] Delta: 0 to download, 0 to remove\n'
+               f'{fmt(lines_at)} [info] [RemotePluginManager] Sync complete: {downloaded} downloaded, 0 removed\n')
+        ts = mtime_at.timestamp()
+        os.utime(self.local_log, (ts, ts))
+
+    def test_log_an_hour_behind_is_calibrated_and_matches(self):
+        line = self.T - timedelta(hours=1) + timedelta(seconds=1)
+        self._log(line, line + timedelta(hours=1, milliseconds=400))
+        self.assertEqual(rc._log_offset(self.local_log), timedelta(hours=1))
+        self.assertIsNotNone(rc._find_log_match(self.T))
+
+    def test_log_an_hour_ahead_is_calibrated_and_matches(self):
+        line = self.T + timedelta(hours=1, seconds=1)
+        self._log(line, line - timedelta(hours=1) + timedelta(milliseconds=400))
+        self.assertEqual(rc._log_offset(self.local_log), -timedelta(hours=1))
+        self.assertIsNotNone(rc._find_log_match(self.T))
+
+    def test_in_sync_log_has_zero_offset(self):
+        line = self.T + timedelta(seconds=2)
+        self._log(line, line + timedelta(milliseconds=500))
+        self.assertEqual(rc._log_offset(self.local_log), timedelta(0))
+        self.assertIsNotNone(rc._find_log_match(self.T))
+
+    def test_stale_log_is_not_calibrated(self):
+        line = self.T - timedelta(hours=1) + timedelta(seconds=1)
+        self._log(line, line + timedelta(days=3))
+        self.assertEqual(rc._log_offset(self.local_log), timedelta(0))
+        self.assertIsNone(rc._find_log_match(self.T))
+
+    def test_gap_off_the_quarter_hour_is_not_calibrated(self):
+        line = self.T - timedelta(minutes=7)
+        self._log(line, line + timedelta(minutes=7))
+        self.assertEqual(rc._log_offset(self.local_log), timedelta(0))
+
+    def test_gap_beyond_max_is_not_calibrated(self):
+        line = self.T - timedelta(hours=15)
+        self._log(line, line + timedelta(hours=15))
+        self.assertEqual(rc._log_offset(self.local_log), timedelta(0))
+
+    def test_offset_never_widens_the_window(self):
+        trail = int(rc.SYNC_TRAIL.total_seconds())
+        line = self.T - timedelta(hours=1) + timedelta(seconds=trail + 1)
+        self._log(line, line + timedelta(hours=1, milliseconds=400))
+        self.assertEqual(rc._log_offset(self.local_log), timedelta(hours=1))
+        self.assertIsNone(rc._find_log_match(self.T))
+
+    def test_absent_log_has_zero_offset(self):
+        self.assertEqual(rc._log_offset(self.tmp / 'nope.log'), timedelta(0))
+
+
 class VerifyOrdinaryMoveUnaffected(FixtureTestCase):
     """Regression guard: a skill that already had a cache dir at baseline time
     must keep going through the ordinary (non-ABSENT) branch unchanged."""
