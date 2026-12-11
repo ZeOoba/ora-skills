@@ -231,22 +231,29 @@ def _qual_bind(gap: str, rest: str) -> bool:
     return bool(g) and ("(" not in g.group(1) or re.match(r"\s*\)", rest) is not None)
 
 
-def _metric_for(before: str, after: str, kind: str) -> tuple[str | None, int, bool]:
-    """(metric, chars between keyword and figure, held).
+def _metric_for(before: str, after: str, kind: str, after_qualified: bool = False
+                ) -> tuple[str | None, int, bool, str | None]:
+    """(metric, chars between keyword and figure, held, qualifier gap).
+    qualifier gap: the figure is bound by a metric word after qualifier words only (QUAL_GAP, v4.73), and the caller
+    reads the qualifiers, year and limit words in it. That binding applies only when no metric word stands before the
+    figure: in run-on text the qualifier words may open the next clause ("Year 1 DSCR 1.45x Year 3 DSCR 1.45x").
+    With the same metric before it the figure keeps that reading; with a different one it fails closed. The one
+    exception: the word before it ends the qualifier tail that the figure just before bound (after_qualified), as in
+    "an 8.39% going-in cap rate and a 9.0% exit cap rate".
     held: a metric word sits right after the figure (only punctuation and spaces between, TRAIL_NEAR) but
     TRAIL_GAP rejects the gap, or a named metric follows later in the same sentence (_far_held, v4.73). The caller fails
     that figure closed when nothing else binds it. A metric word right after the figure, or after qualifier words only
     ("65% LTV", "14.1% levered IRR": QUAL_GAP, v4.73) wins at distance 0; else the nearest one before it. Only spaces, a hyphen or an
     opening bracket may sit between the figure and that word (TRAIL_GAP): "1.32x. DSCR of ..." starts a new
     sentence, so DSCR does not bind the figure before the full stop (v4.72 gate)."""
-    trailing, held = None, False
+    trailing, held, qualified = None, False, None
     for key, rx in METRIC_RE.items():
         if kind not in METRIC_KINDS[key]:
             continue
         m = rx.search(after)
         if m and _qual_bind(after[:m.start()], after[m.end():]):
-            if trailing is None or m.start() < trailing[1]:
-                trailing = (key, m.start())
+            if qualified is None or m.start() < qualified[1]:
+                qualified = (key, m.start())
             continue
         if not m or not TRAIL_NEAR.fullmatch(after[:m.start()]):
             continue
@@ -256,15 +263,29 @@ def _metric_for(before: str, after: str, kind: str) -> tuple[str | None, int, bo
             trailing = (key, m.start())
     best, dist = _leading(before, kind)
     if trailing:
-        # v4.73: "Leverage is 65% stabilized occupancy" names two metrics for one figure, one hugging each side:
-        # the memo does not say which it means, so the figure fails closed rather than tie either reading.
+        # v4.73: "Leverage is 65% occupancy" names two metrics for one figure, one hugging each side: the memo does
+        # not say which it means, so the figure fails closed rather than tie either reading.
         if best and best != trailing[0] and dist <= BIND_DISTANCE:
-            return None, 999, True
-        return trailing[0], 0, False
+            return None, 999, True, None
+        return trailing[0], 0, False, None
+    if qualified:
+        if not best or (after_qualified and _qual_tailed(before, kind, best, len(before) - dist)):
+            return qualified[0], 0, False, after[:qualified[1]]
+        if best != qualified[0]:   # "Leverage is 65% stabilized occupancy": fail closed
+            return None, 999, True, None
+        # the same metric before the figure: its reading stands, the words after it are not this figure's
     far_held, far_bind = _far_scan(after, kind, best)
     if far_bind and not best:  # "1.92x, well above the equity multiple hurdle": the figure is that metric
-        return far_bind, 999, held
-    return best, dist, held or far_held or bool(far_bind)
+        return far_bind, 999, held, None
+    return best, dist, held or far_held or bool(far_bind), None
+
+
+def _qual_tailed(before: str, kind: str, best: str | None, best_pos: int) -> bool:
+    """The leading metric word ends a qualifier tail of the figure right before it ("8.39% going-in cap rate")."""
+    if not best:
+        return False
+    return any(_kind_of(m) in METRIC_KINDS[best] and (t := QUAL_TAIL.match(before, m.end())) and t.end() == best_pos
+               for m in CLAIM_RE.finditer(before))
 
 
 def _leading(before: str, kind: str) -> tuple[str | None, int]:
@@ -375,8 +396,10 @@ def extract_claims(paragraphs: list[str], ignore: list[re.Pattern]) -> list[Clai
         # Short paragraphs are usually table cells: borrow the previous cell as label context. Source tags written
         # inline (format v3: "1.32x [EST: broker]") do not count toward the length (v4.72).
         prev = paragraphs[pi - 1] if pi and len(INLINE_TAG.sub("", para)) < 30 else ""
+        prev_qualified = False  # the figure just before this one bound a metric word across qualifier words
         for m in CLAIM_RE.finditer(para):
             raw = m.group(0).strip()
+            after_qualified, prev_qualified = prev_qualified, False
             if any(rx.search(raw) for rx in ignore):
                 continue
             s, e = m.start(), m.end()
@@ -400,7 +423,9 @@ def extract_claims(paragraphs: list[str], ignore: list[re.Pattern]) -> list[Clai
             own = before[-40:]
             prior = list(CLAIM_RE.finditer(own))
             own = own[prior[-1].end():] if prior else own
-            if prior:  # "8.39% going-in cap rate and a 9.0% exit cap rate": "going-in" is the first figure's (v4.73)
+            # "8.39% going-in cap rate and a 9.0% exit cap rate": "going-in" is the first figure's. Only when that figure
+            # did bind it: in "$1,150,000 bear IRR is 14.1%" the "bear" is the IRR figure's own (v4.73 review N2).
+            if prior and after_qualified:
                 tail = QUAL_TAIL.match(own)
                 own = own[tail.end():] if tail else own
             quals = {k for k, rx in QUALIFIER_RE.items() if rx.search(own)}
@@ -432,14 +457,12 @@ def extract_claims(paragraphs: list[str], ignore: list[re.Pattern]) -> list[Clai
                 val = float(num) * scale
                 half = 0.5 * 10 ** (-_decimals(num)) * scale
                 kind = "sf"
-            metric, dist, held = ("sf", 999, False) if kind == "sf" else _metric_for(before, after, kind)
-            if metric and kind != "sf" and dist == 0:  # bound by the word after it: "14.1% levered IRR" is levered
-                mw = METRIC_RE[metric].search(after)
-                gap = after[:mw.start()] if mw else ""
-                if QUAL_GAP.fullmatch(gap):
-                    quals |= {k for k, rx in QUALIFIER_RE.items() if rx.search(gap)}
-                    ym = ym + YEAR_TOKEN_RE.findall(gap)
-                    threshold = threshold or bool(THRESH_RE.search(gap))   # "65% maximum LTV" is a limit
+            metric, dist, held, gap = ("sf", 999, False, None) if kind == "sf" else _metric_for(before, after, kind, after_qualified)
+            if gap is not None:  # bound across qualifier words only: "14.1% levered IRR" is levered
+                quals |= {k for k, rx in QUALIFIER_RE.items() if rx.search(gap)}
+                ym = ym + YEAR_TOKEN_RE.findall(gap)
+                threshold = threshold or bool(THRESH_RE.search(gap))   # "65% maximum LTV" is a limit
+            prev_qualified = gap is not None
             claims.append(Claim(raw, kind, val, half, ctx, metric, pi + 1, in_range, num, approx, threshold,
                                 bound=bool(metric) and kind != "sf" and dist <= BIND_DISTANCE,
                                 year=ym[-1] if ym else None, quals=sorted(quals),

@@ -612,6 +612,37 @@ class TieOutTests(unittest.TestCase):
             kit.start("h"); kit.para(text); kit.save(str(memo))
             self.assertEqual([r.status for r in mt.run(memo, model)[0]], want, ("kit", text))
 
+    # v4.73 Opus re-review N1/N2: in run-on text the qualifier words after a figure may open the next clause, and a
+    # qualifier after a $ figure belongs to the next figure. Wrong figures must fail; correct ones tie as on main.
+    RUN_ON = [
+        ([("Year 1 DSCR", 1.3167), ("Year 3 DSCR", 1.45)], (), [
+            ("Year 1 DSCR 1.45x Year 3 DSCR 1.45x", ["CONFLICT", "TIED"]),
+            ("Year 1 DSCR\t1.45x\tYear 3 DSCR\t1.45x", ["CONFLICT", "TIED"]),
+            ("Year 1 DSCR of 1.45x-Year 3 DSCR of 1.45x", ["CONFLICT", "TIED"]),
+            ("We show a Year 1 DSCR of 1.45x Year 3 DSCR detail in Exhibit B.", ["CONFLICT"]),
+            ("Year 1 DSCR 1.32x Year 3 DSCR 1.45x", ["TIED", "TIED"])]),
+        ([("Going-in Cap Rate", 0.0839), ("Exit Cap Rate", 0.09)], ("Going-in Cap Rate", "Exit Cap Rate"), [
+            ("The going-in cap rate is 9.0% exit cap rate expansion of 50 bps assumed.", ["CONFLICT"]),
+            ("Going-in cap rate 8.39% exit cap rate 9.0%", ["TIED", "TIED"])]),
+        ([("Base IRR", 0.141), ("Bear IRR", -0.01)], ("Base IRR", "Bear IRR"), [
+            ("Bear IRR 14.1% base IRR 14.1%", ["CONFLICT", "TIED"]),
+            ("We pay $1,150,000 bear IRR is 14.1%.", ["UNTIED", "CONFLICT"])]),
+        ([("Levered IRR", 0.141), ("Unlevered IRR", 0.102)], ("Levered IRR", "Unlevered IRR"), [
+            ("Unlevered IRR 10.2% levered IRR 14.1%", ["TIED", "TIED"])]),
+        ([("LTV", 0.60), ("Max LTV", 0.65)], ("LTV", "Max LTV"), [
+            ("Our LTV is 65% target LTV.", ["CONFLICT"])]),
+    ]
+
+    def test_run_on_qualifier_words_do_not_rebind_a_figure(self):
+        for rows, pct, cases in self.RUN_ON:
+            model = self._model(rows, pct)
+            for text, want in cases:
+                res = mt.run(self._memo([text]), model)[0]
+                self.assertEqual([r.status for r in res], want, text)
+                memo = self.tmp / "KitRun_ICMemo_v1.0.docx"
+                kit.start("h"); kit.para(text); kit.save(str(memo))
+                self.assertEqual([r.status for r in mt.run(memo, model)[0]], want, ("kit", text))
+
     def test_a_superscript_digit_inside_a_number_is_kept(self):   # v4.73 Opus review C4
         run = lambda t, sup=False: ("<w:r>" + ('<w:rPr><w:vertAlign w:val="superscript"/></w:rPr>' if sup else "") + f'<w:t xml:space="preserve">{t}</w:t></w:r>')
         for body, want in ((run("DSCR of 1.3") + run("8", True) + run("x."), "DSCR of 1.38x."),
