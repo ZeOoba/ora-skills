@@ -510,5 +510,47 @@ class TieOutTests(unittest.TestCase):
             self.assertEqual(got, want, text)
 
 
+    # v4.72 gate, third re-review: a figure with a metric word right after it that the binding rule rejects
+    # must fail closed (UNTIED), never tie by value to an unrelated cell. The model holds coinciding values:
+    # an equity multiple equal to the wrong DSCR, and an occupancy equal to the wrong LTV.
+    COINCIDING = [("Occupancy", 0.65), ("DSCR", 1.3167), ("LTV", 0.60), ("Equity Multiple", 1.92)]
+    HELD_CASES = [
+        ("The loan runs 1.92x – DSCR.", ["UNTIED"]),
+        ("The loan runs 1.92x — DSCR.", ["UNTIED"]),
+        ("1.92x (DSCR basis)", ["UNTIED"]),
+        ("1.92x (DSCR, lender)", ["UNTIED"]),
+        ("65% (LTV, gross)", ["UNTIED"]),
+        ("65% – LTV", ["UNTIED"]),
+        ("65% — LTV", ["UNTIED"]),
+        ("1.92x  DSCR", ["CONFLICT"]),
+        ("1.92x	DSCR", ["CONFLICT"]),
+        ("1.92x [FORECAST]  DSCR", ["CONFLICT"]),
+        ("65%  LTV", ["CONFLICT"]),
+        ("Equity multiple of 1.92x. DSCR of 1.32x.", ["TIED", "TIED"]),
+        ("Occupancy is 65%. LTV is 60%.", ["TIED", "TIED"]),
+        ("The loan is 60% (LTV).", ["TIED"]),
+    ]
+
+    def _coinciding_model(self):
+        path = self.tmp / "ORA_IRR_Coincide_v1.0.xlsx"
+        make_xlsx(path, self.COINCIDING, ("Occupancy", "LTV"))
+        return path
+
+    def test_a_metric_word_the_rule_rejects_fails_the_figure_closed(self):
+        model = self._coinciding_model()
+        for text, want in self.HELD_CASES:
+            res = mt.run(self._memo([text]), model)[0]
+            self.assertEqual([r.status for r in res], want, text)
+            if want == ["UNTIED"]:
+                self.assertIn("not tied by value", res[0].note, text)
+
+    def test_a_kit_memo_metric_word_the_rule_rejects_fails_the_figure_closed(self):   # superscript tags
+        model = self._coinciding_model()
+        for text, want in self.HELD_CASES:
+            memo = self.tmp / "KitHeld_ICMemo_v1.0.docx"
+            kit.start("h"); kit.para(text); kit.save(str(memo))
+            self.assertEqual([r.status for r in mt.run(memo, model)[0]], want, text)
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)
