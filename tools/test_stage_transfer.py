@@ -314,5 +314,80 @@ class HardeningTests(unittest.TestCase):
         self.assertTrue(not out.exists() or not list(out.iterdir()))
 
 
+class EmitHandoffProvenance(unittest.TestCase):
+    """2026-12-11 (au-layout-3 handoff): two single-file packages were built outside
+    package_skills.py, so _STAGED.ok had no entry for them, HANDOFF.sha256.json carried no
+    source_sha for them, and the top-level source_sha was None with only a generic WARN.
+    emit now names each package with no build commit, and records origin/main's commit."""
+
+    def setUp(self):
+        self._td = tempfile.TemporaryDirectory()
+        self.addCleanup(self._td.cleanup)
+        self.tmp = Path(self._td.name)
+
+    def run_main(self, argv):
+        buf = io.StringIO()
+        with contextlib.redirect_stdout(buf):
+            rc = st.main(argv)
+        return rc, buf.getvalue()
+
+    def _g(self, cwd, *args):
+        import subprocess
+        return subprocess.run(["git", "-C", str(cwd), *args], check=True,
+                              capture_output=True, text=True).stdout.strip()
+
+    def test_emit_names_each_package_without_a_build_commit(self):
+        make_skill(self.tmp / "a.skill")
+        make_skill(self.tmp / "b.skill")
+        make_skill(self.tmp / "c.skill")
+        (self.tmp / "_STAGED.ok").write_text(json.dumps({"packages": [
+            {"skill": "a", "file": "a.skill", "source_sha": "a" * 40}]}))
+        rc, out = self.run_main(["emit", str(self.tmp)])
+        self.assertEqual(rc, 0, out)
+        line = [ln for ln in out.splitlines() if "no build commit" in ln]
+        self.assertEqual(len(line), 1, out)
+        self.assertIn("b.skill", line[0])
+        self.assertIn("c.skill", line[0])
+        self.assertNotIn("a.skill", line[0])
+        self.assertIn("package_skills.py", line[0])
+
+    def test_emit_outside_a_checkout_records_no_origin_main(self):
+        make_skill(self.tmp / "a.skill")
+        rc, out = self.run_main(["emit", str(self.tmp)])
+        self.assertEqual(rc, 0, out)
+        m = json.loads((self.tmp / st.MANIFEST_NAME).read_text())
+        self.assertIsNone(m["origin_main_sha"])
+        self.assertIn("origin/main not recorded", out)
+
+    def test_emit_records_origin_main_and_flags_a_build_behind_it(self):
+        up = self.tmp / "up.git"
+        repo = self.tmp / "repo"
+        self._g(self.tmp, "init", "-q", "--bare", "-b", "main", str(up))
+        repo.mkdir()
+        self._g(repo, "init", "-q", "-b", "main")
+        self._g(repo, "config", "user.email", "t@example.invalid")
+        self._g(repo, "config", "user.name", "t")
+        (repo / "x.txt").write_text("1")
+        self._g(repo, "add", "-A")
+        self._g(repo, "commit", "-q", "-m", "c1")
+        c1 = self._g(repo, "rev-parse", "HEAD")
+        (repo / "x.txt").write_text("2")
+        self._g(repo, "commit", "-q", "-am", "c2")
+        c2 = self._g(repo, "rev-parse", "HEAD")
+        self._g(repo, "remote", "add", "origin", str(up))
+        self._g(repo, "push", "-q", "origin", "main")
+        d = repo / "_staging" / "handoff"
+        d.mkdir(parents=True)
+        make_skill(d / "a.skill")
+        (d / "_STAGED.ok").write_text(json.dumps({"packages": [
+            {"skill": "a", "file": "a.skill", "source_sha": c1}]}))
+        rc, out = self.run_main(["emit", str(d)])
+        self.assertEqual(rc, 0, out)
+        m = json.loads((d / st.MANIFEST_NAME).read_text())
+        self.assertEqual(m["origin_main_sha"], c2)
+        self.assertIn(c2[:12], out)
+        self.assertIn("NOT origin/main", out)
+
+
 if __name__ == "__main__":
     unittest.main()
