@@ -78,6 +78,17 @@ class Claim(unittest.TestCase):
         self.assertEqual(c['prior_claim'], prior)
         self.assertEqual(c['prior_claim_reason'], 'force')
 
+    def test_takeover_notice_says_a_manual_release_will_refuse(self):
+        # 2026-12-11: two taken-over reimport claims refused `claim_work.py release`
+        # (exit 3) because each carried prior_claim; the notice had not said so.
+        lib = FakeLib()
+        lib.claims['reimport-daily-brief'] = {'session_id': 'cb36d24b', 'description': 'b'}
+        notice = claims.claim('daily-brief', 'install', lib=lib)
+        self.assertIn('release reimport-daily-brief', notice)
+        self.assertIn('REFUSE', notice)
+        self.assertIn('restore reimport-daily-brief', notice)
+        self.assertIn('--force', notice)
+
     def test_own_claim_is_renewed_quietly(self):
         lib = FakeLib()
         lib.claims['reimport-x'] = {'session_id': 'session-me', 'description': 'old'}
@@ -227,6 +238,10 @@ class ReconcileClaim(unittest.TestCase):
         self.assertEqual(c['prior_claim']['session_id'], 'other')
         self.assertEqual(c['prior_claim_reason'], 'force')
         self.assertIn('TAKEN OVER', msg)
+        self.assertIn('REFUSE', msg)
+        self.assertIn('restore reconcile-demo-skill', msg)
+        self.assertIn('release reconcile-demo-skill --force', msg)
+        self.assertIn('--release-reconcile demo-skill', msg)
 
     def test_holder_reports_own_and_foreign_claims(self):
         lib = FakeLib()
