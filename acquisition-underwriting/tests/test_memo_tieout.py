@@ -579,7 +579,49 @@ class TieOutTests(unittest.TestCase):
         ("Returns 1.92x (levered DSCR basis).", ["UNTIED"]),
         ("Returns 1.32x levered DSCR.", ["TIED"]),
         ("Returns 60% going-in LTV.", ["TIED"]),
+        # v4.73 Opus review: one metric word on each side of a figure, naming different metrics: fail closed
+        ("Leverage is 65% stabilized occupancy.", ["UNTIED"]),
+        ("Leverage is 65% occupancy.", ["UNTIED"]),
+        # a named metric followed by a limit word binds the figure as that metric; "vs." does not end the sentence
+        ("We underwrite 1.92x, well above the equity multiple hurdle.", ["TIED"]),
+        ("It runs at 1.92x against a DSCR floor of 1.25x.", ["UNTIED", "UNTIED"]),
+        ("Returns 1.92x vs. the DSCR.", ["UNTIED"]),
+        ("At 60% LTV the loan clears the 65% maximum LTV.", ["TIED", "UNTIED"]),   # no Max LTV cell: a limit ties only a limit cell
     ]
+
+    # v4.73 Opus review A1-A3: a figure that binds a metric word across qualifier words must not take that word from
+    # the next figure, which was then left with no metric and tied by value to an unrelated cell (exit 0).
+    def test_a_qualified_figure_does_not_strip_the_next_figure_of_its_metric(self):
+        for rows, pct, text, want in (
+                ([("Year 1 DSCR", 1.45), ("Year 5 DSCR", 1.60), ("Equity Multiple", 1.92)], (),
+                 "A 1.45x Year 1 DSCR rising to 1.92x by stabilization.", ["TIED", "CONFLICT"]),
+                ([("Levered IRR", 0.141), ("Unlevered IRR", 0.095), ("Cash-on-Cash Return", 0.102)],
+                 ("Levered IRR", "Unlevered IRR", "Cash-on-Cash Return"),
+                 "The 14.1% levered IRR compares with 10.2% unlevered.", ["TIED", "CONFLICT"]),
+                ([("Going-in Cap Rate", 0.0839), ("Exit Cap Rate", 0.095), ("Interest Rate", 0.09)],
+                 ("Going-in Cap Rate", "Exit Cap Rate", "Interest Rate"),
+                 "We buy at an 8.39% going-in cap rate and sell at 9.0%.", ["TIED", "CONFLICT"]),
+                ([("LTV", 0.60), ("Max LTV", 0.65), ("Occupancy", 0.65)], ("LTV", "Max LTV", "Occupancy"),
+                 "At 60% LTV the loan clears the 65% maximum LTV.", ["TIED", "TIED"]),
+                ([("LTV", 0.60), ("Target LTV", 0.65), ("Occupancy", 0.65)], ("LTV", "Target LTV", "Occupancy"),
+                 "The loan is sized to a 65% target LTV.", ["TIED"])):   # a limit word in the gap: ties the limit cell
+            model = self._model(rows, pct)
+            res = mt.run(self._memo([text]), model)[0]
+            self.assertEqual([r.status for r in res], want, text)
+            memo = self.tmp / "KitA_ICMemo_v1.0.docx"
+            kit.start("h"); kit.para(text); kit.save(str(memo))
+            self.assertEqual([r.status for r in mt.run(memo, model)[0]], want, ("kit", text))
+
+    def test_a_superscript_digit_inside_a_number_is_kept(self):   # v4.73 Opus review C4
+        run = lambda t, sup=False: ("<w:r>" + ('<w:rPr><w:vertAlign w:val="superscript"/></w:rPr>' if sup else "") + f'<w:t xml:space="preserve">{t}</w:t></w:r>')
+        for body, want in ((run("DSCR of 1.3") + run("8", True) + run("x."), "DSCR of 1.38x."),
+                           (run("Returns 1") + run(",9", True) + run("2x."), "Returns 1,92x."),
+                           (run("Returns 1.92x") + run("3", True) + run(" and 65%") + run("4", True) + run("."), "Returns 1.92x and 65%.")):
+            memo = self.tmp / "sup.docx"
+            with zipfile.ZipFile(memo, "w") as z:
+                z.writestr("word/document.xml", '<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">'
+                           f"<w:body><w:p>{body}</w:p></w:body></w:document>")
+            self.assertEqual(mt.read_docx_paragraphs(memo), [want])
 
     def test_qualifier_words_after_a_figure_bind_and_select_the_cell(self):   # v4.73
         model = self._model([("Going-in Cap Rate", 0.0839), ("Exit Cap Rate", 0.09), ("Levered IRR", 0.141),
