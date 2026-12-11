@@ -98,6 +98,15 @@ def describe(skill: str, c) -> str:
             f'"{cw}" claim {slug(skill)} "logging the install" --force')
 
 
+def _release_hint(claim_slug: str, holder) -> str:
+    """What a takeover notice must add (2026-12-11): the claim now carries prior_claim, so a
+    manual `claim_work.py release` REFUSES it (exit 3). The tools' own release (this module's
+    _release_slug, used by postclick/close) is unaffected."""
+    return (f' A manual `claim_work.py release {claim_slug}` will REFUSE while it carries '
+            f'that session\'s claim: hand it back with `claim_work.py restore {claim_slug}`, '
+            f'or, once {holder} is finished with it, `claim_work.py release {claim_slug} --force`.')
+
+
 def claim(skill: str, purpose: str, lib=None) -> str | None:
     """Claim this skill's reimport for this session, TAKING OVER another session's claim
     (recorded as prior_claim, reason "force"). Returns a takeover notice to print as a
@@ -116,7 +125,8 @@ def claim(skill: str, purpose: str, lib=None) -> str | None:
         if foreign:
             return (f'reimport claim TAKEN OVER from session {c.get("session_id")} '
                     f'({c.get("description", "")}); this session now logs {skill}, and that '
-                    f'session\'s postclick/close will refuse to log it')
+                    f'session\'s postclick/close will refuse to log it.'
+                    + _release_hint(slug(skill), c.get('session_id')))
     except Exception as exc:  # a claim hiccup must not block a correct install
         return f'reimport claim for {skill} not written ({type(exc).__name__}: {exc})'
     return None
@@ -205,7 +215,8 @@ def claim_reconcile(skill: str, purpose: str, paths, lib=None, force: bool = Fal
         return True, f'reconcile claim for {skill} not written ({type(exc).__name__}: {exc})'
     if foreign:
         return True, (f'reconcile claim for {skill} TAKEN OVER from session '
-                      f'{c.get("session_id")} ("{c.get("description", "")}")')
+                      f'{c.get("session_id")} ("{c.get("description", "")}").'
+                      + _release_hint(reconcile_slug(skill), c.get('session_id')))
     return True, f'reconcile claim for {skill} recorded for this session ({reconcile_slug(skill)})'
 
 
