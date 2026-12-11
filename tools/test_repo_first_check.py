@@ -1229,5 +1229,66 @@ class ReconcileOwnership(FixtureTestCase):
         self.assertEqual(self._cmd('release')[0], 1)   # nothing of ours left to release
 
 
+class StrictExit(FixtureTestCase):
+    """--strict (2026-12-11): the default sweep exits 0 by design (the doctrine guard reads
+    its output, not its code), so reimport_cycle's closing sweep printed "exit 0" while
+    deal-execution sat DIVERGENT. --strict exits 4 on CACHE-AHEAD / REPO-MISSING / DIVERGENT;
+    the default is unchanged."""
+
+    def setUp(self):
+        super().setUp()
+        self.ledger = self.tmp / 'STORE_AHEAD_OF_REPO.md'
+        self.rescue_dir = self.tmp / 'rescue'
+
+    def _run(self, strict):
+        import contextlib
+        import io
+        buf = io.StringIO()
+        with contextlib.redirect_stderr(buf):
+            code = rfc.run(False, repo_root=self.repo, cache_root=self.cache,
+                           ledger_path=self.ledger, rescue_dir=self.rescue_dir, strict=strict)
+        return code, buf.getvalue()
+
+    def _cache_ahead(self):
+        _commit(self.repo, 'demo-skill/SKILL.md', 'name: demo-skill\n', 'init')
+        _commit(self.repo, 'demo-skill/scripts/run.py', 'v1\n', 'add script')
+        _write(self.cache / 'demo-skill' / 'SKILL.md', 'name: demo-skill\n')
+        _write(self.cache / 'demo-skill' / 'scripts' / 'run.py', 'v2-never-committed\n')
+
+    def test_default_still_exits_0_on_findings(self):
+        self._cache_ahead()
+        code, _ = self._run(strict=False)
+        self.assertEqual(code, 0)
+
+    def test_strict_exits_4_on_findings(self):
+        self._cache_ahead()
+        code, _ = self._run(strict=True)
+        self.assertEqual(code, 4)
+
+    def test_strict_exits_0_when_clean(self):
+        _commit(self.repo, 'demo-skill/SKILL.md', 'name: demo-skill\n', 'init')
+        _write(self.cache / 'demo-skill' / 'SKILL.md', 'name: demo-skill\n')
+        code, _ = self._run(strict=True)
+        self.assertEqual(code, 0)
+
+    def test_strict_unreachable_cache_is_not_a_clean_exit(self):
+        code = rfc.run(False, repo_root=self.repo, cache_root=self.tmp / 'nowhere',
+                       ledger_path=self.ledger, rescue_dir=self.rescue_dir, strict=True)
+        self.assertNotEqual(code, 0)
+
+    def test_strict_with_reconcile_modes_is_a_usage_error(self):
+        import contextlib
+        import io
+        for mode in ('--claim-reconcile', '--release-reconcile'):
+            with self.assertRaises(SystemExit) as e, contextlib.redirect_stderr(io.StringIO()):
+                rfc.main([mode, 'demo-skill', '--strict'])
+            self.assertEqual(e.exception.code, 2)
+
+    def test_cli_strict_flag_reaches_run(self):
+        with mock.patch.object(rfc, 'run', return_value=4) as r:
+            self.assertEqual(rfc.main(['--strict']), 4)
+        self.assertTrue(r.call_args.kwargs.get('strict'))
+
+
 if __name__ == '__main__':
     unittest.main()
