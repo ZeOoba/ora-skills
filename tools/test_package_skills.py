@@ -1367,5 +1367,48 @@ class ForeignReimportClaim(unittest.TestCase):
         self.assertEqual(pkg.call_args[0][0], 'a')
 
 
+def _make_raw_skill(root: Path, name: str, description_line: str) -> Path:
+    """Fixture whose description line is written verbatim (caller supplies the quoting)."""
+    skill_dir = root / name
+    skill_dir.mkdir()
+    (skill_dir / 'SKILL.md').write_text(
+        f'---\nname: {name}\n{description_line}\n---\n\n# {name}\n\nBody.\n',
+        encoding='utf-8',
+    )
+    return skill_dir
+
+
+class SingleQuotedInnerQuote(unittest.TestCase):
+    """deal-execution v1.21 (#366, 2026-12-11): "ORA's" inside a single-quoted description
+    closed the scalar early. yaml.safe_load fails and Cowork Save skill rejected the package,
+    while this validator, the pre-commit hook and an Opus review all passed it (fixed #368).
+    The double-quoted case was already gated; the single-quoted case (escape is '') was not."""
+
+    def _errors(self, line):
+        with tempfile.TemporaryDirectory() as tmp:
+            return validate_skill_frontmatter(_make_raw_skill(Path(tmp), 'fixture-skill', line))
+
+    def test_bare_apostrophe_in_single_quoted_description_is_flagged(self):
+        errors = self._errors(
+            "description: 'Use when signing. Workflow 0 gates ORA's signature on any PSA.'")
+        self.assertTrue(any('unescaped' in e and "single-quoted" in e for e in errors), errors)
+
+    def test_doubled_apostrophe_in_single_quoted_description_passes(self):
+        self.assertEqual(self._errors(
+            "description: 'Use when signing. Workflow 0 gates ORA''s signature on any PSA.'"), [])
+
+    def test_plain_single_quoted_description_passes(self):
+        self.assertEqual(self._errors("description: 'Use when signing a PSA.'"), [])
+
+    def test_unterminated_single_quoted_description_is_not_this_class(self):
+        # No closing quote at all is the benign unterminated class, handled elsewhere.
+        errors = self._errors("description: 'Use when signing a PSA.")
+        self.assertFalse(any("single-quoted" in e for e in errors), errors)
+
+    def test_double_quoted_description_with_apostrophe_passes(self):
+        self.assertEqual(self._errors(
+            'description: "Workflow 0 gates ORA\'s signature on any PSA."'), [])
+
+
 if __name__ == '__main__':
     unittest.main(verbosity=2)

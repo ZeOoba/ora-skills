@@ -189,6 +189,28 @@ def _description_has_unescaped_inner_quote(raw: str) -> bool:
     return False  # never closes -- unterminated scalar, not this defect class
 
 
+def _description_has_unescaped_inner_single_quote(raw: str) -> bool:
+    """True iff `raw` is a single-quoted YAML scalar whose first unescaped closing "'" lands
+    BEFORE the end of the value. In single-quoted YAML the only escape is a doubled "''", so
+    a bare apostrophe ("ORA's") ends the scalar and the rest corrupts the block mapping.
+
+    deal-execution v1.21 (#366, 2026-12-11): yaml.safe_load failed and Cowork Save skill
+    rejected the package while this validator, the pre-commit hook and an Opus review passed
+    it (fixed in #368). Same narrow shape as the double-quoted check above: a value that never
+    closes is the benign unterminated class and returns False."""
+    s = raw.strip()
+    if not s.startswith("'"):
+        return False
+    i = 1
+    while i < len(s):
+        if s[i] == "'":
+            if i + 1 < len(s) and s[i + 1] == "'":
+                i += 2
+                continue
+            return s[i + 1:].strip() != ''
+        i += 1
+    return False  # never closes -- unterminated scalar, not this defect class
+
 _DESCRIPTION_RE = re.compile(r"^description:\s*(.*?)(?=\n[a-zA-Z_-]+:|\Z)", re.S | re.M)
 
 
@@ -255,6 +277,13 @@ def validate_skill_frontmatter(skill_dir: Path, *, read_text=None, md_files=None
                 f"mapping. The platform's importer rejects this at packaging time with a bare "
                 f"'malformed yaml' and NO main.log line (parcel-data-recovery v1.7, "
                 f'2026-08-13). Escape inner quotes as \\" or switch them to single quotes.'
+            )
+        if _description_has_unescaped_inner_single_quote(dm.group(1)):
+            errors.append(
+                f"{skill}: description is a single-quoted YAML scalar with an unescaped "
+                f"inner apostrophe that closes the scalar early (yaml.safe_load fails). Cowork "
+                f"Save skill rejects the package with a YAML frontmatter error (deal-execution "
+                f"v1.21, 2026-12-11). Double it as '' or switch the description to double quotes."
             )
         raw_desc = dm.group(1).strip()
         # An unterminated quoted description with NO closing quote anywhere is benign --
