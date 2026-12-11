@@ -606,5 +606,63 @@ class RpmStorePluginCapture(EndToEndTests):
         self.assertFalse(crc.STATE_FILE.exists())
 
 
+class SweepScheduleTests(unittest.TestCase):
+    """main() runs the capture-PR sweep at most once a day; never on --dry-run."""
+
+    def setUp(self):
+        from datetime import datetime, timezone
+        self.now = datetime(2026, 12, 11, 12, 0, 0, tzinfo=timezone.utc)
+        self.tmp = tempfile.TemporaryDirectory()
+        t = Path(self.tmp.name)
+        self.saved = {k: getattr(crc, k) for k in
+                      ('STATE_DIR', 'STATE_FILE', 'LOG_FILE', 'LOCK_FILE', 'run')}
+        crc.STATE_DIR = t / 'state'
+        crc.STATE_FILE = crc.STATE_DIR / 'state.json'
+        crc.LOG_FILE = crc.STATE_DIR / 'capture.log'
+        crc.LOCK_FILE = crc.STATE_DIR / '.lock'
+        crc.run = lambda full, dry_run: 0
+        import sweep_capture_prs
+        self.scp, self.real_sweep, self.calls = sweep_capture_prs, sweep_capture_prs.sweep, []
+        def fake_sweep(repo, log=print, heartbeat=None):
+            self.assertTrue(callable(heartbeat))  # lock kept fresh during a long sweep
+            heartbeat()
+            self.calls.append(repo)
+            return 0
+        sweep_capture_prs.sweep = fake_sweep
+
+    def tearDown(self):
+        for k, v in self.saved.items():
+            setattr(crc, k, v)
+        self.scp.sweep = self.real_sweep
+        self.tmp.cleanup()
+
+    def test_due_when_never_run_or_unreadable(self):
+        self.assertTrue(crc.sweep_due(None, self.now))
+        self.assertTrue(crc.sweep_due('garbage', self.now))
+
+    def test_not_due_within_a_day(self):
+        self.assertFalse(crc.sweep_due('2026-12-11T00:00:01Z', self.now))
+        self.assertTrue(crc.sweep_due('2026-12-10T12:00:00Z', self.now))
+
+    def test_main_sweeps_once_then_throttles(self):
+        with redirect_stdout(io.StringIO()):
+            self.assertEqual(crc.main([]), 0)
+            self.assertEqual(crc.main([]), 0)
+        self.assertEqual(len(self.calls), 1)
+        self.assertIn('last_sweep', crc.load_state())
+
+    def test_dry_run_never_sweeps(self):
+        with redirect_stdout(io.StringIO()):
+            crc.main(['--dry-run'])
+        self.assertEqual(self.calls, [])
+
+    def test_sweep_failure_surfaces_as_exit_1(self):
+        def boom(repo, log=print, heartbeat=None):
+            raise RuntimeError('gh down')
+        self.scp.sweep = boom
+        with redirect_stdout(io.StringIO()):
+            self.assertEqual(crc.main([]), 1)
+
+
 if __name__ == '__main__':
     unittest.main()
