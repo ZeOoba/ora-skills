@@ -163,28 +163,15 @@ class Result:
 # ora_memo_kit prints [EST], [FORECAST], [DATA-GAP], [UNVERIFIED] and [SPECULATIVE] as a superscript letter right after
 # the figure. Read as text it would join the figure ("$1,250,000E", "1.92xE"), which is then misread or skipped (v4.72).
 SOURCE_MARK = re.compile(r"[EFGUS]+")
-# A superscript footnote reference typed as digits or a dagger ("1.32x" + superscript "1"). Read as text it joins the
-# figure ("1.32x1"), which then is not read as a figure at all (v4.73). It is left out only when it is not part of a
-# number: the text before it does not end in a digit, '.' or ',', and the text after it does not start with a digit,
-# '.' or ',' then a digit, '%', 'x' or '$' ("1.3" + superscript "8" + "x" stays "1.38x", never "1.3x").
-FOOTNOTE_MARK = re.compile(r"[\d,*\u2020\u2021]{1,4}")
 
 
 def _source_marks(p) -> set:
     """the text elements of paragraph p that hold only source markers."""
-    texts = list(p.iter(f"{W_NS}t"))
-    sup = set()
+    marks = set()
     for r in p.iter(f"{W_NS}r"):
         va = r.find(f"{W_NS}rPr/{W_NS}vertAlign")
         if va is not None and va.get(f"{W_NS}val") == "superscript":
-            sup.update(r.iter(f"{W_NS}t"))
-    marks = {t for t in texts if t in sup and SOURCE_MARK.fullmatch(t.text or "")}
-    for i, t in enumerate(texts):
-        if t in sup and t not in marks and FOOTNOTE_MARK.fullmatch(t.text or ""):
-            prev = "".join(x.text or "" for x in texts[:i] if x not in marks)
-            nxt = "".join(x.text or "" for x in texts[i + 1:] if x not in marks)
-            if not re.search(r"[\d.,]$", prev) and not re.match(r"\d|[.,]\d|[%xX$]", nxt):
-                marks.add(t)
+            marks.update(t for t in r.iter(f"{W_NS}t") if SOURCE_MARK.fullmatch(t.text or ""))
     return marks
 
 
@@ -224,72 +211,26 @@ def _kind_of(m: re.Match) -> str:
     return next(k for k in ("money", "pct", "mult", "sf") if m.group(k))
 
 
-def _qual_bind(gap: str, rest: str) -> bool:
-    """A metric word after a figure also binds it across qualifier words only ("8.39% going-in cap rate", "14.1%
-    levered IRR", "1.32x Year 1 DSCR"); across an opening bracket the bracket must close right after the word (v4.73)."""
-    g = QUAL_GAP.fullmatch(gap)
-    return bool(g) and ("(" not in g.group(1) or re.match(r"\s*\)", rest) is not None)
-
-
-def _metric_for(before: str, after: str, kind: str, after_qualified: bool = False
-                ) -> tuple[str | None, int, bool, str | None]:
-    """(metric, chars between keyword and figure, held, qualifier gap).
-    qualifier gap: the figure is bound by a metric word after qualifier words only (QUAL_GAP, v4.73), and the caller
-    reads the qualifiers, year and limit words in it. That binding applies only when no metric word stands before the
-    figure: in run-on text the qualifier words may open the next clause ("Year 1 DSCR 1.45x Year 3 DSCR 1.45x").
-    With the same metric before it the figure keeps that reading; with a different one it fails closed. The one
-    exception: the word before it ends the qualifier tail that the figure just before bound (after_qualified), as in
-    "an 8.39% going-in cap rate and a 9.0% exit cap rate".
+def _metric_for(before: str, after: str, kind: str) -> tuple[str | None, int, bool]:
+    """(metric, chars between keyword and figure, held).
     held: a metric word sits right after the figure (only punctuation and spaces between, TRAIL_NEAR) but
-    TRAIL_GAP rejects the gap, or a named metric follows later in the same sentence (_far_held, v4.73). The caller fails
-    that figure closed when nothing else binds it. A metric word right after the figure, or after qualifier words only
-    ("65% LTV", "14.1% levered IRR": QUAL_GAP, v4.73) wins at distance 0; else the nearest one before it. Only spaces, a hyphen or an
+    TRAIL_GAP rejects the gap. The caller fails that figure closed when nothing else binds it. A metric word right after the figure
+    ("65% LTV") wins at distance 0; else the nearest one before it. Only spaces, a hyphen or an
     opening bracket may sit between the figure and that word (TRAIL_GAP): "1.32x. DSCR of ..." starts a new
     sentence, so DSCR does not bind the figure before the full stop (v4.72 gate)."""
-    trailing, held, qualified = None, False, None
+    trailing, held = None, False
     for key, rx in METRIC_RE.items():
         if kind not in METRIC_KINDS[key]:
             continue
         m = rx.search(after)
-        if m and _qual_bind(after[:m.start()], after[m.end():]):
-            if qualified is None or m.start() < qualified[1]:
-                qualified = (key, m.start())
-            continue
         if not m or not TRAIL_NEAR.fullmatch(after[:m.start()]):
             continue
         if not _trail_ok(after[:m.start()], after[m.end():]):
             held = True
         elif trailing is None or m.start() < trailing[1]:
             trailing = (key, m.start())
-    best, dist = _leading(before, kind)
     if trailing:
-        # v4.73: "Leverage is 65% occupancy" names two metrics for one figure, one hugging each side: the memo does
-        # not say which it means, so the figure fails closed rather than tie either reading.
-        if best and best != trailing[0] and dist <= BIND_DISTANCE:
-            return None, 999, True, None
-        return trailing[0], 0, False, None
-    if qualified:
-        if not best or (after_qualified and _qual_tailed(before, kind, best, len(before) - dist)):
-            return qualified[0], 0, False, after[:qualified[1]]
-        if best != qualified[0]:   # "Leverage is 65% stabilized occupancy": fail closed
-            return None, 999, True, None
-        # the same metric before the figure: its reading stands, the words after it are not this figure's
-    far_held, far_bind = _far_scan(after, kind, best)
-    if far_bind and not best:  # "1.92x, well above the equity multiple hurdle": the figure is that metric
-        return far_bind, 999, held, None
-    return best, dist, held or far_held or bool(far_bind), None
-
-
-def _qual_tailed(before: str, kind: str, best: str | None, best_pos: int) -> bool:
-    """The leading metric word ends a qualifier tail of the figure right before it ("8.39% going-in cap rate")."""
-    if not best:
-        return False
-    return any(_kind_of(m) in METRIC_KINDS[best] and (t := QUAL_TAIL.match(before, m.end())) and t.end() == best_pos
-               for m in CLAIM_RE.finditer(before))
-
-
-def _leading(before: str, kind: str) -> tuple[str | None, int]:
-    """The nearest metric word before the figure that no other figure owns, and its distance."""
+        return trailing[0], 0, False
     best, best_pos, best_start = None, -1, -1
     for key, rx in METRIC_RE.items():
         if kind not in METRIC_KINDS[key]:
@@ -303,81 +244,21 @@ def _leading(before: str, kind: str) -> tuple[str | None, int]:
     if best:
         ok = METRIC_KINDS[best]
         between = [m for m in CLAIM_RE.finditer(before[best_pos:]) if _kind_of(m) in ok]
-        # Only the v4.72 two-character rule decides that an earlier figure owns the word. A figure that binds it across
-        # qualifier words ("1.45x Year 1 DSCR rising to 1.92x") does NOT take it from the next figure: that left 1.92x
-        # with no metric to tie by value (v4.73 review, A1-A3); here 1.92x stays a DSCR claim and is checked as one.
         trailing = [m for m in CLAIM_RE.finditer(before[:best_start])
                     if best_start - 2 <= m.end() <= best_start and _kind_of(m) in ok
                     and _trail_ok(before[m.end():best_start], before[best_pos:])]   # same rule as the binding above
         if between or trailing:  # only a figure of a kind the metric describes can own it
-            best = None
-    return best, (len(before) - best_pos if best else 999)
-
-
-# v4.73: a NAMED metric later in the same sentence ("1.92x - the DSCR", "1.92x (on a DSCR basis)", "1.92x, which is
-# the DSCR") also holds a % or x figure. Only the metric names (the acronyms and their spelled-out forms) count here:
-# generic words like "leased", "coverage" or "leverage" sit near unrelated figures in ordinary prose and would fail
-# correct memos. Ratios are where values coincide (an equity multiple of 1.92x and a DSCR of 1.92x; occupancy and LTV
-# both 65%), so every name below is a % or x metric: $ and SF figures carry enough digits that an unrelated equal cell
-# is rare, and "$40,000 of capex protects NOI" is ordinary prose (no NOI, price or loan here).
-FAR_METRICS: dict[str, str] = {
-    "dscr": r"\bdscr\b|\bdcr\b|debt service coverage", "ltv": r"\bltv\b|loan[- ]to[- ]value",
-    "cap_rate": r"cap(?:italization)?\.? rate", "irr": r"\birr\b|internal rate of return",
-    "equity_multiple": r"equity multiple|\bmoic\b",
-    "cash_on_cash": r"cash[- ]on[- ]cash", "yield_on_cost": r"yield on cost|\byoc\b", "debt_yield": r"debt yield",
-    "occupancy": r"\boccupancy\b",
-}
-FAR_RE = {k: re.compile(v, re.I) for k, v in FAR_METRICS.items()}
-FAR_WINDOW = 48
-# A full stop that ends a sentence: not a decimal point, not a one-letter abbreviation ("i.e.", "e.g.") and not a
-# common abbreviation ("vs.", "approx.").
-SENTENCE_END = re.compile(r"(?<!\b\w)(?<!\bvs)(?<!\bcf)(?<!\bno)(?<!\best)(?<!\bincl)(?<!\bapprox)\.(?=\s|$)|[!?]", re.I)
-# A threshold word right after a named metric: "1.92x, well above the equity multiple hurdle" compares the figure
-# with that metric's threshold, so the figure is that metric.
-NEXT_LIMIT_RE = re.compile(r"\s+" + THRESH_RE.pattern, re.I)
-
-
-def _far_scan(after: str, kind: str, metric: str | None) -> tuple[bool, str | None]:
-    """(held, bind) from the first named metric (FAR_METRICS) of a kind this figure can carry, other than the metric
-    already bound from before the figure, that appears later in the same sentence, within FAR_WINDOW characters and
-    before any other figure. bind: that word is followed by a threshold word ("above the DSCR floor"), so the figure
-    is checked as that metric. Else it is skipped when it leads a figure of its own ("1.92x and DSCR of 1.32x": that
-    DSCR is the 1.32x figure's); else held: the figure is UNTIED, never tied by value."""
-    span = after[:FAR_WINDOW]
-    end = SENTENCE_END.search(span)
-    span = span[:end.start()] if end else span
-    nxt = CLAIM_RE.search(span)
-    span = span[:nxt.start()] if nxt else span
-    hits = sorted((m.start(), key, m) for key, rx in FAR_RE.items()
-                  if kind in METRIC_KINDS[key] and key != metric for m in rx.finditer(span))
-    for _, key, m in hits:
-        if NEXT_LIMIT_RE.match(after, m.end()):
-            return False, key
-        own = CLAIM_RE.search(after, m.end())
-        if own and own.start() - m.end() <= BIND_DISTANCE and _kind_of(own) in METRIC_KINDS[key]:
-            continue  # the word leads its own figure
-        return True, None
-    return False, None
+            return None, 999, held
+    return best, (len(before) - best_pos if best else 999), held
 
 
 # A provenance tag written inline after a figure (format v3 keeps them as written).
-# Same tag grammar as ora_memo_kit.TAG: any body after the tag word ("[EST: broker]", "[FORECAST; lender]", "[EST, OM]").
-INLINE_TAG = re.compile(r"\s*\[(?:EST|FORECAST|DATA-GAP|UNVERIFIED|SPECULATIVE)(?![\w-])[^\]]*\]", re.I)
-# Footnote markers typed as characters right after a figure ("1.32x" then a superscript one, then "- DSCR"): read as a word, they hid the metric word (v4.73).
-FOOTNOTE_CHARS = re.compile(r"[\u00b9\u00b2\u00b3\u2070-\u2079\u2020\u2021]+")
+INLINE_TAG = re.compile(r"\s*\[(?:EST|FORECAST|DATA-GAP|UNVERIFIED|SPECULATIVE)(?::[^\]]*)?\]", re.I)
 # Spaces, then one optional hyphen or opening bracket ("65% LTV", "65%-LTV", "65% (LTV)"). A spaced
 # dash or an en dash starts a new clause ("1.32x - DSCR of 1.32x"), so the word after it does not bind (v4.72 gate).
 TRAIL_GAP = re.compile(r"\s*(?:-|\()?")
 # A metric word this close after a figure (no letters or digits between) either binds it or holds it.
 TRAIL_NEAR = re.compile(r"[^\w]{0,6}")
-# Spaces (or an opening bracket, or an attached hyphen), then one to three qualifier words: "8.39% going-in cap rate",
-# "14.1% levered IRR", "1.32x Year 1 DSCR", "65% maximum LTV" (a limit word also makes the figure a threshold
-# statement). The metric word after them binds the figure (v4.73).
-QUAL_GAP = re.compile(r"(\s+|\s*\(\s*|-)(?:(?:" + "|".join(QUALIFIERS.values())
-                      + r"|\b(?:year|yr)[\s-]?\d{1,2}\b|\b(?:min(?:imum)?|max(?:imum)?|target|required|covenant)\b)"
-                      r"[\s-]+){1,3}", re.I)
-# Qualifier words and the metric word they lead into, right after a figure: they belong to that figure.
-QUAL_TAIL = re.compile(r"(?:" + QUAL_GAP.pattern + r")(?:" + "|".join(METRICS.values()) + r")", re.I)
 
 
 def _trail_ok(gap: str, rest: str) -> bool:
@@ -396,20 +277,17 @@ def extract_claims(paragraphs: list[str], ignore: list[re.Pattern]) -> list[Clai
         # Short paragraphs are usually table cells: borrow the previous cell as label context. Source tags written
         # inline (format v3: "1.32x [EST: broker]") do not count toward the length (v4.72).
         prev = paragraphs[pi - 1] if pi and len(INLINE_TAG.sub("", para)) < 30 else ""
-        prev_qualified = False  # the figure just before this one bound a metric word across qualifier words
         for m in CLAIM_RE.finditer(para):
             raw = m.group(0).strip()
-            after_qualified, prev_qualified = prev_qualified, False
             if any(rx.search(raw) for rx in ignore):
                 continue
             s, e = m.start(), m.end()
             # The words around a figure are read with inline source tags left out, so "65% [EST] LTV" binds
             # the figure to LTV as "65% LTV" does (v4.72 gate round 13).
-            pre = INLINE_TAG.sub("", para[max(0, s - 120): s])
-            post = FOOTNOTE_CHARS.sub("", INLINE_TAG.sub("", para[e: e + 120]))
+            pre, post = INLINE_TAG.sub("", para[max(0, s - 120): s]), INLINE_TAG.sub("", para[e: e + 120])
             lead = (prev[-48:] + " / ") if prev else ""
             before = lead + pre[-48:]
-            after = post  # the whole word must be read: "1.32x (equity multiple)" cut at 16 characters lost it (v4.73 R4)
+            after = post[:16]
             ctx = (lead + para[max(0, s - 70): e + 40]).replace("\n", " ")
             in_range = bool(RANGE_PRE.search(pre[-12:]) or RANGE_POST.match(post[:8])
                             or BETWEEN_PRE.search(pre[-40:]))
@@ -423,11 +301,6 @@ def extract_claims(paragraphs: list[str], ignore: list[re.Pattern]) -> list[Clai
             own = before[-40:]
             prior = list(CLAIM_RE.finditer(own))
             own = own[prior[-1].end():] if prior else own
-            # "8.39% going-in cap rate and a 9.0% exit cap rate": "going-in" is the first figure's. Only when that figure
-            # did bind it: in "$1,150,000 bear IRR is 14.1%" the "bear" is the IRR figure's own (v4.73 review N2).
-            if prior and after_qualified:
-                tail = QUAL_TAIL.match(own)
-                own = own[tail.end():] if tail else own
             quals = {k for k, rx in QUALIFIER_RE.items() if rx.search(own)}
             sf_type = SF_TYPE_RE.findall(own)
             ym = YEAR_TOKEN_RE.findall(before[-30:])
@@ -457,12 +330,7 @@ def extract_claims(paragraphs: list[str], ignore: list[re.Pattern]) -> list[Clai
                 val = float(num) * scale
                 half = 0.5 * 10 ** (-_decimals(num)) * scale
                 kind = "sf"
-            metric, dist, held, gap = ("sf", 999, False, None) if kind == "sf" else _metric_for(before, after, kind, after_qualified)
-            if gap is not None:  # bound across qualifier words only: "14.1% levered IRR" is levered
-                quals |= {k for k, rx in QUALIFIER_RE.items() if rx.search(gap)}
-                ym = ym + YEAR_TOKEN_RE.findall(gap)
-                threshold = threshold or bool(THRESH_RE.search(gap))   # "65% maximum LTV" is a limit
-            prev_qualified = gap is not None
+            metric, dist, held = ("sf", 999, False) if kind == "sf" else _metric_for(before, after, kind)
             claims.append(Claim(raw, kind, val, half, ctx, metric, pi + 1, in_range, num, approx, threshold,
                                 bound=bool(metric) and kind != "sf" and dist <= BIND_DISTANCE,
                                 year=ym[-1] if ym else None, quals=sorted(quals),
@@ -595,8 +463,8 @@ def tie(claims: list[Claim], cells: list[Cell], near_pct: float) -> list[Result]
     for cl in claims:
         if cl.held:  # fail closed: the memo puts a metric word on this figure that the binding rule cannot read
             results.append(Result(cl, "UNTIED", note=_soft(cl) + "a metric word follows this figure across a dash, "
-                                  "bracket, sentence break or other words, so it is not tied by value; write it as "
-                                  "'1.32x DSCR' or 'DSCR of 1.32x'"))
+                                  "bracket or sentence break, so it is not tied by value; write it as '1.32x DSCR' "
+                                  "or 'DSCR of 1.32x'"))
             continue
         eligible = [c for c in cells if _eligible(cl, c)]
         labelled = [c for c in eligible if _labelled(c, cl.metric)]
