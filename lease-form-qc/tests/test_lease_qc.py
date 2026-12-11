@@ -202,11 +202,13 @@ _ORIGINAL_IDS = [cid for cid, _ in _ORIGINAL_CHECKS]
 # by test_smartquote_divergence_is_intended.
 _SMART_QUOTE_SENSITIVE = {"A2b", "A3", "A9"}
 
-# A1 was rescoped on purpose in v2.12 (2026-12-10): premises/building lines only,
-# any ORA state, notice/signature/broker lines ignored. It no longer counts bare
-# Ohio-range numbers anywhere in the text, so it diverges from the frozen oracle
-# by design. Asserted directly by TestV212Rescopes below.
-_INTENDED_V212 = {"A1"}
+# A1 was rescoped on purpose (v2.12, then v2.11.3 premises-address hardening, 2026-12-10):
+# the premises address only (BLI premises/building/project lines, Sec.1 premises, body
+# locator sentences), any state, notice/signature/broker/other-party ZIPs ignored. It
+# diverges from the frozen oracle by design. Asserted by test_a1_premises_scoping_is_intended,
+# TestV212Rescopes and tests/test_lease_qc_fp_fixes.py.
+_INTENDED_RESCOPE = {"A1"}
+_INTENDED_V212 = _INTENDED_RESCOPE
 
 
 def _original_verdicts(path):
@@ -501,6 +503,27 @@ class TestNormalizationSensitiveChecks(TempDirCase):
         self.assertFalse(_new_verdicts(p)["F9"])
         self.assertEqual(_new_verdicts(p)["F9"], _original_verdicts(p)["F9"])
 
+    def test_a1_premises_scoping_is_intended(self):
+        """v2.11.3: ZIPs outside the premises address no longer trip A1; a
+        conflicting premises ZIP still does."""
+        p = make_docx(self.tmp / "a1_notice_zips.docx", [
+            "BASIC LEASE INFORMATION",
+            "Demised Premises: 202 Sample Road, Columbus, Ohio 43232",
+            "Building / Project: 200-226 Sample Road, Columbus, Ohio 43232",
+            "",
+            "COPY TO: Individual One, 3 Home Street, Reynoldsburg, Ohio 43068",
+            "COPY TO: Individual Two, 4 Home Street, Columbus, Ohio 43207",
+        ])
+        self.assertTrue(_original_verdicts(p)["A1"], "pre-fix A1 fired on notice-block ZIPs")
+        self.assertFalse(_new_verdicts(p)["A1"])
+        p2 = make_docx(self.tmp / "a1_bad_premises.docx", [
+            "BASIC LEASE INFORMATION",
+            "Demised Premises: 202 Sample Road, Columbus, Ohio 43213",
+            "Building / Project: 200-226 Sample Road, Columbus, Ohio 43232",
+            "",
+        ])
+        self.assertTrue(_new_verdicts(p2)["A1"])
+
     def test_smartquote_divergence_is_intended(self):
         """A3 (and A2b/A9) match an ASCII '"' class against document text.
         Word emits curly quotes; norm() folds them to ASCII. The retrofit
@@ -556,7 +579,7 @@ class TestFullParity(TempDirCase):
         old, new = _original_verdicts(path), _new_verdicts(path)
         self.assertEqual(set(old), set(new), "check-ID sets diverged")
         drift = {cid: (old[cid], new[cid]) for cid in old
-                 if old[cid] != new[cid] and cid not in _SMART_QUOTE_SENSITIVE | _INTENDED_V212}
+                 if old[cid] != new[cid] and cid not in _SMART_QUOTE_SENSITIVE | _INTENDED_RESCOPE}
         self.assertEqual(drift, {},
                          f"{label}: retrofitted verdicts drifted from the frozen "
                          f"original (id: (old, new)) -> {drift}")
@@ -1999,7 +2022,11 @@ class TestV27Standards(TempDirCase):
         self.assertFalse(self._v("F20", [base + " The Annual Base Rent and Monthly Rent for each Lease Year are set forth in the following schedule."]))
 
     def test_f21_fires_without_late_signing_clause(self):
-        self.assertTrue(self._v("F21", ["The Commencement Date shall be June 1, 2026."]))
+        # v2.11.3: a fixed date now passes on its own; an undeterminable or
+        # placeholder Commencement Date without the clause still fails.
+        self.assertFalse(self._v("F21", ["The Commencement Date shall be June 1, 2026."]))
+        self.assertTrue(self._v("F21", ["The Commencement Date shall be the date Landlord delivers possession."]))
+        self.assertTrue(self._v("F21", ["The Commencement Date shall be [COMMENCEMENT DATE]."]))
         self.assertFalse(self._v("F21", ["The Commencement Date shall be June 1, 2026.  If this Lease has not been fully executed and delivered by Landlord and Tenant on or before the fifteenth (15th) day of the calendar month preceding the month in which the Commencement Date occurs, then the Commencement Date shall instead be the first day of the first full calendar month."]))
 
 
@@ -2031,8 +2058,11 @@ class TestV212Rescopes(TempDirCase):
     def test_f21_accepts_later_of_full_execution(self):
         self.assertFalse(self._v("F21", [
             "The Commencement Date is the later of December 11, 2026 and the date this Lease is fully executed."]))
-        # a bare fixed date is still the defect F21 exists for
-        self.assertTrue(self._v("F21", ["The Commencement Date shall be January 1, 2027."]))
+        # v2.12.1 (Gabriel, Prompt 7, 2026-12-10): a fixed Commencement Date passes;
+        # a conditional or placeholder one fails.
+        self.assertFalse(self._v("F21", ["The Commencement Date shall be January 1, 2027."]))
+        self.assertTrue(self._v("F21", ["The Commencement Date shall be January 1, 2027, or such later date as "
+                                        "Landlord delivers possession of the Premises."]))
 
 
 def _new_verdict_any(path, cid):
