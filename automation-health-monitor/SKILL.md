@@ -200,7 +200,7 @@ Run `python <this skill's dir>/scripts/main_log_offset_check.py`. It reads both 
 - **`LOG-OFFSET` (⚠️):** quote each log's path and `offset_hours`. It is not a failure and does not trigger the Step 4 email: reimport verification corrects for it. Flag it so Gabriel knows the app's log clock differs from local time.
 - **`LOG-OFFSET-UNCALIBRATED` (ℹ️):** the log was idle too long to measure (gap not a whole quarter-hour); quote `gap_seconds`.
 - **`LOG-OFFSET-UNREADABLE` (ℹ️):** neither log readable (expected from a sandbox with no host mount).
-- **OK (✅):** one line.
+- **OK (✅):** one line, naming any log that was UNREADABLE (an OK verdict can rest on one dormant log).
 
 Tests: `tests/test_main_log_offset_check.py` (one test is repo-only and keeps the rule identical to `reimport_correlate._log_offset`).
 

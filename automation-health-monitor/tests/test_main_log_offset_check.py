@@ -75,14 +75,23 @@ class LogOffset(unittest.TestCase):
             self.skipTest('repo tools/ not present')
         sys.path.insert(0, str(tools))
         import reimport_correlate as rc
+        self.assertEqual((m.OFFSET_STEP, m.OFFSET_MAX, m.OFFSET_SLACK, m._TAIL_BYTES),
+                         (rc.OFFSET_STEP, rc.OFFSET_MAX, rc.OFFSET_SLACK, rc._TAIL_BYTES))
+        # boundary gaps (review of adfb115): residual just past the slack, and either side
+        # of OFFSET_MAX, so a drifted constant changes at least one result
         cases = [timedelta(hours=1), timedelta(0), timedelta(hours=-2), timedelta(minutes=45),
-                 timedelta(hours=3, minutes=7), timedelta(seconds=40), timedelta(hours=15)]
+                 timedelta(hours=3, minutes=7), timedelta(seconds=40), timedelta(hours=15),
+                 timedelta(hours=1, seconds=40), timedelta(hours=1, seconds=29),
+                 timedelta(hours=13, minutes=45), timedelta(hours=14, seconds=30),
+                 timedelta(hours=14, seconds=31)]
         for i, gap in enumerate(cases):
             p = self._log(f'c{i}.log', NOW - gap)
             row = m.read_log(p)
-            ours = (timedelta(hours=row['offset_hours']) if row['offset_hours'] is not None
-                    else timedelta(0))
-            self.assertEqual(ours, rc._log_offset(p), f'gap {gap}')
+            theirs = rc._log_offset(p)
+            if row['status'] == 'UNCALIBRATED':
+                self.assertEqual(theirs, timedelta(0), f'gap {gap}')
+            else:
+                self.assertEqual(timedelta(hours=row['offset_hours']), theirs, f'gap {gap}')
 
 
 if __name__ == '__main__':
