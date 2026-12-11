@@ -179,9 +179,14 @@ EXEC_COLLATERAL = {"v2.7": set(), "v2.8": set(), "v3.0": {"F26"}, "v3.1": {"F26"
 # ---------------------------------------------------------------------------
 MUTATIONS = [
     # ---- Class 1 deal-blocking ------------------------------------------
+    M("A1", ALL, [("sub", "Demised Premises: [PREMISES ADDRESS]",
+                   "Demised Premises: 20 Main Street, Columbus, Ohio 43017", 1),
+                  ("sub", "Building / Project: [BUILDING ADDRESS]",
+                   "Building / Project: 10 Main Street, Columbus, Ohio 43004", 1)],
+      why="two conflicting Ohio ZIP codes in the premises address (v2.11.3: A1 reads the premises only)"),
     M("A1", ALL, [("append", "The Building is at 10 Main Street, Columbus, Ohio 43004, and the Premises at "
                              "20 Main Street, Columbus, Ohio 43017.")],
-      why="two conflicting Ohio ZIP codes"),
+      why="two conflicting Ohio ZIP codes in one body sentence (the pre-v2.11.3 mutation, kept)"),
     M("A6", ALL, [("re", r"reconcil\w*", "review")], why="delete the reconciliation machinery"),
     M("A7", ALL, [("append", "Tenant shall pay Monthly Rent as net base rent.")],
       why="'net base rent' label on a base-year (modified gross) form"),
@@ -313,11 +318,12 @@ MUTATIONS = [
     M("F4", ALL, [("append", "Tenant shall replace bulbs and Interior lighting fixtures.")], why="'Interior lighting'"),
     M("F9", ALL, [("append", "Tenant\xa0shall comply.")], why="non-breaking-space artifact"),
     # ---- Class 5c/5d tokens, footer fields, execution readiness ----------
-    M("T1", V2, [("name", EXEC)], expect={"T1", "T3"},
-      why="the raw master used as an execution copy: [TOKENS] remain (T3: its signing-date blank too)"),
-    M("T1", V3, [("name", EXEC)], expect={"T1", "T4", "F26"},
+    M("T1", V2, [("name", EXEC)], expect={"T1", "T3", "F21"},
+      why="the raw master used as an execution copy: [TOKENS] remain (T3: its signing-date blank too; "
+          "F21: its [COMMENCEMENT ...] placeholder, v2.11.3)"),
+    M("T1", V3, [("name", EXEC)], expect={"T1", "T4", "F26", "F21"},
       why="the raw master used as an execution copy: [TOKENS] remain (T4: its [ATTACH ...] exhibit stub; "
-          "F26: its optional-module instruction)"),
+          "F26: its optional-module instruction; F21: its [COMMENCEMENT DATE] placeholder, v2.11.3)"),
     M("T2", ALL, [("sub", "[TENANT ENTITY]", "Acme Widgets LLC"),
                   ("footer_append", "FILENAME Lease Zenith Corp 10-2026 v01.docx")],
       why="footer FILENAME field resolves to a different tenant"),
