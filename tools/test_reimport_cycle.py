@@ -73,5 +73,45 @@ class PrepStopsWhenSharedDepsDidNotRun(unittest.TestCase):
         self.assertEqual(run.call_count, 1, 'nothing may be packaged after the gate stops')
 
 
+class CloseSweepIsStrict(unittest.TestCase):
+    """2026-12-11: the closing sweep printed "repo_first_check.py: exit 0" while
+    deal-execution sat DIVERGENT, because the default sweep always exits 0. close now runs
+    it with --strict, and a strict non-zero fails close."""
+
+    def _close(self, sweep_rc):
+        import io
+        import subprocess
+        import tempfile
+        import unittest.mock as m
+        from contextlib import redirect_stdout
+        calls = []
+
+        def fake_run(args, echo=True):
+            calls.append(list(args))
+            rc_ = sweep_rc if Path(args[0]).name == 'repo_first_check.py' else 0
+            return subprocess.CompletedProcess(args, rc_, stdout='x\n', stderr='')
+        with m.patch.object(rc, '_run', side_effect=fake_run), \
+                m.patch.object(rc, 'REPO', Path(tempfile.mkdtemp())), \
+                m.patch.object(rc._rcor, 'install_snapshot', return_value={}), \
+                m.patch.object(rc._rcor, 'mark_logged'), \
+                m.patch.object(rc._claims, 'foreign_holder', return_value=None), \
+                m.patch.object(rc._claims, 'release'), \
+                redirect_stdout(io.StringIO()) as out:
+            code = rc.cmd_close(['demo-skill'], None, clear=False, sweep=True)
+        return code, calls, out.getvalue()
+
+    def test_sweep_runs_repo_first_check_strict(self):
+        code, calls, _ = self._close(0)
+        self.assertEqual(code, 0)
+        rfc = [c for c in calls if Path(c[0]).name == 'repo_first_check.py']
+        self.assertEqual(len(rfc), 1)
+        self.assertIn('--strict', rfc[0])
+
+    def test_strict_finding_fails_close(self):
+        code, _, out = self._close(4)
+        self.assertEqual(code, 1)
+        self.assertIn('closing sweep reported findings', out)
+
+
 if __name__ == '__main__':
     unittest.main()
