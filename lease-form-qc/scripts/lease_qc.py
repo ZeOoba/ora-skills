@@ -492,36 +492,183 @@ def _t2(ctx):
     return None
 
 
-# v2.12 (2026-12-10). A1 originally counted every Ohio ZIP in the document, so
-# tenant home addresses in notice blocks and the broker's office ZIP fired it
-# on every executed-quality lease, while Maryland/Missouri ZIPs were never seen.
-# It now reads only lines that describe the Premises/Building/Project address,
-# skips notice, signature and broker lines, and accepts ZIPs in any ORA state.
-_A1_STATE_ZIP = re.compile(
-    r"\b(?:Ohio|OH|Maryland|MD|Missouri|MO|Kansas|KS|Indiana|IN|Wisconsin|WI|"
-    r"Tennessee|TN|Michigan|MI|District of Columbia|DC)\.?,?\s+(\d{5})(?:-\d{4})?\b")
-_A1_PREMISES = re.compile(r"\b(?:Premises|Building|Project|Property|Demised)\b", re.I)
-_A1_EXCLUDE = re.compile(
-    r"notice|\bAttn\b|Attention|c/o|\bBroker|Realty|Real Estate|signature|^\s*By:|"
-    r"(?:Tenant|Landlord|Guarantor)(?:'s)?\s+(?:notice\s+|mailing\s+|home\s+)?address|copy to|"
-    r"payable|remit|mail(?:ed|ing)?\s+to", re.I)
+# ---- A1 / F21 (v2.11.3, 2026-12-10): false-positive fixes ------------------
+# A1 used to count every 4xxxx ZIP in the document, so tenant home addresses
+# in the notice block and the property manager's office tripped it on every
+# multi-party lease. It now reads only the premises address:
+#   - the Basic Lease Information premises / building / project / property lines;
+#   - the first ZIP of the Sec.1 premises paragraph (DEMISED PREMISES. etc.);
+#   - every body passage that locates the Building/Project/Premises/space
+#     ("situated at", "with addresses of", "premises at 4601 ...") -- the first
+#     ZIP after each locator. This keeps the case the original A1 was written
+#     for: Sec.1 says 43213, the Sec.4 building block says 43232.
+# An alternative address ("at the Premises or at <x>") and an "office space"
+# are not the premises. A ZIP counts only after a state name or abbreviation
+# (any case) or a two-letter postal code, so square footages and parcel
+# numbers cannot be mistaken for one; the BLI lines alone also accept a bare
+# 5-digit ZIP, since an address there may omit the state.
+_US_STATES = ("Alabama|Alaska|Arizona|Arkansas|California|Colorado|Connecticut|Delaware|"
+              "District of Columbia|Florida|Georgia|Hawaii|Idaho|Illinois|Indiana|Iowa|Kansas|"
+              "Kentucky|Louisiana|Maine|Maryland|Massachusetts|Michigan|Minnesota|Mississippi|"
+              "Missouri|Montana|Nebraska|Nevada|New Hampshire|New Jersey|New Mexico|New York|"
+              "North Carolina|North Dakota|Ohio|Oklahoma|Oregon|Pennsylvania|Rhode Island|"
+              "South Carolina|South Dakota|Tennessee|Texas|Utah|Vermont|Virginia|Washington|"
+              "West Virginia|Wisconsin|Wyoming")
+_USPS = ("AL|AK|AZ|AR|CA|CO|CT|DE|DC|FL|GA|HI|ID|IL|IN|IA|KS|KY|LA|ME|MD|MA|MI|MN|MS|MO|MT|NE|NV|NH|NJ|NM|"
+         "NY|NC|ND|OH|OK|OR|PA|RI|SC|SD|TN|TX|UT|VT|VA|WA|WV|WI|WY")
+_AP_STATES = "Oh|Md|Mo|Ind|Wis|Kan|Kans|Tenn|Penn|Pa|Va|Mich|Ill|Ky"   # AP style, ORA footprint
+_ZIP_AFTER_STATE = re.compile(r"\b(?:(?i:" + _US_STATES + r")|(?:" + _USPS + r")|(?<=, )(?:" + _AP_STATES
+                              + r"))\.?,?\s*(\d{5})(?:-\d{4})?\b(?!,?\d)")
+# BLI lines only: a bare ZIP right after the city ("202 Sample Road, Columbus 43213"). A
+# leading street number ("29000 Information Lane, Easton") is never taken for a ZIP.
+_BARE_ZIP_RE = re.compile(r",[^\S\n]*(?!(?i:suite|ste|unit|bldg|building|bay|room|rm|no)\b)[A-Za-z][A-Za-z .'-]{0,30}?[^\S\n]+(\d{5})(?:-\d{4})?\b(?!,?\d)")
+_A1_BLI_PREFIXES = ("demised premises", "leased premises", "premises", "building", "project",
+                    "property address", "address of premises", "address of the premises", "premises address")
+_PREMISES_HEAD = re.compile(r"^\s*(?:(?:section\s+)?\d+\.\s*)?(?:(?:demised|leased)\s+)?premises\s*[.:](?:\s|$)"
+                            # address label lines outside a BLI block: "Building: ...", "Project: ..."
+                            r"|^\s*(?:building|project|property)(?:\s*/\s*project)?(?:\s+address)?\s*:", re.I)
+_PREMISES_WORD_RE = re.compile(r"\b(?:building|project|premises|space)\b", re.I)
+_LOCATOR_RE = re.compile(
+    r"\b(?:situated\s+(?:at|in)|located\s+(?:at|in)|known\s+and\s+numbered\s+as|commonly\s+known\s+as|known\s+as"
+    r"|with\s+(?:the\s+)?address(?:es)?\s+of|at\s+the\s+address\s+of|at(?=\s+\d))\s+", re.I)
+_APPOSITIVE_RE = re.compile(r",\s+(?=\d)")          # "the Premises, 202 Sample Road, ..."
+_OTHER_PARTY_RE = re.compile(
+    r"\b(?i:cop(?:y|ies)\s+(?:to:?\s+(?:the\s+(?:attention|following)\b|its\b|his\b|her\b|their\b)|at\b))"
+    r"|\b(?i:cop(?:y|ies)\s+to:?)\s+[A-Z]|\b(?i:cop(?:y|ies))\s*$"
+    r"|\b(?i:counsel|attorney|guarantor|broker|agent|manager|paid|payable)(?:'s)?"
+    r"(?:,\s+[^,]{1,40},)?(?:\s+to\s+[\w']+)?(?:\s+is)?\s*$")
+_SENTENCE_END_RE = re.compile(r"(?<!\bBldg)(?<!\bNo)(?<!\bMt)(?<!\bSte)(?<!\bFt)(?<!\bApprox)"
+                              r"\.\s+(?=[A-Z])")
+_PARTY_BLOCK_RE = re.compile(r"\bnotices?\b|\battn\b|\battention\b|\bc/o\b|^\s*By:|\bsignature\b|certificate\s+holder"
+                             r"|\blender\b|\bmortgagee\b|\bbroker\b|\bguarantor\b|\bcopy\s+to\b", re.I | re.M)
+_OFFICE_SPACE_RE = re.compile(r"\boffice\s*$", re.I)  # "whose office space is located at" -- a party's office
+
+
+def _premises_address_sources(raw):
+    """[(where, zip)] for the premises address only -- see the A1 note above."""
+    out = []
+    text = raw.replace("\xa0", " ")
+    block, _rest = _bli_block(text)
+    if block:
+        for key, val in _bli_values(block).items():
+            if key.startswith(_A1_BLI_PREFIXES) or key == "property":
+                m = _ZIP_AFTER_STATE.search(val) or _BARE_ZIP_RE.search(val.split("—")[0])
+                if m:
+                    out.append((f"Basic Lease Information '{key}'", m.group(1)))
+    lines = text.split("\n")
+    for i, ln in enumerate(lines):
+        if _PREMISES_HEAD.match(ln):
+            # a "Building:" / "Project:" label inside a notice, signature or certificate block is a party's address
+            if (not re.match(r"\s*(?:(?:section\s+)?\d+\.\s*)?(?:(?:demised|leased)\s+)?premises", ln, re.I)
+                    and _PARTY_BLOCK_RE.search("\n".join(lines[max(0, i - 4):i]))):
+                continue
+            m = _ZIP_AFTER_STATE.search(ln)
+            if m:
+                out.append(("Sec.1 premises", m.group(1)))
+    # Overlapping scan: every premises word starts its own search, so "the
+    # Building is at <a>, and the Premises at <b>" yields both addresses.
+    for w in _PREMISES_WORD_RE.finditer(text):
+        if w.group(0).lower() == "space" and _OFFICE_SPACE_RE.search(text[max(0, w.start() - 12):w.start()]):
+            continue
+        window = _SENTENCE_END_RE.split(text[w.end():w.end() + 100].split("\n")[0])[0]
+        loc = _APPOSITIVE_RE.match(window) or _LOCATOR_RE.search(window)
+        # "the Premises or at <another address>" names an alternative, not the premises.
+        if not loc or re.search(r"\b(?:or|and)\s*$", window[:loc.start()], re.I):
+            continue
+        if _OTHER_PARTY_RE.search(window[:loc.start()]):
+            continue
+        after = text[w.end() + loc.end():w.end() + loc.end() + 140].split("\n")[0]
+        m = _ZIP_AFTER_STATE.search(after)
+        if m:
+            out.append(("building/premises description", m.group(1)))
+    return out
 
 
 def _a1(ctx):
-    lines = _linewise(ctx).split("\n")
-    zips = set()
-    for i, ln in enumerate(lines):
-        if not _A1_PREMISES.search(ln) or _A1_EXCLUDE.search(ln):
-            continue
-        # a short label line ("Premises:") may carry its address on the next lines
-        span = [ln] + (lines[i + 1:i + 3] if len(ln.strip()) < 40 else [])
-        for j, part in enumerate(span):
-            if j and _A1_EXCLUDE.search(part):
-                break
-            zips.update(_A1_STATE_ZIP.findall(part))
-    if len(zips) > 1:
-        return f"premises/building lines carry {len(zips)} different ZIP codes: {', '.join(sorted(zips))}"
-    return None
+    found = {}
+    for where, z in _premises_address_sources(ctx["raw"]):
+        found.setdefault(z, set()).add(where)
+    if len(found) <= 1:
+        return None
+    return ("premises address carries conflicting ZIP codes: "
+            + "; ".join(f"{z} in {', '.join(sorted(w))}" for z, w in sorted(found.items())))
+
+
+# F21 was anchored to the v2.7 late-signing wording only. A Commencement Date
+# that IS a fixed calendar date, "the later of [date] and the Effective Date /
+# full execution", or "the Effective Date" is equally sound. The date must be
+# the value itself, not a date mentioned somewhere in it ("the date Landlord
+# delivers possession, estimated to be June 1" is not sound). Still a defect:
+# a blank or placeholder Commencement Date in an execution copy, or a value
+# that is none of the above and no late-signing clause. The Basic Lease
+# Information value controls when present, unless it only cross-refers to the
+# body ("see the Term section"), in which case the body definitions are read.
+_LATE_SIGNING_RE = re.compile(r"has not been fully executed and delivered by Landlord and Tenant on or before", re.I)
+_MONTHS = (r"(?:January|February|March|April|May|June|July|August|September|October|November|December"
+           r"|Jan|Feb|Mar|Apr|Jun|Jul|Aug|Sept?|Oct|Nov|Dec)\.?")
+_ORD = r"\d{1,2}(?:st|nd|rd|th)?"
+_WORD_ORD = r"(?:first|second|third|fourth|fifth|tenth|fifteenth|twentieth|last)"
+_DATE = (r"(?:" + _MONTHS + r"\s+" + _ORD + r",?\s+\d{4}"
+         r"|" + _ORD + r"\s+" + _MONTHS + r",?\s+\d{4}"
+         r"|(?:" + _ORD + r"|" + _WORD_ORD + r")\s+day\s+of\s+" + _MONTHS + r",?\s+\d{4}"
+         r"|\d{1,2}/\d{1,2}/\d{4}|\d{4}-\d{2}-\d{2})")
+_SOUND_VALUE_RE = re.compile(
+    r"^\W*(?:the\s+)?(?:" + _DATE + r"\b"
+    r"|later\s+of\s+(?:\(\w\)\s*)?(?:the\s+)?(?:Effective\s+Date|date\s+of\s+(?:full|mutual)\s+execution"
+    r"|full\s+execution|date\s+(?:on\s+which\s+)?this\s+Lease\s+(?:is|has\s+been)\s+(?:fully\s+)?(?:signed|executed))\b"
+    r"[^.;]{0,40}?\band\s+(?:\(\w\)\s*)?" + _DATE
+    + r"|later\s+of\s+(?:\(\w\)\s*)?(?:the\s+)?" + _DATE + r"[^.;]{0,120}?(?:Effective\s+Date|full(?:y)?\s+execut|mutual\s+execut|execution|this\s+Lease\s+(?:is|has\s+been)\s+(?:fully\s+)?(?:signed|executed))"
+    r"|Effective\s+Date\b|date\s+(?:of\s+)?(?:full|mutual)\s+execution"
+    r"|date\s+(?:on\s+which\s+)?this\s+Lease\s+(?:is|has\s+been)\s+(?:fully\s+)?(?:signed|executed))", re.I)
+# "January 1, 2027, or such later date as Landlord delivers possession" is not fixed.
+_OPEN_ENDED_RE = re.compile(r"\bor\s+(?:such\s+)?(?:later|other)\s+date\b|\bor\s+(?:upon|when)\b"
+                            r"|\b(?:unless|but\s+not\s+(?:before|earlier))\b[^.;]{0,80}?"
+                            r"\b(?:(?:deliver|tender)\w*\s+(?:of\s+)?(?:the\s+)?(?:Premises|possession)"
+                            r"|possession\s+(?:is|has)|delivery\s+(?:is|of|has)"
+                            r"|Premises\s+(?:are|is|have|has)\s+(?:not\s+)?(?:been\s+)?(?:delivered|tendered)"
+                            r"|Landlord\s+(?:has\s+|shall\s+have\s+)?(?:not\s+)?(?:deliver|tender)|substantial|complet"
+                            r"|ready\s+for\s+occupancy)"
+                            r"|\bor\s+the\s+date\b[^.;]{0,80}\bwhichever\b", re.I)
+_LATER_OF_COND_RE = re.compile(r"\blater\s+of\b[^.;(]{0,120}?\b(?:deliver|possession|complet|substantial)", re.I)
+
+
+def _open_ended(value):
+    v = re.sub(r"\bunless\s+(?:sooner\s+|earlier\s+)?terminated\b", " ", value, flags=re.I)
+    # "executed and delivered" / "execution and delivery of this Lease" is about the Lease, not the Premises.
+    v = re.sub(r"\bexecut\w*\s+and\s+deliver\w*(?:\s+of\s+this\s+Lease)?", "executed", v, flags=re.I)
+    return bool(_OPEN_ENDED_RE.search(v) or _LATER_OF_COND_RE.search(re.sub(r"\([^()]*\)", " ", v)))
+
+
+_PLACEHOLDER_RE = re.compile(r"\[[^\]]*\]|_{3,}|\bTBD\b|\bTBA\b|\bto be determined\b|^\W*N/?A\W*$", re.I)
+_CROSS_REF_RE = re.compile(r"^\W*(?:see|as\s+(?:provided|set\s+forth|defined|stated))\b", re.I)
+_COMMENCEMENT_DEF_RE = re.compile(
+    # A period followed by a digit is an abbreviation ("Jan. 1, 2027"), not the sentence end.
+    r"Commencement Date\W{0,3}\s*(?:shall\s+be|is|means|will\s+be)\s+((?:[^.]|\.(?=\s*\d)){0,250})"
+    r"|(?:commenc\w*|begin\w*)\s+on\s+((?:[^.]|\.(?=\s*\d)){0,120}?)\(\s*(?:the\s+)?\W?Commencement Date", re.I)
+
+
+def _f21(ctx):
+    t, raw = ctx["t"], ctx["raw"]
+    if "Commencement Date" not in t:
+        return None
+    block, _rest = _bli_block(raw)
+    block = block or []
+    tmpl = ctx.get("is_template") or ctx.get("allow_tokens")
+    if not tmpl and any(re.match(r"\s*Commencement Date\s*:\s*$", ln) for ln in block):
+        return "Commencement Date is blank in the Basic Lease Information"
+    bli = _bli_get(_bli_values(block), "commencement date") if block else None
+    body = [(m.group(1) or m.group(2) or "") for m in _COMMENCEMENT_DEF_RE.finditer(t)]
+    cands = [bli] if bli is not None and not _CROSS_REF_RE.search(bli) else body
+    if not tmpl:
+        for c in cands:
+            if _PLACEHOLDER_RE.search(c.strip()):
+                return f'Commencement Date is blank or a placeholder: "{c.strip()[:80]}"'
+    if _LATE_SIGNING_RE.search(t):
+        return None
+    if any(_SOUND_VALUE_RE.search(c) and not _open_ended(c) for c in cands):
+        return None
+    return ("Commencement Date is neither a fixed date, 'the later of [date] and the Effective Date / "
+            "full execution', nor the Effective Date, and the v2.7 late-signing clause is absent")
 
 
 # (id, severity, label, position, fn(ctx)) -- fn returns None to PASS, True to
@@ -532,7 +679,7 @@ def _a1(ctx):
 # document to cross-reference the way pma-qc (PM-*) and
 # listing-agreement-qc (SP-*) do.
 CHECKS = [
-    # A1 is ctx-aware since v2.12: premises-scoped and multi-state. See _a1.
+    # A1 is ctx-aware and premises-scoped (v2.11.3). See _a1.
     ("A1", "BLOCK", "ZIP/address conflict between Sec.1 premises and Sec.4 building block",
      None, _a1),
     bool_check("A6", "BLOCK", "Operating-cost pass-through has no billing/reconciliation machinery",
@@ -659,13 +806,9 @@ CHECKS = [
                lambda t: bool(re.search(r'second Lease Year', t, re.I))
                and (('[OPTIONAL: ATTACH RENT SCHEDULE' in t)
                     or not re.search(r'set forth in the following schedule|RENT SCHEDULE', t, re.I))),
-    bool_check("F21", "MED", "No late-signing commencement clause (Commencement Date fixed regardless of execution date) — v2.7 standard",
-               lambda t: 'Commencement Date' in t
-               and not re.search(r'has not been fully executed and delivered by Landlord and Tenant on or before', t, re.I)
-               # v2.12: "the later of <date> and full execution" is itself a late-signing rule
-               and not re.search(r'Commencement Date[^.]{0,160}\blater of\b[^.]{0,200}'
-                                 r'(?:Effective Date|full(?:y)? execut|mutual execution|execution and delivery|'
-                                 r'date (?:on which )?this Lease is (?:fully )?executed)', t, re.I)),
+    # F21 is ctx-aware (v2.11.3): late-signing clause OR fixed date OR later-of. See _f21.
+    ("F21", "MED", "Commencement Date blank/placeholder, or neither fixed, 'later of [date] and execution', nor covered by the late-signing clause — v2.7 standard",
+     None, _f21),
 ]
 
 # This skill's own token pattern, deliberately NOT the shared module's default
@@ -1364,27 +1507,77 @@ _RELOCATION_RE = (r"\brelocat\w*\b[^.]{0,160}\b(?:Premises|space|tenant)\b|right
                   r"substitute premises|Relocation Premises")
 
 
+# F25 (v2.11.3): the Rules and Regulations may sit under any exhibit letter. It
+# fails when none is attached, when the attached one is a stub (<150 words, as
+# before), or when any in-text reference names a different letter than the one
+# attached (a real defect: rules referenced as Exhibit "C", attached as "B").
+_Q = "\"“”'‘’"
+_EXH_LETTER = r"[" + _Q + r"]?([A-Z])[" + _Q + r"]?(?![A-Za-z])"
+# "Rules and Regulations" in any case, "&" or "&amp;" for "and"; "... for Signage" is a different exhibit.
+# Generic "laws, rules and regulations" / "applicable rules and regulations" is not the exhibit.
+_RR = r"(?i:rules\s+(?:and|&amp;|&)\s+regulations)(?!\s+for\b)"
+_RR_FIND_RE = re.compile(_RR)
+_GENERIC_RR_BEFORE_RE = re.compile(
+    r"\b(?i:laws?|codes?|ordinances?|statutes?|requirements?|orders?|federal|state|local|municipal|"
+    r"governmental|applicable|regulatory)[,;]?\s+(?i:(?:and|or)\s+)?$")
+_GENERIC_DETERMINER_RE = re.compile(r"\b(?i:all|any|other|such)\s+$")
+_NO_CONJ = r"(?:(?!\b(?:and|or)\b)[^.\n])"
+_EXH_HEAD_RE = re.compile(r"^\s*EXHIBIT\s*" + _EXH_LETTER + r"\s*$")
+_RR_REF_RES = (
+    # "Exhibit B (Rules and Regulations)", "Exhibit: A — Rules and Regulations", 'Exhibit "B":  Rules ...'
+    # Whitespace runs are bounded and separated by required punctuation, so a long
+    # run of spaces or tabs cannot backtrack catastrophically.
+    re.compile(r"\bExhibits?(?:[ \t]{0,4}:)?[ \t]{0,4}" + _EXH_LETTER
+               + r"(?:[ \t]{0,4}[:—–(,-])*[ \t]{0,4}\(?(?:the[ \t]+)?" + _RR),
+    # "Rules and Regulations attached as Exhibit A", '... set forth on Exhibit "C"'.
+    # No "and"/"or" in between, so another exhibit's clause is not read.
+    re.compile(_RR + _NO_CONJ + r"{0,60}?\b(?i:attached|set\s+forth|contained|annexed|included|described)\b"
+               r"(?i:\s+hereto)?(?i:\s+and\s+made\s+a\s+part\s+(?:hereof|of\s+this\s+Lease))?"
+               + _NO_CONJ + r"{0,40}?\b(?i:(?:as|on|in|at)\s+Exhibit)\s*" + _EXH_LETTER),
+    # "... in Exhibit C", "..., which are Exhibit C": the verb must sit right before "Exhibit".
+    re.compile(_RR + _NO_CONJ + r"{0,30}?\b(?i:(?:in|is|are)\s+Exhibit)\s*" + _EXH_LETTER),
+    # "Rules and Regulations (Exhibit B)"
+    re.compile(_RR + r"[^\S\n]*\(\s*Exhibit\s*" + _EXH_LETTER),
+)
+# BLI-style list line: "Exhibits: B — Floor Plan; C — Rules and Regulations"
+_EXH_LIST_LINE_RE = re.compile(r"^\s*Exhibits?\s*:(.*)$", re.M)
+_EXH_LIST_ITEM_RE = re.compile(r"(?:^|[;,]\s*)\s*" + _EXH_LETTER + r"\s*[—–:-]+\s*" + _RR)
+
+
 def _v3_f25(ctx):
-    # v2.12: the Rules may be attached under any exhibit letter ([figure: private] and
-    # [figure: private] attach them as Exhibit A after the premises plan was dropped);
-    # what is a defect is a missing exhibit, or text citing a different letter.
-    lines = ctx["raw"].replace("\xa0", " ").split("\n")
+    raw = ctx["raw"].replace("\xa0", " ")
+    lines = raw.split("\n")
+    attached = []
     for i, ln in enumerate(lines):
-        m = re.match(r'\s*EXHIBIT\s+["“]?([A-Z])["”]?\s*$', ln)
-        if m and any(re.match(r"\s*RULES AND REGULATIONS\s*$", x) for x in lines[i + 1:i + 3]):
-            letter = m.group(1)
-            words = len(" ".join(lines[i + 1:]).split())
-            if words < 150:
-                return f"Exhibit {letter} Rules heading has only {words} word(s) of rules"
-            body = " ".join(lines[:i])
-            cited = set(re.findall(r'Exhibit\s+["“]?([A-Z])["”]?\s*[(,]?\s*(?:the\s+)?["“]?Rules', body))
-            cited |= set(re.findall(r'Rules(?: and Regulations)?["”]?\s*\)?[^.]{0,60}?Exhibit\s+["“]?([A-Z])\b', body))
-            wrong = sorted(cited - {letter})
-            if wrong:
-                return (f"Rules and Regulations attached as Exhibit {letter} but cited as Exhibit "
-                        f"{', '.join(wrong)}")
-            return None
-    return True
+        m = _EXH_HEAD_RE.match(ln)
+        if m and any(re.match(r"\s*RULES AND REGULATIONS\s*$", x) for x in lines[i + 1:i + 4]):
+            attached.append((m.group(1), i))
+    if not attached:
+        return True
+    letters = sorted({a for a, _ in attached})
+    if len(letters) > 1:
+        return f"Rules and Regulations attached under more than one exhibit letter ({', '.join(letters)})"
+    letter, i = attached[0]
+    words = len(" ".join(lines[i + 1:]).split())
+    if words < 150:
+        return f"Exhibit {letter} heading has only {words} word(s) of rules"
+    refs = {}
+    for pat in _RR_REF_RES:
+        for m in pat.finditer(raw):
+            rr = _RR_FIND_RE.search(m.group(0))
+            lead = raw[max(0, m.start() + rr.start() - 40):m.start() + rr.start()] if rr else ""
+            if rr and (_GENERIC_RR_BEFORE_RE.search(lead)
+                       or (rr.group(0)[0] == "r" and _GENERIC_DETERMINER_RE.search(lead))):
+                continue                      # "codes, ordinances, rules and regulations ..." is not the exhibit
+            refs.setdefault(m.group(1), " ".join(m.group(0).split()))
+    for lm in _EXH_LIST_LINE_RE.finditer(raw):
+        for m in _EXH_LIST_ITEM_RE.finditer(lm.group(1)):
+            refs.setdefault(m.group(1), " ".join(lm.group(0).split()))
+    wrong = {k: v for k, v in refs.items() if k != letter}
+    if wrong:
+        return (f"Rules and Regulations attached as Exhibit {letter} but referenced as "
+                + "; ".join(f'Exhibit {k} ("{v[:70]}")' for k, v in sorted(wrong.items())))
+    return None
 
 
 def _v3_f26(ctx):
@@ -1460,7 +1653,7 @@ V30_EXTRA = [
                lambda t: bool(re.search(_RELOCATION_RE, t, re.I))),
     bool_check("F24", "MED", "Financial-statements demand present (v3.0 firm-wide position: no financial-statements section) — v3.0 standard",
                lambda t: bool(re.search(r"financial statements?", t, re.I))),
-    ("F25", "MED", "Rules and Regulations exhibit not embedded, or cited under a different exhibit letter — v3.0 standard",
+    ("F25", "MED", "Rules and Regulations exhibit not embedded, or referenced under a different exhibit letter than the one attached — v3.0 standard",
      None, _v3_f25),
     ("F26", "HIGH", "Optional Specialized Equipment module half-deleted or instruction left in an execution copy — v3.0 standard",
      None, _v3_f26),

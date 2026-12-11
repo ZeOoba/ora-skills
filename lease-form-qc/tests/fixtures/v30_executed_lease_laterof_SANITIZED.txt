@@ -1,0 +1,199 @@
+SANITIZED TEST FIXTURE (lease-form-qc v2.11.3). Built from an executed-quality ORA v3.0 short-form lease (later-of commencement); party names, addresses, e-mails, parcel and deal economics replaced with generic stand-ins.
+
+ 
+
+LEASE
+
+BASIC LEASE INFORMATION
+Landlord: SAMPLE LANDLORD, LLC, a Maryland limited liability company
+Tenant: ALPHA TENANT LLC and BETA TENANT LLC, each an Ohio limited liability company, and INDIVIDUAL ONE and INDIVIDUAL TWO, individuals, jointly and severally
+Demised Premises: 110 Example Road, Columbus, Ohio 43232 — 1,000 rentable square feet
+Building / Project: 100–120 Example Road, Columbus, Ohio 43232 — 1,000 rentable square feet
+Commencement Date: the later of March 11, 2027 and the Effective Date
+Expiration Date: February 28, 2030
+Monthly Rent: $1,000.00 per month, with no increase during the Lease Term
+Partial Month Rent: 1/31 of Monthly Rent (approximately $1,000.00) per day from the Commencement Date through the last day of that calendar month (if the Commencement Date is March 11, 2027: twenty-one (21) days, $1,000.00)
+Due at Signing: one month of Monthly Rent ($1,000.00) and the Security Deposit ($1,000.00) — $1,000.00 in total (see the Rent section)
+Base Year: 2026; Tenant’s Proportionate Share: 10.00% (1,000 / 10,000)
+Security Deposit: $1,000.00 (one month of Monthly Rent)
+Late Fee / Default Rate: 10% of any payment more than five (5) Business Days late; interest at 18% per annum (or the maximum lawful rate, if less)
+Water and Sewer: reimbursed by Tenant on Landlord’s invoice (see the Services and Utilities section)
+Holdover Rent: 150% of the last Monthly Rent
+Permitted Use: general warehouse and office use
+Broker: Sample Property Manager (Landlord’s agent).  Tenant has no broker (see the Broker and Agent section).
+Exhibit: A — Rules and Regulations
+This Basic Lease Information is part of this Lease.  The amounts and dates stated in it control over any conflicting statement in the body of this Lease; on all other matters the body controls.
+
+THIS LEASE is made as of the date on which it has been signed by both Landlord and Tenant and delivered (the “Effective Date”) between SAMPLE LANDLORD, LLC, a Maryland limited liability company, 1 Landlord Way, Potomac, MD 20854 (“Landlord”), and ALPHA TENANT LLC and BETA TENANT LLC, each an Ohio limited liability company, and INDIVIDUAL ONE and INDIVIDUAL TWO, individuals, jointly and severally (collectively, “Tenant”).
+Landlord and Tenant agree as follows:
+DEMISED PREMISES.  Landlord leases to Tenant, and Tenant leases from Landlord, the Demised Premises described in the Basic Lease Information (the “Premises”) for the Lease Term.  Tenant accepts the Premises in their “as is” condition on the date possession is delivered, and Landlord has no obligation to make any alterations or improvements.  The rentable area stated in the Basic Lease Information is conclusive and is not subject to remeasurement.
+Definitions.  In this Lease: (i) “Building” means the building at 100–120 Example Road, and “Project” means the Building together with its land, parking areas, drives, walkways and other common areas; (ii) “Business Day” means any day other than a Saturday, Sunday or bank holiday in Ohio; (iii) “Lease Term” means the term set out in the Term section, excluding any holdover; (iv) “Rent” means Monthly Rent, Partial Month Rent and all other sums Tenant owes under this Lease, all of which other than Monthly Rent are additional rent; and (v) “Building Standard” means the materials and workmanship Landlord designates as standard for the Building.
+TERM.  The Lease Term begins on the Commencement Date and ends on the Expiration Date stated in the Basic Lease Information, and Partial Month Rent runs from the Commencement Date.  The Commencement Date is the later of March 11, 2027 and the Effective Date; if it is later than March 11, 2027, the Expiration Date and the dates on which Monthly Rent increases do not change.  Tenant may not take possession until it has paid the sums due at signing and delivered the insurance certificates required by the Insurance section, but that delay does not postpone the Commencement Date or Tenant’s obligation to pay Rent.  Any entry before the Commencement Date is subject to this Lease except the payment of Monthly Rent.
+RENT.
+Tenant shall pay the sums due at signing upon signing this Lease, and Monthly Rent in advance on the first day of each month, without demand, deduction or offset, to Landlord’s property manager, Sample Property Manager, 2 Manager Street, Columbus, OH 43215 (or through its tenant portal), or as Landlord otherwise directs in writing.  The Monthly Rent paid at signing is applied first to Partial Month Rent and then to Monthly Rent for the first full calendar month of the Lease Term, and Tenant shall pay the balance of that month’s Monthly Rent on the first day of that month.  Payment is made only when Landlord receives good funds.
+If any Rent is not paid within five (5) Business Days after it is due, Tenant shall pay a late fee of ten percent (10%) of the unpaid amount, and all unpaid Rent bears interest from its due date at the lesser of eighteen percent (18%) per annum and the maximum rate permitted by law (the “Default Rate”).  No late fee or interest is charged on an unpaid late fee or interest.  Partial payments apply to the oldest Rent due; Landlord’s acceptance of late or partial Rent waives nothing, and no endorsement or note on a payment is an accord and satisfaction.
+OPERATING COSTS AND TAXES.
+For each calendar year in the Lease Term (prorated for a partial year), Tenant shall pay Tenant’s Proportionate Share of the amount by which Operating Costs and Taxes for that year exceed those for the Base Year stated in the Basic Lease Information.
+“Operating Costs” means all costs of operating, maintaining, repairing, insuring and managing the Project, excluding costs billed directly to any tenant; a capital cost is included only as amortized over its useful life, and Landlord may adjust variable Operating Costs in the Base Year and each later year to reflect a fully occupied Building.  “Taxes” means all real estate taxes and assessments and other governmental charges on the Project or on Rent, assessed for the applicable tax year regardless of when paid, plus Landlord’s reasonable costs of contesting them.  “Tenant’s Proportionate Share” is stated in the Basic Lease Information.
+Payment and Reconciliation.  Landlord may bill Tenant monthly, with Monthly Rent, for one-twelfth of Landlord’s estimate of Tenant’s share.  Within one hundred twenty (120) days after each calendar year, Landlord will deliver a statement of the actual amounts; Tenant shall pay any shortfall within thirty (30) days, and Landlord shall credit any overpayment against Rent (or refund it within thirty (30) days if the Lease Term has ended).  A late statement does not waive payment.  This subsection survives the end of this Lease.
+USE.  Tenant shall use the Premises only for the Permitted Use stated in the Basic Lease Information, and for no other purpose without Landlord’s written consent, which Landlord may withhold in its sole discretion.  NO CULTIVATION, PROCESSING, DISPENSING OR SALE OF CANNABIS OR CANNABIS PRODUCTS IS PERMITTED ON THE PREMISES.  Tenant shall comply with all laws (including the Americans with Disabilities Act and health and safety laws) and recorded restrictions affecting the Premises or its use, shall do nothing that increases Landlord’s insurance premiums or risks cancellation of Landlord’s insurance, and shall not interfere with other occupants of the Project.  If Tenant’s use of the Premises or any act or omission of Tenant increases the premiums for any insurance Landlord carries on the Project, Tenant shall pay the full amount of the increase as additional rent within thirty (30) days after Landlord’s invoice, without limiting Landlord’s other remedies.
+ASSIGNMENT; SUBLETTING; ENCUMBERING.  Tenant may not assign, sublet, mortgage or otherwise transfer this Lease or the Premises, or let anyone else occupy the Premises, without Landlord’s prior written consent, which Landlord may withhold in its sole discretion.  A transfer, in one or more transactions, of more than fifty percent (50%) of the ownership of, or power to control, Alpha Tenant LLC or Beta Tenant LLC is an assignment.  No consent releases any person or entity comprising Tenant, and Tenant shall reimburse Landlord’s reasonable costs, including attorneys’ fees, of reviewing any request.
+SECURITY DEPOSIT.
+Tenant shall deliver the Security Deposit stated in the Basic Lease Information upon signing.  Landlord may apply it to any Rent Tenant fails to pay or any loss caused by Tenant’s default, and Tenant shall restore it within five (5) Business Days after notice.  Landlord may commingle the Security Deposit, and it earns no interest except as required by law.
+Landlord shall return the unapplied balance within thirty (30) days after the later of the end of the Lease Term and Tenant’s surrender of the Premises as required by this Lease, except that Landlord may hold back a reasonable amount until the final reconciliation of Operating Costs and Taxes.  If Landlord transfers the Building and the Security Deposit, Landlord is released from liability for it; a mortgagee is liable for it only to the extent it actually receives it.
+ALTERATIONS AND LIENS.
+Tenant shall make no alterations, additions or improvements to the Premises (“Alterations”) without Landlord’s prior written consent, which Landlord will not unreasonably withhold, except that Landlord may refuse in its sole discretion any Alteration that affects the structure, roof, exterior or building systems or could increase Landlord’s costs.  Approved Alterations shall be made at Tenant’s cost, in compliance with law, by contractors and under plans Landlord approves, and Tenant shall deliver lien waivers from each contractor and supplier with each payment and on completion.
+Alterations become Landlord’s property.  When this Lease ends, Landlord may require Tenant to remove any Alterations made by or for Tenant and restore the Premises to the condition required at surrender under the Maintenance and Repairs section.  Tenant’s property left in the Premises after the Lease Term becomes Landlord’s property and may be disposed of at Tenant’s cost.
+Tenant shall discharge, by payment or bond, any lien filed against the Project for work or materials claimed to have been furnished to or for Tenant within ten (10) days after Landlord’s demand, failing which Landlord may discharge it and Tenant shall reimburse Landlord on demand.  Tenant shall indemnify Landlord against all such liens.
+SERVICES AND UTILITIES.
+Landlord provides water and sewer service to the Premises for drinking, lavatory and ordinary cleaning purposes.  Tenant shall reimburse Landlord, within thirty (30) days after each invoice, for the cost of that service, measured by sub-meter if the Premises are sub-metered and otherwise by Tenant’s Proportionate Share of the Building’s charges or another equitable allocation Landlord reasonably determines.  Tenant shall contract and pay directly for all other utilities and services to the Premises.  Landlord may install sub-meters or check meters for any utility, and Tenant shall pay for its metered use.
+Landlord makes no representation about the capacity of any utility serving the Premises.  Landlord is not liable for, and Rent does not abate because of, any interruption of utilities or services, but Landlord will use reasonable diligence to restore any service Landlord provides.
+MAINTENANCE AND REPAIRS.  
+Landlord shall keep in good repair the roof, foundation, structure and exterior walls (other than glass) of the Building, the Project’s parking areas, drives and sidewalks, and the utility lines serving the Premises to the extent not maintained by a utility.
+Tenant shall, at its cost, keep the Premises clean, safe and in good repair, arrange its own trash removal, and make all repairs and replacements to the interior of the Premises and to the fixtures and equipment serving only the Premises, including plumbing, electrical, lighting, heating, ventilating and air-conditioning equipment (except end-of-life replacement as provided below), glass, interior and exterior doors (including overhead and dock doors and their tracks, springs and operators), dock equipment, locks and ceiling tiles (unless damaged by a roof leak), and any damage caused by Tenant or its agents, contractors or invitees.  Tenant shall keep a preventive-maintenance contract with a licensed HVAC contractor providing service at least twice a year and give Landlord copies of the contract and service reports on request.  Landlord is responsible for replacement of the heating and air-conditioning equipment serving the Premises at the end of its useful life, with the amortized cost included in Operating Costs, except that Tenant shall pay for any replacement caused by its failure to maintain.  “Ordinary wear and tear” never includes damage Tenant’s maintenance would have prevented.
+Tenant shall not change the locks without Landlord’s consent and shall give Landlord keys to any new locks.  When this Lease ends, Tenant shall surrender the Premises broom clean, with all keys, in the condition existing when Tenant first took possession (as shown in any move-in photographs or inspection report Landlord prepares), ordinary wear and tear and insured casualty excepted, with all doors and dock equipment in good working order, and shall repair any damage caused by removing its property.  No re-entry by Landlord or acceptance of keys is an acceptance of surrender.
+Tenant shall not install equipment that requires changes to, or overloads, the Building’s systems or that increases Landlord’s insurance premiums, without Landlord’s written consent, which Landlord may condition on Tenant’s payment, as additional rent, of any added cost the equipment creates.
+ENTRY AND LANDLORD’S RIGHTS.  Landlord and its agents may enter the Premises at reasonable times on at least twenty-four (24) hours’ notice (by telephone, text or e-mail) to inspect, repair or protect the Premises or the Building and to show the Premises to purchasers and lenders and, during the last ninety (90) days of the Lease Term, to prospective tenants, and at any time without notice in an emergency.  Landlord may also, without liability or abatement of Rent: change the Building’s name or address; alter, restripe or reconfigure the common areas and grant easements, so long as access to the Premises is not materially impaired; make repairs and improvements to the Project, using reasonable efforts to minimize interference with Tenant’s business; and sell, finance or transfer the Project.  So long as no Event of Default exists, Tenant may quietly enjoy the Premises without disturbance by Landlord, subject to this Lease.
+INDEMNITY.  Except to the extent caused by the negligence or willful misconduct of Landlord or its agents or employees, and except for any loss or damage waived pursuant to the waiver of subrogation in the Insurance section, Tenant shall indemnify, defend (with counsel reasonably satisfactory to Landlord) and hold harmless Landlord, its members, managers, officers, employees and agents, Landlord’s property manager and any mortgagee of Landlord (the “Indemnified Parties”) from all losses, claims, liabilities and expenses (including attorneys’ fees) arising from (i) the use or occupancy of the Premises by Tenant or anyone claiming through Tenant, (ii) any act, omission or negligence of Tenant or its agents, employees, contractors or invitees, (iii) any breach of this Lease by Tenant, or (iv) any injury, death or property damage in or about the Premises.  Tenant’s property in the Project is at its sole risk, and Landlord is not liable for any loss of it or any interruption of Tenant’s business, except to the extent caused by Landlord’s gross negligence or willful misconduct, or for any injury to persons in the Premises or the Project, except to the extent caused by the negligence or willful misconduct of Landlord or its agents or employees.  This section survives the end of this Lease as to events occurring before the end of the Lease Term or while Tenant or anyone claiming through Tenant occupies the Premises.
+INSURANCE.  
+Landlord shall insure the Building against all risks of physical loss (special form).  Tenant shall insure its property, fixtures, equipment and Alterations for full replacement cost on the same basis.  Landlord and Tenant each waive all claims against the other for loss or damage covered (or required by this Lease to be covered) by property insurance, even if caused by the other’s negligence, except for the amount of any deductible, and Tenant’s property policy shall contain a waiver-of-subrogation endorsement consistent with this waiver.
+Tenant shall also carry, at its cost: (i) commercial general liability insurance, including contractual liability covering Tenant’s indemnity obligations, of at least $1,000,000 per occurrence and $2,000,000 general aggregate; (ii) umbrella liability insurance of at least $2,000,000; (iii) automobile liability insurance covering owned, hired and non-owned vehicles of at least $1,000,000 per accident; and (iv) workers’ compensation as required by law and employer’s liability insurance of at least a reasonable deductible amount,000.  Tenant shall require its contractors to carry commercial general liability insurance of at least $1,000,000 per occurrence and workers’ compensation as required by law.
+Tenant’s insurers must be licensed in Ohio and rated A- / VIII or better by A.M. Best.  Landlord, Landlord’s property manager (currently Sample Property Manager) and any mortgagee of Landlord shall be additional insureds on Tenant’s liability policies, which shall be primary and non-contributory and shall not be cancelled without thirty (30) days’ notice to Landlord (ten (10) days for non-payment).  Tenant shall deliver certificates of insurance before taking possession, and renewal certificates on each renewal and at least annually during the Lease Term.  If Tenant fails to maintain any required insurance, Landlord may buy it and charge Tenant the cost as Rent.
+CASUALTY AND CONDEMNATION.
+If the Premises are damaged by fire or other casualty, Landlord shall repair the damage (excluding Tenant’s property and improvements that are not Building Standard) to the extent insurance proceeds are made available to Landlord for that purpose, and Monthly Rent abates, in proportion to the area of the Premises that is unusable, until the repair is completed.
+Landlord may terminate this Lease by thirty (30) days’ notice given within sixty (60) days after a casualty if (i) in Landlord’s judgment the Premises cannot be repaired within one hundred eighty (180) days, (ii) the Building requires substantial repair or reconstruction, (iii) the loss is uninsured, or the insurance proceeds are not made available for repair or are insufficient to complete it, or (iv) the casualty occurs in the last three (3) months of the Lease Term.
+If all or a material part of the Premises, or more than twenty-five percent (25%) of the Building, is taken by eminent domain, this Lease ends on the date title vests.  If a smaller part of the Premises is taken and the rest remains usable, Rent is reduced in proportion.  All awards belong to Landlord, but Tenant may claim separately from the condemning authority for its trade fixtures and moving costs if that does not reduce Landlord’s award.
+DEFAULT OF TENANT.  “Event of Default” means any of the following: (i) Tenant fails to pay any Rent when due and does not pay it within five (5) days after written notice (but Landlord need not give such notice more than twice in any calendar year); (ii) Tenant fails to perform any other obligation under this Lease within fifteen (15) days after written notice or, if the failure cannot reasonably be cured in that time, fails to begin the cure within that time and diligently complete it; (iii) Tenant abandons or vacates the Premises; or (iv) Tenant becomes insolvent, makes an assignment for the benefit of creditors, or files or has filed against it any bankruptcy or insolvency petition or a petition for the appointment of a receiver or trustee (which, if filed against it, is not dismissed within thirty (30) days).
+REMEDIES. 
+To the fullest extent permitted by law, Tenant waives any notice to quit and any notice of Landlord’s intention to re-enter, other than any notice required by Chapter 1923 of the Ohio Revised Code that cannot be waived.  Landlord shall recover possession only by lawful process.
+Upon an Event of Default, Landlord may, in addition to any other remedy at law or in equity, and cumulatively:
+terminate this Lease by written notice and recover (A) all Rent earned through termination, with interest at the Default Rate; (B) the Rent for the rest of the Lease Term, less the fair rental value of the Premises for the same period, both discounted to present value at the prime rate published in The Wall Street Journal (or a comparable publication Landlord selects) on the date Landlord exercises the remedy (the “Prime Rate”); and (C) Landlord’s costs of recovering possession and reletting the Premises, including brokerage commissions, repairs, tenant improvement and advertising costs and reasonable attorneys’ fees, and all other amounts permitted by law;
+without terminating this Lease, recover possession, store any property removed from the Premises at Tenant’s cost, and relet the Premises for Tenant’s account, with Tenant remaining liable for Rent as it comes due, less the net proceeds of any reletting (“net proceeds” meaning reletting proceeds after deducting Landlord’s costs of reletting, including commissions, alterations and attorneys’ fees); or
+without terminating this Lease, recover the Rent for the rest of the Lease Term, discounted to present value at the Prime Rate, less the net proceeds of any reletting or, absent reletting, the fair rental value of the Premises for that period.
+No action by Landlord terminates this Lease unless Landlord gives written notice of termination.  Except to the extent required by law, Landlord has no duty to relet the Premises.  If Tenant fails to perform any obligation under this Lease, Landlord may perform it after notice (or without notice in an emergency), and Tenant shall reimburse Landlord’s cost on demand with interest at the Default Rate.
+PARKING AND SIGNAGE.  Tenant may use, in common with others, its proportionate share of the unreserved parking spaces in the Project, subject to Landlord’s right to designate spaces and to close areas for repairs or weather, and to the Rules and Regulations.  Vehicles and property in the parking areas are at their owners’ risk.  Tenant shall not use the parking or other common areas for storage or for the maintenance or repair of any vehicle or equipment, and vehicles parked in violation of this Lease may be towed at the owner’s expense.  Tenant may, at its cost and with Landlord’s prior approval of the design, install one sign above its entrance and one on its entry door, in compliance with law and Landlord’s sign standards (and no other sign visible from outside the Premises without Landlord’s consent), and shall remove them and repair any damage when this Lease ends.
+HOLDING OVER.  If Tenant does not surrender the Premises when the Lease Term ends, Tenant is a tenant at sufferance and shall pay, for each month or part of a month of the holdover, one hundred fifty percent (150%) of the last Monthly Rent plus all additional rent, without creating any periodic tenancy or extending the Lease Term.  Tenant shall remain bound by this Lease and shall be liable for all damages caused by the holdover, including claims of any succeeding tenant, and Landlord may recover possession at any time by lawful process.
+SUBORDINATION, ATTORNMENT AND ESTOPPEL.
+This Lease is subordinate to every present and future mortgage on the Project and to all renewals, modifications and extensions of them.  Any mortgagee may, by notice to Tenant, elect to make this Lease superior to its mortgage.
+If any mortgage is foreclosed or Landlord’s interest is otherwise transferred, Tenant shall, at the election of the purchaser or successor (a “Successor Landlord”), attorn to it as Landlord under this Lease.  A Successor Landlord is not (A) liable for any act or omission of a prior landlord; (B) subject to any offset or defense Tenant has against a prior landlord; (C) bound by Rent paid more than one month in advance; (D) bound by any amendment made without the consent of Landlord’s mortgagee; or (E) liable for the Security Deposit except to the extent it actually receives it.  Tenant waives any right under law to terminate this Lease because of a foreclosure or transfer.
+These provisions are self-operative.  Within ten (10) days after request, Tenant shall sign and deliver (i) a subordination, non-disturbance and attornment agreement in the form reasonably required by Landlord or its mortgagee, and (ii) an estoppel certificate confirming that this Lease is in effect (and any amendments), the date to which Rent is paid, whether Tenant claims any default by Landlord, and other facts reasonably requested, on which any purchaser or lender may rely.  Failure to deliver either on time is an Event of Default, without further notice or cure period.
+ENVIRONMENTAL MATTERS.  Tenant and its agents, employees and contractors shall not bring onto, use, store, generate, release or dispose of on the Project any hazardous or toxic substance, waste or material regulated by any federal, state or local environmental law (other than customary quantities of ordinary office and janitorial products used in compliance with law), including the Comprehensive Environmental Response, Compensation and Liability Act and the Resource Conservation and Recovery Act (“Hazardous Materials”), and shall comply with all environmental laws.  Tenant shall promptly clean up, in compliance with law and at its cost, any Hazardous Materials introduced by Tenant or anyone working under Tenant, and shall indemnify, defend and hold harmless the Indemnified Parties from all claims, fines, penalties and costs (including investigation, remediation, consultants’ and attorneys’ fees) arising from Hazardous Materials on the Premises during Tenant’s possession or anywhere on the Project if caused by Tenant or anyone working under Tenant.  Tenant shall notify Landlord immediately of any release of Hazardous Materials.  If Landlord reasonably suspects a release, or after an Event of Default, Landlord may inspect and test the Premises at Tenant’s cost.  This section survives the end of this Lease.
+RULES AND REGULATIONS.  Tenant and its employees, contractors and invitees shall comply with the Rules and Regulations attached as Exhibit A, as Landlord may reasonably amend them by notice to Tenant.
+BROKER AND AGENT.  Each party represents that it has dealt with no broker in connection with this Lease other than the Broker named in the Basic Lease Information, and shall indemnify the other against any claim for a commission resulting from a breach of that representation.  Landlord shall pay the Broker under a separate agreement.
+NOTICES.  Notices under this Lease may be given by Landlord to Tenant or by Tenant to Landlord.  Notices must be in writing and delivered in person, by certified mail (return receipt requested), by nationally recognized overnight courier, or by e-mail, to the addresses below; notices to Tenant may also be delivered at the Premises.  A notice is effective on delivery or refusal, except that e-mail notice is effective on the next Business Day after it is sent unless the sender receives a delivery-failure message.  Notice from Landlord’s property manager or attorney is notice from Landlord.  Either party may change its notice address by notice.
+		LANDLORD NOTICE ADDRESS:  SAMPLE LANDLORD, LLC
+		c/o Landlord Principal
+		1 Landlord Way
+		Potomac, MD 20854
+		E-mail: notices@example.com
+
+		COPY TO:  Sample Property Manager
+		2 Manager Street
+		Columbus, OH 43215
+		ATTN: Manager Contact
+		E-mail: notices@example.com
+
+		TENANT NOTICE ADDRESS:  ALPHA TENANT LLC and
+		BETA TENANT LLC
+		Attn: Individual One
+		110 Example Road
+		Columbus, Ohio 43232
+		E-mail: notices@example.com
+
+		COPY TO:  Individual One
+		3 Home Street
+		Plain City, Ohio 43064
+		E-mail:  ________________________________
+
+		COPY TO:  Individual Two
+		4 Home Street
+		Hilliard, Ohio 43026
+		E-mail:  ________________________________
+
+MISCELLANEOUS.  
+Entire Agreement.  This Lease, with Exhibit A, is the entire agreement of the parties.  Neither party relies on any representation not stated in it, and it may be amended only by a writing signed by both.  No waiver is effective unless in writing, and no waiver of one breach waives any other.
+Authority.  Each entity signing this Lease represents that it is in good standing in its state of organization and qualified to do business in Ohio, and that its signer is authorized to bind it.
+Joint and Several Liability.  Each of Alpha Tenant LLC, Beta Tenant LLC, Individual One and Individual Two is a Tenant under this Lease and is jointly and severally liable for all of Tenant’s obligations.  Landlord may proceed against any of them without first proceeding against any other or against the Security Deposit.  Notice to any of them is notice to all, and any act, consent or agreement of any of them binds all.  No release of, extension granted to or agreement with any of them, and no bankruptcy or dissolution of either Tenant entity, releases or limits the liability of any other.
+Tenant’s Application.  Each person and entity comprising Tenant represents that the information in its rental application and the documents delivered with it to Landlord is true and complete.  Any material misstatement in them is an Event of Default.
+Jury Waiver.  LANDLORD AND TENANT WAIVE TRIAL BY JURY IN ANY LAWSUIT OR COUNTERCLAIM ARISING FROM THIS LEASE, TENANT’S USE OF THE PREMISES, OR ANY CLAIM OF INJURY OR DAMAGE.
+Successors.  This Lease binds and benefits the parties and their successors and permitted assigns.  Landlord may freely assign its interest.
+Attorneys’ Fees.  In any action arising from this Lease, the losing party shall pay the prevailing party’s reasonable attorneys’ fees and costs.
+Governing Law; Venue.  This Lease is governed by Ohio law.  Venue for any action arising from this Lease lies exclusively in the courts of Franklin County, Ohio, where the Project is located.
+Severability.  If any provision of this Lease is held invalid, the rest of this Lease remains in effect and that provision is enforced to the fullest extent permitted by law.
+Limitation of Landlord’s Liability.  Any judgment against Landlord may be satisfied only out of Landlord’s interest in the Project, and no member, manager, officer, employee or agent of Landlord has any personal liability under this Lease.
+No Recording.  Tenant shall not record this Lease or any memorandum of it; any recording is void and an Event of Default.
+Landlord Default.  Landlord shall not be in default unless it fails to perform an obligation within thirty (30) days after Tenant’s written notice (or, if the cure reasonably takes longer, fails to begin within that time and diligently complete it).  Tenant’s sole remedy is an action for actual damages; Tenant may not terminate this Lease, withhold or offset Rent, or recover consequential, punitive or special damages.
+Force Majeure.  Neither party is in default for a delay (other than in paying money) caused by events beyond its reasonable control, and the time for performance is extended by the delay.
+Time of the Essence.  Time is of the essence with respect to each provision of this Lease.
+Personal Property Taxes.  Tenant shall pay before delinquency all taxes and assessments levied on Tenant’s fixtures, equipment, inventory and other personal property.
+OFAC.  Each party represents that neither it nor any person controlling it is named on any U.S. Treasury Office of Foreign Assets Control sanctions list.
+Counterparts; Electronic Signatures.  This Lease may be signed in counterparts and by electronic signature or PDF, each of which is binding as an original.
+Maximum Lawful Rate.  No interest, late fee or similar charge under this Lease shall exceed the maximum amount permitted by law, and any excess paid shall be credited against Rent.
+Landlord’s Fault.  Nothing in this Lease or Exhibit A releases Landlord from, or requires Tenant to indemnify Landlord against, liability to the extent caused by the gross negligence or willful misconduct of Landlord or its agents or employees, or liability for injury to persons to the extent caused by their negligence.
+Signature Page to Follow 
+
+IN WITNESS WHEREOF, Landlord and Tenant have caused this Lease to be signed in their names by their duly authorized representatives and delivered as their act and deed, intending to be legally bound by its terms and provisions.
+
+LANDLORD:
+
+SAMPLE LANDLORD, LLC,
+a Maryland limited liability company
+
+
+By:  ________________________________
+Name:  Landlord Signatory
+Title:  Manager
+Date:  ______________________________
+
+
+TENANT:
+
+ALPHA TENANT LLC,
+an Ohio limited liability company
+
+
+By:  ________________________________
+Name:  Individual One
+Title:  _______________________________
+Date:  ______________________________
+
+BETA TENANT LLC,
+an Ohio limited liability company
+
+
+By:  ________________________________
+Name:  ______________________________
+Title:  _______________________________
+Date:  ______________________________
+
+INDIVIDUAL ONE, individually
+
+
+______________________________________
+Name:  Individual One
+Date:  ______________________________
+
+INDIVIDUAL TWO, individually
+
+
+______________________________________
+Name:  Individual Two
+Date:  ______________________________
+
+
+
+[Signature Page to Lease — 110 Example Road, Columbus, Ohio 43232]
+		
+
+EXHIBIT A
+RULES AND REGULATIONS
+These Rules and Regulations are part of the Lease between SAMPLE LANDLORD, LLC, and ALPHA TENANT LLC, BETA TENANT LLC, INDIVIDUAL ONE and INDIVIDUAL TWO for 110 Example Road, Columbus, Ohio.  If they conflict with the Lease, the Lease controls, and Landlord is not liable to Tenant for any other occupant’s failure to comply with them.  Landlord may reasonably amend them by notice to Tenant.  Tenant is responsible for compliance by its employees, contractors and invitees, and a violation not cured within the cure period for non-monetary defaults is an Event of Default.
+1.  Exterior Storage.  Nothing may be stored or left outside the Premises (including pallets, drums, equipment, trailers, containers or refuse) without Landlord’s written consent.  Landlord may remove anything left outside after 24 hours’ notice, or immediately if it blocks a fire lane or drive, at Tenant’s cost.
+2.  Vehicles.  Only operable, licensed passenger and light commercial vehicles may park in the Project, and none for more than 24 consecutive hours without Landlord’s consent.  No semi-tractors, trailers, box trucks over one ton or recreational vehicles.  Keep fire lanes, drive aisles and other tenants’ door areas clear, do not idle engines more than 15 minutes, and do not obstruct snow removal.
+3.  Loading.  Load and unload only at the doors serving the Premises, and keep overhead doors closed except when in use.  Tenant pays for damage its carriers cause to doors, tracks, bumpers and aprons.
+4.  Roof and Restricted Areas.  No roof access or roof penetration, and no antennas, solar panels, cameras, EV chargers or other equipment on the exterior or roof, without Landlord’s written consent.  Tenant pays for all damage, and any loss of roof warranty, it causes.  No entry into mechanical, electrical or utility rooms.
+5.  Drains.  Only ordinary sanitary waste may go into the plumbing.  No oil, coolant, solvent, paint, grease, metal shavings or chemicals may go into any sink, floor drain or storm drain.  Tenant pays to clear any blockage it causes.
+6.  Operations.  No noise or vibration that unreasonably interferes with other occupants of the Building, and no odor, dust or fumes perceptible outside the Premises; no floor loads beyond the floor’s design load; no overnight sleeping or residential use; and no animals other than service animals.
+7.  Water, Mold and Pests.  Tenant shall report any water leak, moisture or mold to Landlord promptly, keep the Premises heated and ventilated enough to prevent condensation and frozen pipes, and keep the Premises free of pests at its cost.
+8.  Waste.  Keep trash in covered containers inside the Premises or in dumpsters Landlord approves, and dispose of special or hazardous wastes lawfully at Tenant’s cost.
+9.  Smoking and Security.  No smoking or vaping inside the Building or within 25 feet of any entrance.  Landlord provides no security service and is not liable for the criminal acts of third parties; Tenant shall keep its exterior doors locked whenever the Premises are unattended and return all keys and access devices when the Lease ends.

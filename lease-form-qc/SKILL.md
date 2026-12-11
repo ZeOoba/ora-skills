@@ -3,7 +3,7 @@ name: "lease-form-qc"
 description: "Pre-execution QC gate for leases on Oxford Realty Advisors' own landlord form. Use when the user says: QC this lease, check this lease before signing, lease form check, run the lease QC, review our lease draft, or uploads an ORA-form lease DOCX. Run before ANY outbound lease goes to a tenant or broker: 60-75 checks by form line (v2.x NNN long form or v3.x MG short form, auto-detected; --form to force), incl. cross-refs, undefined terms, OpEx, statutory cites, rent arithmetic and the roof/energy/EV power-rights checks, PASS/FAIL. ALSO the sole path for grading an existing lease against its LOI: does the lease match the LOI, LOI vs lease, LOI conformance (LOI-Lease Audit mode; no lease yet = lease-generation). Not legal-intelligence (counterparty paper) or deal-execution 2A (PSA vs LOI)."
 ---
 
-# Lease Form QC — Oxford Realty Advisors own paper (v2.12; v2.12: A1/F21/F25 rescoped, L1 prepaid-rent and R1 readability on v3.x; v2.11: mutation suite — every check must be able to fail; v2.10: v3.0 short-form mode + `--form` + power-rights standard FP1–FP8; v2.9 F19–F21; v2.8 LOI-Lease Audit + --loi-audit)
+# Lease Form QC — Oxford Realty Advisors own paper (v2.12.1; v2.12.1: A1/F21/F25 hardened, fixed Commencement Date passes F21; v2.12: A1/F21/F25 rescoped, L1 prepaid-rent and R1 readability on v3.x; v2.11: mutation suite — every check must be able to fail; v2.10: v3.0 short-form mode + `--form` + power-rights standard FP1–FP8; v2.9 F19–F21; v2.8 LOI-Lease Audit + --loi-audit)
 
 Pre-execution gate for leases drafted on the ORA landlord form. Run BEFORE a draft
 goes to a tenant, broker, or counsel. This is a defect scan of **our** paper — for
@@ -209,7 +209,7 @@ deal departs from a ratified standing position above.
 
 | ID | Defect |
 |---|---|
-| A1 | **ZIP / address conflict.** Section 1 premises ZIP contradicts the Section 4 building-block ZIP. Morrison Road = 43213 (county-verified); Zettler Road = 43232. Verify against the Franklin County Auditor parcel record, never against another lease. |
+| A1 | **ZIP / address conflict.** The premises address carries more than one ZIP: the BLI premises and building/project lines, the Section 1 premises section, and any body sentence that locates the Building/Project/Premises ("situated at", "with addresses of", "premises at" ...), e.g. the Section 4 building block. Notice, signature, broker and other-party addresses are not read (v2.12.1). Morrison Road = 43213 (county-verified); Zettler Road = 43232. Verify against the Franklin County Auditor parcel record, never against another lease. |
 | A6 | **Operating-cost pass-through has no billing machinery** — no estimates, no annual reconciliation, no payment window, no survival. Unenforceable in practice. |
 | A7 | **"Net base rent" label on a base-year structure.** Contradicts ratified position 1. Delete "net." |
 | A11 | **Audited financial statements** demanded of small tenants who will never produce them — perpetual technical default, worthless covenant. |
@@ -336,7 +336,10 @@ Lessons from the [figure: private] / 9620 State 350 negotiation, applied to the 
 - **F20** (MED) — escalating rent ("second Lease Year") with no controlling rent schedule, or the
   v2.6 `[OPTIONAL: ATTACH RENT SCHEDULE …]` bracket left in. The schedule is mandatory from v2.7
   and controls over the escalation sentence; D2 then verifies its arithmetic.
-- **F21** (MED) — no late-signing commencement clause. v2.7 shifts the Commencement Date to the
+- **F21** (MED) — Commencement Date blank or a placeholder in an execution copy, or no sound
+  commencement mechanism. Passes on any of: the v2.7 late-signing clause, a fixed calendar date,
+  "the later of [date] and the Effective Date / full execution", or "the Effective Date" itself
+  (v2.12.1; v2.12 and earlier failed a bare fixed date). v2.7 shifts the Commencement Date to the
   first full month after full execution when the lease is not signed by the 15th of the preceding
   month (expiration, Lease Years, schedule and base year shift with it). In the standing counsel
   scope. Expected to fire on vintage-form deal leases (e.g. [figure: private] v5) — informational there.
@@ -379,8 +382,7 @@ position, 2026-10-08 run memo).
 "the <Name> section" cross-reference (must resolve to a caps heading or run-in sub-heading —
 catches a Specialized Equipment module deleted without its references) · **F23** (HIGH)
 relocation right present (v3.0 position: none) · **F24** (MED) financial-statements demand
-present (v3.0 position: none) · **F25** (MED) Rules and Regulations exhibit not embedded, or
-cited in the text under a different exhibit letter (any letter accepted since v2.12) ·
+present (v3.0 position: none) · **F25** (MED) Rules and Regulations exhibit not embedded (any exhibit letter), a stub, or referenced under a different letter than the one attached (v2.12.1) ·
 **F26** (HIGH) Specialized Equipment module half-deleted, or its `[OPTIONAL MODULE …]`
 instruction left in an execution copy · **L1** (HIGH, v2.12) Rent collected more than one
 month in advance — needs lender consent where the loan bars it ([figure: private] s.23.3(a) Easton,
@@ -674,6 +676,20 @@ Section 24 defect was born.
 
 **Retention rule:** keep the 6 most recent versions as full inline entries, each capped at ~2,000 characters. Adding a 7th compresses the oldest to a one-line pointer here and moves its full text, newest first, into a `versions/CHANGELOG-vA-vB.md` file named for the range it holds (open a new range file once the latest is closed out; repo-only, excluded from packaging), in the same edit that adds the new entry.
 
+### v2.12.1 (2026-12-11) — A1, F21, F25 hardened on top of v2.12
+
+v2.12 still flagged A1 on both executed-quality v3.0 leases and F21 on one (28 of the 63 new cases failed on v2.12). No other check changed; L1/R1 untouched.
+
+| Check | Before | Now |
+|---|---|---|
+| **A1** | v2.12: line-based, ORA states only; inline notice/party ZIPs on a Premises line still tripped it | Premises address only: BLI premises/building/project/property lines, the Sec.1 premises ZIP, and the first ZIP after each body locator ("building situated at", "with addresses of", "premises at", "the Premises, 202 ..."), scanned overlapping. ZIP must follow a state name, USPS code or ", Oh." abbreviation; BLI lines also take a bare ZIP after the city, never a street number. Other parties' addresses ignored |
+| **F21** | v2.12: a bare fixed date failed (reversed per Gabriel, Prompt 7) | Also passes when the value IS a fixed date, "the later of [date] and the Effective Date / full execution", or "the Effective Date". A date merely mentioned in the value, or one made conditional ("or such later date", "whichever is later", "unless"), does not count. Fails a blank or placeholder date. A BLI cross-reference ("see the Term section") reads the body |
+| **F25** | v2.12: two citation patterns | Any letter; fails when a reference (any case, "&", "in/is/are Exhibit", BLI list line) names a different letter than the one attached; generic "laws, rules and regulations" is not a reference |
+
+Tests: new `tests/test_lease_qc_fp_fixes.py` (66 cases; two sanitized v3.0 executed-lease fixtures; negatives per check). v2.12's suites still pass: TestV212Rescopes' bare-date assertion is reversed, the F25 relabel test also relabels the BLI exhibit line. Eight adversarial reviews; all blockers fixed.
+
+Sweep, 290 real lease DOCX vs v2.12: no new flags; A1 cleared 4, still fails all 28 real premises conflicts; F21 cleared 131.
+
 ### v2.12 (2026-12-10) — A1/F21/F25 false positives fixed; L1 and R1 added (v3.x)
 
 Requested by the Leases project review. No governor or scored constant changed.
@@ -738,14 +754,7 @@ vacuous passes. Repo reconcile: the corpus is committed
 suite runs in CI with zero skips; a missing fixture fails, never skips.
 
 ### v2.9 (2026-10-06) — v2.7-standard checks F19–F21
-
-`checks_run` 57 → **60**. Additive: no existing ID, severity, title, regex or logic changed; `tools/ora_doc_qc.py`
-untouched. **F19** NOTICES (B) premises-only (HIGH — B7 blind spot), **F20** mandatory controlling rent schedule
-(MED), **F21** late-signing commencement clause (MED). Clean benchmark moves to the v2.7 master fixture
-(`masterlease-jurisdiction-rebase/scripts/fixtures/…v2.7_TEMPLATE.docx`); the v2.6 fixture is kept and now fails
-exactly F19–F21 (asserted). New `TestV27Standards` (fire/silent pair per check); parity helpers exclude F19–F21
-like T1–D2. Re-benchmarked: v2.7 master + six property templates 0/60; v2.6 master, MD-Columbia v2.6 and
-OH-ST-NNN v2.6 each exactly F19–F21; [figure: private] CLEAN v5 fires F21 only among the three (vintage form, expected).
+Full text: `versions/CHANGELOG-v2.9.md`.
 
 ### v2.8 (2026-09-24) — LOI ↔ Lease Audit mechanics scripted
 Full text: `versions/CHANGELOG-v2.8.md`.

@@ -213,8 +213,12 @@ class V30ReanchorsSeeTheProvision(unittest.TestCase):
     def test_f25_accepts_rules_under_another_letter_and_catches_mismatch(self):
         """v2.12: [figure: private] / [figure: private] attach the Rules as Exhibit A."""
         p = need(V30[0])
-        relabel = ctx_from(p, lambda b: b.replace("EXHIBIT B\nRULES", "EXHIBIT A\nRULES")
-                           .replace("Exhibit B", "Exhibit A"))
+        # v2.12.1: the BLI "Exhibits:" line is relabelled too. Leaving it at "B - Rules" while
+        # the Rules are attached as A is itself a letter mismatch, which F25 now reads.
+        relabel = ctx_from(p, lambda b: re.sub(
+            r"Exhibits:\s*A\s*(\S)\s*Depiction of the Demised Premises;\s*B\s*\S\s*Rules",
+            r"Exhibits: A \1 Rules",
+            b.replace("EXHIBIT B\nRULES", "EXHIBIT A\nRULES").replace("Exhibit B", "Exhibit A")))
         self.assertNotIn("F25", run(relabel, q.V30_EXTRA))
         mismatch = ctx_from(p, lambda b: b.replace("EXHIBIT B\nRULES", "EXHIBIT A\nRULES")
                             .replace("EXHIBIT A\nRULES", "EXHIBIT A\nRULES", 1)
