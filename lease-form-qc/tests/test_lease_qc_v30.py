@@ -90,10 +90,10 @@ class RegistryIdentity(unittest.TestCase):
         ids = [c[0] for c in checks]
         self.assertEqual([x["id"] for x in na], ["F16"])
         self.assertNotIn("F16", ids)
-        for cid in list(q.V30_REANCHOR) + ["F0", "F22", "F23", "F24", "F25", "F26"]:
+        for cid in list(q.V30_REANCHOR) + ["F0", "F22", "F23", "F24", "F25", "F26", "L1", "R1"]:
             self.assertIn(cid, ids)
         self.assertEqual(len(ids), len(set(ids)))
-        self.assertEqual(len(ids), 65)
+        self.assertEqual(len(ids), 67)
         self.assertFalse(any(i.startswith("FP") for i in ids))
 
 
@@ -122,7 +122,7 @@ class Benchmarks(unittest.TestCase):
         """v2.10.1: the real v2.8 / v3.1 masters carry the APPROVED wording, incl. the
         hyphenated 'electric-vehicle', 'be an eviction or entitle Tenant to any abatement'
         and 'energy generation, storage' forms the FP1/FP4/FP7 anchors were widened for."""
-        for n, fam, run_n in ((V28, "v2.7", 68), (V31, "v3.0", 73)):
+        for n, fam, run_n in ((V28, "v2.7", 68), (V31, "v3.0", 75)):
             with self.subTest(doc=n):
                 ids, r, plan = scan_ids(need(n))
                 self.assertEqual(ids, [])
@@ -209,6 +209,35 @@ class V30ReanchorsSeeTheProvision(unittest.TestCase):
         p = need(V30[0])
         mut = ctx_from(p, lambda b: b[:b.index("EXHIBIT B\nRULES")])
         self.assertIn("F25", run(mut, q.V30_EXTRA))
+
+    def test_f25_accepts_rules_under_another_letter_and_catches_mismatch(self):
+        """v2.12: SE Butler / Fellow Global attach the Rules as Exhibit A."""
+        p = need(V30[0])
+        relabel = ctx_from(p, lambda b: b.replace("EXHIBIT B\nRULES", "EXHIBIT A\nRULES")
+                           .replace("Exhibit B", "Exhibit A"))
+        self.assertNotIn("F25", run(relabel, q.V30_EXTRA))
+        mismatch = ctx_from(p, lambda b: b.replace("EXHIBIT B\nRULES", "EXHIBIT A\nRULES")
+                            .replace("EXHIBIT A\nRULES", "EXHIBIT A\nRULES", 1)
+                            + "\nTenant shall comply with the Rules and Regulations attached as Exhibit C.")
+        self.assertIn("F25", run(mismatch, q.V30_EXTRA))
+
+    def test_l1_prepaid_rent(self):
+        p = need(V30[0])
+        self.assertNotIn("L1", run(ctx_from(p), q.V30_EXTRA))
+        for add, fires in (
+                ("Tenant shall prepay the first twelve (12) months of Base Rent upon execution of this Lease.", True),
+                ("Tenant shall pay the Annual Base Rent for the first Lease Year in advance at signing.", True),
+                ("Tenant shall pay the first month's Rent and the Security Deposit upon execution of this Lease.", False),
+                ("Monthly Rent is payable in advance on the first day of each calendar month.", False)):
+            with self.subTest(add=add):
+                c = ctx_from(p, lambda b, a=add: b + "\n" + a)
+                self.assertEqual("L1" in run(c, q.V30_EXTRA), fires)
+
+    def test_r1_readability(self):
+        p = need(V30[0])
+        self.assertNotIn("R1", run(ctx_from(p), q.V30_EXTRA))
+        bloat = ctx_from(p, lambda b: b + "\n" + " ".join(["Tenant shall comply."] * 2000))
+        self.assertIn("R1", run(bloat, q.V30_EXTRA))
 
     def test_specialized_equipment_half_deleted_fires_f22_and_f26(self):
         p = need(V30[0])
