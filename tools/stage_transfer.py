@@ -38,6 +38,7 @@ import hashlib
 import json
 import shutil
 import struct
+import subprocess
 import sys
 import zipfile
 from datetime import datetime, timezone
@@ -156,6 +157,38 @@ def _staged_provenance(d: Path) -> dict[str, tuple[str, bool]]:
     return out
 
 
+FETCH_TIMEOUT_S = 60
+
+
+def _origin_main(d: Path) -> str | None:
+    """origin/main's commit in the checkout holding the handoff folder, after a fetch, or None
+    (not a checkout, no origin, git missing). Recorded in the handoff (2026-12-11) so the
+    receiving session can see what main was when the packages left; fetch fails open."""
+    def git(*a: str, timeout: int = 20):
+        try:
+            r = subprocess.run(["git", "-C", str(d), *a], capture_output=True, text=True,
+                               timeout=timeout)
+        except (OSError, ValueError, subprocess.TimeoutExpired):
+            return None
+        return r.stdout.strip() if r.returncode == 0 else None
+
+    def fetch() -> None:
+        # DEVNULL, not captured pipes: on Windows a timed-out fetch otherwise waits for the
+        # git-remote-* helper still holding them; no credential prompt (review of 76d4b33).
+        import os
+        try:
+            subprocess.run(["git", "-C", str(d), "fetch", "-q", "origin", "main"],
+                           stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=FETCH_TIMEOUT_S,
+                           env=dict(os.environ, GIT_TERMINAL_PROMPT="0"))
+        except (OSError, ValueError, subprocess.TimeoutExpired):
+            pass
+    if git("rev-parse", "--show-toplevel") is None or git("remote", "get-url", "origin") is None:
+        return None
+    fetch()
+    sha = git("rev-parse", "--verify", "-q", "refs/remotes/origin/main")
+    return sha.lower() if sha and len(sha) == 40 else None
+
+
 def cmd_emit(args: argparse.Namespace) -> int:
     d = Path(args.dir)
     if not d.is_dir():
@@ -202,6 +235,26 @@ def cmd_emit(args: argparse.Namespace) -> int:
     else:
         print(f"WARN  no build provenance: no {STAGED_SENTINEL} with source_sha beside the "
               f"packages, so Entry point B precheck cannot check the build commit")
+    missing = [e["name"] for e in entries if "source_sha" not in e]
+    if prov and missing:
+        # 2026-12-11: two single-file packages built outside package_skills.py rode along
+        # with no build commit, noticed only as a missing top-level source_sha.
+        print(f"WARN  no build commit for: {', '.join(missing)} -- not built by "
+              f"package_skills.py into this folder; rebuild every package in ONE "
+              f"package_skills.py <this folder> <skill ...> call")
+    origin = _origin_main(d)
+    manifest["origin_main_sha"] = origin
+    if origin is None:
+        print("WARN  origin/main not recorded (not a checkout with an origin remote, or git "
+              "failed)")
+    else:
+        print(f"origin/main: {origin}")
+        behind = sorted({e["source_sha"] for e in entries
+                         if e.get("source_sha") and e["source_sha"] != origin})
+        if behind:
+            print(f"NOTE  built from {', '.join(s[:12] for s in behind)}, NOT origin/main "
+                  f"{origin[:12]}: if main changed a shipped path since, the package is "
+                  f"behind main; rebuild from origin/main to be sure")
     out = Path(args.out) if args.out else d / MANIFEST_NAME
     out.write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
     print(f"wrote {out}")
