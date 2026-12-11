@@ -492,6 +492,38 @@ def _t2(ctx):
     return None
 
 
+# v2.12 (2026-12-10). A1 originally counted every Ohio ZIP in the document, so
+# tenant home addresses in notice blocks and the broker's office ZIP fired it
+# on every executed-quality lease, while Maryland/Missouri ZIPs were never seen.
+# It now reads only lines that describe the Premises/Building/Project address,
+# skips notice, signature and broker lines, and accepts ZIPs in any ORA state.
+_A1_STATE_ZIP = re.compile(
+    r"\b(?:Ohio|OH|Maryland|MD|Missouri|MO|Kansas|KS|Indiana|IN|Wisconsin|WI|"
+    r"Tennessee|TN|Michigan|MI|District of Columbia|DC)\.?,?\s+(\d{5})(?:-\d{4})?\b")
+_A1_PREMISES = re.compile(r"\b(?:Premises|Building|Project|Property|Demised)\b", re.I)
+_A1_EXCLUDE = re.compile(
+    r"notice|\bAttn\b|Attention|c/o|\bBroker|Realty|Real Estate|signature|^\s*By:|"
+    r"(?:Tenant|Landlord|Guarantor)(?:'s)?\s+(?:notice\s+|mailing\s+|home\s+)?address|copy to|"
+    r"payable|remit|mail(?:ed|ing)?\s+to", re.I)
+
+
+def _a1(ctx):
+    lines = _linewise(ctx).split("\n")
+    zips = set()
+    for i, ln in enumerate(lines):
+        if not _A1_PREMISES.search(ln) or _A1_EXCLUDE.search(ln):
+            continue
+        # a short label line ("Premises:") may carry its address on the next lines
+        span = [ln] + (lines[i + 1:i + 3] if len(ln.strip()) < 40 else [])
+        for j, part in enumerate(span):
+            if j and _A1_EXCLUDE.search(part):
+                break
+            zips.update(_A1_STATE_ZIP.findall(part))
+    if len(zips) > 1:
+        return f"premises/building lines carry {len(zips)} different ZIP codes: {', '.join(sorted(zips))}"
+    return None
+
+
 # (id, severity, label, position, fn(ctx)) -- fn returns None to PASS, True to
 # FAIL with the label as the detail. Test bodies are verbatim from the
 # pre-retrofit file; bool_check() adapts `lambda t: <bool>` to the shared
@@ -500,8 +532,9 @@ def _t2(ctx):
 # document to cross-reference the way pma-qc (PM-*) and
 # listing-agreement-qc (SP-*) do.
 CHECKS = [
-    bool_check("A1", "BLOCK", "ZIP/address conflict between Sec.1 premises and Sec.4 building block",
-               lambda t: len({z for z in re.findall(r'\b4\d{4}\b', t)} - {'43215'}) > 1),
+    # A1 is ctx-aware since v2.12: premises-scoped and multi-state. See _a1.
+    ("A1", "BLOCK", "ZIP/address conflict between Sec.1 premises and Sec.4 building block",
+     None, _a1),
     bool_check("A6", "BLOCK", "Operating-cost pass-through has no billing/reconciliation machinery",
                lambda t: not re.search(r'reconcil', t, re.I)),
     bool_check("A7", "BLOCK", "'net base rent' label on a base-year expense stop (NNN vs gross conflict)",
@@ -628,7 +661,11 @@ CHECKS = [
                     or not re.search(r'set forth in the following schedule|RENT SCHEDULE', t, re.I))),
     bool_check("F21", "MED", "No late-signing commencement clause (Commencement Date fixed regardless of execution date) — v2.7 standard",
                lambda t: 'Commencement Date' in t
-               and not re.search(r'has not been fully executed and delivered by Landlord and Tenant on or before', t, re.I)),
+               and not re.search(r'has not been fully executed and delivered by Landlord and Tenant on or before', t, re.I)
+               # v2.12: "the later of <date> and full execution" is itself a late-signing rule
+               and not re.search(r'Commencement Date[^.]{0,160}\blater of\b[^.]{0,200}'
+                                 r'(?:Effective Date|full(?:y)? execut|mutual execution|execution and delivery|'
+                                 r'date (?:on which )?this Lease is (?:fully )?executed)', t, re.I)),
 ]
 
 # This skill's own token pattern, deliberately NOT the shared module's default
@@ -1328,12 +1365,25 @@ _RELOCATION_RE = (r"\brelocat\w*\b[^.]{0,160}\b(?:Premises|space|tenant)\b|right
 
 
 def _v3_f25(ctx):
+    # v2.12: the Rules may be attached under any exhibit letter ([figure: private] and
+    # [figure: private] attach them as Exhibit A after the premises plan was dropped);
+    # what is a defect is a missing exhibit, or text citing a different letter.
     lines = ctx["raw"].replace("\xa0", " ").split("\n")
     for i, ln in enumerate(lines):
-        if re.match(r"\s*EXHIBIT B\s*$", ln) and any(
-                re.match(r"\s*RULES AND REGULATIONS\s*$", x) for x in lines[i + 1:i + 3]):
+        m = re.match(r'\s*EXHIBIT\s+["“]?([A-Z])["”]?\s*$', ln)
+        if m and any(re.match(r"\s*RULES AND REGULATIONS\s*$", x) for x in lines[i + 1:i + 3]):
+            letter = m.group(1)
             words = len(" ".join(lines[i + 1:]).split())
-            return None if words >= 150 else f"Exhibit B heading has only {words} word(s) of rules"
+            if words < 150:
+                return f"Exhibit {letter} Rules heading has only {words} word(s) of rules"
+            body = " ".join(lines[:i])
+            cited = set(re.findall(r'Exhibit\s+["“]?([A-Z])["”]?\s*[(,]?\s*(?:the\s+)?["“]?Rules', body))
+            cited |= set(re.findall(r'Rules(?: and Regulations)?["”]?\s*\)?[^.]{0,60}?Exhibit\s+["“]?([A-Z])\b', body))
+            wrong = sorted(cited - {letter})
+            if wrong:
+                return (f"Rules and Regulations attached as Exhibit {letter} but cited as Exhibit "
+                        f"{', '.join(wrong)}")
+            return None
     return True
 
 
@@ -1351,16 +1401,73 @@ def _v3_f26(ctx):
     return None
 
 
+# v2.12 (2026-12-10). Two checks the Leases project asked for, v3.x short form only
+# (the small-tenant MG line).
+#
+# L1 -- rent collected more than one month in advance. ORA's [figure: private] loans
+# (29000 Information Ln Deed of Trust s.23.3(a); Morrison/[figure: private] s.22.3(a))
+# bar it without lender consent, and most commercial loans carry the same covenant.
+# [figure: private]) draft collected a full year at signing and was caught only
+# in a later audit.
+_L1_TRIGGER = re.compile(r"prepa(?:y|id|yment)|in advance|(?:at|upon|on) (?:signing|execution)|"
+                         r"(?:simultaneously|concurrently) with (?:the )?(?:execution|signing)", re.I)
+_L1_YEAR = re.compile(r"(?:first|entire|full|whole)\s+(?:Lease\s+)?Year(?:'s|s')?\s+(?:(?:Annual\s+)?(?:Base\s+)?Rent|"
+                      r"Annual Base Rent)|(?:Annual Base Rent|Base Rent|Rent)\s+for\s+the\s+(?:entire\s+|first\s+)+"
+                      r"(?:Lease\s+)?(?:Year|Term)", re.I)
+_L1_MONTHS = re.compile(r"(?:first\s+)?(?:[a-z]+\s+)?\((\d+)\)\s+(?:full\s+)?(?:calendar\s+)?months?(?:'|’)?"
+                        r"\s*(?:of\s+)?(?:Monthly\s+|Base\s+|Annual\s+)?Rent", re.I)
+
+
+def _v3_l1(ctx):
+    for sent in _sentences(ctx["t"]):
+        if not _L1_TRIGGER.search(sent) or not re.search(r"\bRent\b", sent):
+            continue
+        if _L1_YEAR.search(sent):
+            return "a full year (or term) of Rent is collected in advance: " + sent[:160]
+        for n in _L1_MONTHS.findall(sent):
+            if int(n) > 1:
+                return f"{n} months of Rent collected in advance: " + sent[:160]
+    return None
+
+
+# R1 -- readability for small tenants. Thresholds sit well above the v3.1 master
+# (about 7,400 words, 27-word average sentence, 5 sentences over 80 words) so the
+# clean form passes and a draft that bloats is flagged.
+R1_MAX_WORDS, R1_MAX_AVG, R1_MAX_LONG = 9000, 32, 10
+
+
+def _v3_r1(ctx):
+    t = ctx["t"]
+    sents = [x for x in re.split(r"(?<=[.;])\s+", t) if len(x.split()) > 3]
+    if not sents:
+        return None
+    words = len(t.split())
+    avg = sum(len(x.split()) for x in sents) / len(sents)
+    longs = sum(1 for x in sents if len(x.split()) > 80)
+    bad = []
+    if words > R1_MAX_WORDS:
+        bad.append(f"{words} words (limit {R1_MAX_WORDS})")
+    if avg > R1_MAX_AVG:
+        bad.append(f"average sentence {avg:.1f} words (limit {R1_MAX_AVG})")
+    if longs > R1_MAX_LONG:
+        bad.append(f"{longs} sentences over 80 words (limit {R1_MAX_LONG})")
+    return "; ".join(bad) if bad else None
+
+
 V30_EXTRA = [
     ("F22", "HIGH", "Dead 'the <Name> section' cross-reference — v3.0 standard", None, _v3_f22),
     bool_check("F23", "HIGH", "Relocation right present (v3.0 firm-wide position: no relocation right) — v3.0 standard",
                lambda t: bool(re.search(_RELOCATION_RE, t, re.I))),
     bool_check("F24", "MED", "Financial-statements demand present (v3.0 firm-wide position: no financial-statements section) — v3.0 standard",
                lambda t: bool(re.search(r"financial statements?", t, re.I))),
-    ("F25", "MED", "Exhibit B Rules and Regulations not embedded (v3.0 carries its own one-page Exhibit B) — v3.0 standard",
+    ("F25", "MED", "Rules and Regulations exhibit not embedded, or cited under a different exhibit letter — v3.0 standard",
      None, _v3_f25),
     ("F26", "HIGH", "Optional Specialized Equipment module half-deleted or instruction left in an execution copy — v3.0 standard",
      None, _v3_f26),
+    ("L1", "HIGH", "Rent collected more than one month in advance — lender consent needed where the loan bars it ([figure: private] s.23.3(a)/s.22.3(a)) — v2.12",
+     None, _v3_l1),
+    ("R1", "LOW", "Readability: lease too long or sentences too long for a small-tenant short form — v2.12",
+     None, _v3_r1),
 ]
 
 

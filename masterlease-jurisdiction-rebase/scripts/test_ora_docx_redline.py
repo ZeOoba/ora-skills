@@ -12,7 +12,7 @@ Phase1EquivalenceTests re-runs the committed specs (../specs/power-rights_*.json
 Phase-1 build.py edit list ported to these ops) on the v2.7 / v3.0 masters and asserts
 the result reproduces the committed Phase-1 v2.8 / v3.1 TEMPLATE fixtures byte-for-byte
 in every package part, with 29 / 28 tracked changes in the REDLINE, and lease_qc 0 of 68
-/ 0 of 73 (power-rights ENFORCED) on the clean output.
+/ 0 of 75 (power-rights ENFORCED) on the clean output.
 
 Run:  python3 -I -B masterlease-jurisdiction-rebase/scripts/test_ora_docx_redline.py
 """
@@ -250,7 +250,7 @@ class Phase1EquivalenceTests(unittest.TestCase):
     CASES = [("power-rights_v2.7-to-v2.8.json", "ORA_MasterLease_ShallowBayIndustrial_v2.7_TEMPLATE.docx",
               "ORA_MasterLease_ShallowBayIndustrial_v2.8_TEMPLATE.docx", 29, 68),
              ("power-rights_v3.0-to-v3.1.json", "ORA_MasterLease_ShallowBay_MultiTenantMG_v3.0_TEMPLATE.docx",
-              "ORA_MasterLease_ShallowBay_MultiTenantMG_v3.1_TEMPLATE.docx", 28, 73)]
+              "ORA_MasterLease_ShallowBay_MultiTenantMG_v3.1_TEMPLATE.docx", 28, 75)]  # 75 since lease-form-qc v2.12 (L1, R1)
 
     def test_specs_reproduce_phase1_outputs(self):
         with tempfile.TemporaryDirectory() as td:

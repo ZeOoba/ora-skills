@@ -54,7 +54,7 @@ FIXTURES = {
     "v3.1": "ORA_MasterLease_ShallowBay_MultiTenantMG_v3.1_TEMPLATE.docx",
 }
 # Expected active registry size per fixture (auto mode) -- pins the denominator.
-ACTIVE_COUNT = {"v2.7": 60, "v2.8": 68, "v3.0": 65, "v3.1": 73}
+ACTIVE_COUNT = {"v2.7": 60, "v2.8": 68, "v3.0": 67, "v3.1": 75}
 V2, V3 = ("v2.7", "v2.8"), ("v3.0", "v3.1")
 PWR = ("v2.8", "v3.1")
 ALL = V2 + V3
@@ -363,6 +363,10 @@ MUTATIONS = [
                           "statements to Landlord. Tenant shall deliver the Security Deposit", 1)],
       why="financial-statements demand inserted"),
     M("F25", V3, [("cut_from", "EXHIBIT B\nRULES")], why="embedded Exhibit B removed"),
+    M("L1", V3, [("append", "Tenant shall pay the Annual Base Rent for the first Lease Year in advance upon execution of this Lease.")],
+      why="a year of rent prepaid at signing (lender prepaid-rent covenant)"),
+    M("R1", V3, [("append", " ".join(["Tenant shall keep the Premises in good order and repair at Tenant's sole cost and expense."] * 220))],
+      why="lease bloated past the small-tenant length limit"),
     M("F26", V3, [("drop_between", "SPECIALIZED EQUIPMENT.", "ASSIGNMENT; SUBLETTING"),
                   ("sub", "Except as provided in the Specialized Equipment section (if included), Tenant", "Tenant", 1),
                   ("sub", "Except for any Approved Consumables used in accordance with the Specialized Equipment "

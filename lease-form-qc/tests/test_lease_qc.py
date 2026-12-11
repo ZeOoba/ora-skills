@@ -202,6 +202,12 @@ _ORIGINAL_IDS = [cid for cid, _ in _ORIGINAL_CHECKS]
 # by test_smartquote_divergence_is_intended.
 _SMART_QUOTE_SENSITIVE = {"A2b", "A3", "A9"}
 
+# A1 was rescoped on purpose in v2.12 (2026-12-10): premises/building lines only,
+# any ORA state, notice/signature/broker lines ignored. It no longer counts bare
+# Ohio-range numbers anywhere in the text, so it diverges from the frozen oracle
+# by design. Asserted directly by TestV212Rescopes below.
+_INTENDED_V212 = {"A1"}
+
 
 def _original_verdicts(path):
     """{id: bool} for all 51 checks, computed the pre-retrofit way."""
@@ -550,7 +556,7 @@ class TestFullParity(TempDirCase):
         old, new = _original_verdicts(path), _new_verdicts(path)
         self.assertEqual(set(old), set(new), "check-ID sets diverged")
         drift = {cid: (old[cid], new[cid]) for cid in old
-                 if old[cid] != new[cid] and cid not in _SMART_QUOTE_SENSITIVE}
+                 if old[cid] != new[cid] and cid not in _SMART_QUOTE_SENSITIVE | _INTENDED_V212}
         self.assertEqual(drift, {},
                          f"{label}: retrofitted verdicts drifted from the frozen "
                          f"original (id: (old, new)) -> {drift}")
@@ -1995,6 +2001,38 @@ class TestV27Standards(TempDirCase):
     def test_f21_fires_without_late_signing_clause(self):
         self.assertTrue(self._v("F21", ["The Commencement Date shall be June 1, 2026."]))
         self.assertFalse(self._v("F21", ["The Commencement Date shall be June 1, 2026.  If this Lease has not been fully executed and delivered by Landlord and Tenant on or before the fifteenth (15th) day of the calendar month preceding the month in which the Commencement Date occurs, then the Commencement Date shall instead be the first day of the first full calendar month."]))
+
+
+class TestV212Rescopes(TempDirCase):
+    """v2.12 (2026-12-10): A1 premises-scoped and multi-state; F21 accepts 'later of'."""
+
+    def _v(self, cid, paras):
+        p = make_docx(self.tmp / f"{cid}.docx", paras + ["Filler sentence for the extraction floor."] * 40)
+        return _new_verdict_any(p, cid)
+
+    def test_a1_ignores_notice_broker_and_signature_zips(self):
+        self.assertFalse(self._v("A1", [
+            "Premises: 2802 Banwick Road, Columbus, Ohio 43232.",
+            "Building: 2800-2826 Banwick Road, Columbus, Ohio 43232.",
+            "Tenant's notice address: 100 Elm Street, Reynoldsburg, Ohio 43068.",
+            "Broker: KRG, 41 S. High Street, Columbus, Ohio 43215.",
+            "Attention: co-tenant, 5 Oak Lane, Grove City, OH 43123."]))
+
+    def test_a1_catches_wrong_premises_zip(self):
+        self.assertTrue(self._v("A1", [
+            "Premises: 2802 Banwick Road, Columbus, Ohio 43213.",
+            "Building: 2800-2826 Banwick Road, Columbus, Ohio 43232."]))
+
+    def test_a1_now_sees_maryland(self):
+        self.assertTrue(self._v("A1", [
+            "Premises: Unit 402, 29000 Information Lane, Easton, Maryland 21601.",
+            "Project: Easton Technology Center, 29000 Information Lane, Easton, MD 21602."]))
+
+    def test_f21_accepts_later_of_full_execution(self):
+        self.assertFalse(self._v("F21", [
+            "The Commencement Date is the later of December 11, 2026 and the date this Lease is fully executed."]))
+        # a bare fixed date is still the defect F21 exists for
+        self.assertTrue(self._v("F21", ["The Commencement Date shall be January 1, 2027."]))
 
 
 def _new_verdict_any(path, cid):

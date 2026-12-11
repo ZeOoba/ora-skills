@@ -1,16 +1,16 @@
 ---
 name: "lease-form-qc"
-description: "Pre-execution QC gate for leases on Oxford Realty Advisors' own landlord form. Use when the user says: QC this lease, check this lease before signing, lease form check, run the lease QC, review our lease draft, or uploads an ORA-form lease DOCX. Run before ANY outbound lease goes to a tenant or broker: 60-73 checks by form line (v2.x NNN long form or v3.x MG short form, auto-detected; --form to force), incl. cross-refs, undefined terms, OpEx, statutory cites, rent arithmetic and the roof/energy/EV power-rights checks, PASS/FAIL. ALSO the sole path for grading an existing lease against its LOI: does the lease match the LOI, LOI vs lease, LOI conformance (LOI-Lease Audit mode; no lease yet = lease-generation). Not legal-intelligence (counterparty paper) or deal-execution 2A (PSA vs LOI)."
+description: "Pre-execution QC gate for leases on Oxford Realty Advisors' own landlord form. Use when the user says: QC this lease, check this lease before signing, lease form check, run the lease QC, review our lease draft, or uploads an ORA-form lease DOCX. Run before ANY outbound lease goes to a tenant or broker: 60-75 checks by form line (v2.x NNN long form or v3.x MG short form, auto-detected; --form to force), incl. cross-refs, undefined terms, OpEx, statutory cites, rent arithmetic and the roof/energy/EV power-rights checks, PASS/FAIL. ALSO the sole path for grading an existing lease against its LOI: does the lease match the LOI, LOI vs lease, LOI conformance (LOI-Lease Audit mode; no lease yet = lease-generation). Not legal-intelligence (counterparty paper) or deal-execution 2A (PSA vs LOI)."
 ---
 
-# Lease Form QC — Oxford Realty Advisors own paper (v2.11.2; v2.11: mutation suite — every check must be able to fail; v2.10: v3.0 short-form mode + `--form` + power-rights standard FP1–FP8; v2.9 F19–F21; v2.8 LOI-Lease Audit + --loi-audit)
+# Lease Form QC — Oxford Realty Advisors own paper (v2.12; v2.12: A1/F21/F25 rescoped, L1 prepaid-rent and R1 readability on v3.x; v2.11: mutation suite — every check must be able to fail; v2.10: v3.0 short-form mode + `--form` + power-rights standard FP1–FP8; v2.9 F19–F21; v2.8 LOI-Lease Audit + --loi-audit)
 
 Pre-execution gate for leases drafted on the ORA landlord form. Run BEFORE a draft
 goes to a tenant, broker, or counsel. This is a defect scan of **our** paper — for
 counterparty leases and PSAs use `legal-intelligence`.
 
 Two questions, two modes. **"Is this lease clean?"** → the scan below (60 checks on the
-v2.7 long-form NNN line, 65 on the v3.0 short-form MG line — form auto-detected, see Step 1).
+v2.7 long-form NNN line, 67 on the v3.0 short-form MG line — form auto-detected, see Step 1).
 **"Does this lease match the LOI?"** → the LOI ↔ Lease Audit (standalone mode,
 v2.7; scripted v2.8) further down — `--loi-audit` runs the scan and the matrix in one call;
 the intake and reverse pass are the work the scanner cannot do. If there is no drafted lease yet, the request is
@@ -26,7 +26,7 @@ do not re-ask unless the deal presents a specific reason to depart.
 |---|---|---|
 | 1 | **Modified gross**, tenant pays its proportionate share of increases over a base year. Base year = **the calendar year in which the Commencement Date occurs.** | Never label rent "net base rent" — that label is the A7 defect. Keep calendar-year accounting (matches Franklin County tax billing and ORA's books). No annualization of the base is needed: the Building incurs a full calendar year of cost regardless of when the tenant takes possession. |
 | 2 | **Co-tenancy, not a guaranty.** Individuals are joined as joint-and-several co-tenants. | No guaranty exhibit. Conform insolvency language to "**if Tenant, any person or entity comprising Tenant, or any guarantor of this Lease**…" so it reaches co-tenants. Accept that co-tenants hold full tenant rights (notice, cure, possession). External AI reviewers will recommend a separate personal guaranty — that recommendation is **rejected as settled policy**, not an open question. |
-| 3 | **Security deposit = 1.0× monthly rent.** | Do not propose 2 months absent a specific credit concern. |
+| 3 | **Security deposit = 1.0× monthly rent by default, up to 3.0× by credit** (re-ratified 2026-12-10). | 1× for adequate credit; up to 3× for thin or weak credit, a startup, or where an individual co-tenant is released. Record the reason in the deal log when above 1×. |
 | 4 | **Late fee 10% + 18% default interest**, retained. | Known penalty-characterization risk, consciously accepted. Do not silently reduce to 5%. The 18% now carries a lesser-of-maximum-lawful-rate savings clause (added 2026-08-03) — that clause preserves the rate, it does not soften it. |
 | 5 | **Flat Hazardous Materials ban — no retail-product carve-out.** | Keep the environmental section absolute. Maximum landlord leverage is the deliberate choice. When the tenant's use plausibly involves packaged chemicals, note the day-one-breach/waiver risk in the report, but do not insert a carve-out. |
 | 6 | **No extension option** by default. | Preserves mark-to-market flexibility. If an option is ever added, total possible term may exceed three years, triggering the R.C. 5301.01 acknowledgment (notarization) requirement. |
@@ -379,9 +379,14 @@ position, 2026-10-08 run memo).
 "the <Name> section" cross-reference (must resolve to a caps heading or run-in sub-heading —
 catches a Specialized Equipment module deleted without its references) · **F23** (HIGH)
 relocation right present (v3.0 position: none) · **F24** (MED) financial-statements demand
-present (v3.0 position: none) · **F25** (MED) Exhibit B Rules and Regulations not embedded ·
+present (v3.0 position: none) · **F25** (MED) Rules and Regulations exhibit not embedded, or
+cited in the text under a different exhibit letter (any letter accepted since v2.12) ·
 **F26** (HIGH) Specialized Equipment module half-deleted, or its `[OPTIONAL MODULE …]`
-instruction left in an execution copy.
+instruction left in an execution copy · **L1** (HIGH, v2.12) Rent collected more than one
+month in advance — needs lender consent where the loan bars it ([figure: private] s.23.3(a) Easton,
+s.22.3(a) Morrison/Banwick); options: lender consent, restate the excess as additional
+security deposit, or collect one month · **R1** (LOW, v2.12) readability for small tenants:
+over 9,000 words, average sentence over 32 words, or more than 10 sentences over 80 words.
 
 ### Class 5g — POWER-RIGHTS STANDARD FP1–FP8 (added v2.10; PENDING until v2.8 NNN / v3.1 MG)
 
@@ -405,7 +410,7 @@ sentence or one section window, not exact sentences.
 
 Tested on synthetic v3.1/v2.8 builds of the real masters (`tests/test_lease_qc_v30.py`):
 bare v3.1 fails FP1–FP7; full provisions pass; dropping any one element fails its check.
-The real Phase-1 masters (v2.8 0 of 68, v3.1 0 of 73, ENFORCED) are committed fixtures and
+The real Phase-1 masters (v2.8 0 of 68, v3.1 0 of 75 since v2.12, ENFORCED) are committed fixtures and
 every FP check has entries in the mutation suite (below).
 
 **Resolved (v2.11.1, Gabriel 2026-10-17):** FP8 requires the module's
@@ -422,7 +427,7 @@ v2.7 trigger wording never occurs in v3.0 text, so the checks could not fail. A 
 nothing about a check that cannot fail on the paper being scanned.
 
 - **Fixtures:** the four canonical masters in `masterlease-jurisdiction-rebase/scripts/fixtures/`
-  — v2.7 (60 active checks), v2.8 (68, power-rights ENFORCED), v3.0 (65), v3.1 (73). Each must
+  — v2.7 (60 active checks), v2.8 (68, power-rights ENFORCED), v3.0 (67), v3.1 (75). Each must
   pass 0 of N unmutated.
 - **Table:** `MUTATIONS` = declarative `M(check, forms, ops, expect, why)` entries. Ops edit the
   extracted body / footer / file name **in memory** (`sub`, `re`, `append`, `drop_para`,
@@ -669,6 +674,22 @@ Section 24 defect was born.
 
 **Retention rule:** keep the 6 most recent versions as full inline entries, each capped at ~2,000 characters. Adding a 7th compresses the oldest to a one-line pointer here and moves its full text, newest first, into a `versions/CHANGELOG-vA-vB.md` file named for the range it holds (open a new range file once the latest is closed out; repo-only, excluded from packaging), in the same edit that adds the new entry.
 
+### v2.12 (2026-12-10) — A1/F21/F25 false positives fixed; L1 and R1 added (v3.x)
+
+Requested by the Leases project review. No governor or scored constant changed.
+**A1** now reads only premises/building/project address lines, ignores notice, signature and
+broker lines, and recognizes ZIPs in every ORA state (it previously counted every Ohio-range
+number in the document, so tenant home and broker ZIPs fired it, and MD/MO ZIPs were never
+seen); it still fails a wrong premises ZIP (2802 Banwick 43213 vs 43232). Excluded from the
+frozen-oracle parity test by design (`_INTENDED_V212`), asserted by `TestV212Rescopes`.
+**F21** accepts "the later of [date] and full execution"; a bare fixed Commencement Date still
+fails, because that is the defect F21 exists for. **F25** accepts the Rules under any exhibit
+letter and fails when the text cites a different letter. New on v3.x only (v3.0 67, v3.1 75):
+**L1** HIGH — Rent collected more than one month in advance (lender prepaid-rent covenant,
+[figure: private] s.23.3(a)/s.22.3(a)); **R1** LOW — over 9,000 words, average sentence over 32 words,
+or more than 10 sentences over 80 words. Ratified position 3 re-ratified as 1×–3× deposit by
+credit. Mutation entries added for L1 and R1; all three lease-form-qc suites pass.
+
 ### v2.11.2 (2026-11-14) — wording only (v2.11.1 is the 2026-10-17 FP8 resolution recorded in the body)
 
 Wording only: dollar figures in the body now read "USD n" with no dollar sign before a digit, because a skill invoked with arguments has every dollar-digit sequence in its body replaced by an argument token (`tools/lint_skill_dollar_args.py`). No value, rule, threshold or constant changed.
@@ -727,21 +748,7 @@ like T1–D2. Re-benchmarked: v2.7 master + six property templates 0/60; v2.6 ma
 OH-ST-NNN v2.6 each exactly F19–F21; [figure: private] CLEAN v5 fires F21 only among the three (vintage form, expected).
 
 ### v2.8 (2026-09-24) — LOI ↔ Lease Audit mechanics scripted
-
-Code release completing v2.7 (`checks_run` 53 → **57**). Additive: no existing check ID, severity, regex or logic
-changed; `tools/ora_doc_qc.py` untouched.
-
-| Change | Why |
-|---|---|
-| **T3** underscore-blank gate (HIGH) with per-blank signing-label exemption | v2.7 handoff said BLOCK; amended to HIGH — a blank `ATTN:`/e-mail line is a curable notice defect, and a BLOCK would also risk false positives on execution copies' blank signature lines. |
-| **T4** exhibit/schedule stub gate (BLOCK) | "TO BE ATTACHED" and bare exhibit headings shipped in the [figure: private] draft; T1 sees `[TOKENS]` only. |
-| **D1** BLI ↔ body drift (MED) and **D2** rent-schedule arithmetic (HIGH) — named D, not C | The brief called them C1/C2, but `C1`/`C2` already exist (Class 6 no-recording, default-cure); renaming the new checks kept every existing ID intact. |
-| `open_items` row in `--loi-conformance`; register schema `open_items` becomes `oneOf [string, {item, resolution, lease_clause, source}]` | Open items were previously never carried through; strings stay valid (unresolved). Example register updated; existing rows unchanged. |
-| **`--loi-audit`** composed mode | One command runs Gate 3 + Gate 4 of lease-generation and the standalone audit; exit = max of components. |
-
-Regression evidence: 141 tests (89 at v2.6), full suite green; OH master v2.6 fixture **0 of 57**, T3/T4/D1/D2 silent;
-two independent code-review passes — pass 1: 2 Critical (D2 PSF-column and TI-allowance misreads) + 4 Important, all fixed;
-pass 2: 2 Important (T3 signature-block layout, initials/witness lines) + 2 Minor, all fixed.
+Full text: `versions/CHANGELOG-v2.8.md`.
 
 ### v2.7 (2026-09-24) — LOI ↔ Lease Audit standalone mode
 Full text: `versions/CHANGELOG-v2.7.md`.
