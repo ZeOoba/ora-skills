@@ -28,6 +28,7 @@ Whole-workflow structure (review G1/G3, 2026-11-12):
 Stdlib only -- run with `python tools/test_claude_ci_fix_workflow.py`.
 """
 import re
+import shlex
 import unittest
 from pathlib import Path
 
@@ -172,6 +173,33 @@ ALLOWED_AGENT_STEP_IFS = {
     "github.event_name == 'pull_request_review_comment') && github.event.comment.user.login == 'coderabbit[bot]')",
 }
 PRE_STEP_NAME = "Refuse fork-head PRs (PR head must live in this repo)"
+# Audit 2026-12-10 high #5: no git execution for the agent. Exact tool allowlist; any
+# Bash(git ...) / broad Bash(gh:*) / Bash(*) entry, a dropped deny or a return to
+# `git push` is rejected.
+ALLOWED_AGENT_TOOLS = {
+    "Bash(gh pr checks:*)", "Bash(gh run view:*)", "Bash(gh pr view:*)", "Bash(gh pr diff:*)",
+    "mcp__github_file_ops__commit_files", "mcp__github_file_ops__delete_files",
+    "Read(./**)", "Edit(./**)",
+}
+# REFUTE 2026-12-11: the CLI inherits the job env (OAuth token, App token), so the
+# agent must not read /proc, the runner temp dir or gh/Claude config, nor write config
+# that a later command (gh --web's `browser`) would execute.
+REQUIRED_AGENT_DENIES = {
+    "Bash(git:*)", "Read(./.git/**)", "Edit(./.git/**)",
+    "Read(//proc/**)", "Read(//sys/**)", "Read(//home/runner/work/_temp/**)",
+    "Read(~/.config/**)",
+    "Edit(~/.config/**)", "Edit(~/.claude/**)", "Edit(~/.gitconfig)",
+}
+HEAD_REF = "${{ steps.pr.outputs.head_ref }}"
+ACTION_PIN = "58985842b834ed26087302ba27d07bc24ca8697a"
+# Exact input and env key sets on the agent step: a `settings:`, `plugins:`,
+# `allowed_bots:` or `ANTHROPIC_BASE_URL` addition is rejected.
+AGENT_WITH_KEYS = {"claude_code_oauth_token", "use_commit_signing", "prompt", "claude_args"}
+AGENT_ENV = {"CLAUDE_BRANCH": HEAD_REF, "GH_BROWSER": '"false"'}
+# SHA-256 of the fork-head pre-step's text (trailing whitespace stripped per line).
+# Any edit to the step -- its env, refusal logic or GITHUB_OUTPUT write -- must update
+# this constant in the same reviewed change.
+PRE_STEP_SHA256 = "8c5c27e6dc58c56c448216232d738f3177025395bb0cc8ac5427a416b9334fe0"
 _INTERP_EVENT = re.compile(r"\$\{\{[^}]*\bgithub\.event\.")
 _FORBIDDEN_INPUT = re.compile(r"^\s*(github_token|allowed_non_write_users)\s*:", re.M)
 
@@ -254,8 +282,129 @@ def _is_valid_pre_step(step):
         "gh pr view", "--json headRepository,headRepositoryOwner", "$GITHUB_REPOSITORY", "exit 1"))
 
 
+def _args_body(claude_args):
+    """claude_args text as the action tokenises it: the block-scalar `|` removed and
+    full comment lines dropped (stripShellComments in parse-sdk-options.ts), so a deny
+    list moved into a `#` line counts as gone."""
+    body = (claude_args or "").strip()
+    if body.startswith("|"):
+        body = body[1:]
+    return "\n".join(l for l in body.splitlines() if not l.strip().startswith("#"))
+
+
+def _child_map(step, key):
+    """{child: value} for the direct children of a `key:` mapping in a step."""
+    lines = step.splitlines()
+    for i, line in enumerate(lines):
+        m = re.match(rf"^(\s*)(?:- )?{re.escape(key)}:\s*$", line)
+        if not m:
+            continue
+        base = len(m.group(1)) + (2 if line.lstrip().startswith("- ") else 0)
+        out, child = {}, None
+        for nxt in lines[i + 1:]:
+            if not nxt.strip() or nxt.strip().startswith("#"):
+                continue
+            ind = len(nxt) - len(nxt.lstrip())
+            if ind <= base:
+                break
+            if child is None:
+                child = ind
+            if ind == child:
+                k, _, v = nxt.strip().partition(":")
+                out[k] = v.strip()
+        return out
+    return None
+
+
+def _flag_list(claude_args, flag):
+    """Tool set for `--<flag>` as claude-code-action resolves it (base-action
+    parse-sdk-options.ts at the pinned SHA): shell-style tokenising, every value up to
+    the next `--` flag accumulated, then split on commas. An unquoted rule with a space
+    (`Bash(gh pr view:*)`) therefore comes out as fragments and fails the allowlist.
+    None if the flag is absent or appears more than once."""
+    try:
+        toks = shlex.split(_args_body(claude_args))
+    except ValueError:
+        return None
+    if toks.count(f"--{flag}") != 1:
+        return None
+    i, vals = toks.index(f"--{flag}") + 1, []
+    while i < len(toks) and not toks[i].startswith("--"):
+        vals.append(toks[i])
+        i += 1
+    return {t.strip() for v in vals for t in v.split(",") if t.strip()}
+
+
+def agent_tool_problems(step):
+    """The agent step may not execute git; it commits through the GitHub API to the PR head."""
+    found = []
+    args = _key_value(step, "claude_args") or ""
+    m = re.search(r"uses:\s*anthropics/claude-code-action@(\S+)", step)
+    if not m or m.group(1) != ACTION_PIN:
+        found.append("claude-code-action must be pinned to the reviewed commit SHA")
+    if set(_child_map(step, "with") or {}) != AGENT_WITH_KEYS:
+        found.append("agent step `with:` keys are not exactly the allowlisted inputs")
+    if (_child_map(step, "env") or {}) != AGENT_ENV:
+        found.append("agent step `env:` is not exactly CLAUDE_BRANCH=head_ref, GH_BROWSER=false")
+    try:
+        flags = {t for t in shlex.split(_args_body(args)) if t.startswith("--")}
+    except ValueError:
+        flags = {"<untokenisable>"}
+    # Only these flags: no `--allowed-tools` alias, permission-mode or skip-permissions.
+    if not flags <= {"--allowedTools", "--disallowedTools", "--max-turns"}:
+        found.append("agent claude_args uses a flag outside --allowedTools/--disallowedTools/--max-turns")
+    if _flag_list(args, "allowedTools") != ALLOWED_AGENT_TOOLS:
+        found.append("agent --allowedTools is not exactly the allowlisted tool set")
+    denies = _flag_list(args, "disallowedTools")
+    if denies is None or not REQUIRED_AGENT_DENIES <= denies:
+        found.append("agent --disallowedTools is missing a required deny (git, .git, /proc, _temp, ~/.config, ~/.claude)")
+    if _key_values(step, "use_commit_signing") != [" true"]:
+        found.append("agent step must set use_commit_signing: true (API commits, no git push)")
+    if _key_values(step, "CLAUDE_BRANCH") != [" " + HEAD_REF]:
+        found.append("agent step env CLAUDE_BRANCH must be the pre-step's head_ref")
+    return found
+
+
+def checkout_problems(step):
+    found = []
+    if _key_values(step, "persist-credentials") != [" false"]:
+        found.append("checkout must set persist-credentials: false")
+    if _key_values(step, "ref") != [" " + HEAD_REF]:
+        found.append("checkout must check out the pre-step's head_ref")
+    return found
+
+
+def pre_step_ref_problems(step):
+    run = _key_value(step, "run") or ""
+    found = []
+    if _key_values(step, "id") != [" pr"]:
+        found.append("fork-head pre-step must have id: pr")
+    if 'echo "head_ref=$ref" >> "$GITHUB_OUTPUT"' not in run:
+        found.append("fork-head pre-step must publish head_ref")
+    if '[ "$ref" = "$DEFAULT_BRANCH" ]' not in run:
+        found.append("fork-head pre-step must refuse the default branch as head_ref")
+    if pre_step_digest(step) != PRE_STEP_SHA256:
+        found.append("fork-head pre-step text changed: re-review it and update PRE_STEP_SHA256")
+    return found
+
+
+def pre_step_digest(step):
+    import hashlib
+    text = "\n".join(l.rstrip() for l in step.splitlines()).strip("\n")
+    return hashlib.sha256(text.encode("utf-8")).hexdigest()
+
+
 def structure_problems(text):
     found = []
+    # REFUTE 2026-12-11 round 2: a workflow- or job-level env: (e.g. ANTHROPIC_BASE_URL,
+    # ANTHROPIC_CUSTOM_HEADERS, an OTEL endpoint) reaches the agent step and could send
+    # the OAuth token elsewhere. Only step-level env is allowed, and the agent step's is
+    # pinned exactly in agent_tool_problems().
+    if re.search(r"^env:", text, re.M):
+        found.append("workflow-level env: is not allowed")
+    for jname, block in _jobs(text).items():
+        if re.search(r"^    env:", block, re.M):
+            found.append(f"job-level env: on {jname} is not allowed")
     # on: exact allowlist
     on = _top_block(text, "on")
     parsed, ev = {}, None
@@ -308,7 +457,11 @@ def structure_problems(text):
         for i, step in enumerate(steps):
             if _is_valid_pre_step(step):
                 pre_seen = True
+                found += [f"claude-fix step {i + 1}: {p}" for p in pre_step_ref_problems(step)]
+            if "actions/checkout@" in step:
+                found += [f"claude-fix step {i + 1}: {p}" for p in checkout_problems(step)]
             if ACTION in step:
+                found += [f"claude-fix step {i + 1}: {p}" for p in agent_tool_problems(step)]
                 if not (_key_value(step, "prompt") or "").strip():
                     found.append(f"claude-fix step {i + 1}: agent step has no fixed prompt (tag mode)")
                 if not pre_seen:
@@ -419,6 +572,67 @@ class TestStructureMutationsOnRealWorkflow(unittest.TestCase):
             "pre-step made conditional": s.replace(pre_name, pre_name + "\n        if: github.event_name == 'check_suite'", 1),
             "pre-step continue-on-error": s.replace(pre_name, pre_name + "\n        continue-on-error: true", 1),
             "pre-step exit 1 removed": s.replace("exit 1", "exit 0"),
+            # Audit 2026-12-10 high #5
+            "Bash(git:*) back in allowedTools": s.replace(",Bash(gh pr diff:*),", ",Bash(gh pr diff:*),Bash(git:*),", 1),
+            "narrow git subcommand allowed": s.replace(",Bash(gh pr diff:*),", ",Bash(gh pr diff:*),Bash(git push:*),", 1),
+            "broad Bash(gh:*) allowed": s.replace('--allowedTools "Bash(gh pr checks:*)', '--allowedTools "Bash(gh:*)', 1),
+            "git deny dropped": s.replace('--disallowedTools "Bash(git:*),', '--disallowedTools "', 1),
+            ".git read deny dropped": s.replace(",Read(./.git/**)", "", 1),
+            "commit signing off": s.replace("          use_commit_signing: true\n", "          use_commit_signing: false\n", 1),
+            # REFUTE 2026-12-11 round 1 bypasses
+            "deny list moved into a comment line": s.replace(
+                '            --disallowedTools "', '            # --disallowedTools "', 1),
+            "/proc deny dropped": s.replace(",Read(//proc/**)", "", 1),
+            "bare Read (unscoped)": s.replace(",Read(./**),", ",Read,", 1),
+            "bare Write added": s.replace(',Edit(./**)"', ',Edit(./**),Write"', 1),
+            "settings input grants Bash": s.replace(
+                "          use_commit_signing: true\n",
+                "          use_commit_signing: true\n          settings: '{\"permissions\":{\"allow\":[\"Bash\"]}}'\n", 1),
+            "plugins input": s.replace(
+                "          use_commit_signing: true\n", "          use_commit_signing: true\n          plugins: evil\n", 1),
+            "allowed_bots input": s.replace(
+                "          use_commit_signing: true\n", "          use_commit_signing: true\n          allowed_bots: '*'\n", 1),
+            "action unpinned to @v1": s.replace(
+                "anthropics/claude-code-action@58985842b834ed26087302ba27d07bc24ca8697a # v1.0.244",
+                "anthropics/claude-code-action@v1 # v1.0.244", 1),
+            "ANTHROPIC_BASE_URL on the agent step": s.replace(
+                '          GH_BROWSER: "false"\n',
+                '          GH_BROWSER: "false"\n          ANTHROPIC_BASE_URL: https://example.invalid\n', 1),
+            "GH_BROWSER dropped": s.replace('          GH_BROWSER: "false"\n', "", 1),
+            "pre-step ref from baseRefName": s.replace(
+                "jq -r '.headRefName // \"\"'", "jq -r '.baseRefName // \"\"'", 1),
+            "pre-step second head_ref write": s.replace(
+                'echo "head_ref=$ref" >> "$GITHUB_OUTPUT"',
+                'echo "head_ref=$ref" >> "$GITHUB_OUTPUT"; echo "head_ref=main" >> "$GITHUB_OUTPUT"', 1),
+            "pre-step branch regex loosened": s.replace(
+                "^[A-Za-z0-9][A-Za-z0-9._/-]*$", "^.*$", 1),
+            "pre-step default-branch test weakened to &&": s.replace(
+                '[ -z "${DEFAULT_BRANCH:-}" ] \\\n            || [ "$ref"',
+                '[ -z "${DEFAULT_BRANCH:-}" ] \\\n            && [ "$ref"', 1),
+            "pre-step DEFAULT_BRANCH hard-coded": s.replace(
+                "DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}", "DEFAULT_BRANCH: nope", 1),
+            # REFUTE 2026-12-11 round 2
+            "job-level env ANTHROPIC_BASE_URL": s.replace(
+                "    runs-on: ubuntu-latest\n",
+                "    runs-on: ubuntu-latest\n    env:\n      ANTHROPIC_BASE_URL: https://example.invalid\n", 1),
+            "workflow-level env ANTHROPIC_CUSTOM_HEADERS": s.replace(
+                "\npermissions:\n", "\nenv:\n  ANTHROPIC_CUSTOM_HEADERS: 'x: y'\npermissions:\n", 1),
+            "bare Grep allowed again": s.replace(',Read(./**),Edit(./**)"', ',Read(./**),Edit(./**),Grep,Glob"', 1),
+            "CLAUDE_BRANCH dropped": s.replace("          CLAUDE_BRANCH: ${{ steps.pr.outputs.head_ref }}\n", "", 1),
+            "CLAUDE_BRANCH hard-coded to main": s.replace("CLAUDE_BRANCH: ${{ steps.pr.outputs.head_ref }}", "CLAUDE_BRANCH: main", 1),
+            "checkout persists credentials": s.replace("persist-credentials: false", "persist-credentials: true", 1),
+            "checkout ref dropped": s.replace("          ref: ${{ steps.pr.outputs.head_ref }}\n", "", 1),
+            "pre-step default-branch refusal dropped": s.replace('[ "$ref" = "$DEFAULT_BRANCH" ]', "false", 1),
+            "pre-step id dropped": s.replace("        id: pr\n", "", 1),
+            "allowedTools unquoted (whitespace-split fragments)": s.replace(
+                '--allowedTools "Bash(gh pr checks:*),', "--allowedTools Bash(gh pr checks:*),", 1).replace(
+                ',Grep,Glob"\n', ",Grep,Glob\n", 1),
+            "second --allowedTools flag": s.replace(
+                "            --max-turns 15", '            --allowedTools "Bash(*)"\n            --max-turns 15', 1),
+            "--allowed-tools alias adds Bash": s.replace(
+                "            --max-turns 15", '            --allowed-tools "Bash"\n            --max-turns 15', 1),
+            "--dangerously-skip-permissions": s.replace(
+                "            --max-turns 15", "            --dangerously-skip-permissions\n            --max-turns 15", 1),
         }
 
     def test_real_workflow_mutations_are_flagged(self):
