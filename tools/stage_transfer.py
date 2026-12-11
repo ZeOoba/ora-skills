@@ -157,6 +157,9 @@ def _staged_provenance(d: Path) -> dict[str, tuple[str, bool]]:
     return out
 
 
+FETCH_TIMEOUT_S = 60
+
+
 def _origin_main(d: Path) -> str | None:
     """origin/main's commit in the checkout holding the handoff folder, after a fetch, or None
     (not a checkout, no origin, git missing). Recorded in the handoff (2026-12-11) so the
@@ -168,9 +171,20 @@ def _origin_main(d: Path) -> str | None:
         except (OSError, ValueError, subprocess.TimeoutExpired):
             return None
         return r.stdout.strip() if r.returncode == 0 else None
+
+    def fetch() -> None:
+        # DEVNULL, not captured pipes: on Windows a timed-out fetch otherwise waits for the
+        # git-remote-* helper still holding them; no credential prompt (review of 76d4b33).
+        import os
+        try:
+            subprocess.run(["git", "-C", str(d), "fetch", "-q", "origin", "main"],
+                           stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=FETCH_TIMEOUT_S,
+                           env=dict(os.environ, GIT_TERMINAL_PROMPT="0"))
+        except (OSError, ValueError, subprocess.TimeoutExpired):
+            pass
     if git("rev-parse", "--show-toplevel") is None or git("remote", "get-url", "origin") is None:
         return None
-    git("fetch", "-q", "origin", "main", timeout=60)
+    fetch()
     sha = git("rev-parse", "--verify", "-q", "refs/remotes/origin/main")
     return sha.lower() if sha and len(sha) == 40 else None
 
@@ -239,8 +253,8 @@ def cmd_emit(args: argparse.Namespace) -> int:
                          if e.get("source_sha") and e["source_sha"] != origin})
         if behind:
             print(f"NOTE  built from {', '.join(s[:12] for s in behind)}, NOT origin/main "
-                  f"{origin[:12]}: Entry point B precheck FAILs ORIGIN-AHEAD if main changed a "
-                  f"shipped path since; rebuild from origin/main to be sure")
+                  f"{origin[:12]}: if main changed a shipped path since, the package is "
+                  f"behind main; rebuild from origin/main to be sure")
     out = Path(args.out) if args.out else d / MANIFEST_NAME
     out.write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
     print(f"wrote {out}")
