@@ -200,6 +200,10 @@ class TestFooterFillAllParts(unittest.TestCase):
 FIXTURE_V30 = HERE / "fixtures" / "ORA_MasterLease_ShallowBay_MultiTenantMG_v3.0_TEMPLATE.docx"
 EXPECTED_V30 = HERE / "fixtures" / "v3.0_expected"   # the 2026-10-08 property templates, unmodified copies
 V30_KEYS = ("OH-MOR", "MD-EAS", "MD-SBY", "MO-RAY")
+# MG-line properties added after the 2026-10-08 v3.0 parity snapshot (2026-12-10):
+# they have no v3.0_expected fixture, so they join the emit/config checks but not
+# text parity. Their v3.1 outputs are QC'd with the other line templates.
+MG_ADDED_KEYS = ("OH-BAN", "OH-ZET")
 # Salisbury values BEFORE the 2026-10-08 payee direction (properties.json as of v1.8).
 SBY_PRE_FIX = {
     "payment_direction": "to 2203 Northwood, LLC through the tenant online portal, payable to Landlord,",
@@ -283,7 +287,7 @@ class V30ParityTests(unittest.TestCase):
 
     def test_v30_keys_in_config(self):
         self.assertEqual(sorted(k for k, P in self.props.items() if isinstance(P, dict) and "v3_0" in P),
-                         sorted(V30_KEYS))
+                         sorted(V30_KEYS + MG_ADDED_KEYS))
 
     def test_parity_text_equal(self):
         for key in V30_KEYS:
@@ -337,7 +341,7 @@ class V30ParityTests(unittest.TestCase):
                                  capture_output=True, text=True)
             self.assertEqual(res.returncode, 0, res.stdout + res.stderr)
             names = sorted(p.name for p in pathlib.Path(td).iterdir())
-            self.assertEqual(names, sorted(expected_path(self.props[k]).name for k in V30_KEYS))
+            self.assertEqual(names, sorted(expected_path(self.props[k]).name for k in V30_KEYS + MG_ADDED_KEYS))
 
     def test_cli_v30_master_refuses_nnn_property(self):
         with tempfile.TemporaryDirectory() as td:
@@ -530,7 +534,7 @@ class PowerRightsRebaseTests(unittest.TestCase):
         self.assertFalse(rebase.power_rights_master(Document(str(FIXTURE_V30))))
         self.assertTrue(rebase.power_rights_master(Document(str(FIXTURE_V31))))
 
-    def test_cli_all_emits_the_six_line_templates(self):
+    def test_cli_all_emits_every_line_template(self):
         r28, f28 = self.outputs["v28"]
         r31, f31 = self.outputs["v31"]
         self.assertEqual(r28.returncode, 0, r28.stdout + r28.stderr)
@@ -539,7 +543,7 @@ class PowerRightsRebaseTests(unittest.TestCase):
             "ORA_MasterLease_ShallowBay_MD-Columbia-9050RedBranchRoad_v2.8_TEMPLATE.docx",
             "ORA_MasterLease_ShallowBay_OH-SingleTenant-NNN_v2.8_TEMPLATE.docx"])
         self.assertIn("skips the MG-line properties", r28.stdout)
-        self.assertEqual(len(f31), 4)
+        self.assertEqual(len(f31), 4 + len(MG_ADDED_KEYS))
         self.assertTrue(all(f.name.endswith("_v3.1_TEMPLATE.docx") for f in f31))
 
     def test_every_output_passes_lease_qc_enforced_and_carries_every_marker(self):
