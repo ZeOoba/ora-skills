@@ -833,5 +833,71 @@ class RpmStorePluginInstalls(FixtureTestCase):
         self.assertIn('personal-portfolio', named['skills'])
 
 
+class PublishStatusRepoRef(unittest.TestCase):
+    """2026-12-11: publish-status read v4.73 IN-SYNC against a checkout at 9ebf72f while
+    origin/main had already reverted v4.73 (5b3dc32). The line never said which commit it
+    compared against, so "IN-SYNC" read as "matches main". repo_ref_line names HEAD and
+    warns when HEAD is not origin/main."""
+
+    def setUp(self):
+        import subprocess, tempfile
+        self._sp = subprocess
+        self.tmp = Path(tempfile.mkdtemp())
+        self.repo = self.tmp / 'repo'
+        self.repo.mkdir()
+        self._g('init', '-q', '-b', 'main')
+        self._g('config', 'user.email', 't@example.invalid')
+        self._g('config', 'user.name', 'test')
+        (self.repo / 'a.txt').write_text('1')
+        self._g('add', '-A')
+        self._g('commit', '-q', '-m', 'c1')
+        self.c1 = self._g('rev-parse', 'HEAD').strip()
+
+    def tearDown(self):
+        import shutil
+        shutil.rmtree(self.tmp, ignore_errors=True)
+
+    def _g(self, *args):
+        return self._sp.run(['git', '-C', str(self.repo), *args], check=True,
+                            capture_output=True, text=True).stdout
+
+    def _commit(self, text):
+        (self.repo / 'a.txt').write_text(text)
+        self._g('commit', '-q', '-am', text)
+        return self._g('rev-parse', 'HEAD').strip()
+
+    def test_head_equal_to_origin_main_names_the_commit(self):
+        self._g('update-ref', 'refs/remotes/origin/main', self.c1)
+        line = sdr.repo_ref_line(self.repo, fetch=False)
+        self.assertIn(self.c1[:12], line)
+        self.assertIn('= origin/main', line)
+        self.assertNotIn('WARNING', line)
+
+    def test_head_behind_origin_main_warns(self):
+        c2 = self._commit('2')
+        self._g('update-ref', 'refs/remotes/origin/main', c2)
+        self._g('reset', '-q', '--hard', self.c1)
+        line = sdr.repo_ref_line(self.repo, fetch=False)
+        self.assertIn('WARNING', line)
+        self.assertIn('1 behind', line)
+        self.assertIn(c2[:12], line)
+
+    def test_head_ahead_of_origin_main_warns(self):
+        self._g('update-ref', 'refs/remotes/origin/main', self.c1)
+        self._commit('2')
+        line = sdr.repo_ref_line(self.repo, fetch=False)
+        self.assertIn('WARNING', line)
+        self.assertIn('1 ahead', line)
+
+    def test_no_origin_main_says_so(self):
+        line = sdr.repo_ref_line(self.repo, fetch=False)
+        self.assertIn(self.c1[:12], line)
+        self.assertIn('no origin/main', line)
+
+    def test_not_a_checkout_says_head_unknown(self):
+        line = sdr.repo_ref_line(self.tmp / 'nowhere', fetch=False)
+        self.assertIn('HEAD unknown', line)
+
+
 if __name__ == '__main__':
     unittest.main(verbosity=2)
