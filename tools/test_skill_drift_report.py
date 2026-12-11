@@ -888,6 +888,21 @@ class PublishStatusRepoRef(unittest.TestCase):
         line = sdr.repo_ref_line(self.repo, fetch=False)
         self.assertIn('WARNING', line)
         self.assertIn('1 ahead', line)
+        self.assertNotIn('ff-only', line, 'a fast-forward cannot fix an ahead checkout')
+
+    def test_fetch_carries_a_timeout_and_a_stall_still_prints_the_line(self):
+        import unittest.mock as m
+        self._g('update-ref', 'refs/remotes/origin/main', self.c1)
+        real = self._sp.run
+
+        def stalled(cmd, *a, **kw):
+            if 'fetch' in cmd:
+                self.assertTrue(kw.get('timeout'), 'fetch must carry a timeout')
+                raise self._sp.TimeoutExpired(cmd, kw['timeout'])
+            return real(cmd, *a, **kw)
+        with m.patch('subprocess.run', side_effect=stalled):
+            line = sdr.repo_ref_line(self.repo, fetch=True)
+        self.assertIn(self.c1[:12], line)
 
     def test_no_origin_main_says_so(self):
         line = sdr.repo_ref_line(self.repo, fetch=False)
