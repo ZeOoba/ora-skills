@@ -3148,6 +3148,36 @@ class PrecheckOriginAhead(_OriginFixture):
         self.assertNotIn('ORIGIN-AHEAD', out)
         self.assertNotIn('origin/main not checked', out)
 
+    def test_origin_change_and_revert_passes(self):
+        # Net-zero on the shipped paths (the v4.73 revert pattern): no content difference,
+        # so no FAIL, though HEAD..origin/main has two commits touching them.
+        _write(self.repo / 'demo-skill' / 'SKILL.md', self.NEW_MD)
+        _git(self.repo, 'commit', '-q', '-am', 'change')
+        _git(self.repo, 'revert', '--no-edit', 'HEAD')
+        _git(self.repo, 'push', '-q', 'origin', 'main')
+        _git(self.repo, 'update-ref', 'refs/remotes/origin/main', self.c1)
+        _git(self.repo, 'reset', '-q', '--hard', self.c1)
+        _make_pkg(self.pkg, 'demo-skill', self._good_entries())
+        self._manifest(self.c1)
+        code, out = self._run(rc.cmd_precheck, [str(self.pkg)])
+        self.assertEqual(code, 0, out)
+        self.assertNotIn('ORIGIN-AHEAD', out)
+
+    def test_fetch_timeout_warns_and_does_not_fail(self):
+        real = subprocess.run
+
+        def stalled(cmd, *a, **kw):
+            if 'fetch' in cmd:
+                self.assertTrue(kw.get('timeout'), 'fetch must carry a timeout')
+                raise subprocess.TimeoutExpired(cmd, kw['timeout'])
+            return real(cmd, *a, **kw)
+        _make_pkg(self.pkg, 'demo-skill', self._good_entries())
+        self._manifest(self.c1)
+        with unittest.mock.patch.object(rc.subprocess, 'run', side_effect=stalled):
+            code, out = self._run(rc.cmd_precheck, [str(self.pkg)])
+        self.assertEqual(code, 0, out)
+        self.assertIn('origin/main not checked', out)
+
     def test_unreachable_origin_warns_and_does_not_fail(self):
         _git(self.repo, 'remote', 'set-url', 'origin', str(self.tmp / 'missing.git'))
         _make_pkg(self.pkg, 'demo-skill', self._good_entries())

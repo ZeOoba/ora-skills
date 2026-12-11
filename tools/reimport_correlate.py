@@ -915,10 +915,14 @@ def _build_provenance(pkg: Path) -> tuple[str | None, bool]:
     return None, False
 
 
-def _git_repo(*args: str) -> subprocess.CompletedProcess | None:
+def _git_repo(*args: str, timeout: float | None = None) -> subprocess.CompletedProcess | None:
+    # timeout (network calls only): a stalled remote must become a WARN, not a hung precheck;
+    # GIT_TERMINAL_PROMPT=0 so a credential prompt fails instead of waiting (review of 3cb5fa7).
+    env = dict(os.environ, GIT_TERMINAL_PROMPT='0') if timeout else None
     try:
-        return subprocess.run(['git', '-C', str(REPO), *args], capture_output=True, text=True)
-    except (OSError, ValueError):
+        return subprocess.run(['git', '-C', str(REPO), *args], capture_output=True, text=True,
+                              timeout=timeout, env=env)
+    except (OSError, ValueError, subprocess.TimeoutExpired):
         return None
 
 
@@ -976,6 +980,9 @@ def _classify_provenance(build: str, paths: list[str]) -> tuple[str, str]:
                           f'diverged and the shipped paths differ; entries not compared')
 
 
+FETCH_TIMEOUT_S = 30
+
+
 def _origin_ahead(paths: list[str]) -> tuple[str, str]:
     """Whether origin/main carries commits touching the shipped `paths` that this checkout's
     HEAD lacks (2026-12-11: precheck passed the v4.72 package against a checkout one commit
@@ -986,7 +993,7 @@ def _origin_ahead(paths: list[str]) -> tuple[str, str]:
     r = _git_repo('remote', 'get-url', 'origin')
     if r is None or r.returncode != 0:
         return 'OK', ''
-    f = _git_repo('fetch', '-q', 'origin', 'main')
+    f = _git_repo('fetch', '-q', 'origin', 'main', timeout=FETCH_TIMEOUT_S)
     v = _git_repo('rev-parse', '--verify', '-q', 'refs/remotes/origin/main')
     if f is None or f.returncode != 0 or v is None or v.returncode != 0:
         return 'WARN', ('origin/main not checked: git fetch origin failed or origin/main is '
@@ -996,6 +1003,11 @@ def _origin_ahead(paths: list[str]) -> tuple[str, str]:
         return 'WARN', 'origin/main not checked: git log HEAD..origin/main failed'
     commits = [ln for ln in lg.stdout.splitlines() if ln.strip()]
     if not commits:
+        return 'OK', ''
+    # Commits are not content: a squash-merged build, or a change plus its revert, leaves the
+    # shipped paths identical to HEAD's (review of 3cb5fa7). Only a content difference FAILs.
+    same = _git_repo('diff', '--quiet', 'HEAD', 'refs/remotes/origin/main', '--', *paths)
+    if same is not None and same.returncode == 0:
         return 'OK', ''
     newest = commits[0]
     return 'AHEAD', (f'ORIGIN-AHEAD: origin/main has {len(commits)} commit(s) this checkout lacks '
