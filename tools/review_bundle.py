@@ -107,8 +107,8 @@ def build(repo: Path, head: str, base: str | None, out: Path) -> dict:
     final, out = out, out.with_name(out.name + '.partial')
     if out.exists():
         raise RuntimeError(f'{out} exists (an earlier failed run?) -- remove it first')
-    out.mkdir(parents=True)
     try:
+        out.mkdir(parents=True)   # inside the try: a bad --out is a clean message too
         manifest = _fill(repo, base_sha, head_sha, out)
         os.replace(out, final)
     except BaseException as exc:
