@@ -3070,5 +3070,102 @@ class PrecheckBuildProvenance(PrecheckTests):
         self.assertIn('cannot read HEAD', out)
 
 
+class _OriginFixture(PrecheckTests):
+    """Git-repo fixture for the origin/main checks (not a test class itself: no test_ methods,
+    and it does not inherit PrecheckBuildProvenance's tests)."""
+
+    NEW_MD = PrecheckBuildProvenance.NEW_MD
+    _head = PrecheckBuildProvenance._head
+    _digest = staticmethod(PrecheckBuildProvenance._digest)
+    _manifest = PrecheckBuildProvenance._manifest
+
+    def setUp(self):
+        super().setUp()
+        _git(self.repo, 'init', '-q', '-b', 'main')
+        _git(self.repo, 'config', 'user.email', 't@example.invalid')
+        _git(self.repo, 'config', 'user.name', 'test')
+        _git(self.repo, 'config', 'core.autocrlf', 'false')
+        _git(self.repo, 'add', '-A')
+        _git(self.repo, 'commit', '-q', '-m', 'c1')
+        self.c1 = self._head()
+
+
+class PrecheckOriginAhead(_OriginFixture):
+    """2026-12-11: precheck passed the v4.72 package against a primary checkout one commit
+    behind origin/main, where main already carried v4.73 of the same skill. Provenance only
+    compared HEAD with the build commit, never with origin/main. Precheck now fetches and
+    FAILs when HEAD..origin/main touches a shipped path."""
+
+    def setUp(self):
+        super().setUp()
+        self.upstream = self.tmp / 'upstream.git'
+        subprocess.run(['git', 'init', '-q', '--bare', '-b', 'main', str(self.upstream)],
+                       check=True, capture_output=True)
+        _git(self.repo, 'remote', 'add', 'origin', str(self.upstream))
+        _git(self.repo, 'push', '-q', 'origin', 'main')
+
+    def _advance_origin(self, rel: str, text: str) -> str:
+        """Commit on main, push it, then leave the checkout at c1 (behind origin/main)."""
+        _write(self.repo / rel, text)
+        _git(self.repo, 'add', '-A')
+        _git(self.repo, 'commit', '-q', '-m', 'upstream change')
+        sha = self._head()
+        _git(self.repo, 'push', '-q', 'origin', 'main')
+        _git(self.repo, 'update-ref', 'refs/remotes/origin/main', self.c1)   # local ref stale
+        _git(self.repo, 'reset', '-q', '--hard', self.c1)
+        return sha
+
+    def test_origin_ahead_on_shipped_path_fails(self):
+        ahead = self._advance_origin('demo-skill/SKILL.md', self.NEW_MD)
+        _make_pkg(self.pkg, 'demo-skill', self._good_entries())
+        self._manifest(self.c1)
+        code, out = self._run(rc.cmd_precheck, [str(self.pkg)])
+        self.assertEqual(code, 1, out)
+        self.assertIn('ORIGIN-AHEAD', out)
+        self.assertIn(ahead[:12], out)
+        self.assertIn('demo-skill', out)
+
+    def test_origin_ahead_on_unrelated_path_passes(self):
+        self._advance_origin('other-skill/SKILL.md', '---\nname: other-skill\n---\n')
+        _make_pkg(self.pkg, 'demo-skill', self._good_entries())
+        self._manifest(self.c1)
+        code, out = self._run(rc.cmd_precheck, [str(self.pkg)])
+        self.assertEqual(code, 0, out)
+        self.assertNotIn('ORIGIN-AHEAD', out)
+
+    def test_origin_ahead_fails_even_without_build_provenance(self):
+        self._advance_origin('demo-skill/SKILL.md', self.NEW_MD)
+        _make_pkg(self.pkg, 'demo-skill', self._good_entries())   # no manifest at all
+        code, out = self._run(rc.cmd_precheck, [str(self.pkg)])
+        self.assertEqual(code, 1, out)
+        self.assertIn('ORIGIN-AHEAD', out)
+
+    def test_up_to_date_with_origin_passes(self):
+        _make_pkg(self.pkg, 'demo-skill', self._good_entries())
+        self._manifest(self.c1)
+        code, out = self._run(rc.cmd_precheck, [str(self.pkg)])
+        self.assertEqual(code, 0, out)
+        self.assertNotIn('ORIGIN-AHEAD', out)
+        self.assertNotIn('origin/main not checked', out)
+
+    def test_unreachable_origin_warns_and_does_not_fail(self):
+        _git(self.repo, 'remote', 'set-url', 'origin', str(self.tmp / 'missing.git'))
+        _make_pkg(self.pkg, 'demo-skill', self._good_entries())
+        self._manifest(self.c1)
+        code, out = self._run(rc.cmd_precheck, [str(self.pkg)])
+        self.assertEqual(code, 0, out)
+        self.assertIn('origin/main not checked', out)
+
+
+class PrecheckNoRemote(_OriginFixture):
+    def test_checkout_without_origin_is_silent(self):
+        _make_pkg(self.pkg, 'demo-skill', self._good_entries())
+        self._manifest(self.c1)
+        code, out = self._run(rc.cmd_precheck, [str(self.pkg)])
+        self.assertEqual(code, 0, out)
+        self.assertNotIn('ORIGIN-AHEAD', out)
+        self.assertNotIn('origin/main not checked', out)
+
+
 if __name__ == '__main__':
     unittest.main()
