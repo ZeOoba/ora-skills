@@ -477,5 +477,38 @@ class TieOutTests(unittest.TestCase):
             self.assertEqual(got, ["CONFLICT", "TIED"], (p, got))
 
 
+    # v4.72 gate, second re-review: a wrong figure in the next clause must not tie because the figure before it
+    # still "owns" the metric word (C3), and a spaced dash, an en dash or a bracket holding its own figure starts
+    # a new clause (C2). Model: equity multiple 2.08x, DSCR 1.3167, LTV 60%.
+    CLAUSE_CASES = [
+        ("Equity multiple of 1.92x [FORECAST]. DSCR of 1.92x.", ["CONFLICT", "CONFLICT"]),
+        ("Equity multiple of 1.92x. DSCR of 1.92x.", ["CONFLICT", "CONFLICT"]),
+        ("Equity multiple of 1.92x; DSCR of 1.92x.", ["CONFLICT", "CONFLICT"]),
+        ("Levered IRR of 65% [EST]. LTV is 65%.", ["CONFLICT", "CONFLICT"]),
+        ("Equity multiple of 1.32x - DSCR of 1.32x.", ["CONFLICT", "TIED"]),
+        ("Equity multiple of 1.32x [FORECAST] – DSCR of 1.32x.", ["CONFLICT", "TIED"]),
+        ("Levered IRR of 60% [EST] – LTV is 60%.", ["CONFLICT", "TIED"]),
+        ("Equity multiple of 1.32x [FORECAST] (DSCR 1.32x).", ["CONFLICT", "TIED"]),
+        ("Equity multiple of 1.32x (DSCR 2.08x).", ["CONFLICT", "CONFLICT"]),   # 2.08x must not tie to the multiple
+        ("Equity multiple of 2.08x - DSCR of 1.32x.", ["TIED", "TIED"]),
+        ("The loan is 60% (LTV) at 1.32x DSCR.", ["TIED", "TIED"]),
+        ("The loan is 65% (LTV).", ["CONFLICT"]),
+        ("The loan is 65%-LTV.", ["CONFLICT"]),
+        ("The loan is 65% – LTV.", ["UNTIED"]),   # an en dash joins clauses: left unbound, never tied to LTV
+    ]
+
+    def test_a_figure_in_the_next_clause_is_checked_against_its_own_metric(self):
+        for text, want in self.CLAUSE_CASES:
+            got = [s for _, s in self.status(self._run([text])[0])]
+            self.assertEqual(got, want, text)
+
+    def test_a_kit_memo_figure_in_the_next_clause_is_checked_against_its_own_metric(self):   # superscript tags
+        for text, want in self.CLAUSE_CASES:
+            memo = self.tmp / "KitClause_ICMemo_v1.0.docx"
+            kit.start("h"); kit.para(text); kit.save(str(memo))
+            got = [r.status for r in mt.run(memo, self.model)[0]]
+            self.assertEqual(got, want, text)
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)

@@ -212,14 +212,14 @@ def _kind_of(m: re.Match) -> str:
 def _metric_for(before: str, after: str, kind: str) -> tuple[str | None, int]:
     """(metric, chars between keyword and figure). A metric word right after the figure
     ("65% LTV") wins at distance 0; else the nearest one before it. Only spaces, a hyphen or an
-    opening bracket may sit between the figure and that word: "1.32x. DSCR of ..." starts a new
+    opening bracket may sit between the figure and that word (TRAIL_GAP): "1.32x. DSCR of ..." starts a new
     sentence, so DSCR does not bind the figure before the full stop (v4.72 gate)."""
     trailing = None
     for key, rx in METRIC_RE.items():
         if kind not in METRIC_KINDS[key]:
             continue
         m = rx.search(after)
-        if (m and m.start() <= 3 and TRAIL_GAP.fullmatch(after[:m.start()])
+        if (m and m.start() <= 3 and _trail_ok(after[:m.start()], after[m.end():])
                 and (trailing is None or m.start() < trailing[1])):
             trailing = (key, m.start())
     if trailing:
@@ -238,7 +238,8 @@ def _metric_for(before: str, after: str, kind: str) -> tuple[str | None, int]:
         ok = METRIC_KINDS[best]
         between = [m for m in CLAIM_RE.finditer(before[best_pos:]) if _kind_of(m) in ok]
         trailing = [m for m in CLAIM_RE.finditer(before[:best_start])
-                    if best_start - 2 <= m.end() <= best_start and _kind_of(m) in ok]
+                    if best_start - 2 <= m.end() <= best_start and _kind_of(m) in ok
+                    and _trail_ok(before[m.end():best_start], before[best_pos:])]   # same rule as the binding above
         if between or trailing:  # only a figure of a kind the metric describes can own it
             return None, 999
     return best, (len(before) - best_pos if best else 999)
@@ -246,8 +247,16 @@ def _metric_for(before: str, after: str, kind: str) -> tuple[str | None, int]:
 
 # A provenance tag written inline after a figure (format v3 keeps them as written).
 INLINE_TAG = re.compile(r"\s*\[(?:EST|FORECAST|DATA-GAP|UNVERIFIED|SPECULATIVE)(?::[^\]]*)?\]", re.I)
-# What may sit between a figure and a metric word after it for the word to bind the figure.
-TRAIL_GAP = re.compile(r"[\s\-–(]*")
+# One optional space, then one optional hyphen or opening bracket ("65% LTV", "65%-LTV", "65% (LTV)"). A spaced
+# dash or an en dash starts a new clause ("1.32x - DSCR of 1.32x"), so the word after it does not bind (v4.72 gate).
+TRAIL_GAP = re.compile(r"\s?(?:-|\()?")
+
+
+def _trail_ok(gap: str, rest: str) -> bool:
+    """A metric word after a figure binds it across `gap` (TRAIL_GAP). Across an opening bracket the bracket
+    must hold only the word: "65% (LTV)" binds, "1.32x (DSCR 1.32x)" does not (that bracket has its own figure)."""
+    return bool(TRAIL_GAP.fullmatch(gap)) and ("(" not in gap or re.match(r"\s*\)", rest) is not None)
+
 
 # A keyword this close binds the figure to its metric ("DSCR of 1.25x", "NOI: $250,000").
 BIND_DISTANCE = 15
