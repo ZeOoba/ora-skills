@@ -915,10 +915,22 @@ def _build_provenance(pkg: Path) -> tuple[str | None, bool]:
     return None, False
 
 
-def _git_repo(*args: str) -> subprocess.CompletedProcess | None:
+def _git_repo(*args: str, timeout: float | None = None) -> subprocess.CompletedProcess | None:
+    # timeout (network calls only): a stalled remote must become a WARN, not a hung precheck;
+    # GIT_TERMINAL_PROMPT=0 so a credential prompt fails instead of waiting (review of 3cb5fa7).
+    # Output goes to DEVNULL when timed (only the return code is used): on Windows, timeout=
+    # with captured pipes still waits for the git-remote-* helper holding them (review of
+    # 66e1470: a 3s timeout returned after 20s).
+    if timeout:
+        try:
+            return subprocess.run(['git', '-C', str(REPO), *args], stdout=subprocess.DEVNULL,
+                                  stderr=subprocess.DEVNULL, timeout=timeout,
+                                  env=dict(os.environ, GIT_TERMINAL_PROMPT='0'))
+        except (OSError, ValueError, subprocess.TimeoutExpired):
+            return None
     try:
         return subprocess.run(['git', '-C', str(REPO), *args], capture_output=True, text=True)
-    except (OSError, ValueError):
+    except (OSError, ValueError, subprocess.TimeoutExpired):
         return None
 
 
@@ -976,6 +988,42 @@ def _classify_provenance(build: str, paths: list[str]) -> tuple[str, str]:
                           f'diverged and the shipped paths differ; entries not compared')
 
 
+FETCH_TIMEOUT_S = 30
+
+
+def _origin_ahead(paths: list[str]) -> tuple[str, str]:
+    """Whether origin/main carries commits touching the shipped `paths` that this checkout's
+    HEAD lacks (2026-12-11: precheck passed the v4.72 package against a checkout one commit
+    behind origin/main, where main already held v4.73 of the same skill). Fetches first.
+      AHEAD  -- FAIL ORIGIN-AHEAD (fast-forward, then rebuild if the shipped content moved);
+      WARN   -- origin configured but the fetch failed or origin/main is unreadable;
+      OK     -- up to date for these paths, or no `origin` remote at all (silent)."""
+    r = _git_repo('remote', 'get-url', 'origin')
+    if r is None or r.returncode != 0:
+        return 'OK', ''
+    f = _git_repo('fetch', '-q', 'origin', 'main', timeout=FETCH_TIMEOUT_S)
+    v = _git_repo('rev-parse', '--verify', '-q', 'refs/remotes/origin/main')
+    if f is None or f.returncode != 0 or v is None or v.returncode != 0:
+        return 'WARN', ('origin/main not checked: git fetch origin failed or origin/main is '
+                        'unreadable; a newer shipped version on main would not be caught')
+    lg = _git_repo('log', '--format=%H %s', 'HEAD..refs/remotes/origin/main', '--', *paths)
+    if lg is None or lg.returncode != 0:
+        return 'WARN', 'origin/main not checked: git log HEAD..origin/main failed'
+    commits = [ln for ln in lg.stdout.splitlines() if ln.strip()]
+    if not commits:
+        return 'OK', ''
+    # Commits are not content: a squash-merged build, or a change plus its revert, leaves the
+    # shipped paths identical to HEAD's (review of 3cb5fa7). Only a content difference FAILs.
+    same = _git_repo('diff', '--quiet', 'HEAD', 'refs/remotes/origin/main', '--', *paths)
+    if same is not None and same.returncode == 0:
+        return 'OK', ''
+    newest = commits[0]
+    return 'AHEAD', (f'ORIGIN-AHEAD: origin/main has {len(commits)} commit(s) this checkout lacks '
+                     f'that touch shipped paths ({", ".join(paths)}); newest {newest[:12]} '
+                     f'"{newest[41:][:80]}". Fast-forward (git merge --ff-only origin/main; in the '
+                     f'PRIMARY checkout read references/entry-point-b.md first) and rebuild the '
+                     f'package if the shipped content changed')
+
 def cmd_precheck(pkgs: list[str]) -> int:
     rc = 0
     for pkg in pkgs:
@@ -1008,14 +1056,21 @@ def cmd_precheck(pkgs: list[str]) -> int:
             warns.append(f'provenance not checked: built from {build[:12]} with uncommitted '
                          f'changes in the skill; entries compared against this checkout as '
                          f'it is')
+        # The packager itself is a shipped path: its dep tables and is_bundled rules decide
+        # what goes in the package, and HEAD's copy is the one read (merge-gate round 2, C2).
+        try:
+            shipped = ([skill, 'tools/package_skills.py']
+                       + sorted(set(_packager_deps(skill)[0].values())))
+        except Exception:   # packager unimportable: the entry check reports it below
+            shipped = [skill, 'tools/package_skills.py']
+        okind, omsg = _origin_ahead(shipped)
+        if okind == 'AHEAD':
+            fails.append(omsg)
+        elif omsg:
+            warns.append(omsg)
+        if build is None or built_dirty:
+            pass
         else:
-            # The packager itself is a shipped path: its dep tables and is_bundled rules decide
-            # what goes in the package, and HEAD's copy is the one read (merge-gate round 2, C2).
-            try:
-                shipped = ([skill, 'tools/package_skills.py']
-                           + sorted(set(_packager_deps(skill)[0].values())))
-            except Exception:   # packager unimportable: the entry check reports it below
-                shipped = [skill, 'tools/package_skills.py']
             kind, msg = _classify_provenance(build, shipped)
             if kind in ('BEHIND', 'UNRESOLVED'):
                 fails.append(msg)
