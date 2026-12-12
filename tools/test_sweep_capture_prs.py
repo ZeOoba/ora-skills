@@ -148,6 +148,195 @@ class SupersededTests(unittest.TestCase):
         self.assertIn('`m1`', scp.close_comment(1, 'f' * 40, ['m1']))
 
 
+# ---------------------------------------------------------------- reconcile-claim marker (F9)
+
+def _iso(minutes_ago):
+    import datetime
+    # claim_work writes (and _parse_iso reads) second precision, no microseconds.
+    return (datetime.datetime.now()
+            - datetime.timedelta(minutes=minutes_ago)).strftime('%Y-%m-%dT%H:%M:%S')
+
+
+class FakeClaimLib:
+    """Minimal stand-in for ~/.claude/hooks/lib/claim_work.py's read API, so these tests
+    run where claim_work is absent (CI). Same contract: find_claim fails OPEN (a missing
+    dir or an unreadable file reads as no claim), which is exactly why the sweep must do
+    its own reachability checks."""
+    MAX_CLAIM_FILES = 512
+    TTL = 120
+
+    def __init__(self, base):
+        self.CLAIMS_DIR = str(base)
+
+    def claim_path(self, slug, base_dir=None):
+        return os.path.join(base_dir or self.CLAIMS_DIR, slug + '.json')
+
+    def _read(self, slug, base_dir):
+        try:
+            with open(self.claim_path(slug, base_dir), encoding='utf-8') as f:
+                d = json.load(f)
+        except Exception:
+            return None
+        if not isinstance(d, dict):
+            return None
+        import datetime
+        try:
+            age = (datetime.datetime.now()
+                   - datetime.datetime.fromisoformat(d['claimed_at'])).total_seconds() / 60
+        except Exception:
+            age = None
+        return {**d, 'slug': slug, 'age_minutes': age}
+
+    def find_claim(self, slug, base_dir=None):
+        c = self._read(slug, base_dir)
+        if c and c['age_minutes'] is not None and 0 <= c['age_minutes'] <= self.TTL:
+            return c
+        return None
+
+    def read_stale_claim(self, slug, base_dir=None):
+        c = self._read(slug, base_dir)
+        if c and c['age_minutes'] is not None and 0 <= c['age_minutes'] <= self.TTL:
+            return None
+        return c
+
+
+def _real_claim_lib():
+    import reimport_claims
+    return reimport_claims.load_lib()
+
+
+class ReconcileClaimTests(unittest.TestCase):
+    """A PENDING capture says, per skill, whether a live reconcile-<skill> claim exists.
+    A store that is missing or unreadable is UNKNOWN, never "no claim"."""
+
+    LIB = FakeClaimLib
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.store = Path(self.tmp.name) / 'active-work'
+        self.store.mkdir()
+        self.lib = self.make_lib()
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def make_lib(self):
+        return FakeClaimLib(self.store)
+
+    def put(self, skill, minutes_ago=5, raw=None):
+        path = Path(self.lib.claim_path(f'reconcile-{skill}', str(self.store)))
+        path.write_text(raw if raw is not None else json.dumps({
+            'session_id': 'sess-123', 'description': f'reconcile {skill}',
+            'claimed_at': _iso(minutes_ago), 'title': f'reconcile {skill}'}),
+            encoding='utf-8')
+
+    def status(self, *skills):
+        return scp.reconcile_claims(set(skills), lib=self.lib, base_dir=str(self.store))
+
+    def test_claimed(self):
+        self.put('a')
+        st = self.status('a')
+        self.assertEqual(st['a'][0], scp.CLAIMED)
+        self.assertIn('sess-123', st['a'][1])
+
+    def test_unclaimed_empty_store(self):
+        self.assertEqual(self.status('a')['a'][0], scp.UNCLAIMED)
+
+    def test_expired_claim_is_unclaimed(self):
+        self.put('a', minutes_ago=600)
+        st = self.status('a')
+        self.assertEqual(st['a'][0], scp.UNCLAIMED)
+        self.assertIn('expired', st['a'][1])
+
+    def test_other_slugs_do_not_count(self):
+        # A reimport claim, or a reconcile claim on a different skill, is not this one.
+        Path(self.lib.claim_path('reimport-a', str(self.store))).write_text(
+            json.dumps({'session_id': 's', 'claimed_at': _iso(1)}), encoding='utf-8')
+        self.put('b')
+        st = self.status('a', 'b')
+        self.assertEqual(st['a'][0], scp.UNCLAIMED)
+        self.assertEqual(st['b'][0], scp.CLAIMED)
+
+    def test_missing_store_is_unknown(self):
+        self.store.rmdir()
+        st = self.status('a', 'b')
+        self.assertEqual({v[0] for v in st.values()}, {scp.UNKNOWN})
+
+    def test_store_path_is_a_file_is_unknown(self):
+        self.store.rmdir()
+        self.store.write_text('not a dir', encoding='utf-8')
+        self.assertEqual(self.status('a')['a'][0], scp.UNKNOWN)
+
+    def test_unreadable_claim_file_is_unknown(self):
+        # find_claim fails open on a corrupt file; the sweep must not read that as "none".
+        self.put('a', raw='{not json')
+        self.assertEqual(self.status('a')['a'][0], scp.UNKNOWN)
+
+    def test_unparseable_timestamp_is_unknown(self):
+        self.put('a', raw=json.dumps({'session_id': 's', 'claimed_at': 'yesterday'}))
+        self.assertEqual(self.status('a')['a'][0], scp.UNKNOWN)
+
+    def test_store_over_scan_cap_is_unknown(self):
+        self.lib.MAX_CLAIM_FILES = 2
+        for i in range(3):
+            Path(self.lib.claim_path(f'x-{i}', str(self.store))).write_text('{}', encoding='utf-8')
+        self.assertEqual(self.status('a')['a'][0], scp.UNKNOWN)
+
+    def test_no_claim_lib_is_unknown(self):
+        st = scp.reconcile_claims({'a'}, lib=None)
+        self.assertEqual(st['a'][0], scp.UNKNOWN)
+
+    def test_lib_raising_is_unknown(self):
+        def boom(*a, **k):
+            raise OSError('denied')
+        self.lib.find_claim = boom
+        self.assertEqual(self.status('a')['a'][0], scp.UNKNOWN)
+
+    def test_note_marks_unclaimed_and_never_says_no_claim_for_unknown(self):
+        note = scp.claim_note({'a': (scp.UNCLAIMED, ''), 'b': (scp.CLAIMED, 'session s'),
+                               'c': (scp.UNKNOWN, 'claims store missing')})
+        self.assertIn('a NO RECONCILE CLAIM', note)
+        self.assertIn('b claimed by session s', note)
+        self.assertIn('c UNKNOWN', note)
+        unknown_only = scp.claim_note({'c': (scp.UNKNOWN, 'claims store missing')})
+        self.assertNotIn('NO RECONCILE CLAIM', unknown_only)
+
+    def test_note_for_capture_with_no_skill_dir(self):
+        self.assertIn('n/a', scp.claim_note({}))
+
+    def test_reads_only(self):
+        self.put('a')
+        before = sorted((p.name, p.stat().st_mtime_ns) for p in self.store.iterdir())
+        self.status('a', 'b')
+        after = sorted((p.name, p.stat().st_mtime_ns) for p in self.store.iterdir())
+        self.assertEqual(before, after)
+
+
+@unittest.skipUnless(_real_claim_lib() is not None, 'claim_work.py not available here')
+class ReconcileClaimRealLibTests(ReconcileClaimTests):
+    """Same cases against the real claim_work reader, pointed at a temp store (base_dir),
+    never the live ~/.claude/state store."""
+
+    def make_lib(self):
+        lib = _real_claim_lib()
+        # A shallow per-test wrapper so test_store_over_scan_cap_is_unknown /
+        # test_lib_raising_is_unknown can override attributes without mutating the module.
+        class Wrapped:
+            pass
+        w = Wrapped()
+        for name in ('find_claim', 'read_stale_claim', 'claim_path', 'MAX_CLAIM_FILES',
+                     'CLAIMS_DIR', 'attributable_session', 'own_session_id'):
+            if hasattr(lib, name):
+                setattr(w, name, getattr(lib, name))
+        return w
+
+    def test_store_over_scan_cap_is_unknown(self):
+        self.lib.MAX_CLAIM_FILES = 2
+        for i in range(3):
+            Path(self.lib.claim_path(f'x-{i}', str(self.store))).write_text('{}', encoding='utf-8')
+        self.assertEqual(self.status('a')['a'][0], scp.UNKNOWN)
+
+
 def _git(cwd, *args):
     subprocess.run(['git', '-C', str(cwd), *args], check=True, capture_output=True)
 
@@ -201,13 +390,17 @@ class EndToEndTests(unittest.TestCase):
             raise AssertionError(args)
         scp._gh = fake_gh
         self.lines = []
+        # Never read the live claims store from a test: inject the claim reader.
+        self.claim_state = {}
+        self.claims = lambda skills: {s: self.claim_state.get(s, (scp.UNCLAIMED, ''))
+                                      for s in skills}
 
     def tearDown(self):
         scp._gh = self.real_gh
         self.tmp.cleanup()
 
     def test_closes_only_the_landed_capture(self):
-        rc = scp.sweep(self.clone, log=self.lines.append)
+        rc = scp.sweep(self.clone, log=self.lines.append, claims=self.claims)
         self.assertEqual(rc, 0)
         self.assertEqual(self.closed, [10])
         text = '\n'.join(self.lines)
@@ -222,16 +415,49 @@ class EndToEndTests(unittest.TestCase):
         _git(seed, 'add', '.')
         _git(seed, 'commit', '-qm', 'reconcile b\n\nSupersedes-Capture: #11 b')
         _git(seed, 'push', '-q', 'origin', 'main')
-        rc = scp.sweep(self.clone, log=self.lines.append)
+        rc = scp.sweep(self.clone, log=self.lines.append, claims=self.claims)
         self.assertEqual(rc, 0)
         self.assertEqual(self.closed, [10, 11])
         self.assertIn('superseded by', '\n'.join(self.lines))
 
     def test_dry_run_closes_nothing(self):
-        rc = scp.sweep(self.clone, dry_run=True, log=self.lines.append)
+        rc = scp.sweep(self.clone, dry_run=True, log=self.lines.append, claims=self.claims)
         self.assertEqual(rc, 0)
         self.assertEqual(self.closed, [])
         self.assertIn('would close', '\n'.join(self.lines))
+
+    def test_pending_line_flags_unclaimed_skill(self):
+        scp.sweep(self.clone, dry_run=True, log=self.lines.append, claims=self.claims)
+        line = next(l for l in self.lines if '#11 ' in l)
+        self.assertIn('PENDING', line)
+        self.assertIn('b NO RECONCILE CLAIM', line)
+        self.assertIn('1 pending with NO RECONCILE CLAIM', self.lines[-1])
+        # A LANDED capture carries no claim note.
+        self.assertNotIn('reconcile:', next(l for l in self.lines if '#10 ' in l))
+
+    def test_pending_line_names_claim_holder(self):
+        self.claim_state['b'] = (scp.CLAIMED, 'session sess-9, claimed 3 min ago')
+        scp.sweep(self.clone, dry_run=True, log=self.lines.append, claims=self.claims)
+        line = next(l for l in self.lines if '#11 ' in l)
+        self.assertIn('b claimed by session sess-9', line)
+        self.assertNotIn('NO RECONCILE CLAIM', line)
+        self.assertIn('0 pending with NO RECONCILE CLAIM', self.lines[-1])
+
+    def test_pending_line_unknown_store_never_reads_as_unclaimed(self):
+        self.claim_state['b'] = (scp.UNKNOWN, 'claims store missing')
+        scp.sweep(self.clone, dry_run=True, log=self.lines.append, claims=self.claims)
+        line = next(l for l in self.lines if '#11 ' in l)
+        self.assertIn('b UNKNOWN', line)
+        self.assertNotIn('NO RECONCILE CLAIM', line)
+        self.assertIn('claim state unknown for 1', self.lines[-1])
+
+    def test_claim_reader_crash_does_not_break_sweep(self):
+        def boom(skills):
+            raise RuntimeError('reader exploded')
+        rc = scp.sweep(self.clone, dry_run=True, log=self.lines.append, claims=boom)
+        self.assertEqual(rc, 0)
+        line = next(l for l in self.lines if '#11 ' in l)
+        self.assertIn('b UNKNOWN', line)
 
 
 if __name__ == '__main__':
