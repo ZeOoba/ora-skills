@@ -36,6 +36,21 @@ and is reported:
   PENDING   -- a captured file still differs from main and nothing on main supersedes it.
   UNKNOWN   -- the branch could not be fetched or a blob could not be read. Never closed.
 
+Each PENDING line also says, per skill in the capture, whether a live `reconcile-<skill>`
+claim exists (claim_work's active-work store; taken by `repo_first_check.py
+--claim-reconcile <skill>`), so a capture nobody is reconciling shows up in the daily
+report instead of sitting unowned (F9, 2026-12-12):
+
+  <skill> claimed by <holder>   -- a session holds the reconcile.
+  <skill> NO RECONCILE CLAIM    -- the store was read and holds no live claim (an
+                                   expired one is noted). Nobody owns this drift.
+  <skill> UNKNOWN (<why>)       -- claim_work is unavailable, the store is missing or
+                                   unreadable, or this skill's claim file cannot be read.
+                                   Never reported as "no claim".
+
+The store is only READ: this sweep never claims, renews or releases anything (it runs in
+whichever session swept, not the one that will reconcile).
+
 Closing is reversible (`gh pr reopen`). The branch is never deleted (CLAUDE.md
 invariant 6); a closed capture branch stays on origin as the preservation copy.
 
@@ -63,6 +78,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
+import reimport_claims  # noqa: E402
 from pending_reimport import REPO, _normalized_hash_bytes  # noqa: E402
 from repo_first_check import NONINTERACTIVE_GIT_ENV  # noqa: E402
 
@@ -71,6 +87,8 @@ CREATE_NO_WINDOW = 0x08000000 if os.name == 'nt' else 0
 GIT_ENV = {**os.environ, **NONINTERACTIVE_GIT_ENV}
 
 LANDED, PENDING, UNKNOWN = 'LANDED', 'PENDING', 'UNKNOWN'
+CLAIMED, UNCLAIMED = 'CLAIMED', 'UNCLAIMED'
+_DEFAULT_LIB = object()
 
 
 # ---------------------------------------------------------------- pure helpers (tested)
@@ -165,6 +183,82 @@ def close_comment(n_files: int, main_sha: str, superseding: list = ()) -> str:
             'preserved has landed. The branch is kept. Reopen if this is wrong.')
 
 
+def reconcile_claims(skills, lib=_DEFAULT_LIB, base_dir=None) -> dict:
+    """{skill: (CLAIMED | UNCLAIMED | UNKNOWN, detail)} for each skill's `reconcile-<skill>`
+    claim in claim_work's active-work store. READ ONLY: nothing is claimed or written.
+
+    claim_work's readers fail OPEN -- a missing store directory or an unreadable claim
+    file reads as "no claim" -- which is right for a hook and wrong for this report, where
+    "no claim" means "nobody owns this drift". So before trusting a None from find_claim
+    this checks that the store is a readable directory within claim_work's scan cap, and
+    that a claim file present for the slug actually parses. Anything it cannot prove is
+    UNKNOWN. Never raises."""
+    skills = sorted(skills)
+
+    def every(state, detail):
+        return {s: (state, detail) for s in skills}
+
+    if lib is _DEFAULT_LIB:
+        lib = reimport_claims.load_lib()
+    if lib is None:
+        return every(UNKNOWN, 'claim_work not available here, claims cannot be read')
+    try:
+        base = str(base_dir or lib.CLAIMS_DIR)
+        if not os.path.isdir(base):
+            return every(UNKNOWN, f'claims store missing: {base}')
+        names = {n for n in os.listdir(base) if n.endswith('.json')}
+        cap = getattr(lib, 'MAX_CLAIM_FILES', None)
+        if isinstance(cap, int) and len(names) > cap:
+            # claim_work scans only the first `cap` files (sorted), so a claim past the
+            # cap is invisible to find_claim: absence proves nothing.
+            return every(UNKNOWN, f'claims store holds {len(names)} files, over the '
+                                  f'{cap}-file scan cap')
+    except Exception as e:  # noqa: BLE001
+        return every(UNKNOWN, f'claims store unreadable ({type(e).__name__})')
+    out = {}
+    for skill in skills:
+        claim_slug = reimport_claims.reconcile_slug(skill)
+        try:
+            c = lib.find_claim(claim_slug, base_dir=base)
+            if c:
+                out[skill] = (CLAIMED, reimport_claims.describe_holder(c))
+                continue
+            # Membership in the listing, not os.path.exists: a dangling link named like a
+            # claim must read as UNKNOWN, not as "no file" (review of PR 381, C13).
+            if os.path.basename(lib.claim_path(claim_slug, base)) not in names:
+                out[skill] = (UNCLAIMED, '')
+                continue
+            # A file exists but find_claim did not return it: expired, or unreadable.
+            stale = getattr(lib, 'read_stale_claim', None)
+            view = stale(claim_slug, base_dir=base) if stale else None
+            age = view.get('age_minutes') if isinstance(view, dict) else None
+            if isinstance(age, (int, float)) and age >= 0:
+                out[skill] = (UNCLAIMED, f'expired claim from {age:.0f} min ago')
+            else:
+                out[skill] = (UNKNOWN, f'{os.path.basename(lib.claim_path(claim_slug, base))} '
+                                       'present but unreadable or undated')
+        except Exception as e:  # noqa: BLE001 -- a claim read must never break the sweep
+            out[skill] = (UNKNOWN, f'claim read failed ({type(e).__name__})')
+    return out
+
+
+def claim_note(status: dict) -> str:
+    """The `[reconcile: ...]` suffix for a PENDING line. UNKNOWN never prints as no claim."""
+    if not status:
+        return 'reconcile: n/a (no skill directory in this capture)'
+    parts = []
+    for skill, (state, detail) in sorted(status.items()):
+        # Claim text is free-form and world-writable: keep it on one log line.
+        detail = ' '.join(str(detail).split())
+        if state == CLAIMED:
+            parts.append(f'{skill} claimed by {detail}')
+        elif state == UNCLAIMED:
+            parts.append(f'{skill} NO RECONCILE CLAIM' + (f' ({detail})' if detail else ''))
+        else:
+            parts.append(f'{skill} UNKNOWN ({detail or "claim state unreadable"})')
+    return 'reconcile: ' + '; '.join(parts)
+
+
 # ---------------------------------------------------------------- side-effecting layer
 
 def _git(repo: Path, *args, check: bool = True):
@@ -216,10 +310,13 @@ def open_captures(repo: Path) -> list:
                   key=lambda p: p['number'])
 
 
-def sweep(repo: Path = REPO, dry_run: bool = False, log=print, heartbeat=None) -> int:
+def sweep(repo: Path = REPO, dry_run: bool = False, log=print, heartbeat=None,
+          claims=None) -> int:
     """Classify every open capture PR; close the LANDED ones unless dry_run. Returns an
     exit code (0 ok, 1 a failure a human must see). `heartbeat()` is called before each
-    PR so a caller holding a staleness-timed lock can keep it fresh (review C9)."""
+    PR so a caller holding a staleness-timed lock can keep it fresh (review C9).
+    `claims(skills)` -> reconcile_claims()-shaped dict; the test seam for the claim store."""
+    claims = claims or reconcile_claims
     caps = open_captures(repo)
     if not caps:
         log('capture sweep: no open capture PRs')
@@ -228,6 +325,7 @@ def sweep(repo: Path = REPO, dry_run: bool = False, log=print, heartbeat=None) -
          f'+refs/heads/{BRANCH_PREFIX}*:refs/remotes/origin/{BRANCH_PREFIX}*')
     main_sha = _git(repo, 'rev-parse', 'origin/main').stdout.decode().strip()
     rc, counts = 0, {LANDED: 0, PENDING: 0, UNKNOWN: 0}
+    orphaned = claim_unknown = 0
     for pr in caps:
         if heartbeat:
             heartbeat()
@@ -248,6 +346,17 @@ def sweep(repo: Path = REPO, dry_run: bool = False, log=print, heartbeat=None) -
                 detail += '; superseded by ' + ', '.join(s[:12] for s in superseding)
         counts[v] += 1
         action = ''
+        if v == PENDING:
+            skills = capture_skills(files)
+            try:
+                status = claims(skills)
+            except Exception as e:  # noqa: BLE001 -- ownership is reporting, never a gate
+                status = {s: (UNKNOWN, f'claim read failed ({type(e).__name__})')
+                          for s in skills}
+            states = {state for state, _ in status.values()}
+            orphaned += UNCLAIMED in states
+            claim_unknown += UNKNOWN in states
+            detail += f' [{claim_note(status)}]'
         if v == LANDED:
             if dry_run:
                 action = ' -> would close (dry-run)'
@@ -261,7 +370,9 @@ def sweep(repo: Path = REPO, dry_run: bool = False, log=print, heartbeat=None) -
                     rc = 1
         log(f'capture sweep: #{pr["number"]} {pr["headRefName"]}: {v} ({detail}){action}')
     log(f'capture sweep: {len(caps)} open capture(s): {counts[LANDED]} landed, '
-        f'{counts[PENDING]} pending, {counts[UNKNOWN]} unknown'
+        f'{counts[PENDING]} pending, {counts[UNKNOWN]} unknown; '
+        f'{orphaned} pending with NO RECONCILE CLAIM'
+        + (f', claim state unknown for {claim_unknown}' if claim_unknown else '')
         + (' (dry-run)' if dry_run else ''))
     return rc
 
