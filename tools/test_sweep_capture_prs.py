@@ -276,6 +276,12 @@ class ReconcileClaimTests(unittest.TestCase):
         self.put('a', raw=json.dumps({'session_id': 's', 'claimed_at': 'yesterday'}))
         self.assertEqual(self.status('a')['a'][0], scp.UNKNOWN)
 
+    def test_future_dated_claim_is_unknown(self):
+        # Neither live nor expired per claim_work: never a false "no claim".
+        self.put('a', minutes_ago=-30)
+        st = self.status('a')
+        self.assertEqual(st['a'][0], scp.UNKNOWN)
+
     def test_store_over_scan_cap_is_unknown(self):
         self.lib.MAX_CLAIM_FILES = 2
         for i in range(3):
@@ -298,6 +304,7 @@ class ReconcileClaimTests(unittest.TestCase):
         self.assertIn('a NO RECONCILE CLAIM', note)
         self.assertIn('b claimed by session s', note)
         self.assertIn('c UNKNOWN', note)
+        self.assertNotIn('\n', scp.claim_note({'a': (scp.CLAIMED, 'session s ("x\nfake line")')}))
         unknown_only = scp.claim_note({'c': (scp.UNKNOWN, 'claims store missing')})
         self.assertNotIn('NO RECONCILE CLAIM', unknown_only)
 
@@ -315,7 +322,7 @@ class ReconcileClaimTests(unittest.TestCase):
 @unittest.skipUnless(_real_claim_lib() is not None, 'claim_work.py not available here')
 class ReconcileClaimRealLibTests(ReconcileClaimTests):
     """Same cases against the real claim_work reader, pointed at a temp store (base_dir),
-    never the live ~/.claude/state store."""
+    never the live ~/.claude/hooks/active-work store."""
 
     def make_lib(self):
         lib = _real_claim_lib()

@@ -206,7 +206,7 @@ def reconcile_claims(skills, lib=_DEFAULT_LIB, base_dir=None) -> dict:
         base = str(base_dir or lib.CLAIMS_DIR)
         if not os.path.isdir(base):
             return every(UNKNOWN, f'claims store missing: {base}')
-        names = [n for n in os.listdir(base) if n.endswith('.json')]
+        names = {n for n in os.listdir(base) if n.endswith('.json')}
         cap = getattr(lib, 'MAX_CLAIM_FILES', None)
         if isinstance(cap, int) and len(names) > cap:
             # claim_work scans only the first `cap` files (sorted), so a claim past the
@@ -223,7 +223,9 @@ def reconcile_claims(skills, lib=_DEFAULT_LIB, base_dir=None) -> dict:
             if c:
                 out[skill] = (CLAIMED, reimport_claims.describe_holder(c))
                 continue
-            if not os.path.exists(lib.claim_path(claim_slug, base)):
+            # Membership in the listing, not os.path.exists: a dangling link named like a
+            # claim must read as UNKNOWN, not as "no file" (review of PR 381, C13).
+            if os.path.basename(lib.claim_path(claim_slug, base)) not in names:
                 out[skill] = (UNCLAIMED, '')
                 continue
             # A file exists but find_claim did not return it: expired, or unreadable.
@@ -246,6 +248,8 @@ def claim_note(status: dict) -> str:
         return 'reconcile: n/a (no skill directory in this capture)'
     parts = []
     for skill, (state, detail) in sorted(status.items()):
+        # Claim text is free-form and world-writable: keep it on one log line.
+        detail = ' '.join(str(detail).split())
         if state == CLAIMED:
             parts.append(f'{skill} claimed by {detail}')
         elif state == UNCLAIMED:
