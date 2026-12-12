@@ -52,6 +52,10 @@ fi
 # third makes CI report skipped=3 and fail, which is the intended alarm.
 if [ ! -f "$HOME/.claude/hooks/lib/claim_work.py" ]; then
   ALLOWED_SKIPS="$ALLOWED_SKIPS tools/test_reimport_claims.py=2"
+  # Same library, same reason: test_sweep_capture_prs.py's ReconcileClaimRealLibTests re-runs
+  # all 15 ReconcileClaimTests cases against the real claim_work (temp store). The fake-lib copy
+  # of those cases always runs, so CI keeps the coverage. A 16th case makes CI fail: update this.
+  ALLOWED_SKIPS="$ALLOWED_SKIPS tools/test_sweep_capture_prs.py=15"
 fi
 
 # Plain-assert check scripts with no unittest runner; each prints `all checks passed`
