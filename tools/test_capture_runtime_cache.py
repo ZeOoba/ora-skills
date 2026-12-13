@@ -2,6 +2,7 @@
 a synthetic git repo / origin / cache (never the live repo or runtime cache)."""
 import io
 import os
+import shutil
 import subprocess
 import sys
 from contextlib import redirect_stdout
@@ -573,6 +574,13 @@ class QueueTests(EndToEndTests):
     # the inherited capture tests already run in EndToEndTests
     test_capture_run = None
     test_dry_run_writes_nothing = None
+
+    def setUp(self):
+        super().setUp()
+        # Queue behaviour only: with nothing to capture, back-to-back runs in the same
+        # second cannot collide on the second-resolution capture branch name.
+        shutil.rmtree(self.cache)
+        self.cache.mkdir()
 
     def _queue(self, branch):
         entry = {'branch': branch, 'rows': [['gone', ['SKILL.md'], 'x']], 'stamp': 's'}
