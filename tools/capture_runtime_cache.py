@@ -43,7 +43,9 @@ What a run does
    Only when both pass:
    push the branch and open a PR marked DO-NOT-MERGE-AS-IS. The worktree is removed
    either way. A blocked or failed push leaves the commits on the local branch, exits 1,
-   and is retried on the next run.
+   and is retried on the next run. Once that branch is deleted or archived (its content
+   was reconciled another way), the next run logs DROPPED, moves the entry to
+   `dropped_push` in state.json, and stops retrying it.
 
 Usage
 -----
@@ -462,6 +464,20 @@ def _gate_text(root: Path, rel: str, data: bytes) -> str:
 _DATA_URI = re.compile(r'data:[^,]*;base64,', re.IGNORECASE)
 
 
+def branch_is_gone(branch: str) -> bool:
+    """True only when two probes agree that neither the local branch nor its
+    origin-tracking ref exists; anything else means "unknown" and the entry stays queued.
+    Each covers the other's blind spot: `show-ref --verify` exits 1 for a locked or damaged
+    ref file as well as a missing one (`for-each-ref` warns on stderr), and `for-each-ref`
+    silently lists nothing when the ref DIRECTORY is unreadable (`show-ref` opens the ref
+    by path and still finds it)."""
+    refs = (f'refs/heads/{branch}', f'refs/remotes/origin/{branch}')
+    r = _git('for-each-ref', '--format=%(refname)', *refs, check=False)
+    return (r.returncode == 0 and not r.stdout.strip() and not r.stderr.strip()
+            and all(_git('show-ref', '--verify', '--quiet', ref, check=False).returncode == 1
+                    for ref in refs))
+
+
 def push_and_pr(entry: dict) -> str:
     """Push entry['branch'] and make sure a PR exists for it. Idempotent, so a branch
     left in state['pending_push'] by a failed run is simply retried. Returns the PR URL.
@@ -509,6 +525,15 @@ def run(full: bool, dry_run: bool, cache_root: Path = CACHE_ROOT, rpm_root: Path
     if not dry_run:
         for entry in list(state['pending_push']):
             try:
+                if branch_is_gone(entry['branch']):
+                    # Reconciled or archived by hand: the push can never succeed, and retrying
+                    # it logged an error on every run (2026-12-12). The `captured` record
+                    # stays, so the identical file set is not captured again.
+                    state['pending_push'].remove(entry)
+                    state.setdefault('dropped_push', []).append({**entry, 'dropped_at': _now()})
+                    _log(f'DROPPED {entry["branch"]} from the push queue: the branch no longer '
+                         f'exists ({", ".join(r[0] for r in entry["rows"])})')
+                    continue
                 url = push_and_pr(entry)
                 state['pending_push'].remove(entry)
                 _log(f'retry ok: {entry["branch"]} -> {url}')
