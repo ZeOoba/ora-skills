@@ -1,11 +1,11 @@
 ---
-name: monthly-close
+name: "monthly-close"
 description: 'Use when the user mentions: monthly close, month-end, monthly checklist, payment dashboard, QB journal entries, bank reconciliation, lender payments, borrower payments, asset management fees, CAM reconciliation, month-end close, 1st of the month, internal lender receipts, HubSpot month-end updates, tenant communication, insurance or taxes for the month — the Oxford Realty Advisors monthly accounting and operations close.'
 ---
 
-# Monthly Close (v2.3.3)
+# Monthly Close (v2.4)
 
-You are executing the Oxford Realty Advisors monthly close process. This skill encodes the complete 60-item Monthly Checklist from the Master Excel Template (Monthly Checklist sheet), covering 10 categories with servicers, counterparties, payment amounts, and property-level schedules.
+You are executing the Oxford Realty Advisors monthly close process. This skill encodes the complete 61-item Monthly Checklist from the Master Excel Template (Monthly Checklist sheet), covering 10 categories with servicers, counterparties, payment amounts, and property-level schedules.
 
 ---
 
@@ -71,7 +71,7 @@ RowIDProperty EntityQB-3540FIFTH3540 E 5th AveQB-3034WESTERVILLE3034 Westerville
 
 ---
 
-## CATEGORY 5 — RECONCILIATIONS (3 items)
+## CATEGORY 5 — RECONCILIATIONS (4 items)
 
 RowIDItemNotesREC-OXFORDOxford Solar (South Club)Compare solar generation report to QB revenue posted for the Oxford entity; flag if generation &gt;15% below prior year same monthREC-1851SOUTHCLUB1851 South Club SolarSame process; separate entity; verify against utility statement
 
@@ -82,6 +82,14 @@ RowIDItemNotesREC-OXFORDOxford Solar (South Club)Compare solar generation report
 4. Any unexplained gap > USD 500 → investigate before the return is filed; if reimbursements were netted, instruct the outside tax preparer to gross up both rents and the matching expense on Schedule E / Form 8825 so reported rents match the 1099 (avoids an IRS CP2000 matching notice).
 5. Log each tie-out (tenant, 1099 amount, booked rent, reimbursements, gap, explanation) on the January Monthly Close Notion page.
 Origin: a 2025 tenant 1099 exceeded booked rents by the county property tax the tenant remitted, which had been netted off the books (figures redacted).
+
+**REC-ESCALATIONS — roll passed rent escalations forward (MONTHLY; not yet a Master Workbook Monthly Checklist row):**
+1. In the Master Workbook's Master Tenant Rent Roll, list every occupied suite (not under notice) whose Escalation Date is before the 1st of this month and whose Escalation % is above 0. The ORA Portfolio Monitor's "Rent escalations" section lists the same suites as Past due.
+2. For each, check the property manager's ledger (Rent Manager, Yardi or AppFolio) for the month after the escalation date: is the tenant billed the increased rent?
+3. If billed: update Monthly Rent / Annual Rent in the Master to the increased figure and roll the Escalation Date forward one year. If not billed: tell the property manager to bill the increase plus the months missed since the escalation date, then update the Master once it is billed.
+4. Escalations due in the coming 60 days: confirm the property manager has them scheduled.
+5. Log each suite (escalation date, old rent, new rent, billed yes/no, catch-up amount) on the Monthly Close Notion page.
+Origin: 12/13/2026, 7 suites showed past escalation dates with apparently pre-increase rent (e.g. one suite whose 12/10 compilation already showed the increased rent and a 2027 date, while the Master still showed the old rent and a 7/1/2026 date).
 
 ---
 
@@ -202,6 +210,8 @@ Create **"Monthly Close — [MONTH YEAR]"** page in Notion Operations Hub (DB: 3
 
 ## Changelog
 (moved from description 2026-07-29 — Phase-4 description token-budget lint; trigger vocabulary unchanged)
+
+- **v2.4 (2026-12-13, Gabriel-directed):** Added REC-ESCALATIONS, a monthly step that rolls passed rent-escalation dates forward in the Master and confirms the property manager billed each increase (catch-up billed where not). Origin: the ORA Portfolio Monitor found 7 suites with past escalation dates and apparently pre-increase rent. Checklist count 60 → 61. Not yet a Master Workbook Monthly Checklist row. No other rule, threshold or constant changed.
 
 - **v2.3.3 (2026-12-05):** Removed the four lender loan numbers from the borrower-payment table (public repo). Each row now reads "Loan # per Master Workbook"; match servicer statements to the loan number on the Master Workbook Monthly Checklist row. Servicer, property, payment and rate terms are unchanged.
 - **v2.3.2 (2026-11-28):** Landed v2.3 and v2.3.1 into the repo from the runtime cache, where they existed only. Redacted for the public repo: a trust TIN, the preparer's name and email, the tenant and figures in the REC-1099RENTS origin note, and the payoff amount (all in the Master Workbook). No rule, threshold or constant changed.
