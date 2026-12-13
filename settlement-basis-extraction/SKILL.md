@@ -188,8 +188,8 @@ cell blank (never USD 0), set `basis = blank`, and log "needs assessor ratio
 or appraisal split". Franklin County OH, Baltimore City and County MD,
 Dorchester County MD and Talbot County MD publish land/improvement
 ratios; cite the source and as-of date and set `basis = derived`. Seller
-credits reduce basis -- carry them in their own column (for example the
-5600 Sunnyside 1992 credit of USD 1,137.30), never netted into a charge line. A 1031 replacement row's
+credits reduce basis -- carry them in their own column (for example a
+proration credit), never netted into a charge line. A 1031 replacement row's
 "indicated basis" is COST; tax basis is carryover, so label it as such.
 
 ### 6. Update the EXCHANGE_1031 tab and the 1031 chain register together, at every closing
@@ -287,7 +287,7 @@ Before reporting the job done, run `ocr_twins.py` over:
 2. `Business\Taxes Estimated + Returns` (`--scope returns`);
 3. `Business\Loans External` (`--scope returns`), because lender packages
    are where full-year entity returns end up (the TY2020-2023 returns were
-   found only in the Park National loan file).
+   found only in a lender loan file).
 
 `--scope returns` matches return-type file names: 1040/1041/1065/1120/
 1120-S, K-1, 8824, 4562, 8825, `MD Form 510/511/502`, IT 4738, BR-25,
@@ -344,14 +344,14 @@ summary in the response.
 
 ## Changelog
 
-- v1.6.1 (2026-12-13): Entity and member names removed from the same-taxpayer example (public repo). No procedure, check, figure or governor constant changed.
+- v1.6.1 (2026-12-13): Entity and member names removed from the same-taxpayer example (public repo). No procedure, check, figure or governor constant changed. Lender name and a property credit example removed.
 - v1.6 (2026-11-25): Added step 10, a twin sweep over the settlement
   folders plus `Taxes Estimated + Returns` and `Loans External`
   (`--scope returns`). Step 2 now runs through `_ora-tax-tools\ocr_twins.py`
   (census by default; `--run` creates twins; never overwrites; flags
   unusable twins; parks failures as `(OCR)-FAILED.pdf`; skips byte-identical
   duplicates). Root incident: on 2026-11-24 the scanned TY2023 entity
-  returns sat unsearchable in the Park National loan file, so open-item
+  returns sat unsearchable in a lender loan file, so open-item
   sweeps missed Forms 8824 and the an entity's basis step-up until they were OCR'd
   by hand. The first sweep (2026-11-25) found two more scanned returns
   (a state entity return and an individual return); both folders now census

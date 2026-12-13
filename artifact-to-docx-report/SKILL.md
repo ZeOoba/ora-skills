@@ -37,4 +37,4 @@ One command for the whole chain: `bash scripts/run_pipeline.sh index.html exampl
 
 ## Changelog
 
-- **v1.0.1 (2026-12-13):** Tenant names in the example report replaced with placeholders (public repo). First numbered version; no pipeline change.
+- **v1.0.1 (2026-12-13):** Tenant names in the example report replaced with placeholders (public repo). First numbered version; no pipeline change. Loan terms in the example replaced with placeholders.

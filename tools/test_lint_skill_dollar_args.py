@@ -30,8 +30,8 @@ class FixBody(unittest.TestCase):
         self.assertEqual(L.fix_body("(-$5) and ($3K)\n"), "(-USD 5) and (USD 3K)\n")
 
     def test_money_glued_to_a_word_gets_a_space(self):
-        self.assertEqual(L.fix_body("Amortizing$16,304.46 and Only$125.23\n"),
-                         "Amortizing USD 16,304.46 and Only USD 125.23\n")
+        self.assertEqual(L.fix_body("Amortizing$12,345.67 and Only$123.45\n"),
+                         "Amortizing USD 12,345.67 and Only USD 123.45\n")
 
     def test_spreadsheet_references_left_alone(self):
         for ref in ("=$B$5*2", "=SUM(A$1:A$9)", "=$AB$12", "=C$3", "Inputs!$B$38", "range B$2:B$9"):
@@ -130,7 +130,7 @@ class Cli(unittest.TestCase):
         self.assertIn("WARN(code-only)", out)
 
     def test_glued_money_is_fail_not_code_only(self):
-        d = self._tree({"a/SKILL.md": FM + "# A\nInt Only$1,365.00\n"})
+        d = self._tree({"a/SKILL.md": FM + "# A\nInt Only$1,234.00\n"})
         code, out = _run(d)
         self.assertEqual(code, 1, out)
         self.assertIn("FAIL", out)

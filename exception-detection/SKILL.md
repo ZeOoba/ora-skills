@@ -9,7 +9,7 @@ description: "Use when scanning Oxford Realty Advisors operations for financial 
 
 (moved from description 2026-07-29 — Phase-4 description token-budget lint; trigger vocabulary unchanged)
 
-- **v1.7.2 (2026-12-13):** A tenant name in the v1.3 entry removed (public repo). No procedure, check, figure or governor constant changed.
+- **v1.7.2 (2026-12-13):** A tenant name in the v1.3 entry removed (public repo). No procedure, check, figure or governor constant changed. Counsel's name removed from the severity table.
 - **v1.7.1 (2026-11-14):** Wording only: dollar figures in the body now read "USD n" with no dollar sign before a digit, because a skill invoked with arguments has every dollar-digit sequence in its body replaced by an argument token (`tools/lint_skill_dollar_args.py`). No value, rule, threshold or constant changed.
 - **v1.7 (2026-11-06, Gabriel in-turn):** The Category 1 rent-floor Watch row computed `Rent PSF (Annual) / 12 / SF < 2.50/mo`. `Rent PSF (Annual)` is already per square foot, so dividing by SF again made the value tiny and the row fired on every tenant with a populated value (28 of 298 rows in the 2026-09-13 snapshot; the other 270 were blank and never evaluated). Even without the second division, USD 2.50/SF/month is USD 30/SF/yr, above shallow-bay market. The row now tests `Rent PSF (Annual) < 2.50`, an annual floor that catches egregiously low or mis-keyed rents. Gabriel chose the USD 2.50/SF/yr reading of the existing number. Review correction, also Gabriel in-turn: where the PSF is blank and SF > 0 the row derives Monthly Rent × 12 / SF, and the scan reports evaluated and unevaluable counts, because about 75% of Active rows carried a blank PSF and would otherwise have been skipped silently. This detection threshold changed in unit (monthly to annual); no scored or governor constant changed.
 
@@ -104,7 +104,7 @@ Rule: when the resolved date belongs to a deal whose `Next Action` contains `PAR
 
 | Severity | Response Time | Who Acts | Escalation |
 |----------|--------------|----------|------------|
-| 🔴 Critical | Same day | Gabriel | Phil Collins if legal/eviction |
+| 🔴 Critical | Same day | Gabriel | Outside counsel if legal/eviction |
 | 🟠 Elevated | Within 3 days | Gabriel | Flag in daily brief |
 | 🟡 Watch | Within 2 weeks | Gabriel or PM | Track in monthly checklist |
 | 🔵 Info | Next planning cycle | Gabriel | Log in knowledge base |

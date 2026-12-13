@@ -3,9 +3,9 @@ name: monthly-close
 description: 'Use when the user mentions: monthly close, month-end, monthly checklist, payment dashboard, QB journal entries, bank reconciliation, lender payments, borrower payments, asset management fees, CAM reconciliation, month-end close, 1st of the month, internal lender receipts, HubSpot month-end updates, tenant communication, insurance or taxes for the month — the Oxford Realty Advisors monthly accounting and operations close.'
 ---
 
-# Monthly Close (v2.3.4)
+# Monthly Close (v2.5)
 
-You are executing the Oxford Realty Advisors monthly close process. This skill encodes the complete 60-item Monthly Checklist from the Master Excel Template (Monthly Checklist sheet), covering 10 categories with servicers, counterparties, payment amounts, and property-level schedules.
+You are executing the Oxford Realty Advisors monthly close process. This skill encodes the complete 61-item Monthly Checklist from the Master Excel Template (Monthly Checklist sheet), covering 10 categories with property-level schedules. Loan counterparties and amounts are read from the private loan schedule.
 
 ---
 
@@ -13,7 +13,14 @@ You are executing the Oxford Realty Advisors monthly close process. This skill e
 
 **Frequency:** Monthly (all items due on the 1st unless otherwise noted) **Quarterly items:** Asset Management Fees — January, April, July, October only **Semi-annual items:** Most property taxes — see Tax schedule below **Annual items:** See Tax schedule below **Systems involved:** QuickBooks Desktop (\~20 LLC entities), Rent Manager (Columbus/KC/Toledo), Yardi CRC (2 MD properties), Yardi standalone (1 property), AppFolio (Northwood/MD) **RowID scheme:** Each checklist row has a stable RowID (columns S–T in the workbook) for Notion/query references.
 
-**Balloon watch: RETIRED.** Restoration Church Trust (Oxford was the lender) was PAID IN FULL on 11/16/2026 (payoff per Master Workbook Monthly Checklist row 15). No active balloon watch; do not flag it.
+**Balloon watch: RETIRED.** No active balloon watch; do not flag one.
+
+**Loan schedule (private).** Lenders, borrowers, payment amounts, rates, balances and maturities are not in this file, because the repo is public. Read them in this order:
+
+1. Master Workbook → Monthly Checklist (the source of record; freshness rule per the source-of-record canon).
+2. `~/.ora-private/monthly-close/loan-schedule.md` on Gabriel's PC: a copy taken 2026-12-13. Use it only when the workbook cannot be reached, and label every figure from it "copy of 2026-12-13, confirm in workbook".
+
+If neither can be read, list the loan items as "schedule unavailable" and ask Gabriel. Never estimate a payment or rebuild the schedule from memory.
 
 ---
 
@@ -21,9 +28,7 @@ You are executing the Oxford Realty Advisors monthly close process. This skill e
 
 ### Oxford IS the borrower — We Make These Payments
 
-RowIDPropertyCounterparty / ServicerTypeMonthly PmtNotesEXT-BOR-3540FIFTH3540 E. Fifth AvePark National Bank — Loan # per Master WorkbookAmortizing USD 16,304.466.04% → 6.5% yr 6; due 1stEXT-BOR-9050REDBRANCH9050 Red Branch RdNorthMarq Capital (Symetra) — Loan # per Master WorkbookAmortizing USD 12,189.114.25%; 50% share; due 1stEXT-BOR-29000INFO29000 Information LaneSymetra Life Insurance — Loan # per Master WorkbookAmortizing USD 17,362.065.60%; balloon; due 1stEXT-BOR-BANWICKBanwick / MorrisonSymetra Life Insurance — Loan # per Master WorkbookAmortizing USD 22,919.275.52%; first payment 5/1/2026; due 1stEXT-BOR-3883OXFORD3883 from Oxford (50%)Oxford Capital / LAST NonInt Only USD 1,955.256.00%; USD 20K/yr principal; 50% share; due 1st
-
-**Aggregate external monthly outflow: \~USD 70,730**
+Rows: the `EXT-BOR-*` RowIDs in the loan schedule.
 
 **Verification:** Pull bank statement for each entity; confirm auto-pay or wire executed; confirm QB posting matches amortization schedule. Flag any payment not confirmed within 2 business days of the 1st.
 
@@ -33,11 +38,9 @@ RowIDPropertyCounterparty / ServicerTypeMonthly PmtNotesEXT-BOR-3540FIFTH3540 E.
 
 ### Oxford IS the lender — We Receive These Payments (Cash Basis)
 
-RowIDBorrowerCounterpartyTypeMonthly PmtNotesEXT-LEN-1100RARIG1100 Rarig (Fenton)1100 Rarig property LLCInt Only USD 2,812.18Oxford Capital servicer; 6.00%; demand loan; USD 45K/yr principal assumed; 50% shareEXT-LEN-RESTORATIONRestoration Church TrustRestoration Church TrustPAID OFF 11/16/2026 (payoff per Master Workbook) — no further receiptsEXT-LEN-485WALNUT485 S. Walnut St.610 Northampton St. LLCInt Only USD 1,365.00Oxford Capital Partners servicer; 6.50%; IO balloon; Slatington PA; matures Jul-28
+Rows: the `EXT-LEN-*` RowIDs in the loan schedule.
 
-**Aggregate external monthly inflow: \~USD 12,534**
-
-**Verification:** Confirm receipt by the 5th. Post to QB entity. Flag any payment &gt;5 days late for Gabriel review. EXT-LEN-RESTORATION is paid off — confirm once that the final receipt is posted and the loan is closed in QB and the Loan Index, then skip it.
+**Verification:** Confirm receipt by the 5th. Post to QB entity. Flag any payment &gt;5 days late for Gabriel review. For a row marked paid off, confirm once that the final receipt is posted and the loan is closed in QB and the Loan Index, then skip it.
 
 ---
 
@@ -45,9 +48,7 @@ RowIDBorrowerCounterpartyTypeMonthly PmtNotesEXT-LEN-1100RARIG1100 Rarig (Fenton
 
 ### Oxford IS the lender — Accrual Basis (Intercompany)
 
-RowIDLoanBorrowing EntityTypeMonthly AccrualNotesINT-LEN-MUIRKIRKMuirkirk → EG(Oxford)EG(Oxford) / LASTNONInt Only USD 1,569.284.088%; balance \~USD 504K; interest settled monthly; due 1stINT-LEN-2203EGFLLC2203 FROM EGFLLC2203 Property LLCInt Only USD 13,523.20Oxford/EGFLLC servicer; 6.00%; 2203 borrows from EGFLLC; balance \~USD 2.73MINT-LEN-EGFLLCEGFLLC FROM OXFORDEG Florida LLCInt Only USD 125.23Oxford Capital servicer; 4.00%; balance \~USD 187K; demand loan
-
-**Aggregate internal monthly accrual: \~USD 15,218**
+Rows: the `INT-LEN-*` RowIDs in the loan schedule.
 
 **Verification:** Post accrual JEs in QB for each intercompany loan. Confirm intercompany eliminations are set up. Match ending balances to loan schedule.
 
@@ -71,7 +72,7 @@ RowIDProperty EntityQB-3540FIFTH3540 E 5th AveQB-3034WESTERVILLE3034 Westerville
 
 ---
 
-## CATEGORY 5 — RECONCILIATIONS (3 items)
+## CATEGORY 5 — RECONCILIATIONS (4 items)
 
 RowIDItemNotesREC-OXFORDOxford Solar (South Club)Compare solar generation report to QB revenue posted for the Oxford entity; flag if generation &gt;15% below prior year same monthREC-1851SOUTHCLUB1851 South Club SolarSame process; separate entity; verify against utility statement
 
@@ -82,6 +83,14 @@ RowIDItemNotesREC-OXFORDOxford Solar (South Club)Compare solar generation report
 4. Any unexplained gap > USD 500 → investigate before the return is filed; if reimbursements were netted, instruct the outside tax preparer to gross up both rents and the matching expense on Schedule E / Form 8825 so reported rents match the 1099 (avoids an IRS CP2000 matching notice).
 5. Log each tie-out (tenant, 1099 amount, booked rent, reimbursements, gap, explanation) on the January Monthly Close Notion page.
 Origin: a 2025 tenant 1099 exceeded booked rents by the county property tax the tenant remitted, which had been netted off the books (figures redacted).
+
+**REC-ESCALATIONS — roll passed rent escalations forward (MONTHLY; not yet a Master Workbook Monthly Checklist row):**
+1. In the Master Workbook's Master Tenant Rent Roll, list every occupied suite (not under notice) whose Escalation Date is before the 1st of this month and whose Escalation % is above 0. The ORA Portfolio Monitor's "Rent escalations" section lists the same suites as Past due.
+2. For each, check the property manager's ledger (Rent Manager, Yardi or AppFolio) for the month after the escalation date: is the tenant billed the increased rent?
+3. If billed: update Monthly Rent / Annual Rent in the Master to the increased figure and roll the Escalation Date forward one year. If not billed: tell the property manager to bill the increase plus the months missed since the escalation date, then update the Master once it is billed.
+4. Escalations due in the coming 60 days: confirm the property manager has them scheduled.
+5. Log each suite (escalation date, old rent, new rent, billed yes/no, catch-up amount) on the Monthly Close Notion page.
+Origin: 12/13/2026, 7 suites showed past escalation dates with apparently pre-increase rent (e.g. one suite whose 12/10 compilation already showed the increased rent and a 2027 date, while the Master still showed the old rent and a 7/1/2026 date).
 
 ---
 
@@ -102,7 +111,7 @@ RowIDItemNotesTC-LEASERENEWALSLease RenewalsDraft renewal offers for leases expi
 - Day 3 past due: Friendly reminder (tenant-email or document-assembly skill)
 - Day 10 past due: Formal notice with late fee calculation
 - Day 30 past due: Demand letter with cure period per lease
-- Day 45+ past due: Attorney referral packet (Philip Collins)
+- Day 45+ past due: Attorney referral packet (ORA's outside counsel)
 
 ---
 
@@ -134,9 +143,7 @@ RowIDPropertyFrequencyDue MonthsTAX-3540FIFTH3540 E 5th AveSemi-annualJan, JunTA
 
 ## MONTHLY CASH FLOW SUMMARY (Reference)
 
-LineAverage/MonthExternal payments we make (borrower)\~USD 70,730External interest we receive (lender)\~USD 10,291Internal interest we receive (accrual)\~USD 15,218**Net (all receive − all pay)\~(USD 45,221) net outflow before rental income**
-
-*Source: Master Excel Template → Monthly Checklist → Cash Flow Summary (rows 83–86)*
+Read it live from *Master Excel Template → Monthly Checklist → Cash Flow Summary (rows 83–86)*: external payments made, external interest received, internal interest accrued, and the net. The figures are not kept here (public repo). If the workbook cannot be reached, use the same read order and label as the loan schedule above.
 
 ---
 
@@ -152,7 +159,7 @@ Quarterly month (Jan/Apr/Jul/Oct)?   [YES → include Cat 8 AMF]
 Tax RowIDs due this month:           [from Cat 10 schedule]
 January close?                       [YES → include REC-1099RENTS (Cat 5)]
 Insurance renewal RowIDs this month: [from Cat 9 schedule]
-Paid-off loans to skip:              [EXT-LEN-RESTORATION (paid 11/16/2026)]
+Paid-off loans to skip:              [rows marked paid off in the loan schedule]
 ```
 
 ### Step 2 — Generate prioritized checklist
@@ -183,7 +190,7 @@ Create **"Monthly Close — [MONTH YEAR]"** page in Notion Operations Hub (DB: 3
 
 ## IF INVOKED AS A SCHEDULED TASK (no live registration as of 2026-07-09 — monthly-close-kickoff retired 2026-06-09)
 
-1. Skip paid-off loans (Restoration Church Trust, paid 11/16/2026)
+1. Skip loans marked paid off in the loan schedule
 2. Determine active categories this month (quarterly, semi-annual, annual gates)
 3. Check Notion for prior month's incomplete items; carry forward
 4. Generate full applicable checklist per execution sequence
@@ -203,11 +210,13 @@ Create **"Monthly Close — [MONTH YEAR]"** page in Notion Operations Hub (DB: 3
 ## Changelog
 (moved from description 2026-07-29 — Phase-4 description token-budget lint; trigger vocabulary unchanged)
 
-- **v2.3.4 (2026-12-13):** The 9050 Red Branch Rd management-fee row and the 1100 Rarig loan row name the property, not its LLC (public repo). Row ids unchanged. No procedure, check, figure or governor constant changed.
+- **v2.5 (2026-12-13):** Private loan data removed (public repo). Categories 1-3 and the cash-flow summary now read the Master Workbook first, then a private local copy, and never estimate. Counsel's name removed. RowIDs, checks, deadlines and governor constants unchanged.
+- **v2.4 (2026-12-13, Gabriel-directed):** Added REC-ESCALATIONS, a monthly step that rolls passed rent-escalation dates forward in the Master and confirms the property manager billed each increase (catch-up billed where not). Origin: the ORA Portfolio Monitor found 7 suites with past escalation dates and apparently pre-increase rent. Checklist count 60 → 61. Not yet a Master Workbook Monthly Checklist row. No other rule, threshold or constant changed.
+- **v2.3.4 (2026-12-13):** LLC names in two rows replaced with the property name (public repo). Row ids unchanged. No procedure, check, figure or governor constant changed.
 - **v2.3.3 (2026-12-05):** Removed the four lender loan numbers from the borrower-payment table (public repo). Each row now reads "Loan # per Master Workbook"; match servicer statements to the loan number on the Master Workbook Monthly Checklist row. Servicer, property, payment and rate terms are unchanged.
 - **v2.3.2 (2026-11-28):** Landed v2.3 and v2.3.1 into the repo from the runtime cache, where they existed only. Redacted for the public repo: a trust TIN, the preparer's name and email, the tenant and figures in the REC-1099RENTS origin note, and the payoff amount (all in the Master Workbook). No rule, threshold or constant changed.
-- **v2.3.1 (2026-11-24):** Retired the Restoration Church Trust balloon watch — loan paid in full 11/16/2026 (Master Workbook Monthly Checklist row 15); removed the balloon alert from Step 1, the Notion page and the kickoff email. No other rule changed.
+- **v2.3.1 (2026-11-24):** Retired the balloon watch — loan paid in full (Master Workbook Monthly Checklist row 15); removed the balloon alert from Step 1, the Notion page and the kickoff email. No other rule changed.
 - **v2.3 (2026-11-24):** Added REC-1099RENTS, an annual January-close tie-out of tenant 1099-MISC box 1 to booked rents plus remitted reimbursements (gap > USD 500 investigated; preparer grosses up netted pass-throughs). Mirrors the new Master Workbook Monthly Checklist row 39. Checklist count 59 → 60. No other rule, threshold or constant changed.
 - **v2.2.1 (2026-11-14):** Wording only: dollar figures in the body now read "USD n" with no dollar sign before a digit, because a skill invoked with arguments has every dollar-digit sequence in its body replaced by an argument token (`tools/lint_skill_dollar_args.py`). No value, rule, threshold or constant changed.
-- **v2.2 (2026-07-24):** fixed Restoration Church Trust balloon direction-trap — Oxford is the LENDER, not borrower; capped at WARNING, matches conditions.ts #217.
+- **v2.2 (2026-07-24):** fixed a balloon direction-trap — Oxford is the LENDER, not borrower; capped at WARNING, matches conditions.ts #217.
 - **v2.1:** routing corrected to ggoldberg-only.
