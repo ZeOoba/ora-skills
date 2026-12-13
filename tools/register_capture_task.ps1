@@ -6,18 +6,23 @@
 #   powershell -NoProfile -ExecutionPolicy Bypass -File C:\Users\Owner\ora-skills\tools\register_capture_task.ps1
 #
 # Runs only while Gabriel is logged on (it needs his AppData runtime cache and his git/gh
-# credentials). conhost --headless gives the run a hidden console that every child process
-# (git, gh) shares, so nothing flashes on screen. To pause: Disable-ScheduledTask -TaskName
-# 'ORA Skill Cache Capture'. Re-running this script replaces the task in place.
+# credentials). pythonw + tools/run_hidden.py keeps every window hidden (git and gh included)
+# and passes the tool's real exit code to Task Scheduler, so a failed run shows in
+# LastTaskResult. The earlier `conhost --headless` launch reported 0 for every failure.
+# To pause: Disable-ScheduledTask -TaskName 'ORA Skill Cache Capture'. Re-running this script replaces the task in place.
 $ErrorActionPreference = 'Stop'
 $name   = 'ORA Skill Cache Capture'
 $repo   = 'C:\Users\Owner\ora-skills'
 $script = Join-Path $repo 'tools\capture_runtime_cache.py'
-$python = (Get-Command python -ErrorAction Stop).Source
+$runner = Join-Path $repo 'tools\run_hidden.py'
+$python = & (Get-Command python -ErrorAction Stop).Source -c "import sys; print(sys.executable)"
+$pythonw = Join-Path (Split-Path $python) 'pythonw.exe'
+if (-not (Test-Path $pythonw)) { throw "pythonw.exe not found at $pythonw" }
+if (-not (Test-Path $runner)) { throw "launcher not found at $runner -- run tools\catch_up_main.py first" }
 if (-not (Test-Path $script)) { throw "capture tool not found at $script -- merge the PR and run tools\catch_up_main.py first" }
 
-$action   = New-ScheduledTaskAction -Execute "$env:WINDIR\System32\conhost.exe" `
-              -Argument "--headless `"$python`" `"$script`"" -WorkingDirectory $repo
+$action   = New-ScheduledTaskAction -Execute $pythonw `
+              -Argument "`"$runner`" `"$script`"" -WorkingDirectory $repo
 $every10  = New-ScheduledTaskTrigger -Once -At (Get-Date).AddMinutes(1) -RepetitionInterval (New-TimeSpan -Minutes 10)
 $atLogon  = New-ScheduledTaskTrigger -AtLogOn -User "$env:USERDOMAIN\$env:USERNAME"
 $settings = New-ScheduledTaskSettingsSet -MultipleInstances IgnoreNew -StartWhenAvailable `
