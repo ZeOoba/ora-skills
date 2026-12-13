@@ -231,7 +231,7 @@ _PLAIN_REF = re.compile(r"(?:(?:'(?:[^']|'')+'|[\w.]+)!)?[$\w.]+")
 
 def _bracket(ref):
     """Bracket a formula fragment unless it is one cell, name or number, so `-ref` and `ref/x` apply to all of it."""
-    return ref if ref is None or _PLAIN_REF.fullmatch(ref) else f"({ref})"
+    return ref if ref in (None, "") or _PLAIN_REF.fullmatch(str(ref)) else f"({ref})"
 
 
 def _check_options(entity, federal, bridge, tax_expr, fund_year):

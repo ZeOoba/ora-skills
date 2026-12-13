@@ -588,7 +588,8 @@ class TestTaxAndBridgeRows(unittest.TestCase):
             self.assertEqual(M._bracket(ref), ref)
         for ref in ("A1+B1", "-A1", "SUM(A1:A3)", "'A'!B1-'B'!B1"):
             self.assertEqual(M._bracket(ref), f"({ref})")
-        self.assertIsNone(M._bracket(None))
+        for ref in (None, "", 8_000_000, 8e6):      # unset or a plain number: as before v1.3
+            self.assertEqual(M._bracket(ref), ref)
 
     def test_columns_outside_the_hold(self):
         # Exit year 7 of 10: no sale tax after the exit; bridge drawn in Y0, interest only through funding.
@@ -636,6 +637,10 @@ class TestTaxAndBridgeRows(unittest.TestCase):
         self.assertNotIn("Levered IRR — after all taxes", res)
         self.assertNotIn("b_amount", res["inputs"])
 
+    def test_free_bridge_is_accepted(self):
+        _, _, res, _, val = self._write(bridge=dict(amount=4e6, rate=0, fee=0, fixed=0))
+        self.assertAlmostEqual(val("_", res["Equity at close (after bridge)"].split("!")[1]), 4e6, places=4)
+
     def test_bad_options_raise(self):
         bad = [dict(bridge=self.BR, fund_year=0),                       # never repaid: no takeout after close
                dict(bridge=dict(self.BR, amount=0.0)), dict(bridge=dict(self.BR, rate=-0.01)),
@@ -643,6 +648,7 @@ class TestTaxAndBridgeRows(unittest.TestCase):
                dict(bridge=dict(self.BR, term=2)),                      # unknown key
                dict(bridge=dict(self.BR, amount="=Inputs!B5")), dict(bridge=dict(self.BR, amount=float("nan"))),
                dict(bridge=dict(self.BR, rate=7)), dict(bridge=dict(self.BR, fee=1)),   # percent typed as a number
+               dict(bridge=dict(self.BR, fee=-0.01)),
                dict(entity=True, tax_expr=lambda y, ded: "0")]          # two entity-tax formulas
         for kw in bad:
             with self.subTest(kw=list(kw)), self.assertRaises(ValueError):
