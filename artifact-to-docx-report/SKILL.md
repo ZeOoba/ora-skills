@@ -3,7 +3,7 @@ name: "artifact-to-docx-report"
 description: "Turn a published Claude artifact (dashboard or review page with embedded data) into an ORA-styled Word report with charts, KPI tiles and an action plan. Use when Gabriel gives a claude.ai/artifact link and asks for a Word document, report or board-ready write-up built from it."
 ---
 
-# Artifact to Word report
+# Artifact to Word report (v1.0.1)
 
 Use when Gabriel gives a claude.ai/artifact link (for example Property Financials Review) and asks for a professional, visual Word document. Word is explicit here, so build a .docx, not a Docs artifact. Code lives beside this file: `scripts/`, `lib/`, `examples/property_financials/`; `README.md` has the layout and the adapt-to-a-new-artifact steps.
 
@@ -34,3 +34,7 @@ One command for the whole chain: `bash scripts/run_pipeline.sh index.html exampl
 - Use `ShadingType.CLEAR`, never SOLID. Do not use tables as rules. `PageBreak` only inside a Paragraph.
 - A `keepNext` figure with its caption can jump a whole page; budget about 3 inches of vertical space for a 500 px wide chart.
 - Fonts may be absent in the render environment, and Word can shift the page count by one; leave slack at page bottoms.
+
+## Changelog
+
+- **v1.0.1 (2026-12-13):** Tenant names in the example report replaced with placeholders (public repo). First numbered version; no pipeline change.

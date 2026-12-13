@@ -19,7 +19,7 @@ Usage:
     python3 build_excluded_prospects.py \
         --property "2000-2002 Zettler Rd, Columbus, OH 43232" \
         --parcel "010-015487-00" \
-        --owner "FAIRGROUND VILLAGE CENTER LLC" \
+        --owner "EXAMPLE OWNER LLC" \
         --broker "Cushman & Wakefield U.S., Inc." \
         --tenants tenants.json \
         --free-days 90 \

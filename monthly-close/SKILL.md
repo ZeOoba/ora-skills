@@ -3,7 +3,7 @@ name: monthly-close
 description: 'Use when the user mentions: monthly close, month-end, monthly checklist, payment dashboard, QB journal entries, bank reconciliation, lender payments, borrower payments, asset management fees, CAM reconciliation, month-end close, 1st of the month, internal lender receipts, HubSpot month-end updates, tenant communication, insurance or taxes for the month — the Oxford Realty Advisors monthly accounting and operations close.'
 ---
 
-# Monthly Close (v2.3.3)
+# Monthly Close (v2.3.4)
 
 You are executing the Oxford Realty Advisors monthly close process. This skill encodes the complete 60-item Monthly Checklist from the Master Excel Template (Monthly Checklist sheet), covering 10 categories with servicers, counterparties, payment amounts, and property-level schedules.
 
@@ -33,7 +33,7 @@ RowIDPropertyCounterparty / ServicerTypeMonthly PmtNotesEXT-BOR-3540FIFTH3540 E.
 
 ### Oxford IS the lender — We Receive These Payments (Cash Basis)
 
-RowIDBorrowerCounterpartyTypeMonthly PmtNotesEXT-LEN-1100RARIG1100 Rarig (Fenton)1100 Rarig Ave, LLCInt Only USD 2,812.18Oxford Capital servicer; 6.00%; demand loan; USD 45K/yr principal assumed; 50% shareEXT-LEN-RESTORATIONRestoration Church TrustRestoration Church TrustPAID OFF 11/16/2026 (payoff per Master Workbook) — no further receiptsEXT-LEN-485WALNUT485 S. Walnut St.610 Northampton St. LLCInt Only USD 1,365.00Oxford Capital Partners servicer; 6.50%; IO balloon; Slatington PA; matures Jul-28
+RowIDBorrowerCounterpartyTypeMonthly PmtNotesEXT-LEN-1100RARIG1100 Rarig (Fenton)1100 Rarig property LLCInt Only USD 2,812.18Oxford Capital servicer; 6.00%; demand loan; USD 45K/yr principal assumed; 50% shareEXT-LEN-RESTORATIONRestoration Church TrustRestoration Church TrustPAID OFF 11/16/2026 (payoff per Master Workbook) — no further receiptsEXT-LEN-485WALNUT485 S. Walnut St.610 Northampton St. LLCInt Only USD 1,365.00Oxford Capital Partners servicer; 6.50%; IO balloon; Slatington PA; matures Jul-28
 
 **Aggregate external monthly inflow: \~USD 12,534**
 
@@ -108,7 +108,7 @@ RowIDItemNotesTC-LEASERENEWALSLease RenewalsDraft renewal offers for leases expi
 
 ## CATEGORY 8 — ASSET MANAGEMENT FEES (3 items — QUARTERLY: Jan / Apr / Jul / Oct only)
 
-RowIDEntityNotesAMF-MUIRKIRKMuirkirk PropertiesPer management agreement; post QB JE from Oxford Capital → property entityAMF-EGFLLCEGFLLCPer management agreement; verify intercompany eliminationsAMF-FVCFVCPer management agreement
+RowIDEntityNotesAMF-MUIRKIRK9050 Red Branch Rd property LLCPer management agreement; post QB JE from Oxford Capital → property entityAMF-EGFLLCEGFLLCPer management agreement; verify intercompany eliminationsAMF-FVCFVCPer management agreement
 
 **Non-quarterly months:** Accrue 1/3 of quarterly fee each month so quarterly close is clean.
 
@@ -203,6 +203,7 @@ Create **"Monthly Close — [MONTH YEAR]"** page in Notion Operations Hub (DB: 3
 ## Changelog
 (moved from description 2026-07-29 — Phase-4 description token-budget lint; trigger vocabulary unchanged)
 
+- **v2.3.4 (2026-12-13):** The 9050 Red Branch Rd management-fee row and the 1100 Rarig loan row name the property, not its LLC (public repo). Row ids unchanged. No procedure, check, figure or governor constant changed.
 - **v2.3.3 (2026-12-05):** Removed the four lender loan numbers from the borrower-payment table (public repo). Each row now reads "Loan # per Master Workbook"; match servicer statements to the loan number on the Master Workbook Monthly Checklist row. Servicer, property, payment and rate terms are unchanged.
 - **v2.3.2 (2026-11-28):** Landed v2.3 and v2.3.1 into the repo from the runtime cache, where they existed only. Redacted for the public repo: a trust TIN, the preparer's name and email, the tenant and figures in the REC-1099RENTS origin note, and the payoff amount (all in the Master Workbook). No rule, threshold or constant changed.
 - **v2.3.1 (2026-11-24):** Retired the Restoration Church Trust balloon watch — loan paid in full 11/16/2026 (Master Workbook Monthly Checklist row 15); removed the balloon alert from Step 1, the Notion page and the kickoff email. No other rule changed.

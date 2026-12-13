@@ -3,7 +3,7 @@ name: listing-agreement-qc
 description: "Use when the user says: QC this listing agreement, check this listing before I sign, review the brokerage agreement, listing agreement review, compare listing agreements, exclusive right to sell, exclusive right to lease, commission schedule, broker engagement, or uploads a DOCX/PDF that is a listing agreement. Run before ANY listing is signed or countersigned. Pre-execution QC gate for BROKER LISTING AGREEMENTS on counterparty paper where Oxford Realty Advisors is the Owner. Distinct from lease-form-qc (ORA's own lease paper) and legal-intelligence."
 ---
 
-# Listing Agreement QC — counterparty brokerage paper (v1.3)
+# Listing Agreement QC — counterparty brokerage paper (v1.3.1)
 
 Pre-execution gate for broker listing agreements where ORA is the Owner. Run
 **before** signature or countersignature. This audits the *brokerage engagement*
@@ -125,14 +125,14 @@ endpoint registry. Confirm three things:
 
 1. **Owner of record** matches the Owner named in the preamble, character for
    character. The county string settles which of two internal spellings is
-   correct (Zettler 2026-08-17: county reads `FAIRGROUND VILLAGE CENTER LLC`,
-   no comma — the signature block's comma was the error, not the preamble).
+   correct (Zettler 2026-08-17: the county name has no comma before
+   `LLC` — the signature block's comma was the error, not the preamble).
 2. **Site address and building area** match the described Property. A hyphenated
    address range against a single parcel ID is L21 and must be resolved before
    signature, not after.
 3. **Encumbrances.** Query Notion for the property's loan register. A listing on
    a financed asset needs the SP-11 lender-consent language (Zettler sits in the
-   Fairground Village Center LLC borrower group — Symetra loan, two Columbus
+   owner entity's borrower group — Symetra loan, two Columbus
    properties as collateral).
 
 ### Step 5 — Build the Excluded Prospects exhibit (SP-2)
@@ -196,6 +196,7 @@ explicit in-turn confirmation (standing invariant 1).
 
 ## Changelog
 
+- **v1.3.1 (2026-12-13)** — Landlord entity names in the examples, references and the `build_excluded_prospects.py` usage text removed or replaced with placeholders (public repo). No procedure, check, figure or governor constant changed.
 - **v1.3 (2026-08-24)** — Description trimmed to restore headroom (was
   988/1024, headroom 36 -- close-out work-order item 4). Dropped the named
   broker-firm examples parenthetical and the ratification-date parenthetical;
@@ -248,8 +249,8 @@ explicit in-turn confirmation (standing invariant 1).
      the "14/25 vs 15/25" discrepancy v1.1 left open; the benchmark table
      above is corrected to 15/25 accordingly. **Caution for anyone citing
      commit `7e88341`'s own message:** it reports "still 18/25 and 7/25" for
-     Zettler/Livingston, but the 7/25 figure was measured against `3883
-     Livingston, LLC\Brokerage Agreement -- 3875-3883 E Livingston.docx` — a
+     Zettler/Livingston, but the 7/25 figure was measured against the
+     `Brokerage Agreement -- 3875-3883 E Livingston.docx` file — a
      Colliers-form brokerage agreement unrelated to the C&W listing this
      skill's benchmark table documents, not the Livingston listing agreement
      the table cites. That commit's own conclusion (no regression) still

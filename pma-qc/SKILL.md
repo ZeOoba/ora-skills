@@ -3,7 +3,7 @@ name: "pma-qc"
 description: "Use when the user says: QC this management agreement, review the PM agreement, property management agreement, management agreement review, PM fee review, can I give leasing to another party, can the manager sign contracts for us, terminate the property manager, or uploads a DOCX/PDF that is a property management agreement. Run before signing, before every auto-renewal, and before engaging a third-party leasing broker. Pre-execution and pre-renewal QC gate for PROPERTY MANAGEMENT AGREEMENTS on third-party manager paper where Oxford Realty Advisors or an ORA entity is the Owner. Distinct from lease-form-qc, listing-agreement-qc and legal-intelligence. Standing positions are PROPOSED, unratified."
 ---
 
-# Property Management Agreement QC — third-party manager paper (v1.3.1)
+# Property Management Agreement QC — third-party manager paper (v1.3.2)
 
 Pre-execution gate for property management agreements where ORA (or an ORA
 property entity) is the Owner. Run **before** signature, **before** every annual
@@ -318,6 +318,7 @@ Compute and state:
 
 ## Changelog
 
+- **v1.3.2 (2026-12-13):** Owner name in `tests/remediated_fixture.txt` replaced with a placeholder (public repo). No procedure, check, figure or governor constant changed.
 - **v1.3.1 (2026-11-14):** Wording only: dollar figures in the body now read "USD n" with no dollar sign before a digit, because a skill invoked with arguments has every dollar-digit sequence in its body replaced by an argument token (`tools/lint_skill_dollar_args.py`). No value, rule, threshold or constant changed.
 - **v1.3 (2026-09-21)** — Adds **Step 0** (locate the instrument, archive the
   proposal text to the Project, and the **P0 template-residue check**, reported

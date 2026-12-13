@@ -3,7 +3,7 @@ name: rent-roll-reconciliation
 description: "Use whenever the user uploads a rent roll and says it's correct / authoritative and anything that doesn't match should be fixed, or asks to reconcile, audit, true-up, or sync the Tenant Database against a rent roll, master workbook, or PM export — reconciling the Oxford Realty Advisors Notion Tenant Database against an authoritative rent roll export (xlsx): property/suite mistags, missing SF/rent/lease-date/escalation fields, phantom or duplicate tenant records, and genuine gaps. Also trigger on 'rent roll reconciliation,' 'true up the tenant DB,' 'does the rent roll match Notion,' or after any monthly/quarterly rent roll refresh. This is a whole-portfolio pass (all properties, all tenants) — do not treat it as a single-tenant lookup task (use a plain Notion Tenant Database search for that instead)."
 ---
 
-# Rent Roll Reconciliation (v1.0)
+# Rent Roll Reconciliation (v1.0.1)
 
 ## Why this exists
 
@@ -37,7 +37,7 @@ Before reconciling anything, fetch or query the Property Register (or equivalent
 
 ### 4. Match rent roll rows to Notion records
 
-Fuzzy-match on contact/company name tokens (normalize case, strip legal suffixes like LLC/Inc/Corp, strip punctuation) rather than requiring exact string equality — tenant names drift between systems (nicknames, DBA vs. legal entity, contact name vs. company name). For each rent-roll row, look for a Notion record whose tenant name shares a token. Don't stop at the first plausible substring match if two different tenants share a common word (e.g. "Bay Area") — corroborate with SF/rent before accepting a match, especially across properties.
+Fuzzy-match on contact/company name tokens (normalize case, strip legal suffixes like LLC/Inc/Corp, strip punctuation) rather than requiring exact string equality — tenant names drift between systems (nicknames, DBA vs. legal entity, contact name vs. company name). For each rent-roll row, look for a Notion record whose tenant name shares a token. Don't stop at the first plausible substring match if two different tenants share a common word (e.g. "Example City") — corroborate with SF/rent before accepting a match, especially across properties.
 
 This produces four buckets, plus a fifth exception bucket:
 - **Matched, fields agree** — nothing to do.
@@ -78,3 +78,8 @@ When done, re-run the property-level counts from step 3 (rent-roll tenant count 
 ## Output
 
 Report back: total records corrected / retired / created, grouped by what kind of fix (property/suite reassignment, field fill, mismatch correction, phantom retirement, gap creation), and specifically call out anything from step 6.2 (out-of-scope properties left alone) and step 6.1/duplicate-pair cases so the user can sanity-check the judgment calls, not just the mechanical ones.
+
+## Changelog
+
+- **v1.0.1 (2026-12-13):** Tenant names in the matching example, script comments and tests replaced with placeholders (public repo). Matching logic unchanged.
+- **v1.0:** initial.

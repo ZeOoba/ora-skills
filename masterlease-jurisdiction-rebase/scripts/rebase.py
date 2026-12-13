@@ -114,8 +114,8 @@ def article(state_name):
 # property's own established leasing practice — never applied by inference from
 # an executed lease alone. 9050 Red Branch Road (MD-COL) is the first such
 # override (2026-08-04): Gabriel confirmed the building runs NNN leases
-# building-wide, consistent with the LINERX/Eddie Woo Park executed lease and
-# ~15 years of suite leases on Muirkirk Properties' own NNN form. This does not
+# building-wide, consistent with an executed suite lease and
+# ~15 years of suite leases on the landlord's own NNN form. This does not
 # alter any of the other five ratified positions (co-tenancy, 1.0x deposit, 10%
 # late fee / 18% default rate + savings clause, flat Hazardous Materials ban, no
 # extension option) — only the expense-recovery mechanism.

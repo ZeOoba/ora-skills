@@ -982,7 +982,7 @@ class TestT2FooterTenantMismatch(TempDirCase):
 
     _ACME_BODY = [
         'THIS LEASE AGREEMENT is made and entered into by and between '
-        '2203 Northwood, LLC ("Landlord") and Acme Holdings LLC ("Tenant").',
+        '100 Example Way, LLC ("Landlord") and Acme Holdings LLC ("Tenant").',
         'Tenant shall use the Premises for general office and warehouse purposes.',
     ]
 
@@ -1030,7 +1030,7 @@ class TestT2FooterTenantMismatch(TempDirCase):
         static text. Must not fire, must not error."""
         p = self.tmp / "no_field_lease.docx"
         make_docx(p, self._ACME_BODY,
-                  footer_text="2203 Northwood, LLC - Acme Holdings LLC - Page 1 of 12")
+                  footer_text="100 Example Way, LLC - Acme Holdings LLC - Page 1 of 12")
         rc, out = run_cli(str(p))
         self.assertNotIn("] T2 ", out, out)
         self.assertNotIn("does not match this lease's defined Tenant", out, out)
@@ -1047,7 +1047,7 @@ class TestT2FooterTenantMismatch(TempDirCase):
         resolves to any ONE of the listed names is not stale boilerplate."""
         body = [
             'THIS LEASE AGREEMENT is made and entered into by and between '
-            '2203 Northwood, LLC ("Landlord") and Acme Widget Technology LLC '
+            '100 Example Way, LLC ("Landlord") and Acme Widget Technology LLC '
             'and Jordan Avery Example, individually (individually and collectively, "Tenant").',
             'Tenant, any person or entity comprising Tenant, or any guarantor '
             'of this Lease shall be jointly and severally liable.',
@@ -1139,7 +1139,7 @@ class TestT2FooterTenantMismatch(TempDirCase):
         self.assertEqual(entries[0][1], "BLOCK")
 
     def test_extract_tenant_names_handles_cotenant_list(self):
-        text = ('between 2203 Northwood, LLC ("Landlord") and Acme Widget Technology LLC '
+        text = ('between 100 Example Way, LLC ("Landlord") and Acme Widget Technology LLC '
                 'and Jordan Avery Example, individually (individually and collectively, "Tenant").')
         names = lease_qc._extract_tenant_names(text)
         self.assertEqual(names, ["Acme Widget Technology LLC", "Jordan Avery Example"])
@@ -1181,7 +1181,7 @@ class TestLoiConformanceMode(TempDirCase):
     REGISTER = {
         "deal_id": "TESTPROP-5B-TEST-2026-09",
         "source_documents": [{"name": "Test LOI.pdf", "type": "LOI", "date": "2026-09-01"}],
-        "landlord": {"entity": "2203 Northwood, LLC", "state_of_formation": "Maryland",
+        "landlord": {"entity": "100 Example Way, LLC", "state_of_formation": "Maryland",
                      "notice_address": "c/o Test"},
         "tenant": {"entity": "Acme Holdings LLC", "co_tenants": []},
         "premises": {"address": "100 Test Drive", "suite": "5B", "rsf": 2400},
@@ -1203,7 +1203,7 @@ class TestLoiConformanceMode(TempDirCase):
 
     LEASE_BODY = [
         'THIS LEASE AGREEMENT is made and entered into by and between '
-        '2203 Northwood, LLC ("Landlord") and Acme Holdings LLC ("Tenant").',
+        '100 Example Way, LLC ("Landlord") and Acme Holdings LLC ("Tenant").',
         'The Premises are located at 100 Test Drive, Suite 5B, containing '
         'approximately 2,400 rentable square feet.',
         'The Premises shall be used solely for office and warehouse purposes '
@@ -1302,7 +1302,7 @@ class TestLoiConformanceMode(TempDirCase):
         computes normally. Caught in independent review (was an uncaught
         AttributeError, exit 1, no report at all)."""
         bad_register = dict(self.REGISTER)
-        bad_register["landlord"] = "2203 Northwood, LLC"  # should be an object
+        bad_register["landlord"] = "100 Example Way, LLC"  # should be an object
         reg_path = self.tmp / "malformed_register.json"
         reg_path.write_text(json.dumps(bad_register), encoding="utf-8")
         rc, out = run_cli("--loi-conformance", str(reg_path), self.lease_path)
@@ -1564,7 +1564,7 @@ def _ids(report):
 
 SIG_BLOCK = [
     "IN WITNESS WHEREOF, the parties have executed this Lease.",
-    "LANDLORD: 2203 Northwood, LLC",
+    "LANDLORD: 100 Example Way, LLC",
     "By: ______________________________",
     "Print Name: ______________________",
     "Title: ___________________________",
@@ -1674,7 +1674,7 @@ class TestT4ExhibitStubs(TempDirCase):
 
 BLI = [
     "BASIC LEASE INFORMATION",
-    "Landlord: 2203 Northwood, LLC",
+    "Landlord: 100 Example Way, LLC",
     "Security Deposit: $2,500.00",
     "Monthly Rent (Lease Year 1): $2,000.00",
     "Tenant's Proportionate Share: 12.5%",
@@ -1971,7 +1971,7 @@ class TestV28ReviewFixes(TempDirCase):
 
     def test_t3_signature_block_with_name_below_and_initials_exempt(self):
         p = make_docx(self.tmp / "exec_lease.docx", [
-            "LANDLORD:", "Oxford Northwood LLC", "______________________",
+            "LANDLORD:", "Example Landlord LLC", "______________________",
             "Name: Eric Goldberg", "Title: Member",
             "Tenant Initials: ______   Landlord Initials: ______", "WITNESS: ______"])
         self.assertNotIn("T3", _ids(_scan(p)))
