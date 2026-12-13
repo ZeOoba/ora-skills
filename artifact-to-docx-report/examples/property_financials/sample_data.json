@@ -1,0 +1,2256 @@
+{
+ "note": "INVENTED sample data. No real property, tenant, lender or figure.",
+ "props": {
+  "100 Alder": {
+   "periods": {
+    "FY2025": {
+     "revenue": 760000,
+     "noi": 500000,
+     "noi_margin": 0.6579,
+     "reimbursements": 80000,
+     "capex": 10000
+    },
+    "TTM26": {
+     "revenue": 775000,
+     "noi": 510000,
+     "noi_margin": 0.6581,
+     "reimbursements": 80000,
+     "pool": 160000,
+     "recovery_ratio": 0.5,
+     "capex": 8000
+    }
+   }
+  },
+  "200 Birch": {
+   "periods": {
+    "FY2025": {
+     "revenue": 250000,
+     "noi": 205000,
+     "noi_margin": 0.82,
+     "reimbursements": 55000,
+     "capex": 10000
+    },
+    "TTM26": {
+     "revenue": 258000,
+     "noi": 210000,
+     "noi_margin": 0.814,
+     "reimbursements": 55000,
+     "pool": 44000,
+     "recovery_ratio": 1.25,
+     "capex": 8000
+    }
+   }
+  },
+  "300 Cedar": {
+   "periods": {
+    "FY2025": {
+     "revenue": 160000,
+     "noi": 70000,
+     "noi_margin": 0.4375,
+     "reimbursements": 18000,
+     "capex": 10000
+    },
+    "TTM26": {
+     "revenue": 260000,
+     "noi": 130000,
+     "noi_margin": 0.5,
+     "reimbursements": 18000,
+     "pool": 90000,
+     "recovery_ratio": 0.2,
+     "capex": 8000
+    }
+   }
+  },
+  "400 Dogwood": {
+   "periods": {
+    "FY2025": {
+     "revenue": 760000,
+     "noi": 480000,
+     "noi_margin": 0.6316,
+     "reimbursements": 171000,
+     "capex": 10000
+    },
+    "TTM26": {
+     "revenue": 775000,
+     "noi": 490000,
+     "noi_margin": 0.6323,
+     "reimbursements": 171000,
+     "pool": 190000,
+     "recovery_ratio": 0.9,
+     "capex": 8000
+    }
+   }
+  },
+  "500 Elm": {
+   "periods": {
+    "FY2025": {
+     "revenue": 190000,
+     "noi": 110000,
+     "noi_margin": 0.5789,
+     "reimbursements": 11000,
+     "capex": 10000
+    },
+    "TTM26": {
+     "revenue": 195000,
+     "noi": 112000,
+     "noi_margin": 0.5744,
+     "reimbursements": 11000,
+     "pool": 55000,
+     "recovery_ratio": 0.2,
+     "capex": 8000
+    }
+   }
+  },
+  "600 Fir": {
+   "periods": {
+    "FY2025": {
+     "revenue": 420000,
+     "noi": 300000,
+     "noi_margin": 0.7143,
+     "reimbursements": 63000,
+     "capex": 10000
+    },
+    "TTM26": {
+     "revenue": 430000,
+     "noi": 305000,
+     "noi_margin": 0.7093,
+     "reimbursements": 63000,
+     "pool": 90000,
+     "recovery_ratio": 0.7,
+     "capex": 8000
+    }
+   }
+  },
+  "700 Grove": {
+   "periods": {
+    "FY2025": {
+     "revenue": 200000,
+     "noi": 160000,
+     "noi_margin": 0.8,
+     "reimbursements": 0,
+     "capex": 10000
+    }
+   }
+  },
+  "800 Hazel": {
+   "periods": {
+    "FY2025": {
+     "revenue": 230000,
+     "noi": 130000,
+     "noi_margin": 0.5652,
+     "reimbursements": 12000,
+     "capex": 10000
+    },
+    "TTM26": {
+     "revenue": 235000,
+     "noi": 132000,
+     "noi_margin": 0.5617,
+     "reimbursements": 12000,
+     "pool": 60000,
+     "recovery_ratio": 0.2,
+     "capex": 8000
+    }
+   }
+  },
+  "900 Juniper": {
+   "periods": {
+    "FY2025": {
+     "revenue": 75000,
+     "noi": 35000,
+     "noi_margin": 0.4667,
+     "reimbursements": 6000,
+     "capex": 10000
+    },
+    "TTM26": {
+     "revenue": 78000,
+     "noi": 36000,
+     "noi_margin": 0.4615,
+     "reimbursements": 6000,
+     "pool": 30000,
+     "recovery_ratio": 0.2,
+     "capex": 8000
+    }
+   }
+  },
+  "1000 Laurel": {
+   "periods": {
+    "FY2025": {
+     "revenue": 140000,
+     "noi": 90000,
+     "noi_margin": 0.6429,
+     "reimbursements": 44000,
+     "capex": 10000
+    },
+    "TTM26": {
+     "revenue": 270000,
+     "noi": 200000,
+     "noi_margin": 0.7407,
+     "reimbursements": 44000,
+     "pool": 40000,
+     "recovery_ratio": 1.1,
+     "capex": 8000
+    }
+   }
+  },
+  "Ivy Park": {
+   "periods": {
+    "FY2025": {
+     "revenue": 1150000,
+     "noi": 700000,
+     "noi_margin": 0.6087,
+     "reimbursements": 80000,
+     "capex": 10000
+    },
+    "TTM26": {
+     "revenue": 1110000,
+     "noi": 660000,
+     "noi_margin": 0.5946,
+     "reimbursements": 80000,
+     "pool": 320000,
+     "recovery_ratio": 0.25,
+     "capex": 8000
+    }
+   }
+  },
+  "Kestrel Solar": {
+   "periods": {
+    "FY2025": {
+     "revenue": 270000,
+     "noi": 170000,
+     "noi_margin": 0.6296,
+     "reimbursements": 0,
+     "capex": 10000,
+     "energy_income": 250000
+    },
+    "TTM26": {
+     "revenue": 265000,
+     "noi": 165000,
+     "noi_margin": 0.6226,
+     "reimbursements": 0,
+     "pool": null,
+     "recovery_ratio": null,
+     "capex": 8000
+    },
+    "FY2024": {
+     "energy_income": 330000
+    }
+   }
+  }
+ },
+ "sf": {
+  "100 Alder": {
+   "sf": 62000,
+   "common_area_sf": null,
+   "leased_sf": 58900,
+   "occ": 0.95
+  },
+  "200 Birch": {
+   "sf": 26000,
+   "common_area_sf": null,
+   "leased_sf": 26000,
+   "occ": 1.0
+  },
+  "300 Cedar": {
+   "sf": 45000,
+   "common_area_sf": null,
+   "leased_sf": 31500,
+   "occ": 0.7
+  },
+  "400 Dogwood": {
+   "sf": 64000,
+   "common_area_sf": null,
+   "leased_sf": 60800,
+   "occ": 0.95
+  },
+  "500 Elm": {
+   "sf": 31300,
+   "common_area_sf": null,
+   "leased_sf": 29450,
+   "occ": 0.95
+  },
+  "600 Fir": {
+   "sf": 36600,
+   "common_area_sf": 600,
+   "leased_sf": 34200,
+   "occ": 0.95
+  },
+  "700 Grove": {
+   "sf": 33000,
+   "common_area_sf": null,
+   "leased_sf": 33000,
+   "occ": 1.0
+  },
+  "800 Hazel": {
+   "sf": 28000,
+   "common_area_sf": null,
+   "leased_sf": 21000,
+   "occ": 0.75
+  },
+  "900 Juniper": {
+   "sf": 9000,
+   "common_area_sf": null,
+   "leased_sf": 9000,
+   "occ": 1.0
+  },
+  "1000 Laurel": {
+   "sf": 28000,
+   "common_area_sf": null,
+   "leased_sf": 28000,
+   "occ": 1.0
+  },
+  "Ivy Park": {
+   "sf": 130000,
+   "common_area_sf": null,
+   "leased_sf": 101400,
+   "occ": 0.78
+  }
+ },
+ "portfolio": {
+  "same_store_FY2025_vs_FY2024": {
+   "view": {
+    "base_rent": {
+     "prior": 3000000,
+     "current": 3220000
+    },
+    "reimbursements": {
+     "prior": 440000,
+     "current": 490000
+    },
+    "revenue": {
+     "prior": 3850000,
+     "current": 4040000
+    },
+    "opex": {
+     "prior": 1310000,
+     "current": 1395000
+    },
+    "noi": {
+     "prior": 2540000,
+     "current": 2645000
+    },
+    "capex": {
+     "prior": 190000,
+     "current": 130000
+    },
+    "opex_by": {
+     "Real estate & property tax": {
+      "prior": 460000,
+      "current": 480000,
+      "pct": 0.0435
+     },
+     "Insurance": {
+      "prior": 185000,
+      "current": 220000,
+      "pct": 0.1892
+     },
+     "Utilities": {
+      "prior": 182000,
+      "current": 190000,
+      "pct": 0.044
+     },
+     "Repairs": {
+      "prior": 205000,
+      "current": 190000,
+      "pct": -0.0732
+     },
+     "Grounds & snow": {
+      "prior": 150000,
+      "current": 165000,
+      "pct": 0.1
+     },
+     "Turnover": {
+      "prior": 8000,
+      "current": 35000,
+      "pct": 3.375
+     },
+     "Management fee": {
+      "prior": 120000,
+      "current": 115000,
+      "pct": -0.0417
+     }
+    }
+   }
+  },
+  "same_store_TTM26_vs_TTM25": {
+   "view": {
+    "base_rent": {
+     "prior": 3103000,
+     "current": 3110000
+    },
+    "reimbursements": {
+     "prior": 455000,
+     "current": 461000
+    },
+    "revenue": {
+     "prior": 3578000,
+     "current": 3583000
+    },
+    "opex": {
+     "prior": 1325000,
+     "current": 1276000
+    },
+    "noi": {
+     "prior": 2253000,
+     "current": 2307000
+    },
+    "capex": {
+     "prior": 120000,
+     "current": 90000
+    },
+    "opex_by": {
+     "Real estate & property tax": {
+      "prior": 380000,
+      "current": 338000,
+      "pct": -0.1105
+     },
+     "Insurance": {
+      "prior": 205000,
+      "current": 212000,
+      "pct": 0.0341
+     },
+     "Utilities": {
+      "prior": 186000,
+      "current": 188000,
+      "pct": 0.0108
+     },
+     "Repairs": {
+      "prior": 195000,
+      "current": 180000,
+      "pct": -0.0769
+     },
+     "Grounds & snow": {
+      "prior": 160000,
+      "current": 158000,
+      "pct": -0.0125
+     },
+     "Turnover": {
+      "prior": 40000,
+      "current": 42000,
+      "pct": 0.05
+     },
+     "Management fee": {
+      "prior": 159000,
+      "current": 158000,
+      "pct": -0.0063
+     }
+    }
+   }
+  },
+  "same_store_YTD26_vs_YTD25": {
+   "view": {
+    "base_rent": {
+     "prior": 3103000,
+     "current": 3110000
+    },
+    "reimbursements": {
+     "prior": 455000,
+     "current": 461000
+    },
+    "revenue": {
+     "prior": 3578000,
+     "current": 3583000
+    },
+    "opex": {
+     "prior": 1325000,
+     "current": 1276000
+    },
+    "noi": {
+     "prior": 2253000,
+     "current": 2307000
+    },
+    "capex": {
+     "prior": 120000,
+     "current": 90000
+    },
+    "opex_by": {
+     "Real estate & property tax": {
+      "prior": 380000,
+      "current": 338000,
+      "pct": -0.1105
+     },
+     "Insurance": {
+      "prior": 205000,
+      "current": 212000,
+      "pct": 0.0341
+     },
+     "Utilities": {
+      "prior": 186000,
+      "current": 188000,
+      "pct": 0.0108
+     },
+     "Repairs": {
+      "prior": 195000,
+      "current": 180000,
+      "pct": -0.0769
+     },
+     "Grounds & snow": {
+      "prior": 160000,
+      "current": 158000,
+      "pct": -0.0125
+     },
+     "Turnover": {
+      "prior": 40000,
+      "current": 42000,
+      "pct": 0.05
+     },
+     "Management fee": {
+      "prior": 159000,
+      "current": 158000,
+      "pct": -0.0063
+     }
+    }
+   }
+  },
+  "pm_only_FY2025_vs_FY2024": {
+   "view": {
+    "base_rent": {
+     "prior": 3000000,
+     "current": 3220000
+    },
+    "reimbursements": {
+     "prior": 440000,
+     "current": 490000
+    },
+    "revenue": {
+     "prior": 3850000,
+     "current": 4040000
+    },
+    "opex": {
+     "prior": 1310000,
+     "current": 1395000
+    },
+    "noi": {
+     "prior": 2540000,
+     "current": 2645000
+    },
+    "capex": {
+     "prior": 190000,
+     "current": 130000
+    },
+    "opex_by": {
+     "Real estate & property tax": {
+      "prior": 460000,
+      "current": 480000,
+      "pct": 0.0435
+     },
+     "Insurance": {
+      "prior": 185000,
+      "current": 220000,
+      "pct": 0.1892
+     },
+     "Utilities": {
+      "prior": 182000,
+      "current": 190000,
+      "pct": 0.044
+     },
+     "Repairs": {
+      "prior": 205000,
+      "current": 190000,
+      "pct": -0.0732
+     },
+     "Grounds & snow": {
+      "prior": 150000,
+      "current": 165000,
+      "pct": 0.1
+     },
+     "Turnover": {
+      "prior": 8000,
+      "current": 35000,
+      "pct": 3.375
+     },
+     "Management fee": {
+      "prior": 120000,
+      "current": 115000,
+      "pct": -0.0417
+     }
+    }
+   }
+  }
+ },
+ "cube": {
+  "100 Alder": {
+   "2025-01": {
+    "revenue": 63125,
+    "noi": 41526
+   },
+   "2025-02": {
+    "revenue": 63125,
+    "noi": 41528
+   },
+   "2025-03": {
+    "revenue": 63125,
+    "noi": 41528
+   },
+   "2025-04": {
+    "revenue": 63125,
+    "noi": 41528
+   },
+   "2025-05": {
+    "revenue": 63125,
+    "noi": 41528
+   },
+   "2025-06": {
+    "revenue": 63125,
+    "noi": 41528
+   },
+   "2025-07": {
+    "revenue": 63125,
+    "noi": 41528
+   },
+   "2025-08": {
+    "revenue": 63125,
+    "noi": 41528
+   },
+   "2025-09": {
+    "revenue": 63125,
+    "noi": 41528
+   },
+   "2025-10": {
+    "revenue": 63959,
+    "noi": 42084
+   },
+   "2025-11": {
+    "revenue": 63958,
+    "noi": 42083
+   },
+   "2025-12": {
+    "revenue": 63958,
+    "noi": 42083
+   },
+   "2026-01": {
+    "revenue": 64789,
+    "noi": 42638
+   },
+   "2026-02": {
+    "revenue": 64792,
+    "noi": 42639
+   },
+   "2026-03": {
+    "revenue": 64792,
+    "noi": 42639
+   },
+   "2026-04": {
+    "revenue": 64792,
+    "noi": 42639
+   },
+   "2026-05": {
+    "revenue": 64792,
+    "noi": 42639
+   },
+   "2026-06": {
+    "revenue": 64792,
+    "noi": 42639
+   },
+   "2026-07": {
+    "revenue": 64792,
+    "noi": 42639
+   },
+   "2026-08": {
+    "revenue": 64792,
+    "noi": 42639
+   },
+   "2026-09": {
+    "revenue": 64792,
+    "noi": 42639
+   }
+  },
+  "200 Birch": {
+   "2025-01": {
+    "revenue": 20724,
+    "noi": 17013
+   },
+   "2025-02": {
+    "revenue": 20722,
+    "noi": 17014
+   },
+   "2025-03": {
+    "revenue": 20722,
+    "noi": 17014
+   },
+   "2025-04": {
+    "revenue": 20722,
+    "noi": 17014
+   },
+   "2025-05": {
+    "revenue": 20722,
+    "noi": 17014
+   },
+   "2025-06": {
+    "revenue": 20722,
+    "noi": 17014
+   },
+   "2025-07": {
+    "revenue": 20722,
+    "noi": 17014
+   },
+   "2025-08": {
+    "revenue": 20722,
+    "noi": 17014
+   },
+   "2025-09": {
+    "revenue": 20722,
+    "noi": 17014
+   },
+   "2025-10": {
+    "revenue": 21166,
+    "noi": 17291
+   },
+   "2025-11": {
+    "revenue": 21167,
+    "noi": 17292
+   },
+   "2025-12": {
+    "revenue": 21167,
+    "noi": 17292
+   },
+   "2026-01": {
+    "revenue": 21612,
+    "noi": 17573
+   },
+   "2026-02": {
+    "revenue": 21611,
+    "noi": 17569
+   },
+   "2026-03": {
+    "revenue": 21611,
+    "noi": 17569
+   },
+   "2026-04": {
+    "revenue": 21611,
+    "noi": 17569
+   },
+   "2026-05": {
+    "revenue": 21611,
+    "noi": 17569
+   },
+   "2026-06": {
+    "revenue": 21611,
+    "noi": 17569
+   },
+   "2026-07": {
+    "revenue": 21611,
+    "noi": 17569
+   },
+   "2026-08": {
+    "revenue": 21611,
+    "noi": 17569
+   },
+   "2026-09": {
+    "revenue": 21611,
+    "noi": 17569
+   }
+  },
+  "300 Cedar": {
+   "2025-01": {
+    "revenue": 11461,
+    "noi": 5000
+   },
+   "2025-02": {
+    "revenue": 11458,
+    "noi": 5000
+   },
+   "2025-03": {
+    "revenue": 11458,
+    "noi": 5000
+   },
+   "2025-04": {
+    "revenue": 11458,
+    "noi": 5000
+   },
+   "2025-05": {
+    "revenue": 11458,
+    "noi": 5000
+   },
+   "2025-06": {
+    "revenue": 11458,
+    "noi": 5000
+   },
+   "2025-07": {
+    "revenue": 11458,
+    "noi": 5000
+   },
+   "2025-08": {
+    "revenue": 11458,
+    "noi": 5000
+   },
+   "2025-09": {
+    "revenue": 11458,
+    "noi": 5000
+   },
+   "2025-10": {
+    "revenue": 17291,
+    "noi": 8334
+   },
+   "2025-11": {
+    "revenue": 17292,
+    "noi": 8333
+   },
+   "2025-12": {
+    "revenue": 17292,
+    "noi": 8333
+   },
+   "2026-01": {
+    "revenue": 23125,
+    "noi": 11664
+   },
+   "2026-02": {
+    "revenue": 23125,
+    "noi": 11667
+   },
+   "2026-03": {
+    "revenue": 23125,
+    "noi": 11667
+   },
+   "2026-04": {
+    "revenue": 23125,
+    "noi": 11667
+   },
+   "2026-05": {
+    "revenue": 23125,
+    "noi": 11667
+   },
+   "2026-06": {
+    "revenue": 23125,
+    "noi": 11667
+   },
+   "2026-07": {
+    "revenue": 23125,
+    "noi": 11667
+   },
+   "2026-08": {
+    "revenue": 23125,
+    "noi": 11667
+   },
+   "2026-09": {
+    "revenue": 23125,
+    "noi": 11667
+   }
+  },
+  "400 Dogwood": {
+   "2025-01": {
+    "revenue": 63125,
+    "noi": 39862
+   },
+   "2025-02": {
+    "revenue": 63125,
+    "noi": 39861
+   },
+   "2025-03": {
+    "revenue": 63125,
+    "noi": 39861
+   },
+   "2025-04": {
+    "revenue": 63125,
+    "noi": 39861
+   },
+   "2025-05": {
+    "revenue": 63125,
+    "noi": 39861
+   },
+   "2025-06": {
+    "revenue": 63125,
+    "noi": 39861
+   },
+   "2025-07": {
+    "revenue": 63125,
+    "noi": 39861
+   },
+   "2025-08": {
+    "revenue": 63125,
+    "noi": 39861
+   },
+   "2025-09": {
+    "revenue": 63125,
+    "noi": 39861
+   },
+   "2025-10": {
+    "revenue": 63959,
+    "noi": 40416
+   },
+   "2025-11": {
+    "revenue": 63958,
+    "noi": 40417
+   },
+   "2025-12": {
+    "revenue": 63958,
+    "noi": 40417
+   },
+   "2026-01": {
+    "revenue": 64789,
+    "noi": 40974
+   },
+   "2026-02": {
+    "revenue": 64792,
+    "noi": 40972
+   },
+   "2026-03": {
+    "revenue": 64792,
+    "noi": 40972
+   },
+   "2026-04": {
+    "revenue": 64792,
+    "noi": 40972
+   },
+   "2026-05": {
+    "revenue": 64792,
+    "noi": 40972
+   },
+   "2026-06": {
+    "revenue": 64792,
+    "noi": 40972
+   },
+   "2026-07": {
+    "revenue": 64792,
+    "noi": 40972
+   },
+   "2026-08": {
+    "revenue": 64792,
+    "noi": 40972
+   },
+   "2026-09": {
+    "revenue": 64792,
+    "noi": 40972
+   }
+  },
+  "500 Elm": {
+   "2025-01": {
+    "revenue": 15763,
+    "noi": 9138
+   },
+   "2025-02": {
+    "revenue": 15764,
+    "noi": 9139
+   },
+   "2025-03": {
+    "revenue": 15764,
+    "noi": 9139
+   },
+   "2025-04": {
+    "revenue": 15764,
+    "noi": 9139
+   },
+   "2025-05": {
+    "revenue": 15764,
+    "noi": 9139
+   },
+   "2025-06": {
+    "revenue": 15764,
+    "noi": 9139
+   },
+   "2025-07": {
+    "revenue": 15764,
+    "noi": 9139
+   },
+   "2025-08": {
+    "revenue": 15764,
+    "noi": 9139
+   },
+   "2025-09": {
+    "revenue": 15764,
+    "noi": 9139
+   },
+   "2025-10": {
+    "revenue": 16041,
+    "noi": 9250
+   },
+   "2025-11": {
+    "revenue": 16042,
+    "noi": 9250
+   },
+   "2025-12": {
+    "revenue": 16042,
+    "noi": 9250
+   },
+   "2026-01": {
+    "revenue": 16323,
+    "noi": 9362
+   },
+   "2026-02": {
+    "revenue": 16319,
+    "noi": 9361
+   },
+   "2026-03": {
+    "revenue": 16319,
+    "noi": 9361
+   },
+   "2026-04": {
+    "revenue": 16319,
+    "noi": 9361
+   },
+   "2026-05": {
+    "revenue": 16319,
+    "noi": 9361
+   },
+   "2026-06": {
+    "revenue": 16319,
+    "noi": 9361
+   },
+   "2026-07": {
+    "revenue": 16319,
+    "noi": 9361
+   },
+   "2026-08": {
+    "revenue": 16319,
+    "noi": 9361
+   },
+   "2026-09": {
+    "revenue": 16319,
+    "noi": 9361
+   }
+  },
+  "600 Fir": {
+   "2025-01": {
+    "revenue": 34862,
+    "noi": 24927
+   },
+   "2025-02": {
+    "revenue": 34861,
+    "noi": 24931
+   },
+   "2025-03": {
+    "revenue": 34861,
+    "noi": 24931
+   },
+   "2025-04": {
+    "revenue": 34861,
+    "noi": 24931
+   },
+   "2025-05": {
+    "revenue": 34861,
+    "noi": 24931
+   },
+   "2025-06": {
+    "revenue": 34861,
+    "noi": 24931
+   },
+   "2025-07": {
+    "revenue": 34861,
+    "noi": 24931
+   },
+   "2025-08": {
+    "revenue": 34861,
+    "noi": 24931
+   },
+   "2025-09": {
+    "revenue": 34861,
+    "noi": 24931
+   },
+   "2025-10": {
+    "revenue": 35416,
+    "noi": 25209
+   },
+   "2025-11": {
+    "revenue": 35417,
+    "noi": 25208
+   },
+   "2025-12": {
+    "revenue": 35417,
+    "noi": 25208
+   },
+   "2026-01": {
+    "revenue": 35974,
+    "noi": 25487
+   },
+   "2026-02": {
+    "revenue": 35972,
+    "noi": 25486
+   },
+   "2026-03": {
+    "revenue": 35972,
+    "noi": 25486
+   },
+   "2026-04": {
+    "revenue": 35972,
+    "noi": 25486
+   },
+   "2026-05": {
+    "revenue": 35972,
+    "noi": 25486
+   },
+   "2026-06": {
+    "revenue": 35972,
+    "noi": 25486
+   },
+   "2026-07": {
+    "revenue": 35972,
+    "noi": 25486
+   },
+   "2026-08": {
+    "revenue": 35972,
+    "noi": 25486
+   },
+   "2026-09": {
+    "revenue": 35972,
+    "noi": 25486
+   }
+  },
+  "800 Hazel": {
+   "2025-01": {
+    "revenue": 19099,
+    "noi": 10802
+   },
+   "2025-02": {
+    "revenue": 19097,
+    "noi": 10806
+   },
+   "2025-03": {
+    "revenue": 19097,
+    "noi": 10806
+   },
+   "2025-04": {
+    "revenue": 19097,
+    "noi": 10806
+   },
+   "2025-05": {
+    "revenue": 19097,
+    "noi": 10806
+   },
+   "2025-06": {
+    "revenue": 19097,
+    "noi": 10806
+   },
+   "2025-07": {
+    "revenue": 19097,
+    "noi": 10806
+   },
+   "2025-08": {
+    "revenue": 19097,
+    "noi": 10806
+   },
+   "2025-09": {
+    "revenue": 19097,
+    "noi": 10806
+   },
+   "2025-10": {
+    "revenue": 19375,
+    "noi": 10916
+   },
+   "2025-11": {
+    "revenue": 19375,
+    "noi": 10917
+   },
+   "2025-12": {
+    "revenue": 19375,
+    "noi": 10917
+   },
+   "2026-01": {
+    "revenue": 19651,
+    "noi": 11026
+   },
+   "2026-02": {
+    "revenue": 19653,
+    "noi": 11028
+   },
+   "2026-03": {
+    "revenue": 19653,
+    "noi": 11028
+   },
+   "2026-04": {
+    "revenue": 19653,
+    "noi": 11028
+   },
+   "2026-05": {
+    "revenue": 19653,
+    "noi": 11028
+   },
+   "2026-06": {
+    "revenue": 19653,
+    "noi": 11028
+   },
+   "2026-07": {
+    "revenue": 19653,
+    "noi": 11028
+   },
+   "2026-08": {
+    "revenue": 19653,
+    "noi": 11028
+   },
+   "2026-09": {
+    "revenue": 19653,
+    "noi": 11028
+   }
+  },
+  "900 Juniper": {
+   "2025-01": {
+    "revenue": 6211,
+    "noi": 3099
+   },
+   "2025-02": {
+    "revenue": 6208,
+    "noi": 3097
+   },
+   "2025-03": {
+    "revenue": 6208,
+    "noi": 3097
+   },
+   "2025-04": {
+    "revenue": 6208,
+    "noi": 3097
+   },
+   "2025-05": {
+    "revenue": 6208,
+    "noi": 3097
+   },
+   "2025-06": {
+    "revenue": 6208,
+    "noi": 3097
+   },
+   "2025-07": {
+    "revenue": 6208,
+    "noi": 3097
+   },
+   "2025-08": {
+    "revenue": 6208,
+    "noi": 3097
+   },
+   "2025-09": {
+    "revenue": 6208,
+    "noi": 3097
+   },
+   "2025-10": {
+    "revenue": 6375,
+    "noi": 3041
+   },
+   "2025-11": {
+    "revenue": 6375,
+    "noi": 3042
+   },
+   "2025-12": {
+    "revenue": 6375,
+    "noi": 3042
+   },
+   "2026-01": {
+    "revenue": 7294,
+    "noi": 3610
+   },
+   "2026-02": {
+    "revenue": 7297,
+    "noi": 3609
+   },
+   "2026-03": {
+    "revenue": 7297,
+    "noi": 3609
+   },
+   "2026-04": {
+    "revenue": 7297,
+    "noi": 3609
+   },
+   "2026-05": {
+    "revenue": 7297,
+    "noi": 3609
+   },
+   "2026-06": {
+    "revenue": 7297,
+    "noi": 3609
+   },
+   "2026-07": {
+    "revenue": 500,
+    "noi": -2000
+   },
+   "2026-08": {
+    "revenue": 7297,
+    "noi": 3609
+   },
+   "2026-09": {
+    "revenue": 7299,
+    "noi": 3611
+   }
+  },
+  "1000 Laurel": {
+   "2025-01": {
+    "revenue": 9862,
+    "noi": 5974
+   },
+   "2025-02": {
+    "revenue": 9861,
+    "noi": 5972
+   },
+   "2025-03": {
+    "revenue": 9861,
+    "noi": 5972
+   },
+   "2025-04": {
+    "revenue": 9861,
+    "noi": 5972
+   },
+   "2025-05": {
+    "revenue": 9861,
+    "noi": 5972
+   },
+   "2025-06": {
+    "revenue": 9861,
+    "noi": 5972
+   },
+   "2025-07": {
+    "revenue": 9861,
+    "noi": 5972
+   },
+   "2025-08": {
+    "revenue": 9861,
+    "noi": 5972
+   },
+   "2025-09": {
+    "revenue": 9861,
+    "noi": 5972
+   },
+   "2025-10": {
+    "revenue": 17084,
+    "noi": 12084
+   },
+   "2025-11": {
+    "revenue": 17083,
+    "noi": 12083
+   },
+   "2025-12": {
+    "revenue": 17083,
+    "noi": 12083
+   },
+   "2026-01": {
+    "revenue": 24302,
+    "noi": 18198
+   },
+   "2026-02": {
+    "revenue": 24306,
+    "noi": 18194
+   },
+   "2026-03": {
+    "revenue": 24306,
+    "noi": 18194
+   },
+   "2026-04": {
+    "revenue": 24306,
+    "noi": 18194
+   },
+   "2026-05": {
+    "revenue": 24306,
+    "noi": 18194
+   },
+   "2026-06": {
+    "revenue": 24306,
+    "noi": 18194
+   },
+   "2026-07": {
+    "revenue": 24306,
+    "noi": 18194
+   },
+   "2026-08": {
+    "revenue": 24306,
+    "noi": 18194
+   },
+   "2026-09": {
+    "revenue": 24306,
+    "noi": 18194
+   }
+  },
+  "Ivy Park": {
+   "2025-01": {
+    "revenue": 96388,
+    "noi": 58888
+   },
+   "2025-02": {
+    "revenue": 96389,
+    "noi": 58889
+   },
+   "2025-03": {
+    "revenue": 96389,
+    "noi": 58889
+   },
+   "2025-04": {
+    "revenue": 96389,
+    "noi": 58889
+   },
+   "2025-05": {
+    "revenue": 96389,
+    "noi": 58889
+   },
+   "2025-06": {
+    "revenue": 96389,
+    "noi": 58889
+   },
+   "2025-07": {
+    "revenue": 96389,
+    "noi": 58889
+   },
+   "2025-08": {
+    "revenue": 96389,
+    "noi": 58889
+   },
+   "2025-09": {
+    "revenue": 96389,
+    "noi": 58889
+   },
+   "2025-10": {
+    "revenue": 94166,
+    "noi": 56666
+   },
+   "2025-11": {
+    "revenue": 94167,
+    "noi": 56667
+   },
+   "2025-12": {
+    "revenue": 94167,
+    "noi": 56667
+   },
+   "2026-01": {
+    "revenue": 91948,
+    "noi": 54448
+   },
+   "2026-02": {
+    "revenue": 91944,
+    "noi": 54444
+   },
+   "2026-03": {
+    "revenue": 91944,
+    "noi": 54444
+   },
+   "2026-04": {
+    "revenue": 91944,
+    "noi": 54444
+   },
+   "2026-05": {
+    "revenue": 91944,
+    "noi": 54444
+   },
+   "2026-06": {
+    "revenue": 91944,
+    "noi": 54444
+   },
+   "2026-07": {
+    "revenue": 91944,
+    "noi": 54444
+   },
+   "2026-08": {
+    "revenue": 91944,
+    "noi": 54444
+   },
+   "2026-09": {
+    "revenue": 91944,
+    "noi": 54444
+   }
+  },
+  "Kestrel Solar": {
+   "2025-01": {
+    "revenue": 11285,
+    "noi": 7118
+   },
+   "2025-02": {
+    "revenue": 11285,
+    "noi": 7118
+   },
+   "2025-03": {
+    "revenue": 22569,
+    "noi": 14236
+   },
+   "2025-04": {
+    "revenue": 13542,
+    "noi": 8542
+   },
+   "2025-05": {
+    "revenue": 13542,
+    "noi": 8542
+   },
+   "2025-06": {
+    "revenue": 67707,
+    "noi": 42707
+   },
+   "2025-07": {
+    "revenue": 13542,
+    "noi": 8542
+   },
+   "2025-08": {
+    "revenue": 13542,
+    "noi": 8542
+   },
+   "2025-09": {
+    "revenue": 36111,
+    "noi": 22778
+   },
+   "2025-10": {
+    "revenue": 18239,
+    "noi": 11420
+   },
+   "2025-11": {
+    "revenue": 18239,
+    "noi": 11420
+   },
+   "2025-12": {
+    "revenue": 30397,
+    "noi": 19035
+   },
+   "2026-01": {
+    "revenue": 11007,
+    "noi": 6840
+   },
+   "2026-02": {
+    "revenue": 11007,
+    "noi": 6840
+   },
+   "2026-03": {
+    "revenue": 22014,
+    "noi": 13681
+   },
+   "2026-04": {
+    "revenue": 13208,
+    "noi": 8208
+   },
+   "2026-05": {
+    "revenue": 13208,
+    "noi": 8208
+   },
+   "2026-06": {
+    "revenue": 66043,
+    "noi": 41043
+   },
+   "2026-07": {
+    "revenue": 13208,
+    "noi": 8208
+   },
+   "2026-08": {
+    "revenue": 13208,
+    "noi": 8208
+   },
+   "2026-09": {
+    "revenue": 35222,
+    "noi": 21889
+   }
+  }
+ },
+ "insights": [
+  {
+   "id": "REV-09",
+   "severity": "High",
+   "property": "Kestrel Solar",
+   "title": "Energy income down 24% year over year",
+   "annual_impact_usd": -80000,
+   "impact_basis": "[ACTUAL] invented"
+  },
+  {
+   "id": "REV-01",
+   "severity": "High",
+   "property": "Ivy Park",
+   "title": "Annualized base rent down 10.0%",
+   "annual_impact_usd": -110000,
+   "impact_basis": "[ESTIMATE] invented"
+  },
+  {
+   "id": "REV-02",
+   "severity": "High",
+   "property": "900 Juniper",
+   "title": "Re-leased about 37% below the prior rent",
+   "annual_impact_usd": -42000,
+   "impact_basis": "[ACTUAL] invented"
+  },
+  {
+   "id": "OCC-01",
+   "severity": "High",
+   "property": "300 Cedar",
+   "title": "Lease half of the vacant space",
+   "annual_impact_usd": 51300,
+   "impact_basis": "[SPECULATIVE] invented"
+  },
+  {
+   "id": "EXP-01",
+   "severity": "Medium",
+   "property": "600 Fir",
+   "title": "Water and sewer running above prior year",
+   "annual_impact_usd": 40000,
+   "impact_basis": "[ESTIMATE] invented"
+  },
+  {
+   "id": "EXP-02",
+   "severity": "Medium",
+   "property": "400 Dogwood",
+   "title": "Repairs and snow above prior year",
+   "annual_impact_usd": 30000,
+   "impact_basis": "[ACTUAL] invented"
+  },
+  {
+   "id": "EXP-08",
+   "severity": "Medium",
+   "property": "Portfolio",
+   "title": "Real estate tax appeals",
+   "annual_impact_usd": 28000,
+   "impact_basis": "[SENSITIVITY] invented"
+  },
+  {
+   "id": "REC-01",
+   "severity": "High",
+   "property": "Ivy Park",
+   "title": "Recovery ratio +10 points",
+   "annual_impact_usd": 32000,
+   "impact_basis": "[SENSITIVITY] invented"
+  },
+  {
+   "id": "EXP-07",
+   "severity": "Low",
+   "property": "Portfolio",
+   "title": "Management fee rebid",
+   "annual_impact_usd": 23300,
+   "impact_basis": "[SENSITIVITY] invented"
+  },
+  {
+   "id": "REV-03",
+   "severity": "Medium",
+   "property": "400 Dogwood",
+   "title": "Cut contra-revenue",
+   "annual_impact_usd": 20000,
+   "impact_basis": "[ESTIMATE] invented"
+  },
+  {
+   "id": "EXP-10",
+   "severity": "Low",
+   "property": "Portfolio",
+   "title": "Insurance blanket rebid",
+   "annual_impact_usd": 16000,
+   "impact_basis": "[SPECULATIVE] invented"
+  },
+  {
+   "id": "EXP-09",
+   "severity": "Low",
+   "property": "Portfolio",
+   "title": "Grounds contracts RFP",
+   "annual_impact_usd": 18000,
+   "impact_basis": "[SENSITIVITY] invented"
+  },
+  {
+   "id": "REC-02",
+   "severity": "Medium",
+   "property": "300 Cedar",
+   "title": "Recovery ratio +10 points",
+   "annual_impact_usd": 9000,
+   "impact_basis": "[SENSITIVITY] invented"
+  },
+  {
+   "id": "REC-03",
+   "severity": "Medium",
+   "property": "800 Hazel",
+   "title": "Recovery ratio +10 points",
+   "annual_impact_usd": 6000,
+   "impact_basis": "[SENSITIVITY] invented"
+  },
+  {
+   "id": "REV-04",
+   "severity": "Low",
+   "property": "100 Alder",
+   "title": "Cut contra-revenue",
+   "annual_impact_usd": 7000,
+   "impact_basis": "[ESTIMATE] invented"
+  },
+  {
+   "id": "REC-04",
+   "severity": "Low",
+   "property": "500 Elm",
+   "title": "Recovery ratio +10 points",
+   "annual_impact_usd": 5500,
+   "impact_basis": "[SENSITIVITY] invented"
+  },
+  {
+   "id": "REC-05",
+   "severity": "Low",
+   "property": "900 Juniper",
+   "title": "Recovery ratio +10 points",
+   "annual_impact_usd": 3000,
+   "impact_basis": "[UPPER BOUND] invented"
+  },
+  {
+   "id": "REC-06",
+   "severity": "Low",
+   "property": "600 Fir",
+   "title": "Bill unbilled pass-throughs",
+   "annual_impact_usd": 4000,
+   "impact_basis": "[UPPER BOUND] invented"
+  },
+  {
+   "id": "LSE-01",
+   "severity": "Medium",
+   "property": "1000 Laurel",
+   "title": "Rent step captured; confirm billing",
+   "annual_impact_usd": null,
+   "impact_basis": ""
+  },
+  {
+   "id": "LSE-02",
+   "severity": "Medium",
+   "property": "700 Grove",
+   "title": "Fixed-price renewal has no market reset",
+   "annual_impact_usd": null,
+   "impact_basis": ""
+  },
+  {
+   "id": "LSE-03",
+   "severity": "Low",
+   "property": "200 Birch",
+   "title": "Recoveries exceed operating cost",
+   "annual_impact_usd": null,
+   "impact_basis": ""
+  }
+ ],
+ "xt": {
+  "tenants": [
+   {
+    "t": "Sample Tenant 01",
+    "e": "100 Alder",
+    "sf": 8400,
+    "mr": 8260.0,
+    "le": "2031-01-31",
+    "oc": "Occupied"
+   },
+   {
+    "t": "Sample Tenant 02",
+    "e": "100 Alder",
+    "sf": 8400,
+    "mr": 8260.0,
+    "le": "2029-12-31",
+    "oc": "Occupied"
+   },
+   {
+    "t": "Sample Tenant 03",
+    "e": "100 Alder",
+    "sf": 8400,
+    "mr": 8260.0,
+    "le": "",
+    "oc": "Occupied, month-to-month"
+   },
+   {
+    "t": "Sample Tenant 04",
+    "e": "100 Alder",
+    "sf": 8400,
+    "mr": 8260.0,
+    "le": "2026-11-30",
+    "oc": "Occupied"
+   },
+   {
+    "t": "Sample Tenant 05",
+    "e": "100 Alder",
+    "sf": 8400,
+    "mr": 8260.0,
+    "le": "2027-03-31",
+    "oc": "Occupied"
+   },
+   {
+    "t": "Sample Tenant 06",
+    "e": "100 Alder",
+    "sf": 8400,
+    "mr": 8260.0,
+    "le": "2028-04-30",
+    "oc": "Occupied"
+   },
+   {
+    "t": "Sample Tenant 07",
+    "e": "100 Alder",
+    "sf": 8500,
+    "mr": 8358.33,
+    "le": "2027-09-30",
+    "oc": "Occupied"
+   },
+   {
+    "t": "[Tenant D]",
+    "e": "200 Birch",
+    "sf": 26000,
+    "mr": 16900,
+    "le": "2033-06-30",
+    "oc": "Occupied"
+   },
+   {
+    "t": "Sample Tenant 09",
+    "e": "300 Cedar",
+    "sf": 10500,
+    "mr": 6650.0,
+    "le": "2026-11-30",
+    "oc": "Occupied"
+   },
+   {
+    "t": "Sample Tenant 10",
+    "e": "300 Cedar",
+    "sf": 10500,
+    "mr": 6650.0,
+    "le": "2027-03-31",
+    "oc": "Occupied"
+   },
+   {
+    "t": "Sample Tenant 11",
+    "e": "300 Cedar",
+    "sf": 10500,
+    "mr": 6650.0,
+    "le": "2028-04-30",
+    "oc": "Occupied"
+   },
+   {
+    "t": "Vacant",
+    "e": "300 Cedar",
+    "sf": 13500,
+    "mr": 0,
+    "le": "",
+    "oc": "Vacant"
+   },
+   {
+    "t": "Sample Tenant 13",
+    "e": "400 Dogwood",
+    "sf": 10100,
+    "mr": 8332.5,
+    "le": "2028-10-31",
+    "oc": "Occupied"
+   },
+   {
+    "t": "Sample Tenant 14",
+    "e": "400 Dogwood",
+    "sf": 10100,
+    "mr": 8332.5,
+    "le": "2029-05-31",
+    "oc": "Occupied"
+   },
+   {
+    "t": "Sample Tenant 15",
+    "e": "400 Dogwood",
+    "sf": 10100,
+    "mr": 8332.5,
+    "le": "2030-08-31",
+    "oc": "Occupied"
+   },
+   {
+    "t": "Sample Tenant 16",
+    "e": "400 Dogwood",
+    "sf": 10100,
+    "mr": 8332.5,
+    "le": "2031-01-31",
+    "oc": "Occupied"
+   },
+   {
+    "t": "Sample Tenant 17",
+    "e": "400 Dogwood",
+    "sf": 10100,
+    "mr": 8332.5,
+    "le": "2029-12-31",
+    "oc": "Occupied"
+   },
+   {
+    "t": "Sample Tenant 18",
+    "e": "400 Dogwood",
+    "sf": 10300,
+    "mr": 8497.5,
+    "le": "",
+    "oc": "Occupied, month-to-month"
+   },
+   {
+    "t": "Sample Tenant 19",
+    "e": "500 Elm",
+    "sf": 9800,
+    "mr": 5063.33,
+    "le": "2028-10-31",
+    "oc": "Occupied"
+   },
+   {
+    "t": "Sample Tenant 20",
+    "e": "500 Elm",
+    "sf": 9800,
+    "mr": 5063.33,
+    "le": "2029-05-31",
+    "oc": "Occupied"
+   },
+   {
+    "t": "Sample Tenant 21",
+    "e": "500 Elm",
+    "sf": 9850,
+    "mr": 5089.17,
+    "le": "2030-08-31",
+    "oc": "Occupied"
+   },
+   {
+    "t": "Sample Tenant 22",
+    "e": "600 Fir",
+    "sf": 8500,
+    "mr": 7614.58,
+    "le": "2027-09-30",
+    "oc": "Occupied"
+   },
+   {
+    "t": "Sample Tenant 23",
+    "e": "600 Fir",
+    "sf": 8500,
+    "mr": 7614.58,
+    "le": "2028-10-31",
+    "oc": "Occupied"
+   },
+   {
+    "t": "Sample Tenant 24",
+    "e": "600 Fir",
+    "sf": 8500,
+    "mr": 7614.58,
+    "le": "2029-05-31",
+    "oc": "Occupied"
+   },
+   {
+    "t": "Sample Tenant 25",
+    "e": "600 Fir",
+    "sf": 8700,
+    "mr": 7793.75,
+    "le": "2030-08-31",
+    "oc": "Occupied"
+   },
+   {
+    "t": "[Tenant C]",
+    "e": "700 Grove",
+    "sf": 33000,
+    "mr": 15400,
+    "le": "2027-10-31",
+    "oc": "Occupied"
+   },
+   {
+    "t": "Sample Tenant 27",
+    "e": "800 Hazel",
+    "sf": 7000,
+    "mr": 6125.0,
+    "le": "2026-11-30",
+    "oc": "Occupied"
+   },
+   {
+    "t": "Sample Tenant 28",
+    "e": "800 Hazel",
+    "sf": 7000,
+    "mr": 6125.0,
+    "le": "2027-03-31",
+    "oc": "Occupied"
+   },
+   {
+    "t": "Sample Tenant 29",
+    "e": "800 Hazel",
+    "sf": 7000,
+    "mr": 6125.0,
+    "le": "2028-04-30",
+    "oc": "Occupied"
+   },
+   {
+    "t": "[Tenant B]",
+    "e": "900 Juniper",
+    "sf": 9000,
+    "mr": 6000,
+    "le": "2031-06-30",
+    "oc": "Occupied"
+   },
+   {
+    "t": "[Tenant A]",
+    "e": "1000 Laurel",
+    "sf": 28000,
+    "mr": 18900,
+    "le": "2030-12-31",
+    "oc": "Occupied"
+   },
+   {
+    "t": "Sample Tenant 32",
+    "e": "Ivy Park",
+    "sf": 9200,
+    "mr": 7781.67,
+    "le": "2027-09-30",
+    "oc": "Occupied"
+   },
+   {
+    "t": "Sample Tenant 33",
+    "e": "Ivy Park",
+    "sf": 9200,
+    "mr": 7781.67,
+    "le": "2028-10-31",
+    "oc": "Occupied"
+   },
+   {
+    "t": "Sample Tenant 34",
+    "e": "Ivy Park",
+    "sf": 9200,
+    "mr": 7781.67,
+    "le": "2029-05-31",
+    "oc": "Occupied"
+   },
+   {
+    "t": "Sample Tenant 35",
+    "e": "Ivy Park",
+    "sf": 9200,
+    "mr": 7781.67,
+    "le": "2030-08-31",
+    "oc": "Occupied"
+   },
+   {
+    "t": "Sample Tenant 36",
+    "e": "Ivy Park",
+    "sf": 9200,
+    "mr": 7781.67,
+    "le": "2031-01-31",
+    "oc": "Occupied"
+   },
+   {
+    "t": "Sample Tenant 37",
+    "e": "Ivy Park",
+    "sf": 9200,
+    "mr": 7781.67,
+    "le": "2029-12-31",
+    "oc": "Occupied"
+   },
+   {
+    "t": "Sample Tenant 38",
+    "e": "Ivy Park",
+    "sf": 9200,
+    "mr": 7781.67,
+    "le": "",
+    "oc": "Occupied, month-to-month"
+   },
+   {
+    "t": "Sample Tenant 39",
+    "e": "Ivy Park",
+    "sf": 9200,
+    "mr": 7781.67,
+    "le": "2026-11-30",
+    "oc": "Occupied"
+   },
+   {
+    "t": "Sample Tenant 40",
+    "e": "Ivy Park",
+    "sf": 9200,
+    "mr": 7781.67,
+    "le": "2027-03-31",
+    "oc": "Occupied"
+   },
+   {
+    "t": "Sample Tenant 41",
+    "e": "Ivy Park",
+    "sf": 9200,
+    "mr": 7781.67,
+    "le": "2028-04-30",
+    "oc": "Occupied"
+   },
+   {
+    "t": "Sample Tenant 42",
+    "e": "Ivy Park",
+    "sf": 9400,
+    "mr": 7950.83,
+    "le": "2027-09-30",
+    "oc": "Occupied"
+   }
+  ],
+  "debt": {
+   "100 Alder": {
+    "own": 1,
+    "noi_o": 480000,
+    "cap": 0.08,
+    "val_o": 6000000,
+    "lender": "Sample Lender",
+    "loan_bal": 1500000,
+    "ltv": 0.25,
+    "dscr": 3.0,
+    "rate": 0.0475,
+    "maturity": "2031-12-31",
+    "mos": 63
+   },
+   "200 Birch": {
+    "own": 1,
+    "noi_o": 200000,
+    "cap": 0.08,
+    "val_o": 2500000,
+    "lender": null,
+    "loan_bal": null,
+    "ltv": null,
+    "dscr": null,
+    "rate": null,
+    "maturity": null,
+    "mos": null
+   },
+   "300 Cedar": {
+    "own": 1,
+    "noi_o": 120000,
+    "cap": 0.08,
+    "val_o": 1500000,
+    "lender": null,
+    "loan_bal": null,
+    "ltv": null,
+    "dscr": null,
+    "rate": null,
+    "maturity": null,
+    "mos": null
+   },
+   "400 Dogwood": {
+    "own": 1,
+    "noi_o": 470000,
+    "cap": 0.08,
+    "val_o": 5875000,
+    "lender": "Sample Lender",
+    "loan_bal": 1762500,
+    "ltv": 0.3,
+    "dscr": 2.6,
+    "rate": 0.05,
+    "maturity": "2030-06-30",
+    "mos": 45
+   },
+   "600 Fir": {
+    "own": 1,
+    "noi_o": 288000,
+    "cap": 0.08,
+    "val_o": 3600000,
+    "lender": null,
+    "loan_bal": null,
+    "ltv": null,
+    "dscr": null,
+    "rate": null,
+    "maturity": null,
+    "mos": null
+   },
+   "700 Grove": {
+    "own": 0.5,
+    "noi_o": 77000,
+    "cap": 0.0875,
+    "val_o": 880000,
+    "lender": null,
+    "loan_bal": null,
+    "ltv": null,
+    "dscr": null,
+    "rate": null,
+    "maturity": null,
+    "mos": null
+   },
+   "800 Hazel": {
+    "own": 1,
+    "noi_o": 120000,
+    "cap": 0.08,
+    "val_o": 1500000,
+    "lender": "Sample Lender",
+    "loan_bal": 525000,
+    "ltv": 0.35,
+    "dscr": 1.9,
+    "rate": 0.0525,
+    "maturity": "2029-09-30",
+    "mos": 36
+   },
+   "Ivy Park": {
+    "own": 1,
+    "noi_o": 640000,
+    "cap": 0.08,
+    "val_o": 8000000,
+    "lender": "Sample Lender",
+    "loan_bal": 3600000,
+    "ltv": 0.45,
+    "dscr": 1.6,
+    "rate": 0.055,
+    "maturity": "2028-03-31",
+    "mos": 18
+   }
+  },
+  "ins": [
+   {
+    "e": "800 Hazel",
+    "status": "Expired",
+    "exp": "2026-04-01",
+    "prem": 9000
+   },
+   {
+    "e": "400 Dogwood",
+    "status": "Expired",
+    "exp": "2026-07-31",
+    "prem": 24000
+   },
+   {
+    "e": "1000 Laurel",
+    "status": "Expired",
+    "exp": "2026-09-01",
+    "prem": 7000
+   },
+   {
+    "e": "Kestrel Solar",
+    "status": "Cancelled",
+    "exp": "2026-06-01",
+    "prem": 5000
+   },
+   {
+    "e": "500 Elm",
+    "status": "Renewing",
+    "exp": "2026-11-01",
+    "prem": 8000
+   },
+   {
+    "e": "300 Cedar",
+    "status": "Cancelled",
+    "exp": "2026-06-30",
+    "prem": 11000
+   },
+   {
+    "e": "Sample POA",
+    "status": "Expired",
+    "exp": "2026-05-01",
+    "prem": 1000
+   },
+   {
+    "e": "Ivy Park",
+    "status": "Current",
+    "exp": "2027-04-01",
+    "prem": 10000
+   },
+   {
+    "e": "Ivy Park",
+    "status": "Current",
+    "exp": "2027-04-01",
+    "prem": 10000
+   },
+   {
+    "e": "Ivy Park",
+    "status": "Current",
+    "exp": "2027-04-01",
+    "prem": 10000
+   },
+   {
+    "e": "Ivy Park",
+    "status": "Current",
+    "exp": "2027-04-01",
+    "prem": 10000
+   },
+   {
+    "e": "Ivy Park",
+    "status": "Current",
+    "exp": "2027-04-01",
+    "prem": 10000
+   },
+   {
+    "e": "Ivy Park",
+    "status": "Current",
+    "exp": "2027-04-01",
+    "prem": 10000
+   },
+   {
+    "e": "Ivy Park",
+    "status": "Current",
+    "exp": "2027-04-01",
+    "prem": 10000
+   },
+   {
+    "e": "Ivy Park",
+    "status": "Current",
+    "exp": "2027-04-01",
+    "prem": 10000
+   },
+   {
+    "e": "Ivy Park",
+    "status": "Current",
+    "exp": "2027-04-01",
+    "prem": 10000
+   },
+   {
+    "e": "Ivy Park",
+    "status": "Current",
+    "exp": "2027-04-01",
+    "prem": 11000
+   },
+   {
+    "e": "Ivy Park",
+    "status": "Current",
+    "exp": "2027-04-01",
+    "prem": 11000
+   },
+   {
+    "e": "Ivy Park",
+    "status": "Current",
+    "exp": "2027-04-01",
+    "prem": 11000
+   },
+   {
+    "e": "Ivy Park",
+    "status": "Current",
+    "exp": "2027-04-01",
+    "prem": 12000
+   }
+  ]
+ }
+}

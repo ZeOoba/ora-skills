@@ -3,7 +3,7 @@ name: "artifact-to-docx-report"
 description: "Turn a published Claude artifact (dashboard or review page with embedded data) into an ORA-styled Word report with charts, KPI tiles and an action plan. Use when Gabriel gives a claude.ai/artifact link and asks for a Word document, report or board-ready write-up built from it."
 ---
 
-# Artifact to Word report (v1.0.1)
+# Artifact to Word report (v1.0.2)
 
 Use when Gabriel gives a claude.ai/artifact link (for example Property Financials Review) and asks for a professional, visual Word document. Word is explicit here, so build a .docx, not a Docs artifact. Code lives beside this file: `scripts/`, `lib/`, `examples/property_financials/`; `README.md` has the layout and the adapt-to-a-new-artifact steps.
 
@@ -23,7 +23,7 @@ One command for the whole chain: `bash scripts/run_pipeline.sh index.html exampl
 ## Accuracy rules
 
 - Keep the artifact's evidence-basis tags (ACTUAL, ESTIMATE, SENSITIVITY, SPECULATIVE, upper bound) on every dollar figure and say that mixed bases are not additive. Capitalized-value figures use an illustrative cap rate and are tagged [FORECAST].
-- Leasable SF = total SF minus common-area SF (Broadway 500, Northwood 400). Do not back into SF from a rounded occupancy percentage.
+- Leasable SF = total SF minus common-area SF (`common_area_sf` in the data, or the rent roll when the field is blank). Do not back into SF from a rounded occupancy percentage.
 - Treat insurance-tracker statuses as tracker data that may lag renewals; phrase as verify, not as lapsed.
 - Respect cash-basis timing: flag tax, insurance and snow swings as possible timing before presenting them as run-rate.
 - Label the report internal. Do not name active confidential deals; check the roster first if any appear in the data.
@@ -37,4 +37,5 @@ One command for the whole chain: `bash scripts/run_pipeline.sh index.html exampl
 
 ## Changelog
 
+- **v1.0.2 (2026-12-13):** The example report now uses invented properties, tenants and figures, with a matching `sample_data.json` so it still runs. The common-area rule no longer quotes real properties. Also fixed the example's NOI bridge chart, which drew decreases one step too low (labels were right). No pipeline or rule change. Reports on real properties: build a private copy of the example, never commit one.
 - **v1.0.1 (2026-12-13):** Tenant names in the example report replaced with placeholders (public repo). First numbered version; no pipeline change. Loan terms in the example replaced with placeholders.
