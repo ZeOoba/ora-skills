@@ -1,8 +1,10 @@
 """stdlib unittest suite for memo_tieout (synthetic fixtures only — no firm data)."""
+import hashlib
 import sys
 import tempfile
 import unittest
 import zipfile
+from unittest import mock
 from pathlib import Path
 from xml.sax.saxutils import escape
 
@@ -436,7 +438,7 @@ class TieOutTests(unittest.TestCase):
         self.assertEqual(mt.read_docx_paragraphs(memo), ["Returns 1.92x – DSCR."])
         model = self.tmp / "ORA_IRR_Coincide_v1.0.xlsx"
         make_xlsx(model, self.COINCIDING, ("Occupancy", "LTV"))
-        self.assertEqual([r.status for r in mt.run(memo, model)[0]], ["UNTIED"])
+        self.assertEqual([r.status for r in mt.run_reader(memo, model)[0]], ["UNTIED"])
 
 
     # ---- v4.72 gate round 12 (F-152): format v3 memos keep the tags inline as written
@@ -565,9 +567,10 @@ class TieOutTests(unittest.TestCase):
         ("Returns 1.92x. The DSCR clears the floor.", ["TIED"]),
         ("DSCR over the ten-year hold is 1.32x, the DSCR at close.", ["TIED"]),
         ("The asset is 65% occupied, with the rent roll attached.", ["TIED"]),
-        # v4.73: a source tag with a ';' body and a superscript footnote digit no longer hide the metric word
+        # v4.74: a tag with a ';' or ',' body is ordinary words, so the metric word after it holds the figure; a
+        # superscript footnote digit does not hide the metric word (v4.73)
         ("Returns 1.92x [FORECAST; lender] – DSCR.", ["UNTIED"]),
-        ("Returns 65% [EST, broker] LTV.", ["CONFLICT"]),
+        ("Returns 65% [EST: broker] LTV.", ["CONFLICT"]),
         ("Returns 1.92x¹ – DSCR.", ["UNTIED"]),
         ("Returns 65%² LTV.", ["CONFLICT"]),
         # v4.73: qualifier words between a figure and its metric word bind it ("1.92x levered DSCR" tied the equity multiple)
@@ -707,7 +710,7 @@ class TieOutTests(unittest.TestCase):
                             (["max LTV", "60%"], ["UNTIED"]),
                             (["8.39% going-in cap rate", "65% LTV"], ["TIED", "CONFLICT"]),
                             (["8.39% going-in cap rate on $96,432 Year 1 NOI, 1.32x DSCR"], ["TIED", "TIED", "TIED"])):
-            res = mt.run(self._memo(paras), model)[0]
+            res = mt.run_reader(self._memo(paras), model)[0]
             self.assertEqual([r.status for r in res], want, paras)
 
     def test_a_table_cell_owns_only_a_tail_the_previous_cell_figure_bound(self):   # round-4 review C1, C3
@@ -727,7 +730,96 @@ class TieOutTests(unittest.TestCase):
                 (ltv, ["LTV 60% max LTV", "65%"], ["TIED", "TIED"]),
                 (dscr, ["Year 1 DSCR 1.32x [EST: 1.45x Year 3 DSCR]", "1.60x Year 5 DSCR"],   # M36: a tagged figure's
                  ["TIED", "TIED", "CONFLICT"])):                                            # tail is not carried
-            res = mt.run(self._memo(paras), model)[0]
+            res = mt.run_reader(self._memo(paras), model)[0]
+            self.assertEqual([r.status for r in res], want, paras)
+
+    def test_a_limit_written_after_its_metric_word_is_a_limit(self):   # round-5 review R1-R3, C5
+        dscr = self._model([("Year 1 DSCR", 1.3167), ("Year 3 DSCR", 1.45), ("Min DSCR", 1.25),
+                            ("Bear Equity Multiple", 1.32)])
+        irr = self._model([("Levered IRR", 0.141), ("Target IRR", 0.15)], ("Levered IRR", "Target IRR"))
+        ltv = self._model([("LTV", 0.60), ("Max LTV", 0.65)], ("LTV", "Max LTV"))
+        for model, paras, want in (
+                # R1: the floor is the limit, not the Year 3 result the earlier figure named
+                (dscr, ["Year 3 DSCR 1.45x [FORECAST: lender]; 1.45x DSCR floor."], ["TIED", "UNTIED"]),
+                (dscr, ["Year 3 DSCR 1.45x [FORECAST: lender]; 1.25x DSCR floor."], ["TIED", "TIED"]),
+                # R2: "DSCR covenant" labels the second figure, which must not tie the 1.32x multiple by value
+                (dscr, ["Year 1 DSCR 1.32x [EST: lender] DSCR covenant 1.32x."], ["TIED", "UNTIED"]),
+                (dscr, ["Year 1 DSCR 1.32x [EST: lender] DSCR covenant 1.25x."], ["TIED", "TIED"]),
+                (dscr, ["1.25x DSCR covenant"], ["TIED"]),
+                # R3: the first cell's own figure bound the limit words; the next cell is not that limit
+                (dscr, ["1.25x minimum DSCR", "1.25x"], ["TIED", "CONFLICT"]),
+                (irr, ["15.0% target IRR", "15.0%"], ["TIED", "CONFLICT"]),
+                # C5: a word before the figure in its own cell keeps it from being the label cell's limit
+                (ltv, ["Max LTV", "Actual 60%"], ["TIED"])):
+            res = mt.run_reader(self._memo(paras), model)[0]
+            self.assertEqual([r.status for r in res], want, paras)
+        one = self._model([("DSCR", 1.3167), ("Min DSCR", 1.25), ("Equity Multiple", 1.92)])
+        mixed = self._model([("Exit Cap Rate", 0.09), ("DSCR", 1.3167), ("Min DSCR", 1.25)], ("Exit Cap Rate",))
+        for model, paras, want in (
+                # the limit words lead the 1.25x, so the 1.32x stays the result (M41)
+                (one, ["DSCR 1.32x DSCR covenant 1.25x."], ["TIED", "TIED"]),
+                # "DSCR covenant" before a figure bound to DSCR makes it the limit (M46)
+                (mixed, ["Exit cap rate 9.0%, DSCR covenant 1.25x."], ["TIED", "TIED"]),
+                (mixed, ["Exit cap rate 9.0%, DSCR covenant = 1.32x."], ["TIED", "UNTIED"]),
+                # the DSCR went to the 1.32x before it; "DSCR covenant" still makes the second figure that limit, so a
+                # wrong covenant never ties the DSCR result by value (M42; v4.72 tied it)
+                (one, ["1.32x DSCR covenant 1.32x."], ["TIED", "UNTIED"]),
+                # a figure with its own DSCR before it does not take the DSCR that leads the next figure, tagged
+                # or not, so a wrong 1.92x is checked as a DSCR and never ties the equity multiple by value
+                (one, ["DSCR 1.32x [EST: lender] DSCR 1.92x."], ["TIED", "CONFLICT"]),
+                (one, ["DSCR 1.32x DSCR 1.92x."], ["TIED", "CONFLICT"])):
+            res = mt.run_reader(self._memo(paras), model)[0]
+            self.assertEqual([r.status for r in res], want, paras)
+        lim = self._model([("LTV", 0.60), ("Max LTV", 0.65), ("Levered IRR", 0.141), ("Target IRR", 0.15),
+                           ("DSCR", 1.3167), ("Min DSCR", 1.25)], ("LTV", "Max LTV", "Levered IRR", "Target IRR"))
+        for model, paras, want in (
+                # "LTV max" may be the limit or the result: held, never tied to the Max LTV cell (round-5 fuzz)
+                (lim, ["A 60% LTV vs. 65% LTV max."], ["TIED", "UNTIED"]),
+                # a limit word that opens the next metric's clause is not this figure's
+                (lim, ["15.0% IRR minimum DSCR 1.25x"], ["CONFLICT", "TIED"]),
+                (lim, ["1.25x DSCR target IRR 15.0%"], ["CONFLICT", "TIED"]),
+                (lim, ["14.1% IRR minimum DSCR 1.25x"], ["TIED", "TIED"]),
+                # a limit that inherits an earlier figure's year is checked against the limit cell, never that
+                # year's result cell (round-5 fuzz)
+                (dscr, ["Year 3 DSCR 1.45x [FORECAST: lender]; Min DSCR: 1.45x."], ["TIED", "UNTIED"]),
+                (dscr, ["Year 3 DSCR 1.45x [FORECAST: lender]; Min DSCR: 1.25x."], ["TIED", "TIED"])):
+            res = mt.run_reader(self._memo(paras), model)[0]
+            self.assertEqual([r.status for r in res], want, paras)
+
+    def test_a_semicolon_or_comma_tag_does_not_join_the_words_around_it(self):   # round 5: Gabriel's call, narrow tags
+        model = self._model([("Year 1 NOI", 96432), ("Purchase Price", 1150000), ("Loan Amount", 690000),
+                             ("LTV", 0.60), ("Exit Cap Rate", 0.09)], ("LTV", "Exit Cap Rate"))
+        for text, want in (("Year 1 NOI: $96,432 [FORECAST; lender], price: $690,000.", ["TIED", "CONFLICT"]),
+                           ("Year 1 NOI: $96,432 [EST, OM], price: $1,150,000.", ["TIED", "TIED"]),
+                           ("Exit cap rate 9.0% [FORECAST; lender] LTV 9.0%.", ["TIED", "CONFLICT"]),
+                           # plain text only: the format v2 kit prints the tag as a superscript mark, which is dropped
+                           ("Returns 9.0% [EST, broker] LTV.", ["UNTIED"])):
+            res = mt.run(self._memo([text]), model)[0]
+            self.assertEqual([r.status for r in res], want, text)
+
+    def test_a_limit_noun_belongs_to_the_metric_before_it(self):   # round 5: "DSCR floor", never "floor LTV"
+        model = self._model([("LTV", 0.60), ("Max LTV", 0.65), ("DSCR", 1.3167), ("Min DSCR", 1.25)], ("LTV", "Max LTV"))
+        for paras, want in ((["1.32x DSCR floor LTV 65%"], ["UNTIED", "CONFLICT"]),   # both wrong
+                            (["1.25x DSCR floor LTV 60%"], ["TIED", "TIED"]),
+                            (["1.25x DSCR floor LTV", "65%"], ["TIED", "CONFLICT"]),
+                            (["DSCR floor LTV", "65%"], ["CONFLICT"]),
+                            (["covenant LTV 65%"], ["TIED"])):
+            res = mt.run_reader(self._memo(paras), model)[0]
+            self.assertEqual([r.status for r in res], want, paras)
+
+    def test_a_limit_keeps_the_year_and_case_in_its_own_words(self):   # round-5 fuzz (1.13M and table-cell sets)
+        model = self._model([("Year 1 DSCR", 1.3167), ("Min DSCR", 1.25), ("Levered IRR", 0.141), ("Target IRR", 0.15),
+                             ("Going-in Cap Rate", 0.0839), ("Year 1 NOI", 96432)],
+                            ("Levered IRR", "Target IRR", "Going-in Cap Rate"))
+        for paras, want in ((["Levered IRR is 15.0% minimum DSCR detail follows."], ["UNTIED"]),
+                            (["Going-in cap rate 8.39% Year 1 DSCR / 1.25x minimum DSCR"], ["TIED", "UNTIED"]),
+                            (["Going-in cap rate 8.39% Year 1 DSCR", "1.25x minimum DSCR"], ["TIED", "UNTIED"]),
+                            (["Year 1 DSCR 1.32x, minimum DSCR 1.25x"], ["TIED", "TIED"]),   # not the 1.32x's year
+                            (["Year 1 DSCR 1.32x, minimum DSCR 1.32x"], ["TIED", "UNTIED"]),
+                            (["$96,432 (Year 1 NOI) vs. a DSCR covenant of 1.32x"], ["TIED", "UNTIED"]),
+                            (["$96,432 (Year 1 NOI) vs. a DSCR covenant of 1.25x"], ["TIED", "TIED"]),
+                            (["$96,432 Year 1 NOI, 1.32x DSCR"], ["TIED", "TIED"])):   # a result keeps it
+            res = mt.run_reader(self._memo(paras), model)[0]
             self.assertEqual([r.status for r in res], want, paras)
 
     def test_a_tag_that_splits_a_figure_does_not_cut_the_next_qualifiers(self):   # round-4 review C2 (M23)
@@ -740,11 +832,11 @@ class TieOutTests(unittest.TestCase):
         for rows, pct, cases in self.ROUND3:
             model = self._model(rows, pct)
             for text, want, want_kit in cases:
-                res = mt.run(self._memo([text]), model)[0]
+                res = mt.run_reader(self._memo([text]), model)[0]
                 self.assertEqual([r.status for r in res], want, text)
                 memo = self.tmp / "KitR3_ICMemo_v1.0.docx"
                 kit.start("h"); kit.para(text); kit.save(str(memo))
-                self.assertEqual([r.status for r in mt.run(memo, model)[0]], want_kit or want, ("kit", text))
+                self.assertEqual([r.status for r in mt.run_reader(memo, model)[0]], want_kit or want, ("kit", text))
 
     def test_a_superscript_digit_inside_a_number_is_kept(self):   # v4.73 Opus review C4
         run = lambda t, sup=False: ("<w:r>" + ('<w:rPr><w:vertAlign w:val="superscript"/></w:rPr>' if sup else "") + f'<w:t xml:space="preserve">{t}</w:t></w:r>')
@@ -765,11 +857,73 @@ class TieOutTests(unittest.TestCase):
                            ("The 14.1% levered IRR and the 10.2% unlevered IRR both clear.", ["TIED", "TIED"]),
                            ("The 10.2% levered IRR clears.", ["CONFLICT"]),
                            ("A $40,000 capex reserve covers the roof, which keeps NOI intact.", ["TIED"])):
-            res = mt.run(self._memo([text]), model)[0]
+            res = mt.run_reader(self._memo([text]), model)[0]
             self.assertEqual([r.status for r in res], want, text)
             memo = self.tmp / "KitQual_ICMemo_v1.0.docx"   # and as an ora_memo_kit memo
             kit.start("h"); kit.para(text); kit.save(str(memo))
-            self.assertEqual([r.status for r in mt.run(memo, model)[0]], want, ("kit", text))
+            self.assertEqual([r.status for r in mt.run_reader(memo, model)[0]], want, ("kit", text))
+
+    # Round 6: wrong figures this version's reader ties and v4.72 fails. The gate needs both readers to pass.
+    V472_ONLY = (["DSCR", "Min DSCR", "1.25x", "1.32x"], ["Levered IRR", "Target IRR", "15.0%", "14.1%"],
+                 ["LTV", "Max LTV", "65%", "65%"], ["LTV and Max LTV", "65%"], ["Returns are on target - IRR 15.0%."],
+                 ["Leverage is under the limit - LTV 65%."], ["65% LTV - limit not breached."],
+                 ["Within covenant DSCR is 1.25x."], ["LTV: 60% max - DSCR: 1.25x min"], ["60% LTV max - DSCR 1.25x"])
+
+    def _gate_model(self):
+        return self._model([("Year 1 DSCR", 1.3167), ("Min DSCR", 1.25), ("LTV", 0.60), ("Max LTV", 0.65),
+                            ("Levered IRR", 0.141), ("Target IRR", 0.15), ("Stabilized Occupancy", 0.65), ("Loan Amount", 690000)],
+                           ("LTV", "Max LTV", "Levered IRR", "Target IRR", "Stabilized Occupancy"))
+
+    def test_a_memo_the_v472_reader_fails_does_not_pass(self):
+        model = self._gate_model()
+        for paras in self.V472_ONLY:
+            memo = self._memo(paras)
+            new, gate = mt.run_reader(memo, model)[0], mt.run(memo, model)[0]
+            self.assertFalse(any(r.status in mt.FAILING for r in new), ("the reader alone passes it", paras))
+            self.assertEqual(len(gate), len(new), paras)   # one row per figure, not two
+            self.assertTrue(any(r.status in mt.FAILING and "v4.72 reading" in r.note for r in gate), paras)
+            self.assertEqual(mt.main([str(memo), str(model), "--out", str(self.tmp / "r.md")]), 1, paras)
+
+    def test_limit_words_and_the_next_figure(self):   # round 6: branches no test covered
+        model = self._gate_model()
+        for paras, want in ((["LTV 60% max loan amount $690,000"], ["TIED", "TIED"]),
+                            (["LTV 60% maximum LTV", "65% of purchase price on the loan amount at closing"],
+                             ["UNTIED", "TIED"])):   # the 65% is not "maximum LTV"; it ties the occupancy value
+            res = mt.run_reader(self._memo(paras), model)[0]
+            self.assertEqual([r.status for r in res], want, paras)
+
+    def test_a_memo_this_reader_fails_does_not_pass(self):   # v4.72 passes each of these
+        model = self._model([("DSCR", 1.3167), ("Equity Multiple", 1.92)])
+        memo = self._memo(["Returns 1.32x (equity multiple)."])
+        self.assertFalse(any(r.status in mt.FAILING for r in mt.v472.run(memo, model)[0]))
+        self.assertEqual([r.status for r in mt.run(memo, model)[0]], ["CONFLICT"])
+
+    def test_a_figure_only_the_v472_reader_fails_is_never_dropped(self):
+        claim = dict(text="65%", kind="pct", value=0.65, half_unit=0.005, context="", metric="ltv", paragraph=2)
+        new = [mt.Result(mt.Claim(**claim), "TIED", "S!B1")]
+        old = [mt.v472.Result(mt.v472.Claim(**claim), "TIED"), mt.v472.Result(mt.v472.Claim(**claim), "UNTIED"),
+               mt.v472.Result(mt.v472.Claim(**{**claim, "text": "9%"}), "CONFLICT", note="n"),
+               mt.v472.Result(mt.v472.Claim(**{**claim, "paragraph": 3}), "AMBIGUOUS")]
+        self.assertEqual([r.status for r in mt.both_pass(new, old)], ["TIED", "UNTIED", "CONFLICT", "AMBIGUOUS"])
+        self.assertEqual([r.status for r in mt.both_pass(new, [])], ["TIED"])
+        new.append(mt.Result(mt.Claim(**{**claim, "paragraph": 3}), "TIED", "S!B1"))   # the failure lands on its own row
+        self.assertEqual([(r.claim.paragraph, r.status) for r in mt.both_pass(new, old[3:])], [(2, "TIED"), (3, "AMBIGUOUS")])
+
+    def test_a_memo_the_v472_reader_cannot_read_is_an_input_error(self):
+        with mock.patch.object(mt.v472, "run", side_effect=ValueError("no figures")):
+            self.assertEqual(mt.main([str(self._memo(["DSCR of 1.32x"])), str(self._gate_model())]), 2)
+
+    def test_the_v472_reader_gets_the_same_options(self):
+        memo, model = self._memo(["DSCR of 1.32x"]), self._gate_model()
+        with mock.patch.object(mt.v472, "run", wraps=mt.v472.run) as old:
+            mt.run(memo, model, 0.7, ["^9%$"], True)
+        self.assertEqual(old.call_args.args, (memo, model, 0.7, ["^9%$"], True))
+
+    def test_the_v472_reader_is_the_released_file(self):
+        """memo_tieout_v472.py is v4.72 (bce42bf) byte for byte, line endings aside. Never edit it."""
+        src = Path(mt.v472.__file__).read_bytes().replace(b"\r\n", b"\n")
+        self.assertEqual(hashlib.sha256(src).hexdigest(),
+                         "5307cdc8a4426766262fca94e46939f61d0a31cb70f879fcf9d3b7fdc347eda5")
 
     def _coinciding_model(self):
         path = self.tmp / "ORA_IRR_Coincide_v1.0.xlsx"

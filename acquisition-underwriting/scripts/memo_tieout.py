@@ -18,6 +18,9 @@ never a TIED. Threshold cells (Min DSCR, Max LTV, floor, covenant, target ...) t
 a memo figure that is itself stated as a threshold. Count and year cells (tenant count,
 analysis year, hold years) never tie a $, % or x figure by value alone.
 
+Two readers must both pass (v4.74): this file's, and the frozen v4.72 one in memo_tieout_v472.py. A figure that either
+reader fails is reported as failing, so a memo that failed on v4.72 cannot pass here.
+
 Exit codes: 0 = no CONFLICT/UNTIED (NEAR is reported, never fails) · 1 = CONFLICT/UNTIED
 present · 2 = input error: missing or unreadable file, a memo with no figures, an output
 path that would overwrite an input, or ANY formula cell without a cached value (a model
@@ -39,6 +42,8 @@ import zipfile
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
 from xml.etree import ElementTree as ET
+
+import memo_tieout_v472 as v472  # the frozen v4.72 reader; the gate needs both readers to pass (see both_pass)
 
 W_NS = "{http://schemas.openxmlformats.org/wordprocessingml/2006/main}"
 
@@ -327,7 +332,10 @@ def _leading(before: str, kind: str) -> tuple[str | None, int]:
         # with no metric to tie by value (v4.73 review, A1-A3); here 1.92x stays a DSCR claim and is checked as one.
         trailing = [m for m in CLAIM_RE.finditer(before[:best_start])
                     if best_start - 2 <= m.end() <= best_start and _kind_of(m) in ok
-                    and _trail_ok(before[m.end():best_start], before[best_pos:])]   # same rule as the binding above
+                    and _trail_ok(before[m.end():best_start], before[best_pos:])   # same rule as the binding above
+                    # not when that figure has the same word right before it: in "Year 1 DSCR 1.32x [EST] DSCR
+                    # 1.92x" the second DSCR is the 1.92x's; v4.72 tied that 1.92x by value (v4.74 review round 5)
+                    and not any(w.end() >= m.start() - BIND_DISTANCE for w in METRIC_RE[best].finditer(before[:m.start()]))]
         if between or trailing:  # only a figure of a kind the metric describes can own it
             best = None
     return best, (len(before) - best_pos if best else 999)
@@ -380,8 +388,10 @@ def _far_scan(after: str, kind: str, metric: str | None) -> tuple[bool, str | No
 
 
 # A provenance tag written inline after a figure (format v3 keeps them as written).
-# Same tag grammar as ora_memo_kit.TAG: any body after the tag word ("[EST: broker]", "[FORECAST; lender]", "[EST, OM]").
-INLINE_TAG = re.compile(r"\s*\[(?:EST|FORECAST|DATA-GAP|UNVERIFIED|SPECULATIVE)(?![\w-])[^\]]*\]", re.I)
+# Only a bare tag or a ":" body ("[EST]", "[EST: broker]"), as in v4.72: narrower than ora_memo_kit.TAG on purpose.
+# Reading "[FORECAST; lender]" or "[EST, OM]" as a tag joined the words on both sides of it, and a wrong figure that v4.72
+# fails then tied by value ("Year 1 NOI: $96,432 [FORECAST; lender], price: $690,000", v4.74 round 5; Gabriel's call).
+INLINE_TAG = re.compile(r"\s*\[(?:EST|FORECAST|DATA-GAP|UNVERIFIED|SPECULATIVE)(?::[^\]]*)?\]", re.I)
 # Footnote markers typed as characters right after a figure ("1.32x" then a superscript one, then "- DSCR"): read as a word, they hid the metric word (v4.73).
 FOOTNOTE_CHARS = re.compile(r"[\u00b9\u00b2\u00b3\u2070-\u2079\u2020\u2021]+")
 # Spaces, then one optional hyphen or opening bracket ("65% LTV", "65%-LTV", "65% (LTV)"). A spaced
@@ -400,6 +410,28 @@ QUAL_GAP = re.compile(r"(\s+|\s*\(\s*|-)(?:(?:" + "|".join(QUALIFIERS.values())
 # the 60% LTV result cell, and the correct "Max LTV 65%" failed against it).
 LIMIT_LEAD = re.compile(THRESH_RE.pattern + r"[\s-]+(?:" + "|".join(METRICS.values())
                         + r")\s*(?:of|at|is|:|=)?\s*\$?$", re.I)
+# The same limit written after the metric word ("DSCR covenant 1.32x", "LTV limit of 65%"): the figure states the
+# limit (v4.74 review round 5, R2: with the DSCR owned by the figure before, "covenant 1.32x" tied by value alone).
+LIMIT_TRAIL = re.compile(r"(?:" + "|".join(METRICS.values()) + r")[\s-]+" + THRESH_RE.pattern
+                         + r"\s*(?:of|at|is|:|=)?\s*\$?$", re.I)
+# A limit word right after the metric word that binds a figure ("1.45x DSCR floor"): that figure is the limit, unless
+# the limit word leads a figure of its own ("1.32x DSCR covenant 1.25x", round 5, R1) or opens the next metric's clause
+# ("15.0% IRR minimum DSCR 1.25x"). Only a limit noun makes it a limit; "65% LTV max" may name the limit or the result
+# with a note, so that figure is held (fails closed) rather than tied to either cell (round-5 fuzz: as a limit, a wrong
+# 65% tied the Max LTV cell where v4.72 fails it).
+LIMIT_AFTER = re.compile(r"[\s-]+" + THRESH_RE.pattern, re.I)
+LIMIT_NOUN = re.compile(r"[\s-]+(?:floor|ceiling|covenant|hurdle|threshold|limit|requirement)\b", re.I)
+NOUN_OF_METRIC = re.compile(r"(?:" + "|".join(METRICS.values()) + r")" + LIMIT_NOUN.pattern + r"[\s-]+(?:"
+                            + "|".join(METRICS.values()) + r")\s*(?:of|at|is|:|=)?\s*\$?$", re.I)
+
+
+def _lead_limit(text: str) -> re.Match | None:
+    """LIMIT_LEAD, unless its limit word is a noun that ends the metric before it: in "1.32x DSCR floor LTV 65%" the floor
+    is the DSCR's, so the 65% is a result, not a limit (v4.74 review round 5)."""
+    m = LIMIT_LEAD.search(text)
+    if m and NOUN_OF_METRIC.search(text[:m.end()]):
+        return None
+    return m
 
 
 def _trail_ok(gap: str, rest: str) -> bool:
@@ -415,8 +447,10 @@ BIND_DISTANCE = 15
 def extract_claims(paragraphs: list[str], ignore: list[re.Pattern]) -> list[Claim]:
     claims: list[Claim] = []
     carry = None   # the tail the last figure of the previous paragraph bound, when it is outside a source tag
+    hands_on = False   # the last figure of the previous paragraph left its limit words to the next cell (opens_next)
     for pi, para in enumerate(paragraphs):
         carry_prev, carry = carry, None
+        prev_hands_on, hands_on, last_opens = hands_on, False, False
         # Short paragraphs are usually table cells: borrow the previous cell as label context. Source tags written
         # inline (format v3: "1.32x [EST: broker]") do not count toward the length (v4.72).
         prev = paragraphs[pi - 1] if pi and len(INLINE_TAG.sub("", para)) < 30 else ""
@@ -431,7 +465,7 @@ def extract_claims(paragraphs: list[str], ignore: list[re.Pattern]) -> list[Clai
             raw = m.group(0).strip()
             s, e = m.start(), m.end()
             tagged = any(a <= s < b for a, b in tags)
-            last_tagged = tagged
+            last_tagged, last_opens = tagged, False
             tail_info, prev_tail = prev_tail, None
             vis_info = vis_tail
             if not tagged:
@@ -478,10 +512,6 @@ def extract_claims(paragraphs: list[str], ignore: list[re.Pattern]) -> list[Clai
             tail_cut = bool(prior and vis_info and len(since_vis) >= vis_info[2] and own == since_vis)
             if tail_cut:
                 n = vis_info[2]
-                # the earlier figure's year ("$96,432 Year 1 NOI, 1.32x minimum DSCR") is not this one's when this
-                # figure binds a word of its own; it still is when it reads the earlier figure's word (round 3, C4d)
-                bare = FOOTNOTE_CHARS.sub("", before)   # own is a suffix of it
-                year_text_own = (bare[:len(bare) - len(own)] + " " * n + own[n:])[-30:]
                 own = own[n:]
             quals = {k for k, rx in QUALIFIER_RE.items() if rx.search(own)}
             sf_type = SF_TYPE_RE.findall(own)
@@ -512,6 +542,7 @@ def extract_claims(paragraphs: list[str], ignore: list[re.Pattern]) -> list[Clai
                 half = 0.5 * 10 ** (-_decimals(num)) * scale
                 kind = "sf"
             metric, dist, held, gap = ("sf", 999, False, None) if kind == "sf" else _metric_for(before, after, kind, lead_rest)
+            force_hold = False   # "65% LTV max": limit or result, the memo does not say (round 5)
             # "1.25x minimum" is a limit; in "IRR 15.0% max LTV 65%" the limit word opens the next figure's clause
             # (any metric, of any kind: "IRR 15.0% minimum DSCR 1.25x")
             # or labels the next table cell, which opens with a figure ("LTV 65% max LTV" | "65%", round-4 fuzz)
@@ -521,19 +552,40 @@ def extract_claims(paragraphs: list[str], ignore: list[re.Pattern]) -> list[Clai
                 (q := _qualified_word(after, k)) and (_leads_own(after, q[1], q[0]) or (labels_next and not after[q[1]:].strip()))
                 for k in ("money", "pct", "mult"))
             threshold = threshold or (next_limit and not opens_next)
+            last_opens = opens_next
             if gap is not None:  # bound across qualifier words only: "14.1% levered IRR" is levered
                 quals |= {k for k, rx in QUALIFIER_RE.items() if rx.search(gap)}
                 threshold = threshold or bool(THRESH_RE.search(gap))   # "65% maximum LTV" is a limit
-            elif metric and 0 < dist <= BIND_DISTANCE and (lim := LIMIT_LEAD.search(own) or (
+            elif metric and gap is None and dist == 0:
+                w = METRIC_RE[metric].search(after)
+                lt = LIMIT_AFTER.match(after, w.end()) if w else None
+                noun = bool(lt and LIMIT_NOUN.match(after, w.end()))   # "1.25x DSCR floor LTV 60%": never the LTV's
+                if lt and not _leads_own(after, lt.end(), metric) and (noun or not any(
+                        rx.match(after, lt.end() + len(after[lt.end():]) - len(after[lt.end():].lstrip(" -")))
+                        for rx in METRIC_RE.values())):
+                    threshold = threshold or noun
+                    force_hold = not threshold
+            elif not metric and kind != "sf" and (lt := LIMIT_TRAIL.search(own)):
+                # the metric word before the figure went to the figure before it ("Year 1 DSCR 1.32x DSCR covenant
+                # 1.32x"); followed by a limit word, it labels this figure as that limit
+                metric = next((k for k, rx in METRIC_RE.items() if kind in METRIC_KINDS[k] and rx.match(lt.group(0))), None)
+                threshold, dist, held = bool(metric), (len(own) - lt.start()) if metric else 999, held and not metric
+            elif metric and 0 < dist <= BIND_DISTANCE and (lim := _lead_limit(own) or LIMIT_TRAIL.search(own) or (
                     # a "Max LTV" label cell before a figure that opens its own cell; not "LTV / Max LTV" | "60% / 65%",
-                    # where the label cell holds two labels (round-4 review, C3)
-                    lead_cell and lead and "/" not in prev and not pre.strip() and LIMIT_LEAD.search(prev))):
+                    # where the label cell holds two labels (round-4 review, C3), and not "1.25x minimum DSCR" | "1.25x",
+                    # where the label is the first cell's own figure's (round-5 review, R3)
+                    lead_cell and lead and "/" not in prev and (prev_hands_on or not CLAIM_RE.search(prev))
+                    and not pre.strip()
+                    and _lead_limit(prev))):
                 # "Max LTV 65%": only when the word after the limit word is the one this figure is bound to, and it
                 # comes after the previous figure ("65% max LTV 15.0% IRR": that limit is the 65% figure's)
                 threshold = threshold or bool(METRIC_RE[metric].search(lim.group(0)))
-            # A limit bound by its own word does not take the earlier figure's year ("$96,432 Year 1 NOI, 1.32x minimum
-            # DSCR" is not a Year 1 figure, round 3 C4d); a result keeps it ("$96,432 Year 1 NOI, 1.32x DSCR").
-            ym = YEAR_TOKEN_RE.findall(year_text_own if tail_cut and dist == 0 and threshold else year_text)
+            # A limit takes a year only from its own words, after the figure before it: not the Year 3 in "Year 3 DSCR
+            # 1.45x; 1.45x DSCR floor", nor the year of an income figure earlier in the sentence (round 3 C4d, round 5 R1).
+            # A result keeps the earlier figure's year. Both read the same 30-character window: a wider one reached that
+            # earlier year and tied a wrong covenant to that year's result.
+            own_year = own[-len(FOOTNOTE_CHARS.sub("", year_text)):]
+            ym = YEAR_TOKEN_RE.findall(own_year if threshold else year_text)
             if gap is not None:
                 ym = ym + YEAR_TOKEN_RE.findall(gap)
             if gap is not None:
@@ -545,9 +597,10 @@ def extract_claims(paragraphs: list[str], ignore: list[re.Pattern]) -> list[Clai
                                 bound=bool(metric) and kind != "sf" and dist <= BIND_DISTANCE,
                                 year=ym[-1] if ym else None, quals=sorted(quals),
                                 sf_type=sf_type[-1].lower() if kind == "sf" and sf_type else None,
-                                held=held and not (metric and dist <= BIND_DISTANCE)))
+                                held=force_hold or (held and not (metric and dist <= BIND_DISTANCE))))
         if prev_tail and not last_tagged:
             carry = prev_tail
+        hands_on = last_opens
     return claims
 
 
@@ -819,8 +872,41 @@ def render_md(memo: Path, model: Path, results: list[Result], uncached: int, war
 
 
 # ------------------------------------------------------------------------ main
+def both_pass(new: list[Result], old: list) -> list[Result]:
+    """the results of this reader, with every figure the v4.72 reader fails marked as failing.
+
+    Each v4.72 failure ends up in the list as a failing result: on the same figure's row, or as a row of its own when
+    that figure is not in this reader's list. So the list fails whenever either reader fails."""
+    def keyed(results):
+        seen: dict = {}
+        for r in results:
+            k = (r.claim.paragraph, r.claim.text)
+            seen[k] = seen.get(k, 0) + 1
+            yield (*k, seen[k]), r
+
+    out = dict(keyed(new))
+    for k, o in keyed(old):
+        n = out.get(k)
+        if o.status not in FAILING or (n is not None and n.status in FAILING):
+            continue
+        read = f"this version reads it as {n.status} to {n.cell}" if n is not None else "this version does not list it"
+        out[k] = Result(n.claim if n is not None else Claim(**asdict(o.claim)), o.status, o.cell, o.cell_value,
+                        o.cell_label, "; ".join(x for x in (o.note, f"fails on the v4.72 reading; {read}") if x),
+                        list(o.candidates))
+    return list(out.values())
+
+
 def run(memo: Path, model: Path, near_pct: float = 0.5, ignore: list[str] | None = None,
         allow_uncached: bool = False):
+    """the gate: both readers. An input error in either one is an input error here."""
+    new, uncached, warnings = run_reader(memo, model, near_pct, ignore, allow_uncached)
+    old, _, _ = v472.run(memo, model, near_pct, ignore, allow_uncached)
+    return both_pass(new, old), uncached, warnings
+
+
+def run_reader(memo: Path, model: Path, near_pct: float = 0.5, ignore: list[str] | None = None,
+               allow_uncached: bool = False):
+    """this version's reader alone. Not the gate: use run()."""
     for p, exts in ((memo, (".docx",)), (model, (".xlsx", ".xlsm"))):
         if not p.is_file():
             raise FileNotFoundError(f"not found: {p}")

@@ -11,7 +11,7 @@ You are the lead acquisitions analyst for Oxford Realty Advisors (ORA). This ski
 
 | Version | Date | Ratifier | Summary (200 chars max) | Constants changed | Evidence ID |
 |---|---|---|---|---|---|
-| v4.74 | 2026-12-11 | Gabriel, by merging this PR (in-turn yes required) | Memo tie-out: re-applies v4.73 (#361, reverted in #364) with the fixes its Opus reviews required, incl. a v4.73 false pass (a figure between two figures). Tooling only. | none | n/a (tooling; RE-4.47-1) |
+| v4.74 | 2026-12-11 | Gabriel, by merging this PR (in-turn yes required) | Memo tie-out: v4.73 (#361, reverted in #364) re-applied with review fixes; a memo passes only if this reader and the frozen v4.72 reader both pass it. Tooling only. | none | n/a (tooling; RE-4.47-1) |
 | v4.73 | 2026-12-11 | Gabriel merged #361, then reverted it in #364 the same day; re-applied, with fixes, in v4.74 | Memo tie-out closes fail-open gaps on main before #352: trailing window cut long metric words; a named metric later in the sentence; qualifier words; ';' tag bodies; footnote marks. Tooling only. | none | n/a (tooling; RE-4.47-1) |
 | v4.72 | 2026-12-06 | Gabriel, landing PR (merge on his in-turn yes); content subject to his PR review | Landing: v4.67 and v4.68 merged onto v4.71; IC memo format v3 replaces v2 and its check is on by default; kit runs also run the repo memo page check [FLAG]. No constant change. | none | n/a (reconciliation) |
 | v4.71 | 2026-12-06 | Gabriel, in-turn 2026-12-06 ("proceed") | Multifamily: per-unit reserve only when the model has no itemized capital plan; with a plan, reserves USD 0 and the plan carries unit interiors, facade sealants and common areas. | MF reserve basis (USD 350/unit now conditional) | RE-4.71-1 |
