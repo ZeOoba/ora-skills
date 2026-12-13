@@ -1,5 +1,5 @@
 {
- "_comment": "Property configs. Provenance: entities AND entity_state from executed leases (2026-08-03) — entity_state is the LLC's formation state per the lease recital, NOT assumed from property location (2026-08-03 eval finding); SF from Portfolio Basis workbook; PM blocks from executed-lease practice. Unknown facts stay bracketed tokens — never invent. 'lease_structure' is optional; omit it for the ratified default (modified gross, calendar base year). Set to 'NNN' only on Gabriel's explicit, sourced direction that the property runs full triple-net — see MD-COL for the model (2026-08-04, confirmed against the executed LINERX/Eddie Woo Park lease and Muirkirk Properties' ~15-year NNN practice at the building). 'v3_0' (2026-10-15) marks a property as on the v3.0 multi-tenant modified-gross short-form line and carries any v3-only facts (parcel_reference, project_rsf); rebase.py --all on a v3.0 master emits only properties with this key. NNN and single-tenant entries never get one.",
+ "_comment": "Property configs. Provenance: entities AND entity_state from executed leases (2026-08-03) — entity_state is the LLC's formation state per the lease recital, NOT assumed from property location (2026-08-03 eval finding); SF from Portfolio Basis workbook; PM blocks from executed-lease practice. Unknown facts stay bracketed tokens — never invent. 'lease_structure' is optional; omit it for the ratified default (modified gross, calendar base year). Set to 'NNN' only on Gabriel's explicit, sourced direction that the property runs full triple-net — see MD-COL for the model (2026-08-04, confirmed against an executed suite lease and the landlord's ~15-year NNN practice at the building). 'v3_0' (2026-10-15) marks a property as on the v3.0 multi-tenant modified-gross short-form line and carries any v3-only facts (parcel_reference, project_rsf); rebase.py --all on a v3.0 master emits only properties with this key. NNN and single-tenant entries never get one.",
  "MD-EAS": {
   "state_code": "MD",
   "entity": "29000 INFORMATION LANE, LLC",
@@ -39,7 +39,7 @@
    "Salisbury, MD 21801",
    "ATTN: Brady Smith"
   ],
-  "_payee_note_2026-10-15": "Payee/PM fixed per Gabriel's 2026-10-08 direction (rent paid to the property manager, not Landlord): SVN Miller Commercial Real Estate, 206 East Main Street, Salisbury, MD 21801, sourced from SVN staff email signatures (M. Messick 10/2/26, T. Spicer-Davis 10/6/26) -- 2026-10-08 v3.0 run memo. Prior values: payment_direction 'to 2203 Northwood, LLC through the tenant online portal, payable to Landlord,'; pm_block[0] 'COPY TO:Sperry Van Ness — Miller Commercial', pm_block[1] '[MANAGER STREET ADDRESS]'. ATTN Brady Smith unchanged (matches the stored v3.0 template).",
+  "_payee_note_2026-10-15": "Payee/PM fixed per Gabriel's 2026-10-08 direction (rent paid to the property manager, not Landlord): SVN Miller Commercial Real Estate, 206 East Main Street, Salisbury, MD 21801, sourced from SVN staff email signatures (M. Messick 10/2/26, T. Spicer-Davis 10/6/26) -- 2026-10-08 v3.0 run memo. Prior values: payment_direction 'to [landlord entity] through the tenant online portal, payable to Landlord,'; pm_block[0] 'COPY TO:Sperry Van Ness — Miller Commercial', pm_block[1] '[MANAGER STREET ADDRESS]'. ATTN Brady Smith unchanged (matches the stored v3.0 template).",
   "v3_0": {
    "parcel_reference": "(Maryland SDAT Tax Account Nos. 09-053646, 09-053654 and 09-053662)",
    "project_rsf": "53,700",
@@ -85,7 +85,7 @@
    "Silver Spring, MD 20904",
    "ATTN: Steve Seh"
   ],
-  "_provenance_note": "entity/entity_state: ORA Entity Structure DB (Notion 3386ecd8-9e59-8189), State of Formation MD, Status Active. Building SF: ORA Property Register (Notion 39b6ecd8-9e59-815c), Total SF 90,000, sourced from Master Workbook 'Property NOI' tab as of 2026-07-12 -- cross-checked against the executed Suite E/LINERX lease's stated 5.56% pro rata share on 5,000 SF (implies ~89,928 SF, consistent within rounding). PM block: CRC Commercial per lease notice block + Insurance Renewal Monitor / NorthMarq correspondence (Steve Seh). Tax Account No. left tokenized -- SDAT direct lookup did not resolve programmatically; confirm before use. lease_structure=NNN: Gabriel-confirmed 2026-08-04, building-wide NNN practice since ~2011 across ~16 suites on Muirkirk Properties' own form; overrides ratified position #1 (modified gross / calendar base year) for this property only."
+  "_provenance_note": "entity/entity_state: ORA Entity Structure DB (Notion 3386ecd8-9e59-8189), State of Formation MD, Status Active. Building SF: ORA Property Register (Notion 39b6ecd8-9e59-815c), Total SF 90,000, sourced from Master Workbook 'Property NOI' tab as of 2026-07-12 -- cross-checked against the executed Suite E lease's stated 5.56% pro rata share on 5,000 SF (implies ~89,928 SF, consistent within rounding). PM block: CRC Commercial per lease notice block + Insurance Renewal Monitor / NorthMarq correspondence (Steve Seh). Tax Account No. left tokenized -- SDAT direct lookup did not resolve programmatically; confirm before use. lease_structure=NNN: Gabriel-confirmed 2026-08-04, building-wide NNN practice since ~2011 across ~16 suites on the landlord's own form; overrides ratified position #1 (modified gross / calendar base year) for this property only."
  },
  "OH-ST-NNN": {
   "variant": "single-tenant",
@@ -112,7 +112,7 @@
    "Columbus, OH 43215",
    "ATTN: Paul Trautman"
   ],
-  "_provenance_note": "2026-10-06. Entity + MD formation: Shefler v04 recital (Fairground Village Center, LLC, a Maryland LLC) and Notion Property Register legal name. Building 384-420 Morrison Rd, 31,200 RSF, ZIP 43213, parcel 010-208204: Franklin County Auditor record (ZIPCD 43213, BLDGAREA 31,200) per lease-form-qc skill + recorded Symetra mortgage legal description (PIN 010-208204-00). PM/payment: Kohr Royer Griffith per Shefler v04. Home-state (OH) property: no state overlay; master's Ohio text retained.",
+  "_provenance_note": "2026-10-06. Entity + MD formation: 388 Morrison lease v04 recital (a Maryland LLC) and Notion Property Register legal name. Building 384-420 Morrison Rd, 31,200 RSF, ZIP 43213, parcel 010-208204: Franklin County Auditor record (ZIPCD 43213, BLDGAREA 31,200) per lease-form-qc skill + recorded Symetra mortgage legal description (PIN 010-208204-00). PM/payment: Kohr Royer Griffith per 388 Morrison lease v04. Home-state (OH) property: no state overlay; master's Ohio text retained.",
   "v3_0": {
    "_note": "v3.0 MG line (home state). Parcel reference derived from 'parcel' (Franklin County Auditor Parcel No. 010-208204); Ohio-only signature note retained."
   }
@@ -135,7 +135,7 @@
    "Columbus, OH 43215",
    "ATTN: Paul Trautman"
   ],
-  "_provenance_note": "2026-12-10. Entity + MD formation, PM/payment (Kohr Royer Griffith, 1480 Dublin Rd) and building facts (2800–2826 Banwick Road, Columbus, Ohio 43232, 24,000 RSF, Franklin County parcel 010-181360) from the Fellow Global Distribution lease (2802 Banwick, 12.10.2026) Basic Lease Information. Building is on the Symetra Morrison/Banwick loan (Mortgage s.22.3). FVC Maryland formation still to be confirmed against the FVC operating agreement (Leases project handoff, data gap). Home-state (OH): no overlay.",
+  "_provenance_note": "2026-12-10. Entity + MD formation, PM/payment (Kohr Royer Griffith, 1480 Dublin Rd) and building facts (2800–2826 Banwick Road, Columbus, Ohio 43232, 24,000 RSF, Franklin County parcel 010-181360) from the 2802 Banwick lease (12.10.2026) Basic Lease Information. Building is on the Symetra Morrison/Banwick loan (Mortgage s.22.3). FVC Maryland formation still to be confirmed against the FVC operating agreement (Leases project handoff, data gap). Home-state (OH): no overlay.",
   "v3_0": {
    "_note": "v3.0 MG line (home state). Parcel reference derived from 'parcel'."
   }
@@ -158,7 +158,7 @@
    "Columbus, OH 43215",
    "ATTN: Paul Trautman"
   ],
-  "_provenance_note": "2026-12-10. Entity, MD formation and PM/payment as OH-MOR (same landlord and manager, per the SE Butler 2016 Zettler lease 12.7.2026). Building facts are left as tokens on purpose: the SE Butler lease defines 2012–2026 Zettler as 16,800 RSF, the Spirit Medical lease (2002 Zettler) describes a three-parcel project of 29,542 RSF, and the rent roll shows 30,256 SF. Resolve the building split, RSF and parcel(s) before filling. Not on the Symetra loan [verify]. Home-state (OH): no overlay.",
+  "_provenance_note": "2026-12-10. Entity, MD formation and PM/payment as OH-MOR (same landlord and manager, per the 2016 Zettler lease 12.7.2026). Building facts are left as tokens on purpose: the 2016 Zettler lease defines 2012–2026 Zettler as 16,800 RSF, the 2002 Zettler lease describes a three-parcel project of 29,542 RSF, and the rent roll shows 30,256 SF. Resolve the building split, RSF and parcel(s) before filling. Not on the Symetra loan [verify]. Home-state (OH): no overlay.",
   "v3_0": {
    "_note": "v3.0 MG line (home state). Building, RSF and parcel are drafting tokens until the Zettler denominator conflict is resolved."
   }

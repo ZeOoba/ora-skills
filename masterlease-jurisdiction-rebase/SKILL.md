@@ -3,7 +3,7 @@ name: masterlease-jurisdiction-rebase
 description: "Use when the user mentions: new master lease version, rebase the lease templates, regenerate the MD/MO templates, jurisdiction overlay, conform the lease to a state, state-conformed lease template, update property lease forms, lease template for Easton / Salisbury / Northwood / Raytown / Columbia, or uploads a new ORA_MasterLease_ShallowBayIndustrial_v*.docx or ORA_MasterLease_ShallowBay_MultiTenantMG_v*.docx (v2.x NNN / v3.x MG lines, read from the footer tag). Also use when adding a NEW property or state overlay, or converting a property to NNN. Rebases Oxford Realty Advisors jurisdiction-conformed Master Lease property templates onto a new master revision in one command, and generates state-conformed (MD/MO) property templates from the OH-anchored master. Companion to lease-form-qc (which QCs drafted leases); this skill produces the templates leases are drafted FROM."
 ---
 
-# Master Lease Jurisdiction Rebase — Oxford Realty Advisors (v1.11)
+# Master Lease Jurisdiction Rebase — Oxford Realty Advisors (v1.11.1)
 
 One-command regeneration of state-conformed property lease templates whenever the
 controlled master (`ORA_MasterLease_ShallowBayIndustrial_v*.docx`) revs. Built from the
@@ -136,8 +136,8 @@ practice.
 
 **MD-COL (9050 Red Branch Road, Columbia MD)** is the first and, as of this writing,
 only NNN property (added 2026-08-04). Gabriel confirmed the building runs NNN leases
-building-wide, consistent with the executed LINERX LLC / Eddie Woo Park lease (Suite
-D+E) and Muirkirk Properties' own NNN form in continuous use across ~16 suites since at
+building-wide, consistent with an executed suite lease (Suite
+D+E) and the landlord's own NNN form in continuous use across ~16 suites since at
 least 2011. The override rewrites Section 4 (OPERATING COSTS AND TAXES → OPERATING
 COSTS, TAXES AND INSURANCE) to drop the base-year stop and add an explicit `"Insurance"`
 defined term — the OH-anchored master folds insurance into the generic Operating Costs
@@ -251,13 +251,12 @@ insurance PM name and COPY TO name/street lines.
 
 ## Facts provenance (do not re-derive from leases)
 
-Entity names (29000 INFORMATION LANE, LLC · 2203 NORTHWOOD, LLC · 9620 STATE 350, LLC ·
-Muirkirk Properties, LLC) were sourced from executed leases / the ORA Entity Structure DB.
+Entity names (the `entity` field of each `config/properties.json` entry) were sourced from executed leases / the ORA Entity Structure DB.
 Building SF (48,000 / 53,700 / 34,560 / 90,000) from the Portfolio Basis workbook / ORA
 Property Register. Salisbury: **MD SDAT verified 2026-10-06** — three accounts, 2203 **Marvel Road** (09-053646,
 Map 102 P110), 2205 Northwood Dr (09-053654, P111), 2207 Northwood Dr (09-053662, P113), 18,000 SF
 each per SDAT (54,000 vs the 53,700 RSF denominator — denominator unchanged pending Gabriel), ZIP
-21801. "2203 Northwood Drive" was never a valid address; the entity name 2203 NORTHWOOD, LLC is
+21801. "2203 Northwood Drive" was never a valid address; the MD-SBY `entity` value is
 unchanged (legal name). Easton: SDAT 01-088645 (27,000 SF) + 01-088742 (21,000 SF) = 48,000 SF,
 ZIP 21601 confirmed. Salisbury payee/PM (**2026-10-08, Gabriel: rent paid to the property manager,
 not Landlord**): SVN Miller Commercial Real Estate, 206 East Main Street, Salisbury, MD 21801 (SVN
@@ -347,12 +346,13 @@ ANCHOR DRIFT failures follow the same never-loosen rule as `rebase.py`.
 
 **Retention rule:** keep the 6 most recent versions as full inline entries, each capped at ~2,000 characters. Adding a 7th compresses the oldest to a one-line pointer here and moves its full text, newest first, into a `versions/CHANGELOG-vA-vB.md` file named for the range it holds (open a new range file once the latest is closed out; repo-only, excluded from packaging), in the same edit that adds the new entry.
 
+- v1.11.1 (2026-12-13): Tenant, guarantor and landlord names removed from this file, the `rebase.py` comments and the provenance notes in `config/properties.json` (public repo). The `entity` values stay: they print on the leases. Rebase output unchanged. No procedure, check, figure or governor constant changed.
 - v1.11 (2026-12-10): Two Columbus MG-line properties added to `config/properties.json`, so new
   Sepich deals draft from a property template instead of the last tenant's executed lease.
   **OH-BAN** (2800–2826 Banwick Road, Columbus 43232, 24,000 RSF, Franklin County parcel
-  010-181360; sourced from the Fellow Global 2802 Banwick lease). **OH-ZET** (2000–2026 Zettler
-  Road, 43232) keeps building, RSF and parcel as tokens on purpose: the SE Butler lease defines
-  2012–2026 Zettler as 16,800 RSF, the Spirit Medical lease a three-parcel 29,542 RSF project, and
+  010-181360; sourced from the 2802 Banwick lease). **OH-ZET** (2000–2026 Zettler
+  Road, 43232) keeps building, RSF and parcel as tokens on purpose: one Zettler lease defines
+  2012–2026 Zettler as 16,800 RSF, another a three-parcel 29,542 RSF project, and
   the rent roll 30,256 SF. Both are home-state (OH; no overlay) with OH-MOR's entity, PM and payment
   facts. Tests: `MG_ADDED_KEYS` joins the config and `--all` emit checks but not v3.0 text parity
   (no v3.0_expected fixture); `--all` on v3.1 now emits 6 MG templates. Rebasing the production
@@ -395,7 +395,7 @@ ANCHOR DRIFT failures follow the same never-loosen rule as `rebase.py`.
 
 - v1.8 (2026-10-06): v2.7 revision cycle. (1) **Home-state path** — `build_rules_home()` +
   `home_state` config flag; post-check and test branches skip Ohio residue; first property
-  OH-MOR (384–420 Morrison Rd, Fairground Village Center, LLC, parcel 010-208204). (2) **Footer
+  OH-MOR (384–420 Morrison Rd, parcel 010-208204). (2) **Footer
   fill fix** — walk every footer part, not `section.footer`; new `TestFooterFillAllParts`
   (red on v1.7 for MD-COL/OH-MOR, green on v1.8). (3) **Config** — MD-EAS ZIP 21601, MO-RAY ZIP
   64133, MD-SBY premises/building/project rebuilt on the SDAT-verified 2203 Marvel Road /
@@ -408,15 +408,7 @@ ANCHOR DRIFT failures follow the same never-loosen rule as `rebase.py`.
   no trigger vocabulary or rule clause removed. `description_budget.py` now
   reports headroom 174.
 
-- v1.6 (2026-08-04): Single-tenant variant support. `single_tenant_rules()` /
-  `convert_to_single_tenant()` + `variant` config field + OH-ST-NNN entry;
-  `rebase_one`, `post_check`, `main()` and the parity test all branch on the
-  variant; `--all` now emits five templates. First run's ST_ALLOC_DEF constant
-  fired ANCHOR DRIFT against the real master (reconstructed from memory instead
-  of extracted) — corrected from the document text; the never-loosen discipline
-  working as designed. 6/6 tests green; engine variant output text-identical to
-  the 2026-08-04 hand-built canonical.
-
+- v1.6 (2026-08-04): Single-tenant variant support. Full text: `versions/CHANGELOG-v1.6.md`.
 - v1.5 (2026-08-04): Phase-3 close of the v2.5→v2.6 revision cycle. Full text: `versions/CHANGELOG-v1.5.md`.
 - v1.4 (2026-08-04): Workspace & output hygiene section added. Full text: `versions/CHANGELOG-v1.0-v1.4.md`.
 - v1.3 (2026-08-04): Anchors rekeyed to master v2.5 (external-review adjudication). Full text: `versions/CHANGELOG-v1.0-v1.4.md`.

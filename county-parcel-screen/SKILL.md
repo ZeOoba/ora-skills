@@ -3,7 +3,7 @@ name: "county-parcel-screen"
 description: "Use when the user mentions: parcel screen, county screen, ring screen, off-market sourcing, owner outreach list, cold call list, delinquent tax leads, motivated sellers, estate owners, long-hold owners, assessor or auditor parcel data, or off-market industrial candidates in ANY target market or new county. Also \"next market\", \"run the screen on X\", or owner-level lead lists from public property records. Recorded-sales tracking routes to county-sales-monitor; a single already-identified target routes to verified-deal-recon (deal-recon agent for a first look only); an inbound broker batch routes to deal-flow-triage.\n"
 ---
 
-# county-parcel-screen (v1.8.1)
+# county-parcel-screen (v1.8.2)
 
 Generate off-market industrial acquisition leads for Oxford Realty Advisors from
 public county property data. The screen finds owners with the CAPACITY to sell at
@@ -397,6 +397,7 @@ volume + quarterly re-runs + signal-led call order is the strategy.
 - versions/CHANGELOG-v1.0-v1.3.md - full changelog text.
 
 ## Changelog
+- **v1.8.2 (2026-12-13):** ORA-affiliated owner name removed from two reference notes (public repo). No procedure, check, figure or governor constant changed.
 - **v1.8.1 (2026-12-07):** Private-data redaction (public repo): private owner names, lead parcel ids and lead-specific figures removed from references, comments and self-tests; private-owner self-test names are synthetic, institutional names and bare id-format examples stay. `scripts/apex_owner_pull.py --smoke` reads its live cases from the untracked `data/apex-smoke.local.json` beside the pipeline guard (override `ORA_APEX_SMOKE`) and fails if it is missing. `scripts/indy_rp_offsets.py` finds its landmarks by pattern. No score, band, weight, screening pattern or constant changed.
 - **v1.8 (2026-11-14):** Consumer sweep for acquisition-underwriting v4.53 (Gabriel in-turn 2026-11-14; RE-4.53-1): the buy-box note states that a SCREEN credits land at market (≥3 land comps, capped at 60% of all-in, improvements-only discount) and that auditor land fields never count, so the P1 basis band credits USD 0 land. No score, band or weight changed.
 - **v1.7.1 (2026-11-14):** Wording only: dollar figures in the body now read "USD n" with no dollar sign before a digit, because a skill invoked with arguments has every dollar-digit sequence in its body replaced by an argument token (`tools/lint_skill_dollar_args.py`). No value, rule, threshold or constant changed.

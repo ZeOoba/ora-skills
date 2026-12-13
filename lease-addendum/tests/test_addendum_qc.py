@@ -146,7 +146,8 @@ def _orig_has_sig_block(t, name_fragment):
     return bool(re.search(r"\bBy:|\bIts:|_{5,}|Signature", window))
 
 
-# The 16 pre-retrofit (id, sev, label, test(t, ctx)) tuples, verbatim.
+# The 16 pre-retrofit (id, sev, label, test(t, ctx)) tuples, verbatim except that the
+# hardcoded party name is a placeholder (QXR).
 _ORIGINAL_CHECKS = [
     ("1", "HIGH", "Circular effective date",
      lambda t, ctx: bool(re.search(r"on or before\s+the\s+(date|Effective Date)\s+of\s+(execution|this Addendum)", t, re.I))),
@@ -157,7 +158,7 @@ _ORIGINAL_CHECKS = [
      lambda t, ctx: any(s > 0 and abs(s * 12 - l) > 1.00 for s, l in _orig_rent_rows(t))),
     ("4", "BLOCK", "Party-consent completeness (M3b)",
      lambda t, ctx: ctx["m3b"] and bool(re.findall(r"Tenant\s+shall\s+be\s+([^,\.]+),?\s+d/?b/?a", t, re.I))
-     and not _orig_has_sig_block(t, "MLC") and not re.search(r"consent(s)?\s+to\s+(this\s+)?release", t, re.I)),
+     and not _orig_has_sig_block(t, "QXR") and not re.search(r"consent(s)?\s+to\s+(this\s+)?release", t, re.I)),
     ("5", "BLOCK", "Security deposit disposition stated (M3b)",
      lambda t, ctx: ctx["m3b"] and "security deposit" not in t.lower()),
     ("6", "BLOCK", "Entity dropped/added without release or joinder (M3b)",
@@ -522,7 +523,7 @@ class TestRentTableParity(TempDirCase):
 # --------------------------------------------------------------------------
 
 class TestPartyConsentUsesParsedName(TempDirCase):
-    """M06: check 4 used to test a hardcoded 'MLC' signature block regardless of who the
+    """M06: check 4 used to test a hardcoded party name's ('QXR' here) signature block regardless of who the
     outgoing party actually was, so any real substitution flagged BLOCK even when the real
     outgoing party's own signature block was present."""
 
@@ -536,9 +537,9 @@ class TestPartyConsentUsesParsedName(TempDirCase):
         )
         old = _original_verdicts(path, m3b=True)
         new = _new_verdicts(path, m3b=True)
-        # Old (hardcoded "MLC") never finds Acme Industries's own signature block and always
+        # Old (hardcoded "QXR") never finds Acme Industries's own signature block and always
         # fires — a false BLOCK on a genuinely consented substitution.
-        self.assertTrue(old["4"], "sanity: the frozen oracle still hardcodes MLC and fires here")
+        self.assertTrue(old["4"], "sanity: the frozen oracle still hardcodes QXR and fires here")
         self.assertFalse(new["4"], "the fixed check must recognize Acme Industries's own signature block")
 
     def test_missing_outgoing_party_signature_still_fires(self):
@@ -936,14 +937,14 @@ class TestFullParitySweep(TempDirCase):
             self.tmp / "m3b_full.docx",
             [
                 "Tenant shall be XYZ Corp, d/b/a Acme, released from this Lease "
-                "and MLC Holdings LLC consents to this release.",
+                "and QXR Holdings LLC consents to this release.",
                 "A security deposit in the amount of $5,000.00 shall be transferred.",
-                "Tenant is released from all obligations and MLC Holdings LLC "
+                "Tenant is released from all obligations and QXR Holdings LLC "
                 "assumes the obligations of Tenant under this Lease.",
                 "Insurance certificates shall be delivered by the incoming tenant.",
                 "Notice addresses for all parties are set forth below.",
                 "A guaranty in the form attached as Exhibit A is executed concurrently.",
-                "By: MLC Holdings LLC Its: Manager",
+                "By: QXR Holdings LLC Its: Manager",
             ],
         )
         self._assert_all_checks_match(path, m3b=True)

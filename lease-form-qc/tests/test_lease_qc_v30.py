@@ -211,7 +211,7 @@ class V30ReanchorsSeeTheProvision(unittest.TestCase):
         self.assertIn("F25", run(mut, q.V30_EXTRA))
 
     def test_f25_accepts_rules_under_another_letter_and_catches_mismatch(self):
-        """v2.12: SE Butler / Fellow Global attach the Rules as Exhibit A."""
+        """v2.12: two ORA leases attach the Rules as Exhibit A."""
         p = need(V30[0])
         # v2.12.1: the BLI "Exhibits:" line is relabelled too. Leaving it at "B - Rules" while
         # the Rules are attached as A is itself a letter mismatch, which F25 now reads.

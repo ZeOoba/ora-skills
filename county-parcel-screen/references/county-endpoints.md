@@ -235,7 +235,7 @@
   Check every MD county for a county-level GIS that re-publishes names before falling back to SDAT browser pulls.
 - FULL disclosure once joined: SQFTSTRC (SF, 89% pop), CONSIDR1/TRADATE (sale price/date), NFMTTLVL
   (full appraised value) all public in one layer. estate_v2 → 17 genuine fiduciary hits, 0 FP. Institutional
-  by name: First Industrial Realty Trust, EQT Exeter funds, STAG. ORA-self: Eric Goldberg Family LLC excluded.
+  by name: First Industrial Realty Trust, EQT Exeter funds, STAG. ORA-self: the ORA-affiliated owner entity excluded.
 - CALIBRATION + F2 WARNING: ≤3yr factor 1.639 (n=73), but 5yr factor only 1.211 (n=169) — recent 2023-26
   industrial sales run ~64% above the triennial-lagged assessed value, i.e. assessments are STALE in a hot
   market. Deep modeled discounts (0.4-0.8) are PARTLY an assessment-lag artifact, not verified bargains —

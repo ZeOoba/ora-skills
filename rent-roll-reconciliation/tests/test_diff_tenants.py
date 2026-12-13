@@ -36,25 +36,25 @@ class TestAmbiguityAndCorroboration(unittest.TestCase):
 
     def test_shared_word_with_no_corroboration_is_ambiguous_not_matched(self):
         # The exact failure class SKILL.md history documents: two different tenants
-        # sharing "Bay Area" must not silently resolve to whichever sorts first.
-        rentroll = [rr_row(company="Bay Area Exteriors", sf=2000, monthly_rent=5000)]
-        notion = [notion_rec("n1", "Bay Area Corporation", sf=9999, rent=9999)]
+        # sharing "Example City" must not silently resolve to whichever sorts first.
+        rentroll = [rr_row(company="Example City Exteriors", sf=2000, monthly_rent=5000)]
+        notion = [notion_rec("n1", "Example City Corporation", sf=9999, rent=9999)]
         rr_idx = build_rr_index(rentroll)
-        rec, status = match_rr("Bay Area Corporation", 9999, 9999, rr_idx)
+        rec, status = match_rr("Example City Corporation", 9999, 9999, rr_idx)
         self.assertIsNone(rec)
         self.assertEqual(status, "ambiguous")
 
     def test_sf_corroboration_accepts_the_match(self):
-        rentroll = [rr_row(company="Bay Area Exteriors", sf=2000, monthly_rent=5000)]
+        rentroll = [rr_row(company="Example City Exteriors", sf=2000, monthly_rent=5000)]
         rr_idx = build_rr_index(rentroll)
-        rec, status = match_rr("Bay Area Exteriors LLC", 2000, None, rr_idx)
+        rec, status = match_rr("Example City Exteriors LLC", 2000, None, rr_idx)
         self.assertIsNotNone(rec)
         self.assertEqual(status, "matched")
 
     def test_rent_corroboration_accepts_the_match(self):
-        rentroll = [rr_row(company="Bay Area Exteriors", sf=2000, monthly_rent=5000)]
+        rentroll = [rr_row(company="Example City Exteriors", sf=2000, monthly_rent=5000)]
         rr_idx = build_rr_index(rentroll)
-        rec, status = match_rr("Bay Area Exteriors LLC", None, 5000.00, rr_idx)
+        rec, status = match_rr("Example City Exteriors LLC", None, 5000.00, rr_idx)
         self.assertIsNotNone(rec)
         self.assertEqual(status, "matched")
 
@@ -131,8 +131,8 @@ class TestNullTenantNameDoesNotCrash(unittest.TestCase):
 class TestDiffEndToEnd(unittest.TestCase):
 
     def test_ambiguous_records_are_reported_separately_never_merged_into_mismatches_or_no_match(self):
-        notion = [notion_rec("n1", "Bay Area Corporation", sf=9999, rent=9999)]
-        rentroll = [rr_row(company="Bay Area Exteriors", sf=2000, monthly_rent=5000)]
+        notion = [notion_rec("n1", "Example City Corporation", sf=9999, rent=9999)]
+        rentroll = [rr_row(company="Example City Exteriors", sf=2000, monthly_rent=5000)]
         mismatches, no_match, unmatched_rr, ambiguous = diff(notion, rentroll)
         self.assertEqual(mismatches, [])
         self.assertEqual(no_match, [])

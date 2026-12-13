@@ -272,7 +272,7 @@ _TENANT_NAME_STOPWORDS = {
 
 def _extract_tenant_names(text):
     """Best-effort name(s) bound to the lease's own defined "Tenant" term,
-    read from its parties clause (e.g. '... 2203 Northwood, LLC
+    read from its parties clause (e.g. '... 100 Example Way, LLC
     ("Landlord") and Acme Widget Technology LLC and Jordan Avery Example,
     individually (individually and collectively, "Tenant")' -> ["Acme Widget Technology LLC", "Jordan Avery Example"]).
 
@@ -1600,7 +1600,7 @@ def _v3_f26(ctx):
 # L1 -- rent collected more than one month in advance. ORA's Symetra loans
 # (29000 Information Ln Deed of Trust s.23.3(a); Morrison/Banwick Mortgage s.22.3(a))
 # bar it without lender consent, and most commercial loans carry the same covenant.
-# The Bay (Unit 402) draft collected a full year at signing and was caught only
+# One ORA draft collected a full year at signing and was caught only
 # in a later audit.
 _L1_TRIGGER = re.compile(r"prepa(?:y|id|yment)|in advance|(?:at|upon|on) (?:signing|execution)|"
                          r"(?:simultaneously|concurrently) with (?:the )?(?:execution|signing)", re.I)

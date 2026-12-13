@@ -138,11 +138,11 @@ kids.push(table(['Tenant','Asset','SF','Annual rent','% of rent','Expires'],topT
 kids.push(cap('[Largest tenant] at [asset] is the largest single exposure at [x]% of in-place rent and expires [date].'));
 kids.push(H2('Lease intelligence'));
 kids.push(table(['Lease','Terms','Reading'],[
- ['3034 Westerville\nBuckeye\'s Best Transport','18,360 SF; rent stepped $8,950.50 to $13,005.00 on 4/1/2026 ($8.50/SF); 3.5% steps; expires 9/30/2030','45% step captured; TTM NOI $135.5K vs $19.2K prior. Verify the $3,553 above schedule in May.'],
- ['3875-3883 Livingston\nMy Autonomous Transportation','10,950 SF; $8,212.50/mo ($9.00/SF NNN), 3% steps, rent from 9/1/2026; 5-year option','About 45% below the prior $15,000/mo; all-in about $11.95/SF with the NNN estimate.'],
- ['7658 Fishel\nHeritage Pool Supply','24,000 SF; flat $8,540/mo for 60 months; renewal fixed at $8,710.80 (+2%/yr) from 10/1/2026','No market reset. Lease-form lesson: renewals at the greater of fixed or fair market value, and 3% initial steps. Each $1.00/SF is $24K a year.'],
- ['3540 E 5th\nIMH LLC (Malul of London)','35,886 SF; NNN; 2.5% steps; $24,153.32/mo from Aug 2026; expires 7/31/2033; mgmt fee cap 3%','On schedule. Reconcile recoveries that exceed cost.'],
- ['401 Sunburst Highway\nThe Bay Area Corporation','5,100 SF; $61,560/yr initial; two 5-year renewals at the greater of fair rent or a stated minimum','Strong renewal structure; use it as the template.']],[2400,3720,3600],{align:['l','l','l'],size:16}));
+ ['3034 Westerville\n[Tenant A]','18,360 SF; rent stepped $8,950.50 to $13,005.00 on 4/1/2026 ($8.50/SF); 3.5% steps; expires 9/30/2030','45% step captured; TTM NOI $135.5K vs $19.2K prior. Verify the $3,553 above schedule in May.'],
+ ['3875-3883 Livingston\n[Tenant B]','10,950 SF; $8,212.50/mo ($9.00/SF NNN), 3% steps, rent from 9/1/2026; 5-year option','About 45% below the prior $15,000/mo; all-in about $11.95/SF with the NNN estimate.'],
+ ['7658 Fishel\n[Tenant C]','24,000 SF; flat $8,540/mo for 60 months; renewal fixed at $8,710.80 (+2%/yr) from 10/1/2026','No market reset. Lease-form lesson: renewals at the greater of fixed or fair market value, and 3% initial steps. Each $1.00/SF is $24K a year.'],
+ ['3540 E 5th\n[Tenant D]','35,886 SF; NNN; 2.5% steps; $24,153.32/mo from Aug 2026; expires 7/31/2033; mgmt fee cap 3%','On schedule. Reconcile recoveries that exceed cost.'],
+ ['401 Sunburst Highway\n[Tenant E]','5,100 SF; $61,560/yr initial; two 5-year renewals at the greater of fair rent or a stated minimum','Strong renewal structure; use it as the template.']],[2400,3720,3600],{align:['l','l','l'],size:16}));
 
 // ---------- 6 CAPITAL STRUCTURE AND RISK
 kids.push(H1('Capital structure and risk watch'));
