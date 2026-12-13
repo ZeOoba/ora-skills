@@ -18,8 +18,8 @@ This is a starting point, not a black box -- read the output and use
 judgment per SKILL.md step 5/6 before writing anything. In particular,
 a "no match" from this script is NOT sufficient justification to retire
 a record; a "match" on name alone without SF/rent corroboration can be a
-false positive (see [figure: private] / [figure: private] case
-in SKILL.md history) -- always check the matched SF/rent line up too.
+false positive (see two different tenants whose names share
+a phrase, e.g. "Example City Corporation" / "Example City Exteriors") -- always check the matched SF/rent line up too.
 """
 import sys
 import json
@@ -88,8 +88,8 @@ def _corroboration_possible(sf, rent, rec):
 
 def match_rr(name, sf, rent, rr_idx):
     """Score every candidate rather than returning the first token hit (first-substring
-    match with no corroboration produced a real false positive -- see [figure: private]
-    Corporation / [figure: private] case in SKILL.md history). A name-token hit alone
+    match with no corroboration produced a real false positive -- two tenants
+    sharing a phrase, e.g. "Example City Corporation" / "Example City Exteriors"). A name-token hit alone
     is never sufficient to ACCEPT a match when corroboration is actually possible: SF or
     monthly-rent must also agree within tolerance. Consumes the winning entry so a single
     rent-roll row cannot be matched to more than one Notion record (many-to-one).

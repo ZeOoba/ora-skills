@@ -30,7 +30,7 @@ Full-text entries rolled off the inline Changelog under the 6-entry retention ru
 - v1.2 (2026-08-04): Added the per-property `lease_structure` NNN override (opt-in only,
   never inferred) and the MD-COL (9050 Red Branch Road, Columbia MD) property entry —
   first non-modified-gross property in the registry, confirmed by Gabriel against the
-  executed [figure: private]/[figure: private] Park lease and the building's ~15-year NNN practice.
+  executed suite lease and the building's ~15-year NNN practice.
   `nnn_text_rules()` / `convert_to_nnn()` added to `scripts/rebase.py`; `post_check()`
   extended with NNN-specific residue/heading checks. Extracted the per-property pipeline
   (`build_rules` + optional `convert_to_nnn` + `insert_savings_clause`) into a single

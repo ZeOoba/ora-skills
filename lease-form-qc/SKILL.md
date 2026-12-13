@@ -3,7 +3,7 @@ name: "lease-form-qc"
 description: "Pre-execution QC gate for leases on Oxford Realty Advisors' own landlord form. Use when the user says: QC this lease, check this lease before signing, lease form check, run the lease QC, review our lease draft, or uploads an ORA-form lease DOCX. Run before ANY outbound lease goes to a tenant or broker: 60-75 checks by form line (v2.x NNN long form or v3.x MG short form, auto-detected; --form to force), incl. cross-refs, undefined terms, OpEx, statutory cites, rent arithmetic and the roof/energy/EV power-rights checks, PASS/FAIL. ALSO the sole path for grading an existing lease against its LOI: does the lease match the LOI, LOI vs lease, LOI conformance (LOI-Lease Audit mode; no lease yet = lease-generation). Not legal-intelligence (counterparty paper) or deal-execution 2A (PSA vs LOI)."
 ---
 
-# Lease Form QC — Oxford Realty Advisors own paper (v2.12.1; v2.12.1: A1/F21/F25 hardened, fixed Commencement Date passes F21; v2.12: A1/F21/F25 rescoped, L1 prepaid-rent and R1 readability on v3.x; v2.11: mutation suite — every check must be able to fail; v2.10: v3.0 short-form mode + `--form` + power-rights standard FP1–FP8; v2.9 F19–F21; v2.8 LOI-Lease Audit + --loi-audit)
+# Lease Form QC — Oxford Realty Advisors own paper (v2.12.2; v2.12.1: A1/F21/F25 hardened, fixed Commencement Date passes F21; v2.12: A1/F21/F25 rescoped, L1 prepaid-rent and R1 readability on v3.x; v2.11: mutation suite — every check must be able to fail; v2.10: v3.0 short-form mode + `--form` + power-rights standard FP1–FP8; v2.9 F19–F21; v2.8 LOI-Lease Audit + --loi-audit)
 
 Pre-execution gate for leases drafted on the ORA landlord form. Run BEFORE a draft
 goes to a tenant, broker, or counsel. This is a defect scan of **our** paper — for
@@ -92,8 +92,8 @@ Three external models reviewed template v2.2 on 2026-08-03. Lessons that general
 
 An audit on 2026-08-03 scanned six ORA-form leases spanning 2021–2026 (386 Morrison
 08-2021, 410 Morrison 11-2022, 2822 Banwick 04-2025, 420 Morrison 10-2025, 2018
-Zettler 02-2026, 388 Morrison/[figure: private] 08-2026). Result: **each failed 34–36 of the
-original 39 checks** (39 of 42 current checks for the [figure: private] lease). Defects are
+Zettler 02-2026, 388 Morrison 08-2026). Result: **each failed 34–36 of the
+original 39 checks** (39 of 42 current checks for the 388 Morrison 08-2026 lease). Defects are
 inherited from the base form, not introduced deal by deal. The SharePoint lease
 library holds ~106 documents on this form.
 
@@ -327,7 +327,7 @@ C1/C2) avoid the existing Class 6 `C1`/`C2`.
 
 ### Class 5e — v2.7 STANDARD PROVISIONS (added v2.9)
 
-Lessons from the [figure: private] / 9620 State 350 negotiation, applied to the master on 2026-10-06.
+Lessons from a 2026 negotiation at 9620 State 350, applied to the master on 2026-10-06.
 
 - **F19** (HIGH) — NOTICES (B) still reads "if to Tenant, at the Demised Premises." **B7 cannot see
   this**: B7 passes as soon as any Tenant notice-address paragraph exists, while clause (B) keeps
@@ -342,7 +342,7 @@ Lessons from the [figure: private] / 9620 State 350 negotiation, applied to the 
   (v2.12.1; v2.12 and earlier failed a bare fixed date). v2.7 shifts the Commencement Date to the
   first full month after full execution when the lease is not signed by the 15th of the preceding
   month (expiration, Lease Years, schedule and base year shift with it). In the standing counsel
-  scope. Expected to fire on vintage-form deal leases (e.g. [figure: private] v5) — informational there.
+  scope. Expected to fire on vintage-form deal leases (e.g. that deal's v5 draft) — informational there.
 
 ### Class 5f — v3.0 SHORT-FORM MODE (added v2.10)
 
@@ -627,10 +627,10 @@ saved to the Leases project and mirrored to SharePoint when the destination is k
 5. **Recommended sequence** — defects fixed before release; positions decided; what to
    concede to hold what.
 
-Reference run: [figure: private] / 9620 E. State Rte 350 Raytown, Unit
-107-108 (2026-09-24) — 17 conforming, 9 deviations (2 conformance defects: water
+Reference run: a lease at 9620 E. State Rte 350 Raytown
+(2026-09-24) — 17 conforming, 9 deviations (2 conformance defects: water
 metering contradicted an open tenant question; early access absent), 6 execution
-blockers. Memo: `2026-09-24_[figure: private]-9620-Raytown-LOI-Lease-Conformance_Memo_v01.md`
+blockers. Memo: the 2026-09-24 9620 Raytown LOI-Lease Conformance memo, v01
 (Leases project).
 
 ### Shipped in v2.8
@@ -675,6 +675,11 @@ Section 24 defect was born.
 ## Changelog
 
 **Retention rule:** keep the 6 most recent versions as full inline entries, each capped at ~2,000 characters. Adding a 7th compresses the oldest to a one-line pointer here and moves its full text, newest first, into a `versions/CHANGELOG-vA-vB.md` file named for the range it holds (open a new range file once the latest is closed out; repo-only, excluded from packaging), in the same edit that adds the new entry.
+
+### v2.12.2 (2026-12-13) — names only
+
+Tenant and landlord names removed from this file, code comments, tests, the Exhibit B fixture and the
+`versions/` files (public repo). No check, regex, severity or `checks_run` changed.
 
 ### v2.12.1 (2026-12-11) — A1, F21, F25 hardened on top of v2.12
 
@@ -735,23 +740,7 @@ tests) passes unchanged on the new `_run_scan_cli()` runner (its `run_cli` is a 
 helper, not a pin on `ora_doc_qc.run_cli()`).
 
 ### v2.10 (2026-10-15) — v3.0 short-form mode, `--form`, power-rights standard
-
-v2.7 registry (`CHECKS`, 60) untouched — no ID, severity, title, regex or logic changed; a v2.x
-document with no form conflict is scanned with the identical list object. `tools/ora_doc_qc.py`
-untouched. Added: form resolution (footer tag → structure → legacy default) and
-`--form v2.7|v3.0` (also on `--loi-audit`); **F0** form-mismatch BLOCK; v3.0 registry (65) =
-12 re-anchors (A7, B2, B3, B4, B8, F6, F13, F14, F15, F17, F19, F20), F16 N/A, F22–F26 (Class
-5f); power-rights standard **FP1–FP8** with PENDING reporting and `--power-rights` (Class 5g).
-`main()` now runs `_run_scan_cli()` (same flags, report block and exit codes as
-`ora_doc_qc.run_cli()`, plus FORM / N/A / PENDING lines and `form`/`na`/`pending` JSON keys).
-`python3 -I` fix: the unmodified v2.9 script could not import `ora_doc_qc` under isolated mode;
-the script dir is now put on `sys.path` first. New `tests/test_lease_qc_v30.py` (22 tests:
-registry identity, 9-document benchmarks, cross-mode F0, CLI exit codes, 12 mutation tests,
-F22/F25/F26, power-rights thresholds/pending/enforced/each-element/FP8/relocation/v2.8).
-Finding: the v3.0 run memo's "lease_qc 0/60" was the v2.7 scanner on v3.0 paper with eleven
-vacuous passes. Repo reconcile: the corpus is committed
-(`lease-form-qc/tests/fixtures/` + `masterlease-jurisdiction-rebase/scripts/fixtures/`) so the
-suite runs in CI with zero skips; a missing fixture fails, never skips.
+Full text: `versions/CHANGELOG-v2.10.md`.
 
 ### v2.9 (2026-10-06) — v2.7-standard checks F19–F21
 Full text: `versions/CHANGELOG-v2.9.md`.

@@ -3,7 +3,7 @@ name: settlement-basis-extraction
 description: "Use when the user says: import settlement statements, build the basis register, extract closing costs, OCR the settlement PDFs, make scanned tax returns searchable, capitalize closing charges, reconcile a settlement to Schedule L, or points at a folder of HUD-1/ALTA settlement statements, deeds, or closing packages — extracting acquisition/disposition data from HUD-1/ALTA settlement statements into a capitalizable-basis register for Oxford Realty Advisors property entities. Also trigger when a new acquisition or disposition closes and the settlement package needs to be worked into the entity's basis and the portfolio's EXCHANGE_1031 tracking."
 ---
 
-# Settlement-Basis Extraction — ORA (v1.6)
+# Settlement-Basis Extraction — ORA (v1.6.1)
 
 ## When to use this
 
@@ -215,8 +215,8 @@ Run these six standing checks at every closing:
    inside or outside the exchange.
 3. Same taxpayer: the vesting entity on the deed must be the exchanger or its
    disregarded entity. Check the operating agreement -- a two-member LLC is
-   not disregarded (7658 Fishel, LLC: Eric Goldberg 90% / [figure: private] 10%
-   per the executed agreement, while FVC was the exchanger).
+   not disregarded (one closing vested in a two-member LLC, 90% / 10% per the executed
+   agreement, while a different entity was the exchanger).
 4. Related party: run the seller AND the lender against the ORA affiliate
    list before funding. Section 1031(f) has a two-year lookback.
 5. Boot: any dollar that leaves the QI to anyone other than the seller or
@@ -344,6 +344,7 @@ summary in the response.
 
 ## Changelog
 
+- v1.6.1 (2026-12-13): Entity and member names removed from the same-taxpayer example (public repo). No procedure, check, figure or governor constant changed.
 - v1.6 (2026-11-25): Added step 10, a twin sweep over the settlement
   folders plus `Taxes Estimated + Returns` and `Loans External`
   (`--scope returns`). Step 2 now runs through `_ora-tax-tools\ocr_twins.py`

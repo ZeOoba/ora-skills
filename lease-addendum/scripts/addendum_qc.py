@@ -321,8 +321,8 @@ def check_party_consent(t, m3b):
     if not outgoing:
         return False
     # Use the PARSED outgoing-party name(s), not a hardcoded literal -- an earlier version
-    # tested the fixture name "MLC" specifically, which meant every real substitution (any
-    # party name other than "MLC") always found no signature block and was always flagged
+    # tested one hardcoded fixture name (shown here as "QXR"), which meant every real substitution (any
+    # party name other than "QXR") always found no signature block and was always flagged
     # BLOCK regardless of whether a genuine consent/signature block was present.
     #
     # all(), not any(): a multi-tenant/co-tenant substitution can release MORE THAN ONE

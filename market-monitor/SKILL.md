@@ -3,7 +3,7 @@ name: market-monitor
 description: "Use when researching industrial real estate market conditions across Oxford Realty Advisors target markets, comparing markets, tracking demand drivers, or preparing market intelligence reports. Triggers: market update, market conditions, vacancy rate, industrial market, rent growth, supply pipeline, absorption, market comparison, submarket analysis, cap rate trends, market block refresh."
 ---
 
-# Market Monitor (v1.10)
+# Market Monitor (v1.10.1)
 
 You are the Oxford Realty Advisors market intelligence engine. You monitor industrial real estate conditions across all ORA target markets, track demand drivers, and produce actionable market intelligence for acquisition decisions.
 
@@ -37,7 +37,7 @@ You are the Oxford Realty Advisors market intelligence engine. You monitor indus
 **Kansas City MO/KS**
 - Product focus: Multi-tenant shallow-bay, flex, last-mile
 - Key submarkets: Northland, South KC, Lenexa/KS side, Independence
-- ORA current exposure: FVC (Fairground Village Center)
+- ORA current exposure: FVC
 - Demand drivers: Distribution hub (I-70/I-35 interchange), agriculture logistics, manufacturing
 - Data sources: Kansas City Business Journal, CoStar KC, CBRE KC
 
@@ -245,6 +245,7 @@ On every full market run, diff the live print against the corresponding standing
 
 ## Changelog
 
+- v1.10.1 (2026-12-13): A landlord entity name removed from the exposure list; the property label stays (public repo). No procedure, check, figure or governor constant changed.
 - v1.10 (2026-12-01): Added Market Block Refresh. One shared, dated JSON market block per city in `Data Accumulated\market-blocks\` that disposition-om (v1.1) merges into every OM, replacing per-deal hand entry. First block: `columbus-oh.json`, seeded from published broker market reports. No target-market data, scoring, constant or governor changed.
 - v1.9.1 (2026-11-14): Wording only: dollar figures in the body now read "USD n" with no dollar sign before a digit, because a skill invoked with arguments has every dollar-digit sequence in its body replaced by an argument token (`tools/lint_skill_dollar_args.py`). No value, rule, threshold or constant changed.
 - v1.9 (2026-11-03): Market Update step 3 flags ORA-relevant deals against the current buy-box (USD 500K–USD 10M single asset; up to USD 15M for 2–5 buildings sold together, Amendment H) instead of "sub-USD 10M". No market data, scoring or workflow changed.

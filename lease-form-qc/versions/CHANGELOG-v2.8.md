@@ -8,7 +8,7 @@ changed; `tools/ora_doc_qc.py` untouched.
 | Change | Why |
 |---|---|
 | **T3** underscore-blank gate (HIGH) with per-blank signing-label exemption | v2.7 handoff said BLOCK; amended to HIGH — a blank `ATTN:`/e-mail line is a curable notice defect, and a BLOCK would also risk false positives on execution copies' blank signature lines. |
-| **T4** exhibit/schedule stub gate (BLOCK) | "TO BE ATTACHED" and bare exhibit headings shipped in the [figure: private] draft; T1 sees `[TOKENS]` only. |
+| **T4** exhibit/schedule stub gate (BLOCK) | "TO BE ATTACHED" and bare exhibit headings shipped in the 9620 State 350 draft; T1 sees `[TOKENS]` only. |
 | **D1** BLI ↔ body drift (MED) and **D2** rent-schedule arithmetic (HIGH) — named D, not C | The brief called them C1/C2, but `C1`/`C2` already exist (Class 6 no-recording, default-cure); renaming the new checks kept every existing ID intact. |
 | `open_items` row in `--loi-conformance`; register schema `open_items` becomes `oneOf [string, {item, resolution, lease_clause, source}]` | Open items were previously never carried through; strings stay valid (unresolved). Example register updated; existing rows unchanged. |
 | **`--loi-audit`** composed mode | One command runs Gate 3 + Gate 4 of lease-generation and the standalone audit; exit = max of components. |

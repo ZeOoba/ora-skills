@@ -208,7 +208,7 @@ commission was earned.
 > commission shall be deemed earned if a required lender consent is withheld or
 > if the transaction fails to close for that reason."
 
-Check the property's loan register before signing. Fairground Village Center LLC
+Check the property's loan register before signing. The Zettler owner entity
 carries a [figure: private] loan secured by two Columbus properties.
 
 ---
@@ -216,10 +216,9 @@ carries a [figure: private] loan secured by two Columbus properties.
 ## SP-12 — Entity names match the county owner-of-record string
 *Check: L20*
 
-The Zettler draft rendered the Owner as `FAIRGROUND VILLAGE CENTER LLC` in the
-preamble and `FAIRGROUND VILLAGE CENTER, LLC` in the signature block. The Franklin
-County Auditor's owner of record is `FAIRGROUND VILLAGE CENTER LLC`, no comma —
-which settles it.
+The Zettler draft wrote the Owner's name without a comma before `LLC` in the
+preamble and with one in the signature block. The Franklin County Auditor's
+owner of record has no comma, which settles it.
 
 **Position.** Conform every instance to the Secretary of State registered name,
 verified against the county owner-of-record string. The ownership representation

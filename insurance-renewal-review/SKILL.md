@@ -3,7 +3,7 @@ name: insurance-renewal-review
 description: "Use when the user says: review insurance policies, insurance renewal review, how has insurance changed, premium history, shop our insurance, self-insure, insurance declarations, coverage changes, deductible options, insurance dashboard — or points at a folder of insurance PDFs/declarations. Also trigger when a folder holds scanned carrier declarations (Erie, Selective, Westchester/Chubb, Mesa, Hartford) and the user asks for trends, comparisons, or a renewal decision, or asks whether the trackers and named insureds match the declarations. Oxford Realty Advisors property insurance renewal review."
 ---
 
-# Insurance Renewal Review — ORA (v2.0.2)
+# Insurance Renewal Review — ORA (v2.0.3)
 
 Codifies the extraction/compare/flag pass built 2026-08-13 and materially extended 2026-08-17 (adding a 7th property, correcting two analytical errors, and reconciling three source workbooks against the declarations).
 
@@ -124,7 +124,7 @@ Worked example (2026-08-17): quoted USD 7,237 at a USD 25K deductible with GL re
 
 **9b — Named insureds, reconciled by LOCATION not by entity name.** The named-insured schedule is typically built *from* the tracker, so it inherits the tracker's entity names and cannot validate them. Reconcile against the **Location 1 address printed on each declaration**. Findings this surfaced:
 
-- A policy issued to an entity **named for a different address entirely** (named insured "5242 Angola Road, LLC"; sole insured location 3034 Westerville Rd).
+- A policy issued to an entity **named for a different address entirely** (named insured "100 Example Road, LLC"; sole insured location a different street address).
 - **A name collision**: a second entity recorded as *formerly known as* that same name, both disregarded entities of the same parent with the same EIN — so neither the name nor the EIN disambiguates them.
 - Legal-form conflicts (LLC vs. Inc across three documents for one property).
 - Named insureds that differ **between the property and GL lines of the same asset**.
@@ -166,6 +166,7 @@ Standard output set for a full review — **both artifacts, every cycle**:
 
 ## Changelog
 
+- v2.0.3 (2026-12-13): Named-insured example in step 9b uses a placeholder entity (public repo). No procedure, check, figure or governor constant changed.
 - v2.0.2 (2026-11-14): Wording only: dollar figures in the body now read "USD n" with no dollar sign before a digit, because a skill invoked with arguments has every dollar-digit sequence in its body replaced by an argument token (`tools/lint_skill_dollar_args.py`). No value, rule, threshold or constant changed.
 - v2.0.1 (2026-10-29): Marked `validate_palette.js` as belonging to the external `dataviz` skill. This was a reference-path clarification only (wording; no change to procedures, scored or governor constants): NO change to scored or governor constants.
 - **v2.0 (2026-08-17):** Text-layer test promoted to Step 1 with a producer-string table (assuming OCR wasted a full render pass on a natively-searchable file). Step 7 rewritten around the `Option 1 - GL limits $2m/4m` header trap plus duplicate-row / partial-subtotal / cross-workbook-disagreement checks. New Step 8 (quoted vs. realized, like-for-like) documenting a corrected analytical error. Step 9 split into premium reconciliation and named-insured-by-location reconciliation, with the uninsured-asset check. Step 11 makes the HTML dashboard a standard deliverable and specifies its chart set, the small-multiples threshold, and the palette rule. Added openpyxl traps to Step 4 and an adversarial-verification requirement to QC. Book-coverage metric added to Step 4.

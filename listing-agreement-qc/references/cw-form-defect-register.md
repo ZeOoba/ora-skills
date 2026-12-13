@@ -9,8 +9,8 @@ Two ORA engagements observed on this form:
 
 | Engagement | Scope | Term | Executed |
 |---|---|---|---|
-| 3875-3883 E Livingston Ave (3883 Livingston LLC) | Sale + lease | 16 Apr 2026 – 31 Dec 2026 | Owner 21 Apr 2026 (Adobe Sign); broker 4 May 2026 (image, outside the Adobe transaction) |
-| 2000-2002 Zettler Rd (Fairground Village Center LLC) | Sale only | 14 Aug 2026 – 31 Mar 2027 | Unexecuted as of 17 Aug 2026 |
+| 3875-3883 E Livingston Ave | Sale + lease | 16 Apr 2026 – 31 Dec 2026 | Owner 21 Apr 2026 (Adobe Sign); broker 4 May 2026 (image, outside the Adobe transaction) |
+| 2000-2002 Zettler Rd | Sale only | 14 Aug 2026 – 31 Mar 2027 | Unexecuted as of 17 Aug 2026 |
 
 Sentence-level diff of the two: **every sale-side clause is verbatim identical.**
 The delta is confined to parties, property, dates, and the presence or absence of
