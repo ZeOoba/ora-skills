@@ -1,0 +1,5 @@
+# automation-health-monitor changelog archive, v1.13–v1.18
+
+Full-text entries rolled off the inline Changelog under the 6-entry retention rule (2026-12-13). Repo-only; excluded from packaging. Open range: later compressions (v1.14–v1.18) append here, newest first.
+
+- **v1.13 (2026-09-28, Gabriel-directed):** Step 1.75 gains the GitHub Actions capacity paragraph: a failed run whose jobs ran zero steps and whose check-run annotation names a billing or spending limit is `ACTIONS-BILLING-BLOCKED` (❌, one fleet-level line, de-duped daily), not a broken watchdog or a `BACKUP-FAILED`. The two lines that interpret a `failure` (watchdog, `ora-pm` backups) now carve out the zero-step case, and REMEDIATION GUIDANCE gains an entry. Root incident: 2026-09-28, every PR and `main` in `ZeOoba/oxford-command-center` went red for hours with no step run. Billing-quota readout is best-effort and marked unverified. Applies to this skill source only; the live LAMS task file has no off-fleet step and is a separate gap.
