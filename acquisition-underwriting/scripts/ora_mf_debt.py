@@ -16,7 +16,9 @@ Re-quote before relying on them; structural terms (amortization, MIP, LTV/DSCR, 
 Stdlib only (no numpy_financial): _pmt is the closed-form level payment and _irr a bisection solver, so the module runs
 in CI, which installs only openpyxl and the document libraries. openpyxl is needed only by write_loan_block.
 """
+import math
 import os
+import re
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -224,6 +226,14 @@ def _styles():
                 NOTE=Font(name="DM Sans", size=9, color="595959"), CENTER=Alignment(horizontal="center"))
 
 
+_PLAIN_REF = re.compile(r"(?:(?:'(?:[^']|'')+'|[\w.]+)!)?[$\w.]+")
+
+
+def _bracket(ref):
+    """Bracket a formula fragment unless it is one cell, name or number, so `-ref` and `ref/x` apply to all of it."""
+    return ref if ref is None or _PLAIN_REF.fullmatch(ref) else f"({ref})"
+
+
 def _check_options(entity, federal, bridge, tax_expr, fund_year):
     """Reject option sets that would write a wrong or half-built block."""
     for name, opt, keys in (("entity", entity, {"rate", "exempt", "dep_ref"}),
@@ -236,8 +246,10 @@ def _check_options(entity, federal, bridge, tax_expr, fund_year):
     if bridge:
         if fund_year < 1:
             raise ValueError("a bridge needs fund_year >= 1: the permanent loan repays it at the end of fund_year")
-        if bridge["amount"] <= 0 or min(bridge["rate"], bridge["fee"], bridge["fixed"]) < 0:
-            raise ValueError("bridge needs amount > 0 and rate, fee, fixed >= 0")
+        if not all(isinstance(v, (int, float)) and math.isfinite(v) for v in bridge.values()):
+            raise ValueError("bridge values must be numbers; to link one, overwrite its cell in refs['inputs'] afterwards")
+        if bridge["amount"] <= 0 or bridge["fixed"] < 0 or not (0 <= bridge["rate"] < 1 and 0 <= bridge["fee"] < 1):
+            raise ValueError("bridge needs amount > 0, fixed >= 0, and rate and fee as fractions from 0 to under 1")
 
 
 def write_loan_block(ws, r, t, *, years, noi_ref, cfbu_ref, allin_ref, sale_expr, exit_year,
@@ -254,7 +266,10 @@ def write_loan_block(ws, r, t, *, years, noi_ref, cfbu_ref, allin_ref, sale_expr
       MIP - federal depreciation; federal tax (a loss is a cash benefit in that year, not a carryforward); after-tax
       levered CF, less sale_tax_expr at exit. Loan and bridge fees are cash costs only, not amortized as deductions.
     bridge = dict(amount=, rate=, fee=, fixed=) numbers: interest-only loan drawn at close, interest paid through
-      fund_year and deductible, principal repaid at the end of fund_year when the permanent loan funds."""
+      fund_year and deductible, principal repaid at the end of fund_year when the permanent loan funds.
+
+    Equity multiple = cash flows after close / cash in at close. A cash call at funding (bridge larger than the net
+    permanent loan) lowers the numerator; it is not added to the equity."""
     from openpyxl.utils import get_column_letter as _L
     _check_years(fund_year, exit_year, years)
     if exit_year - fund_year > t["amort"]:
@@ -263,6 +278,7 @@ def write_loan_block(ws, r, t, *, years, noi_ref, cfbu_ref, allin_ref, sale_expr
     if t["loan"] <= 0 or t["rate"] <= 0:
         raise ValueError("write_loan_block needs loan > 0 and rate > 0 (CUMPRINC/CUMIPMT return #NUM! otherwise)")
     _check_options(entity, federal, bridge, tax_expr, fund_year)
+    allin_ref, value_ref, stab_noi_ref = _bracket(allin_ref), _bracket(value_ref), _bracket(stab_noi_ref)
     S = _styles()
     notes = notes or {}
     ws.cell(r, 1, t["label"] + ("  ·  bank bridge at close → permanent loan" if bridge else "")).font = S["HF"]
@@ -308,7 +324,7 @@ def write_loan_block(ws, r, t, *, years, noi_ref, cfbu_ref, allin_ref, sale_expr
             ws[f"{c}{rr['Ending balance']}"] = f"={c}{rr['Beginning balance']}-{c}{rr['Principal']}"
             ws[f"{c}{rr['MIP']}"] = f"={inp['mip']}*({c}{rr['Beginning balance']}+{c}{rr['Ending balance']})/2"
             ws[f"{c}{rr['Debt service']}"] = f"={c}{rr['Principal']}+{c}{rr['Interest']}+{c}{rr['MIP']}"
-            ws[f"{c}{rr['DSCR (NOI / DS)']}"] = f"={noi_ref(y)}/{c}{rr['Debt service']}"
+            ws[f"{c}{rr['DSCR (NOI / DS)']}"] = f"={_bracket(noi_ref(y))}/{c}{rr['Debt service']}"
             ded = f"({c}{rr['Interest']}+{c}{rr['MIP']})"   # bracketed: callers may write `cf-{ded}`
         if bridge:
             ws[f"{c}{rr[BI]}"] = f"={inp['b_amount']}*{inp['b_rate']}" if y <= fund_year else "=0"

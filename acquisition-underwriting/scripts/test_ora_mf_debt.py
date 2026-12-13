@@ -479,7 +479,8 @@ class TestTaxAndBridgeRows(unittest.TestCase):
     BR = dict(amount=4e6, rate=0.07, fee=0.01, fixed=30_000.0)
 
     def _write(self, *, entity=False, federal=False, bridge=None, preset="HUD_223F", loan=5e6, fund_year=1,
-               exit_year=10, tax_expr=None):
+               exit_year=10, tax_expr=None, wrap=str):
+        """wrap rewrites every caller-supplied reference, e.g. into an equal two-term sum."""
         from openpyxl import Workbook
         ws = Workbook().active
         ext = {"Inputs!B2": self.ALLIN, "Sale!B1": self.SALE, "Tax!B1": self.ENT["rate"], "Tax!B2": self.ENT["exempt"],
@@ -490,12 +491,16 @@ class TestTaxAndBridgeRows(unittest.TestCase):
             ext[f"FDEP!A{y}"] = self.FED["dep"](y)
         t = M.terms(preset, UST, loan)
         kw = {}
-        if entity: kw["entity"] = dict(rate="Tax!$B$1", exempt="Tax!$B$2", dep_ref=lambda y: "Tax!$B$3")
-        if federal: kw["federal"] = dict(rate="Tax!$B$4", dep_ref=lambda y: f"FDEP!A{y}", sale_tax_expr="Tax!$B$5")
+        if entity: kw["entity"] = dict(rate=wrap("Tax!$B$1"), exempt=wrap("Tax!$B$2"),
+                                       dep_ref=lambda y: wrap("Tax!$B$3"))
+        if federal: kw["federal"] = dict(rate=wrap("Tax!$B$4"), dep_ref=lambda y: wrap(f"FDEP!A{y}"),
+                                         sale_tax_expr=wrap("Tax!$B$5"))
         if bridge: kw["bridge"] = bridge
-        nr, res = M.write_loan_block(ws, 1, t, years=10, noi_ref=lambda y: f"NOI!A{y}", cfbu_ref=lambda y: f"CF!A{y}",
-                                     allin_ref="Inputs!$B$2", sale_expr="Sale!$B$1", exit_year=exit_year,
-                                     fund_year=fund_year, tax_expr=tax_expr, **kw)
+        nr, res = M.write_loan_block(ws, 1, t, years=10, noi_ref=lambda y: wrap(f"NOI!A{y}"),
+                                     cfbu_ref=lambda y: wrap(f"CF!A{y}"), allin_ref=wrap("Inputs!$B$2"),
+                                     sale_expr=wrap("Sale!$B$1"), exit_year=exit_year, fund_year=fund_year,
+                                     tax_expr=tax_expr, value_ref=wrap("Inputs!$B$2"), stab_noi_ref=wrap("NOI!$A$2"),
+                                     **kw)
         return ws, nr, res, t, _evaluate(ws, ext)
 
     def _reference(self, t, fy, ex, entity, federal, bridge):
@@ -562,6 +567,40 @@ class TestTaxAndBridgeRows(unittest.TestCase):
                     self.assertAlmostEqual(get("Equity multiple"),
                                            sum(ref["Levered CF"][1:]) / -ref["Levered CF"][0], places=9)
 
+    def test_compound_references_give_the_same_numbers(self):
+        # "=-A+B" negates only A and "=A+B/C" divides only B: a two-term reference must be bracketed where it is used.
+        half = lambda ref: f"{ref}*0.5+{ref}*0.5"  # noqa: E731
+        for fy, br in ((0, None), (1, None), (1, self.BR)):
+            with self.subTest(fund_year=fy, bridge=bool(br)):
+                kw = dict(entity=True, federal=True, bridge=br, fund_year=fy)
+                _, _, res, _, plain = self._write(**kw)
+                _, _, res2, _, comp = self._write(wrap=half, **kw)
+                self.assertEqual(res["rows"], res2["rows"])
+                for name in res["rows"]:
+                    for a, b in zip(self._row(res, plain, name, 10), self._row(res, comp, name, 10), strict=True):
+                        self.assertAlmostEqual(a, b, places=4, msg=name)
+                for k, v in res.items():
+                    if isinstance(v, str):
+                        self.assertAlmostEqual(plain("_", v.split("!")[1]), comp("_", v.split("!")[1]), places=4, msg=k)
+
+    def test_plain_references_are_not_bracketed(self):
+        for ref in ("B2", "$B$2", "Inputs!$B$2", "'Pro Forma'!C7", "'Bob''s tab'!$C$7", "AllIn"):
+            self.assertEqual(M._bracket(ref), ref)
+        for ref in ("A1+B1", "-A1", "SUM(A1:A3)", "'A'!B1-'B'!B1"):
+            self.assertEqual(M._bracket(ref), f"({ref})")
+        self.assertIsNone(M._bracket(None))
+
+    def test_columns_outside_the_hold(self):
+        # Exit year 7 of 10: no sale tax after the exit; bridge drawn in Y0, interest only through funding.
+        _, _, res, _, val = self._write(entity=True, federal=True, bridge=self.BR, fund_year=2, exit_year=7)
+        row = lambda n: self._row(res, val, n, 10)  # noqa: E731
+        for y in (8, 9, 10):
+            self.assertAlmostEqual(row("After-tax levered CF")[y], row("Levered CF")[y] + row("Federal income tax")[y],
+                                   places=4)
+        self.assertEqual(row("Bridge draw / (repayment)"), [4e6, 0, -4e6] + [0] * 8)
+        for a, b in zip(row("Bridge interest")[1:], [280_000.0] * 2 + [0] * 8, strict=True):
+            self.assertAlmostEqual(a, b, places=4)
+
     def test_bridge_equity_rows(self):
         _, _, res, t, val = self._write(bridge=self.BR)
         get = lambda k: val("_", res[k].split("!")[1])  # noqa: E731
@@ -601,6 +640,9 @@ class TestTaxAndBridgeRows(unittest.TestCase):
         bad = [dict(bridge=self.BR, fund_year=0),                       # never repaid: no takeout after close
                dict(bridge=dict(self.BR, amount=0.0)), dict(bridge=dict(self.BR, rate=-0.01)),
                dict(bridge={"amount": 4e6, "rate": 0.07}),              # missing fee / fixed
+               dict(bridge=dict(self.BR, term=2)),                      # unknown key
+               dict(bridge=dict(self.BR, amount="=Inputs!B5")), dict(bridge=dict(self.BR, amount=float("nan"))),
+               dict(bridge=dict(self.BR, rate=7)), dict(bridge=dict(self.BR, fee=1)),   # percent typed as a number
                dict(entity=True, tax_expr=lambda y, ded: "0")]          # two entity-tax formulas
         for kw in bad:
             with self.subTest(kw=list(kw)), self.assertRaises(ValueError):

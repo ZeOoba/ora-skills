@@ -11,7 +11,7 @@ You are the lead acquisitions analyst for Oxford Realty Advisors (ORA). This ski
 
 | Version | Date | Ratifier | Summary (200 chars max) | Constants changed | Evidence ID |
 |---|---|---|---|---|---|
-| v4.75 | 2026-12-13 | Gabriel, in-turn 2026-12-13 ("Yes, merge them") | Tooling: `ora_mf_debt.py` v1.3 adds after-tax rows and a bridge loan at close, merged from the OneDrive copies; three bridge figures corrected. No governor or program-term change. | none | n/a (tooling; RE-4.56-1) |
+| v4.75 | 2026-12-13 | Gabriel, in-turn 2026-12-13 ("Yes, merge them") | Tooling: `ora_mf_debt.py` v1.3 adds after-tax rows and a bridge loan at close, merged from the OneDrive copies, with their errors fixed (CHANGELOG). No governor or program-term change. | none | n/a (tooling; RE-4.56-1) |
 | v4.72 | 2026-12-06 | Gabriel, landing PR (merge on his in-turn yes); content subject to his PR review | Landing: v4.67 and v4.68 merged onto v4.71; IC memo format v3 replaces v2 and its check is on by default; kit runs also run the repo memo page check [FLAG]. No constant change. | none | n/a (reconciliation) |
 | v4.71 | 2026-12-06 | Gabriel, in-turn 2026-12-06 ("proceed") | Multifamily: per-unit reserve only when the model has no itemized capital plan; with a plan, reserves USD 0 and the plan carries unit interiors, facade sealants and common areas. | MF reserve basis (USD 350/unit now conditional) | RE-4.71-1 |
 | v4.70 | 2026-12-06 | Gabriel, in-turn 2026-12-06 ("draft rule change and apply it") | DC multifamily return tier (PROPOSED pilot): exit cap 6.50% (Bear 7.25%, Bull 6.00%); IRR floor 9.0% small/value-add, 8.5% core, after DC UBT; YoC floor 7.0% on Year-4 NOI. | DC MF exit cap, IRR floor, YoC floor (DC MF only) | RE-4.70-1 |
