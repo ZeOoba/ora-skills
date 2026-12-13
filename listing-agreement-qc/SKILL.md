@@ -131,9 +131,8 @@ endpoint registry. Confirm three things:
    address range against a single parcel ID is L21 and must be resolved before
    signature, not after.
 3. **Encumbrances.** Query Notion for the property's loan register. A listing on
-   a financed asset needs the SP-11 lender-consent language (Zettler sits in the
-   owner entity's borrower group — [figure: private] loan, two Columbus
-   properties as collateral).
+   a financed asset needs the SP-11 lender-consent language (one property
+   may be collateral for a loan on another).
 
 ### Step 5 — Build the Excluded Prospects exhibit (SP-2)
 
@@ -196,7 +195,7 @@ explicit in-turn confirmation (standing invariant 1).
 
 ## Changelog
 
-- **v1.3.1 (2026-12-13)** — Landlord entity names in the examples, references and the `build_excluded_prospects.py` usage text removed or replaced with placeholders (public repo). No procedure, check, figure or governor constant changed.
+- **v1.3.1 (2026-12-13)** — Landlord entity names in the examples, references and the `build_excluded_prospects.py` usage text removed or replaced with placeholders (public repo). No procedure, check, figure or governor constant changed. A lender name and its collateral description removed.
 - **v1.3 (2026-08-24)** — Description trimmed to restore headroom (was
   988/1024, headroom 36 -- close-out work-order item 4). Dropped the named
   broker-firm examples parenthetical and the ratification-date parenthetical;

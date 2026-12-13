@@ -78,7 +78,7 @@ SHORT uses numeric-only price and deposit (`{{PURCHASE_PRICE_NUMERIC}}`, `{{EMD_
 
 ### State table — `{{DEED_FORM}}` and `{{TRANSFER_TAX_SENTENCE}}`
 
-Transfer-tax allocations mirror `references/state-overlays.md`. Deed forms other than Ohio are ORA's buyer-side asks against typical local practice and are marked **[verify with counsel]** until [figure: private] confirms; surface the flag in the chat summary on any non-Ohio deal.
+Transfer-tax allocations mirror `references/state-overlays.md`. Deed forms other than Ohio are ORA's buyer-side asks against typical local practice and are marked **[verify with counsel]** until ORA's outside counsel confirms; surface the flag in the chat summary on any non-Ohio deal.
 
 | State | `{{DEED_FORM}}` | `{{TRANSFER_TAX_SENTENCE}}` |
 |---|---|---|

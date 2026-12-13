@@ -85,7 +85,7 @@
    "Silver Spring, MD 20904",
    "ATTN: Steve Seh"
   ],
-  "_provenance_note": "entity/entity_state: ORA Entity Structure DB (Notion 3386ecd8-9e59-8189), State of Formation MD, Status Active. Building SF: ORA Property Register (Notion 39b6ecd8-9e59-815c), Total SF 90,000, sourced from Master Workbook 'Property NOI' tab as of 2026-07-12 -- cross-checked against the executed Suite E lease's stated 5.56% pro rata share on 5,000 SF (implies ~89,928 SF, consistent within rounding). PM block: CRC Commercial per lease notice block + Insurance Renewal Monitor / [figure: private] correspondence (Steve Seh). Tax Account No. left tokenized -- SDAT direct lookup did not resolve programmatically; confirm before use. lease_structure=NNN: Gabriel-confirmed 2026-08-04, building-wide NNN practice since ~2011 across ~16 suites on the landlord's own form; overrides ratified position #1 (modified gross / calendar base year) for this property only."
+  "_provenance_note": "entity/entity_state: ORA Entity Structure DB (Notion 3386ecd8-9e59-8189), State of Formation MD, Status Active. Building SF: ORA Property Register (Notion 39b6ecd8-9e59-815c), Total SF 90,000, sourced from Master Workbook 'Property NOI' tab as of 2026-07-12 -- cross-checked against the executed Suite E lease's stated 5.56% pro rata share on 5,000 SF (implies ~89,928 SF, consistent within rounding). PM block: CRC Commercial per lease notice block + Insurance Renewal Monitor. Tax Account No. left tokenized -- SDAT direct lookup did not resolve programmatically; confirm before use. lease_structure=NNN: Gabriel-confirmed 2026-08-04, building-wide NNN practice since ~2011 across ~16 suites on the landlord's own form; overrides ratified position #1 (modified gross / calendar base year) for this property only."
  },
  "OH-ST-NNN": {
   "variant": "single-tenant",
@@ -112,7 +112,7 @@
    "Columbus, OH 43215",
    "ATTN: Paul Trautman"
   ],
-  "_provenance_note": "2026-10-06. Entity + MD formation: 388 Morrison lease v04 recital (a Maryland LLC) and Notion Property Register legal name. Building 384-420 Morrison Rd, 31,200 RSF, ZIP 43213, parcel 010-208204: Franklin County Auditor record (ZIPCD 43213, BLDGAREA 31,200) per lease-form-qc skill + recorded [figure: private] mortgage legal description (PIN 010-208204-00). PM/payment: Kohr Royer Griffith per 388 Morrison lease v04. Home-state (OH) property: no state overlay; master's Ohio text retained.",
+  "_provenance_note": "2026-10-06. Entity + MD formation: 388 Morrison lease v04 recital (a Maryland LLC) and Notion Property Register legal name. Building 384-420 Morrison Rd, 31,200 RSF, ZIP 43213, parcel 010-208204: Franklin County Auditor record (ZIPCD 43213, BLDGAREA 31,200) per lease-form-qc skill + recorded legal description (PIN 010-208204-00). PM/payment: Kohr Royer Griffith per 388 Morrison lease v04. Home-state (OH) property: no state overlay; master's Ohio text retained.",
   "v3_0": {
    "_note": "v3.0 MG line (home state). Parcel reference derived from 'parcel' (Franklin County Auditor Parcel No. 010-208204); Ohio-only signature note retained."
   }
@@ -135,7 +135,7 @@
    "Columbus, OH 43215",
    "ATTN: Paul Trautman"
   ],
-  "_provenance_note": "2026-12-10. Entity + MD formation, PM/payment (Kohr Royer Griffith, 1480 Dublin Rd) and building facts (2800–2826 Banwick Road, Columbus, Ohio 43232, 24,000 RSF, Franklin County parcel 010-181360) from the 2802 Banwick lease (12.10.2026) Basic Lease Information. Building is on the [figure: private] Morrison/Banwick loan (Mortgage s.22.3). FVC Maryland formation still to be confirmed against the FVC operating agreement (Leases project handoff, data gap). Home-state (OH): no overlay.",
+  "_provenance_note": "2026-12-10. Entity + MD formation, PM/payment (Kohr Royer Griffith, 1480 Dublin Rd) and building facts (2800–2826 Banwick Road, Columbus, Ohio 43232, 24,000 RSF, Franklin County parcel 010-181360) from the 2802 Banwick lease (12.10.2026) Basic Lease Information. FVC Maryland formation still to be confirmed against the FVC operating agreement (Leases project handoff, data gap). Home-state (OH): no overlay.",
   "v3_0": {
    "_note": "v3.0 MG line (home state). Parcel reference derived from 'parcel'."
   }
@@ -158,7 +158,7 @@
    "Columbus, OH 43215",
    "ATTN: Paul Trautman"
   ],
-  "_provenance_note": "2026-12-10. Entity, MD formation and PM/payment as OH-MOR (same landlord and manager, per the 2016 Zettler lease 12.7.2026). Building facts are left as tokens on purpose: the 2016 Zettler lease defines 2012–2026 Zettler as 16,800 RSF, the 2002 Zettler lease describes a three-parcel project of 29,542 RSF, and the rent roll shows 30,256 SF. Resolve the building split, RSF and parcel(s) before filling. Not on the [figure: private] loan [verify]. Home-state (OH): no overlay.",
+  "_provenance_note": "2026-12-10. Entity, MD formation and PM/payment as OH-MOR (same landlord and manager, per the 2016 Zettler lease 12.7.2026). Building facts are left as tokens on purpose: the 2016 Zettler lease defines 2012–2026 Zettler as 16,800 RSF, the 2002 Zettler lease describes a three-parcel project of 29,542 RSF, and the rent roll shows 30,256 SF. Resolve the building split, RSF and parcel(s) before filling. Home-state (OH): no overlay.",
   "v3_0": {
    "_note": "v3.0 MG line (home state). Building, RSF and parcel are drafting tokens until the Zettler denominator conflict is resolved."
   }

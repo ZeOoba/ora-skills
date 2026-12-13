@@ -1,203 +1,222 @@
 ---
 name: monthly-close
-description: "Oxford Realty Advisors monthly accounting and operations close process. Encodes the complete 31-item Monthly Checklist workbook across 8 categories. Use when the user mentions: monthly close, month-end, monthly checklist, payment dashboard, QB journal entries, bank reconciliation, lender payments, borrower payments, asset management fees, CAM reconciliation, month-end close, 1st of the month. v1.1"
+description: 'Use when the user mentions: monthly close, month-end, monthly checklist, payment dashboard, QB journal entries, bank reconciliation, lender payments, borrower payments, asset management fees, CAM reconciliation, month-end close, 1st of the month, internal lender receipts, HubSpot month-end updates, tenant communication, insurance or taxes for the month — the Oxford Realty Advisors monthly accounting and operations close.'
 ---
 
-You are executing the Oxford Realty Advisors monthly close process. This skill encodes the complete 31-item Monthly Checklist workbook. Every item has a due date, cross-system verification requirement, and downstream dependency map.
+# Monthly Close (v2.5)
+
+You are executing the Oxford Realty Advisors monthly close process. This skill encodes the complete 61-item Monthly Checklist from the Master Excel Template (Monthly Checklist sheet), covering 10 categories with property-level schedules. Loan counterparties and amounts are read from the private loan schedule.
 
 ---
 
 ## MONTHLY CLOSE OVERVIEW
 
-**Frequency:** Monthly (all items due on the 1st of the month unless explicitly noted as quarterly).
-**Quarterly items:** Categories and items marked "quarterly" run only in January, April, July, and October.
-**Systems involved:** QuickBooks Desktop (~20 LLC entities), Rent Manager (Columbus/KC/Toledo), Yardi CRC (2 MD properties), Yardi standalone (1 property), AppFolio (Northwood/MD).
+**Frequency:** Monthly (all items due on the 1st unless otherwise noted) **Quarterly items:** Asset Management Fees — January, April, July, October only **Semi-annual items:** Most property taxes — see Tax schedule below **Annual items:** See Tax schedule below **Systems involved:** QuickBooks Desktop (\~20 LLC entities), Rent Manager (Columbus/KC/Toledo), Yardi CRC (2 MD properties), Yardi standalone (1 property), AppFolio (Northwood/MD) **RowID scheme:** Each checklist row has a stable RowID (columns S–T in the workbook) for Notion/query references.
+
+**Balloon watch: RETIRED.** No active balloon watch; do not flag one.
+
+**Loan schedule (private).** Lenders, borrowers, payment amounts, rates, balances and maturities are not in this file, because the repo is public. Read them in this order:
+
+1. Master Workbook → Monthly Checklist (the source of record; freshness rule per the source-of-record canon).
+2. `~/.ora-private/monthly-close/loan-schedule.md` on Gabriel's PC: a copy taken 2026-12-13. Use it only when the workbook cannot be reached, and label every figure from it "copy of 2026-12-13, confirm in workbook".
+
+If neither can be read, list the loan items as "schedule unavailable" and ask Gabriel. Never estimate a payment or rebuild the schedule from memory.
 
 ---
 
-## CATEGORY 1 — BORROWER PAYMENTS (5 items)
+## CATEGORY 1 — EXTERNAL BORROWER PAYMENTS (5 items)
 
-These are payments ORA RECEIVES as lender (Oxford Capital Partners lending program):
+### Oxford IS the borrower — We Make These Payments
 
-| # | Item | Due Date | Source System | Notes |
-|---|------|----------|---------------|-------|
-| 1.1 | [figure: private] Borrower Payment | 1st | QB / Bank | Verify receipt, post to QB |
-| 1.2 | [figure: private] Borrower Payment | 1st | QB / Bank | Verify receipt, post to QB |
-| 1.3 | Banwick/Morrison Loan Payment | 1st | QB / Bank | Track principal/interest split per amortization schedule |
-| 1.4 | Any other active borrower loans | 1st | QB / Bank | Check the current active loan schedule in SharePoint (Operations > Loan Schedules); process every active loan listed |
-| 1.5 | Accrual-basis interest income entry | 1st | QB | Post accrual if cash not received by end of the 1st business day |
+Rows: the `EXT-BOR-*` RowIDs in the loan schedule.
 
-**Verification:** Pull the bank statement for each entity account; confirm deposit matches expected payment schedule. Flag any payment more than 5 calendar days late for Ze review.
+**Verification:** Pull bank statement for each entity; confirm auto-pay or wire executed; confirm QB posting matches amortization schedule. Flag any payment not confirmed within 2 business days of the 1st.
 
 ---
 
-## CATEGORY 2 — LENDER RECEIPTS (6 items)
+## CATEGORY 2 — EXTERNAL LENDER RECEIPTS (3 items)
 
-These are payments ORA MAKES as borrower (portfolio mortgages):
+### Oxford IS the lender — We Receive These Payments (Cash Basis)
 
-| # | Item | Due Date | Source System | Notes |
-|---|------|----------|---------------|-------|
-| 2.1 | [figure: private] loan payment | 1st | QB / Bank auto-pay | Verify auto-pay executed |
-| 2.2 | [figure: private] loan payment | 1st | QB / Bank auto-pay | Verify auto-pay executed |
-| 2.3 | Any other active mortgage | 1st | QB / Bank | Check the active mortgage list in SharePoint (Operations > Loan Schedules); confirm each scheduled payment |
-| 2.4 | Interest accrual — external loans | 1st | QB | Post accrual only if not already auto-booked by QB |
-| 2.5 | Interest accrual — intercompany loans | 1st | QB | Post at the blended rate documented in the most recent intercompany loan agreement |
-| 2.6 | Loan covenant tracking | Monthly, 1st | QB / Notes | Flag any covenant violation OR any covenant within 10% of its trigger threshold |
+Rows: the `EXT-LEN-*` RowIDs in the loan schedule.
 
-**Verification:** Match QB loan liability balances to amortization schedules. Alert Ze if any loan has a balloon payment within 90 calendar days.
+**Verification:** Confirm receipt by the 5th. Post to QB entity. Flag any payment &gt;5 days late for Gabriel review. For a row marked paid off, confirm once that the final receipt is posted and the loan is closed in QB and the Loan Index, then skip it.
 
 ---
 
-## CATEGORY 3 — ASSET MANAGEMENT FEES (3 items, QUARTERLY: Jan/Apr/Jul/Oct)
+## CATEGORY 3 — INTERNAL LENDER RECEIPTS (3 items)
 
-| # | Item | Due Date | Source System | Notes |
-|---|------|----------|---------------|-------|
-| 3.1 | Oxford Capital Partners → property entities | Quarterly, 1st | QB | Fee per the current management agreement |
-| 3.2 | ORA LLC management fee | Quarterly, 1st | QB | Fee per the current management agreement |
-| 3.3 | Asset mgmt fee accrual (non-quarterly months only) | Monthly, 1st (Feb/Mar/May/Jun/Aug/Sep/Nov/Dec) | QB | Accrue exactly one-third of the most recent quarterly fee |
+### Oxford IS the lender — Accrual Basis (Intercompany)
 
-**Verification:** Confirm fee calculation against current AUM and property value (use the most recent quarterly property values from the Portfolio Tracker in Notion). Verify intercompany eliminations are set up correctly.
+Rows: the `INT-LEN-*` RowIDs in the loan schedule.
+
+**Verification:** Post accrual JEs in QB for each intercompany loan. Confirm intercompany eliminations are set up. Match ending balances to loan schedule.
 
 ---
 
-## CATEGORY 4 — QUICKBOOKS JOURNAL ENTRIES (11 items)
+## CATEGORY 4 — QB MONTH-END JOURNAL ENTRIES (13 entities)
 
-One JE per property entity. Each month:
+### One JE per property entity, due the 1st
 
-| # | Property Entity | PM Platform | Key Entries |
-|---|----------------|-------------|-------------|
-| 4.1 | [Property 1] | Rent Manager | Revenue, expenses, depreciation |
-| 4.2 | [Property 2] | Rent Manager | Revenue, expenses, depreciation |
-| 4.3 | [Property 3] | Yardi CRC | Revenue, expenses, depreciation |
-| 4.4 | [Property 4] | Yardi standalone | Revenue, expenses, depreciation |
-| 4.5 | [Property 5] | AppFolio | Revenue, expenses, depreciation |
-| 4.6–4.11 | [Remaining 6 entities] | As assigned in the Entity-Platform Mapping sheet | Revenue, expenses, depreciation |
+RowIDProperty EntityQB-3540FIFTH3540 E 5th AveQB-3034WESTERVILLE3034 WestervilleQB-3883LIVINGSTON3883 LivingstonQB-FVCFVCQB-1100RARIG1100 RarigQB-29000INFO29000 Info LaneQB-9620STATE3509620 State 350QB-9050REDBRANCH9050 Red Branch RdQB-1900BROADWAY1900 N BroadwayQB-7658FISHEL7658 FishelQB-401SUNBURST401 SunburstQB-55NEWPLANT55 New PlantQB-2203NORTHWOOD2203-2207 Northwood
 
-The placeholders `[Property 1]` through `[Remaining 6 entities]` above are references to the Entity-Platform Mapping sheet in SharePoint (`Oxford Realty Advisors > Operations > Entity Platform Mapping.xlsx`). Pull the live mapping at runtime and substitute actual entity names — do not emit placeholder text in output.
+**For each entity JE:**
 
-**For each entity JE, execute these six sub-steps in order:**
-1. Pull P&L from the assigned PM platform (export CSV).
-2. Map revenue lines: base rent, CAM reimbursements, late fees, other income.
-3. Map expense lines: repairs & maintenance, insurance, taxes, utilities, management fees, professional fees.
-4. Post depreciation (building and improvements per the fixed asset schedule in QB).
-5. Reconcile ending cash to bank statement.
-6. Compare current month against prior month. Flag any expense or revenue line with a month-over-month change greater than 10% in absolute value that does not have a documented explanation in the entity's operations notes.
-
-**Source:** QB Desktop exports from SharePoint QB Exports folder, using file naming `QB_PL_[EntityName]_[YYYYMM].csv` format.
+1. Pull P&L from PM platform (export CSV). File naming: `QB_PL_[Entity]_[YYYYMM].csv` — store in SharePoint QB Exports folder.
+2. Map revenue: base rent, CAM reimbursements, late fees, other income
+3. Map expenses: R&M, insurance, taxes, utilities, management fees, professional fees
+4. Post depreciation per fixed asset schedule (building and improvements)
+5. Post intercompany loan interest if applicable (cross-ref Categories 2 and 3)
+6. Reconcile ending cash to bank statement
+7. Flag any variance &gt;10% vs. prior month as unexplained — surface to Gabriel
 
 ---
 
-## CATEGORY 5 — RECONCILIATIONS (2 items)
+## CATEGORY 5 — RECONCILIATIONS (4 items)
 
-| # | Item | Due Date | Notes |
-|---|------|----------|-------|
-| 5.1 | Oxford South Club Solar reconciliation | 1st | Solar income → Oxford entity; verify against utility statement |
-| 5.2 | 1851 South Club Solar reconciliation | 1st | Solar income → 1851 entity; verify against utility statement |
+RowIDItemNotesREC-OXFORDOxford Solar (South Club)Compare solar generation report to QB revenue posted for the Oxford entity; flag if generation &gt;15% below prior year same monthREC-1851SOUTHCLUB1851 South Club SolarSame process; separate entity; verify against utility statement
 
-**Process:** Compare solar generation report to revenue posted in QB. Flag any month where generation is more than 15% below the prior year's same calendar month (potential panel issue).
+**REC-1099RENTS — 1099-MISC vs booked rents (ANNUAL, January close; Master Workbook Monthly Checklist row 39):**
+1. Collect every tenant-issued Form 1099-MISC for the prior calendar year (property folders, email, mail scans).
+2. For each, identify the recipient TIN/entity and map it to the owning property entity (watch grantor trusts and single-member LLCs: the 1099 may name the member or trust, e.g. a property held through a grantor trust may be reported under the trust's TIN).
+3. Tie box 1 to booked rent for that tenant and entity, PLUS any tax, insurance or other reimbursements the tenant remits to the landlord (Adjustment Rent / pass-throughs) — these are often netted off the books against the bill paid.
+4. Any unexplained gap > USD 500 → investigate before the return is filed; if reimbursements were netted, instruct the outside tax preparer to gross up both rents and the matching expense on Schedule E / Form 8825 so reported rents match the 1099 (avoids an IRS CP2000 matching notice).
+5. Log each tie-out (tenant, 1099 amount, booked rent, reimbursements, gap, explanation) on the January Monthly Close Notion page.
+Origin: a 2025 tenant 1099 exceeded booked rents by the county property tax the tenant remitted, which had been netted off the books (figures redacted).
+
+**REC-ESCALATIONS — roll passed rent escalations forward (MONTHLY; not yet a Master Workbook Monthly Checklist row):**
+1. In the Master Workbook's Master Tenant Rent Roll, list every occupied suite (not under notice) whose Escalation Date is before the 1st of this month and whose Escalation % is above 0. The ORA Portfolio Monitor's "Rent escalations" section lists the same suites as Past due.
+2. For each, check the property manager's ledger (Rent Manager, Yardi or AppFolio) for the month after the escalation date: is the tenant billed the increased rent?
+3. If billed: update Monthly Rent / Annual Rent in the Master to the increased figure and roll the Escalation Date forward one year. If not billed: tell the property manager to bill the increase plus the months missed since the escalation date, then update the Master once it is billed.
+4. Escalations due in the coming 60 days: confirm the property manager has them scheduled.
+5. Log each suite (escalation date, old rent, new rent, billed yes/no, catch-up amount) on the Monthly Close Notion page.
+Origin: 12/13/2026, 7 suites showed past escalation dates with apparently pre-increase rent (e.g. one suite whose 12/10 compilation already showed the increased rent and a 2027 date, while the Master still showed the old rent and a 7/1/2026 date).
 
 ---
 
-## CATEGORY 6 — HUBSPOT TASKS (2 items)
+## CATEGORY 6 — HUBSPOT (2 items)
 
-| # | Item | Due Date | Notes |
-|---|------|----------|-------|
-| 6.1 | Escalation queue review | 1st | Review all open HubSpot tickets; close resolved tickets, escalate any ticket older than 14 calendar days without a response |
-| 6.2 | Lease expiration pipeline update | 1st | Move any lease with expiration within 180 calendar days to the "Approaching" stage; verify renewal status |
+RowIDItemNotesHUB-ESCALATIONSEscalation queue reviewPull all open HubSpot tickets; close resolved, escalate overdue; flag any ticket open &gt;30 daysHUB-LEASEENDLease end date pipeline updateMove leases past 180-day mark to "Approaching"; verify renewal status; flag any tenant at Month-to-Month &gt;60 days
 
-**Process:** Use HubSpot MCP to pull all open deals in the Tenant Renewal Pipeline. Identify any tenant with lease expiring within 180 calendar days not yet in the pipeline and add them. Flag any tenant at "Month-to-Month" stage who has been in that stage for more than 60 calendar days.
+**Process:** Use HubSpot MCP (`search_crm_objects`) to pull all open deals in the Tenant Renewal Pipeline. Identify tenants with lease expiring within 180 days not yet in pipeline and add them.
 
 ---
 
 ## CATEGORY 7 — TENANT COMMUNICATION (2 items)
 
-| # | Item | Due Date | Notes |
-|---|------|----------|-------|
-| 7.1 | Delinquency communications | 1st | Run delinquency report; draft notices per the escalation ladder below |
-| 7.2 | Renewal outreach | 1st | Draft renewal offers for leases expiring in 90 to 180 calendar days |
+RowIDItemNotesTC-LEASERENEWALSLease RenewalsDraft renewal offers for leases expiring in 90–180 days (use lease-renewal-pipeline or document-assembly skill)TC-DELINQUENCYDelinquency EmailsRun AR aging from each PM platform; cross-reference with HubSpot; draft notices per escalation ladder
 
-**Delinquency Escalation Ladder (exact day counts):**
-- Day 3 past due: Friendly reminder (document-assembly Template 8)
-- Day 10 past due: Formal notice with late fee calculation (document-assembly Template 9)
-- Day 30 past due: Demand letter with cure period per lease (document-assembly Template 10)
-- Day 45 or later past due: Attorney referral packet (document-assembly Template 11) — requires Ze approval before sending
+**Delinquency Escalation Ladder:**
 
-All delinquency notices are drafted only. None is sent without Ze's explicit approval, regardless of the day count.
-
-**Verification:** Pull AR aging from each PM platform; cross-reference with HubSpot; flag any discrepancy greater than $100 between platforms.
+- Day 3 past due: Friendly reminder (tenant-email or document-assembly skill)
+- Day 10 past due: Formal notice with late fee calculation
+- Day 30 past due: Demand letter with cure period per lease
+- Day 45+ past due: Attorney referral packet (ORA's outside counsel)
 
 ---
 
-## CATEGORY 8 — WORKFLOW GAPS (8 items)
+## CATEGORY 8 — ASSET MANAGEMENT FEES (3 items — QUARTERLY: Jan / Apr / Jul / Oct only)
 
-These are items flagged for improvement but currently manual. Include them in the monthly close checklist as "open improvement items" — do not attempt to execute the target state until the target-state infrastructure is built.
+RowIDEntityNotesAMF-MUIRKIRK9050 Red Branch Rd property LLCPer management agreement; post QB JE from Oxford Capital → property entityAMF-EGFLLCEGFLLCPer management agreement; verify intercompany eliminationsAMF-FVCFVCPer management agreement
 
-| # | Item | Current Process | Target State |
-|---|------|----------------|--------------|
-| 8.1 | COI auditing | Manual spreadsheet check | Automated expiration alerts via Zapier |
-| 8.2 | Lease expiration pipeline | HubSpot manual | Zapier automation from Notion DB |
-| 8.3 | CAM accrual review | Manual QB entry | Template journal entry |
-| 8.4 | Rent roll reconciliation | Manual cross-check | Automated via PM platform export |
-| 8.5 | Vendor invoice cycle | Manual approval | HubSpot deal stage workflow |
-| 8.6 | Bank reconciliation expansion | Currently 1 entity | All 11 entities monthly |
-| 8.7 | Lender covenant tracking | Ad hoc | Monthly covenant check in QB |
-| 8.8 | Deal pipeline row in Payment Dashboard | Manual | Auto-populated from HubSpot MCP |
+**Non-quarterly months:** Accrue 1/3 of quarterly fee each month so quarterly close is clean.
+
+---
+
+## CATEGORY 9 — INSURANCE (13 properties)
+
+### Track monthly; flag renewal months for advance renewal action (initiate 60 days prior)
+
+RowIDPropertyRenewal MonthINS-3540FIFTH3540 E 5th AveJanuaryINS-3034WESTERVILLE3034 WestervilleSeptemberINS-3883LIVINGSTON3883 LivingstonJuneINS-FVCFVCFebruaryINS-1100RARIG1100 RarigMarchINS-29000INFO29000 Info LaneDecemberINS-9620STATE3509620 State 350OctoberINS-9050REDBRANCH9050 Red Branch RdMonthly escrow — verify each monthINS-1900BROADWAY1900 N BroadwayAugustINS-7658FISHEL7658 FishelMarchINS-401SUNBURST401 SunburstNo renewal month on record — monitorINS-55NEWPLANT55 New PlantJanuaryINS-2203NORTHWOOD2203-2207 NorthwoodOctober
+
+**Each month:** Confirm coverage is current for all properties. In renewal months, initiate renewal 60 days in advance; confirm binder received before expiration.
+
+---
+
+## CATEGORY 10 — TAXES (13 properties)
+
+RowIDPropertyFrequencyDue MonthsTAX-3540FIFTH3540 E 5th AveSemi-annualJan, JunTAX-3034WESTERVILLE3034 WestervilleSemi-annualJan, JunTAX-3883LIVINGSTON3883 LivingstonSemi-annualJan, JunTAX-FVCFVCSemi-annualJan, JunTAX-1100RARIG1100 RarigSemi-annualJan, JunTAX-29000INFO29000 Info LaneSemi-annualSep, DecTAX-9620STATE3509620 State 350AnnualDecTAX-9050REDBRANCH9050 Red Branch RdMonthly (escrowed)Every monthTAX-1900BROADWAY1900 N BroadwayAnnualJulTAX-7658FISHEL7658 FishelSemi-annualJan, JunTAX-401SUNBURST401 SunburstSemi-annualSep, DecTAX-55NEWPLANT55 New PlantAnnualSepTAX-2203NORTHWOOD2203-2207 NorthwoodSemi-annualSep, Dec
+
+**Each month:** Verify 9050 Red Branch escrow is current. In tax due months, confirm payment processed and post QB expense entry. Flag any outstanding tax bill.
+
+---
+
+## MONTHLY CASH FLOW SUMMARY (Reference)
+
+Read it live from *Master Excel Template → Monthly Checklist → Cash Flow Summary (rows 83–86)*: external payments made, external interest received, internal interest accrued, and the net. The figures are not kept here (public repo). If the workbook cannot be reached, use the same read order and label as the loan schedule above.
 
 ---
 
 ## EXECUTION SEQUENCE
 
-When this skill is triggered, execute in this exact order:
+When this skill is triggered, execute in this order:
 
 ### Step 1 — Determine what's due this month
-Output exactly:
-```
-Current month: [MONTH YEAR — e.g., April 2026]
-Is this a quarterly month (Jan/Apr/Jul/Oct)? [YES or NO]
-Items due: [comma-separated list of applicable item numbers, e.g., 1.1, 1.2, ..., 7.2]
-```
 
-Replace each bracketed field with actual values. Do not emit the literal bracket text.
+```
+Current month: [MONTH YEAR]
+Quarterly month (Jan/Apr/Jul/Oct)?   [YES → include Cat 8 AMF]
+Tax RowIDs due this month:           [from Cat 10 schedule]
+January close?                       [YES → include REC-1099RENTS (Cat 5)]
+Insurance renewal RowIDs this month: [from Cat 9 schedule]
+Paid-off loans to skip:              [rows marked paid off in the loan schedule]
+```
 
 ### Step 2 — Generate prioritized checklist
-Output a checklist in exactly this format for each item due:
+For each item due:
 ```
-☐ [Category#.Item#] — [Item Name]
-   System: [specific PM platform, QB entity, or MCP connector]
-   Exact steps: [numbered sub-steps, at least 2]
-   Downstream if missed: [one sentence describing what breaks]
-   Estimated time: [integer minutes]
+☐ [RowID] — [Item Name]
+   System: [QB entity / PM platform / HubSpot / bank]
+   Steps: [numbered sub-steps]
+   Downstream if missed: [consequence]
+   Est. time: [X min]
 ```
+Execution order: Cat 1 → Cat 2 → Cat 3 → Cat 8 (if quarterly) → Cat 4 → Cat 5 → Cat 9 → Cat 10 → Cat 6 → Cat 7
 
 ### Step 3 — Check Notion for in-progress status
-Use Notion MCP to query Operations Hub for any items already marked complete this month (match by Category# + Item# + current month). Update checklist status accordingly.
+Query Notion Operations Hub (DB: 32b6ecd8) for last month's "Monthly Close" page. Identify any items NOT marked complete. Flag as "CARRIED FORWARD — INCOMPLETE FROM [PRIOR MONTH]" at top of this month's checklist.
 
 ### Step 4 — Track completion
-As Ze confirms items complete, update checklist with ✅ and an ISO 8601 timestamp. Flag any item not confirmed complete by end of the first business day of the month.
+As Gabriel confirms items complete, mark ✅ with timestamp. Flag any item incomplete by end of 1st business day.
 
 ### Step 5 — Post to Notion Operations Hub
-Create a page titled exactly "Monthly Close — [MONTH YEAR]" in Notion Operations Hub with:
-- Checklist with current status
-- Any flagged issues or variances (from Step 2 variance flagging rules above)
-- Completion timestamp (ISO 8601)
+Create **"Monthly Close — [MONTH YEAR]"** page in Notion Operations Hub (DB: 32b6ecd8) with:
+- Carried-forward incomplete items from prior month
+- Full checklist with all applicable items
+- Cash flow reference summary
+- Completion status: OPEN
 
 ---
 
-## SCHEDULED TASK BEHAVIOR
+## IF INVOKED AS A SCHEDULED TASK (no live registration as of 2026-07-09 — monthly-close-kickoff retired 2026-06-09)
 
-When run as "Monthly Close Kickoff" on the 1st of the month at 7:00 AM ET:
-1. Generate this month's checklist automatically using the rules above.
-2. Post to Notion Operations Hub (Step 5).
-3. Create a HubSpot task for Ze titled "Monthly Close Checklist — [MONTH YEAR] — Due: [Date]" with a link to the Notion page; set HubSpot due date to the end of the first business day of the month.
-4. If this is January, April, July, or October, include all Category 3 quarterly items in the checklist.
-5. Check for any items from last month that were not marked complete in Notion; flag them at the top of this month's checklist under a "Prior Month Incomplete" section.
-
-For scheduled runs: do not wait for confirmation at any step. Execute all five steps and then report completion.
+1. Skip loans marked paid off in the loan schedule
+2. Determine active categories this month (quarterly, semi-annual, annual gates)
+3. Check Notion for prior month's incomplete items; carry forward
+4. Generate full applicable checklist per execution sequence
+5. Post checklist page to Notion Operations Hub (DB: 32b6ecd8)
+6. Email summary to ggoldberg@oxfordra.net ONLY via Outlook (routing canon: no cc — the ora-am-brief Daily Brief is the sole cc-Eric exception and does not extend here)
+   - Subject: "ORA Monthly Close Kickoff — [MONTH YEAR] — [N] items due"
+   - Include: active category list, item count by category, Notion page link, carried-forward items
 
 ---
 
 ## OUTPUT FORMATS
-- Checklist: Posted to Notion Operations Hub (via Notion MCP) AND printed inline in Cowork chat
+- Checklist: Posted to Notion Operations Hub + inline in Cowork chat
 - Journal entry workpapers: XLSX (use xlsx skill)
-- Tenant notices: DOCX (use document-assembly skill Templates 8 through 11 as applicable)
+- Tenant notices: DOCX (use tenant-email or document-assembly skill)
 - Summary report: Markdown in Cowork chat
+
+## Changelog
+(moved from description 2026-07-29 — Phase-4 description token-budget lint; trigger vocabulary unchanged)
+
+- **v2.5 (2026-12-13):** Private loan data removed (public repo). Categories 1-3 and the cash-flow summary now read the Master Workbook first, then a private local copy, and never estimate. Counsel's name removed. RowIDs, checks, deadlines and governor constants unchanged.
+- **v2.4 (2026-12-13, Gabriel-directed):** Added REC-ESCALATIONS, a monthly step that rolls passed rent-escalation dates forward in the Master and confirms the property manager billed each increase (catch-up billed where not). Origin: the ORA Portfolio Monitor found 7 suites with past escalation dates and apparently pre-increase rent. Checklist count 60 → 61. Not yet a Master Workbook Monthly Checklist row. No other rule, threshold or constant changed.
+- **v2.3.4 (2026-12-13):** LLC names in two rows replaced with the property name (public repo). Row ids unchanged. No procedure, check, figure or governor constant changed.
+- **v2.3.3 (2026-12-05):** Removed the four lender loan numbers from the borrower-payment table (public repo). Each row now reads "Loan # per Master Workbook"; match servicer statements to the loan number on the Master Workbook Monthly Checklist row. Servicer, property, payment and rate terms are unchanged.
+- **v2.3.2 (2026-11-28):** Landed v2.3 and v2.3.1 into the repo from the runtime cache, where they existed only. Redacted for the public repo: a trust TIN, the preparer's name and email, the tenant and figures in the REC-1099RENTS origin note, and the payoff amount (all in the Master Workbook). No rule, threshold or constant changed.
+- **v2.3.1 (2026-11-24):** Retired the balloon watch — loan paid in full (Master Workbook Monthly Checklist row 15); removed the balloon alert from Step 1, the Notion page and the kickoff email. No other rule changed.
+- **v2.3 (2026-11-24):** Added REC-1099RENTS, an annual January-close tie-out of tenant 1099-MISC box 1 to booked rents plus remitted reimbursements (gap > USD 500 investigated; preparer grosses up netted pass-throughs). Mirrors the new Master Workbook Monthly Checklist row 39. Checklist count 59 → 60. No other rule, threshold or constant changed.
+- **v2.2.1 (2026-11-14):** Wording only: dollar figures in the body now read "USD n" with no dollar sign before a digit, because a skill invoked with arguments has every dollar-digit sequence in its body replaced by an argument token (`tools/lint_skill_dollar_args.py`). No value, rule, threshold or constant changed.
+- **v2.2 (2026-07-24):** fixed a balloon direction-trap — Oxford is the LENDER, not borrower; capped at WARNING, matches conditions.ts #217.
+- **v2.1:** routing corrected to ggoldberg-only.

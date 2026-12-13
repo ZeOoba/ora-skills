@@ -1597,8 +1597,7 @@ def _v3_f26(ctx):
 # v2.12 (2026-12-10). Two checks the Leases project asked for, v3.x short form only
 # (the small-tenant MG line).
 #
-# L1 -- rent collected more than one month in advance. ORA's [figure: private] loans
-# (29000 Information Ln Deed of Trust s.23.3(a); Morrison/[figure: private] s.22.3(a))
+# L1 -- rent collected more than one month in advance. Several ORA loans
 # bar it without lender consent, and most commercial loans carry the same covenant.
 # One ORA draft collected a full year at signing and was caught only
 # in a later audit.
@@ -1657,7 +1656,7 @@ V30_EXTRA = [
      None, _v3_f25),
     ("F26", "HIGH", "Optional Specialized Equipment module half-deleted or instruction left in an execution copy — v3.0 standard",
      None, _v3_f26),
-    ("L1", "HIGH", "Rent collected more than one month in advance — lender consent needed where the loan bars it ([figure: private] s.23.3(a)/s.22.3(a)) — v2.12",
+    ("L1", "HIGH", "Rent collected more than one month in advance — lender consent needed where the loan bars it — v2.12",
      None, _v3_l1),
     ("R1", "LOW", "Readability: lease too long or sentences too long for a small-tenant short form — v2.12",
      None, _v3_r1),

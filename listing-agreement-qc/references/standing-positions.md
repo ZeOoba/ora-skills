@@ -208,8 +208,8 @@ commission was earned.
 > commission shall be deemed earned if a required lender consent is withheld or
 > if the transaction fails to close for that reason."
 
-Check the property's loan register before signing. The Zettler owner entity
-carries a [figure: private] loan secured by two Columbus properties.
+Check the property's loan register before signing. One loan
+can be secured by more than one property.
 
 ---
 

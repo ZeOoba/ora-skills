@@ -32,7 +32,7 @@ PAT = re.compile(r"\$(\d)")
 # A cell reference is 1-3 capital letters (not the tail of a longer word) right before the "$" that
 # EITHER carry an absolute "$" of their own ($B$5, Inputs!$B$38), OR sit in formula context (=C$3,
 # SUM(A$1, :B$9), OR start a range (B$2:B$9). Capitals in prose are money: "US$5M", "TI$4/SF",
-# "NNN$8.08"; so is a figure glued to a word ("Amortizing[figure: private]", a collapsed table cell).
+# "NNN$8.08"; so is a figure glued to a word ("Amortizing$12,345.67", a collapsed table cell).
 MONEY = re.compile(r"(?:(?<![A-Za-z0-9_])(A|C|NZ|HK|S)(?=\$))?\$(\d)")  # optional non-US prefix, group 1
 CELL_COL_TAIL = re.compile(r"(?:^|(?P<ctx>[$=(:!,+*/^<>&-])|[^A-Za-z0-9_])[A-Z]{1,3}$")
 RANGE_AFTER = re.compile(r"\d*:\$?[A-Z]{1,3}\$?\d")

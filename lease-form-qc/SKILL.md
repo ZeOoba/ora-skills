@@ -385,8 +385,8 @@ relocation right present (v3.0 position: none) · **F24** (MED) financial-statem
 present (v3.0 position: none) · **F25** (MED) Rules and Regulations exhibit not embedded (any exhibit letter), a stub, or referenced under a different letter than the one attached (v2.12.1) ·
 **F26** (HIGH) Specialized Equipment module half-deleted, or its `[OPTIONAL MODULE …]`
 instruction left in an execution copy · **L1** (HIGH, v2.12) Rent collected more than one
-month in advance — needs lender consent where the loan bars it ([figure: private] s.23.3(a) Easton,
-s.22.3(a) Morrison/Banwick); options: lender consent, restate the excess as additional
+month in advance — needs lender consent where the loan bars it (read the prepaid-rent
+covenant in that property's loan documents); options: lender consent, restate the excess as additional
 security deposit, or collect one month · **R1** (LOW, v2.12) readability for small tenants:
 over 9,000 words, average sentence over 32 words, or more than 10 sentences over 80 words.
 
@@ -676,10 +676,11 @@ Section 24 defect was born.
 
 **Retention rule:** keep the 6 most recent versions as full inline entries, each capped at ~2,000 characters. Adding a 7th compresses the oldest to a one-line pointer here and moves its full text, newest first, into a `versions/CHANGELOG-vA-vB.md` file named for the range it holds (open a new range file once the latest is closed out; repo-only, excluded from packaging), in the same edit that adds the new entry.
 
-### v2.12.2 (2026-12-13) — names only
+### v2.12.2 (2026-12-13) — names and loan citations only
 
 Tenant and landlord names removed from this file, code comments, tests, the Exhibit B fixture and the
-`versions/` files (public repo). No check, regex, severity or `checks_run` changed.
+`versions/` files (public repo). A lender name and two covenant citations were removed too, which shortens the
+L1 finding text. No check, regex, severity or `checks_run` changed.
 
 ### v2.12.1 (2026-12-11) — A1, F21, F25 hardened on top of v2.12
 
@@ -706,8 +707,7 @@ frozen-oracle parity test by design (`_INTENDED_V212`), asserted by `TestV212Res
 **F21** accepts "the later of [date] and full execution"; a bare fixed Commencement Date still
 fails, because that is the defect F21 exists for. **F25** accepts the Rules under any exhibit
 letter and fails when the text cites a different letter. New on v3.x only (v3.0 67, v3.1 75):
-**L1** HIGH — Rent collected more than one month in advance (lender prepaid-rent covenant,
-[figure: private] s.23.3(a)/s.22.3(a)); **R1** LOW — over 9,000 words, average sentence over 32 words,
+**L1** HIGH — Rent collected more than one month in advance (lender prepaid-rent covenant); **R1** LOW — over 9,000 words, average sentence over 32 words,
 or more than 10 sentences over 80 words. Ratified position 3 re-ratified as 1×–3× deposit by
 credit. Mutation entries added for L1 and R1; all three lease-form-qc suites pass.
 
