@@ -33,7 +33,7 @@ _staging/
 .claude/worktrees/
 # Linked worktrees created with `git worktree add .worktrees/<name>` (2026-11-06: three
 # registered worktrees there showed as untracked in every dirty-tree scan). NOT _archive/:
-# completed archive records under _archive/ are tracked by convention (584 files).
+# retired skills there are tracked (see _archive/README.md).
 .worktrees/
 
 # Eval-harness daily run output (Rev 10 R10-2, 2026-08-14): writes a run JSON +

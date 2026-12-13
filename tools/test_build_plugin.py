@@ -163,9 +163,12 @@ class BuildRoundTrip(unittest.TestCase):
 
 
 class RetiredBundleArchived(unittest.TestCase):
-    """2026-08-05 retirement: the live manifest is gone, the archived copy remains
-    as an audit trail, and every former member either still exists at the repo root
-    or was deliberately retired to _archive/<name>_retired-<date>/."""
+    """2026-08-05 retirement: the live manifest is gone, and every former member either
+    still exists at the repo root or was deliberately retired. Archived copies dated up to
+    ARCHIVE_MOVED (the old manifest included) are in Gabriel's local archive, not in this
+    repo; a later retirement must be in _archive/<name>_retired-<date>/."""
+
+    ARCHIVE_MOVED = '2026-12-13'
 
     MEMBERS = ('annual-cycle', 'capex-budgeting', 'cash-position-monitor',
                'deal-retirement', 'investor-relations',
@@ -182,10 +185,6 @@ class RetiredBundleArchived(unittest.TestCase):
     def test_live_manifest_is_gone(self):
         self.assertFalse((ps.REPO / 'plugins' / PLUGIN / 'plugin-build.json').exists())
 
-    def test_archived_manifest_retained(self):
-        self.assertTrue(
-            (ps.REPO / '_archive' / 'plugins' / PLUGIN / 'plugin-build.json').is_file())
-
     def test_all_former_members_survive_at_repo_root(self):
         for s in self.MEMBERS:
             if s in self.RETIRED:
@@ -195,8 +194,10 @@ class RetiredBundleArchived(unittest.TestCase):
     def test_retired_former_members_are_archived_not_live(self):
         self.assertLessEqual(set(self.RETIRED), set(self.MEMBERS))
         for s, date in self.RETIRED.items():
-            archived = ps.REPO / '_archive' / f'{s}_retired-{date}' / 'SKILL.md'
-            self.assertTrue(archived.is_file(), f'{s} retired but not archived at {archived}')
+            self.assertRegex(date, r'\A\d{4}-\d{2}-\d{2}\Z')
+            if date > self.ARCHIVE_MOVED:
+                archived = ps.REPO / '_archive' / f'{s}_retired-{date}' / 'SKILL.md'
+                self.assertTrue(archived.is_file(), f'{s} retired but not archived at {archived}')
             self.assertFalse((ps.REPO / s).exists(),
                              f'{s} is declared retired but is live at the repo root')
 

@@ -11,7 +11,7 @@ anthropic-skills catalog and 1240 for superpowers. Retiring the manifest removed
 no skill: both members already lived (and still live) as standalone top-level
 repo dirs, so `plugin_of()` now correctly returns `None` for every skill and they
 install via standalone Save-skill. The archived manifest is at
-`_archive/plugins/ora-operations-extensions/` for reference only — do not restore
+`_archive/plugins/ora-operations-extensions/` in Gabriel's local archive, not in this repo, for reference only — do not restore
 it without a fresh Gabriel decision. **`package-and-stage-skill` Step 0 reads
 `plugin_of(skill)` returning `None` as "not bundled" — today that answer is
 correct for every skill, but it is currently a vacuous truth from an empty

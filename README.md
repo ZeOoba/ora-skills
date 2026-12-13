@@ -38,7 +38,7 @@ git tooling that keeps the library itself honest.
 | Shared code | [`tools/ora_doc_qc.py`](tools/ora_doc_qc.py), the document-QC harness, injected into 5 QC skills as `scripts/ora_doc_qc.py` |
 | Tooling | [`tools/`](tools): packaging, CI gates, drift and mirror sync, hooks, 26 `tools/test_*.py` suites |
 | CI | [`tools-tests`](.github/workflows/tools-tests.yml), [`skill-gates`](.github/workflows/skill-gates.yml), [`claude-ci-fix`](.github/workflows/claude-ci-fix.yml) |
-| Retired skills | [`_archive/`](_archive), never deleted (`linguist-generated`, excluded from default `rg` searches) |
+| Retired skills | `_archive/`, never deleted (`linguist-generated`, excluded from default `rg` searches). Files archived up to 2026-12-13 were moved out of the current tree to Gabriel's local archive |
 
 ## How skills work
 
@@ -297,7 +297,7 @@ ora-skills/
 ├── .github/workflows/       tools-tests, skill-gates, claude-ci-fix
 ├── docs/plans/              dated review and improvement plans
 ├── plugins/                 Cowork plugin bundles (empty by design)
-├── _archive/                retired skills and dated work records
+├── _archive/                retired skills only (no work records; see its README)
 ├── CLAUDE.md                rules an agent must follow before editing
 └── KNOWN_ISSUES.md          Cowork-surface tooling defects and workarounds
 ```
