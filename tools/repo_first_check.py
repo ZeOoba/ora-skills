@@ -611,7 +611,8 @@ def reconcile_cmd(action: str, skill: str, repo_root: Path = REPO, purpose: str 
 
 def run(check_staged: bool, repo_root: Path = REPO, cache_root: Path = CACHE_ROOT,
         ledger_path: Path = LEDGER, rescue_dir: Path = RESCUE_DIR,
-        rpm_root: Path | None = None, only: list[str] | None = None) -> int:
+        rpm_root: Path | None = None, only: list[str] | None = None,
+        strict: bool = False) -> int:
     """Core logic, fully parameterized on every store it touches -- the test seam.
     main() is a thin CLI wrapper around this (mirroring skill_drift_report.report()'s
     own repo_root/cache_root parameterization) so the WHOLE control flow, including
@@ -652,7 +653,7 @@ def run(check_staged: bool, repo_root: Path = REPO, cache_root: Path = CACHE_ROO
         print(f'repo_first_check: cache root unreadable ({roots}) -- no findings '
               f'computed, ledger left untouched (this is a reporting gap, never a '
               f'clean result)', file=sys.stderr)
-        return 0
+        return 5 if strict else 0
 
     if not check_staged:                  # pre-commit path stays offline and fast
         _fetch_origin_main(repo_root)
@@ -756,6 +757,13 @@ def run(check_staged: bool, repo_root: Path = REPO, cache_root: Path = CACHE_ROO
 
     if not findings and not quiet:
         print('repo_first_check: no cache-ahead skills (repo leads the platform)')
+    if strict and findings:
+        # --strict (2026-12-11): reimport_cycle's closing sweep printed "exit 0" while
+        # deal-execution sat DIVERGENT. Opt-in only: the default stays advisory, and the
+        # doctrine guard reads the output, never the code.
+        print(f'repo_first_check: --strict: {len(findings)} skill(s) CACHE-AHEAD / '
+              f'REPO-MISSING / DIVERGENT -- exit 4', file=sys.stderr)
+        return 4
     return 0                              # advisory only -- never blocks
 
 
@@ -783,7 +791,9 @@ modes:
                         release this session's reconcile claim once the reconcile has
                         landed. Exit 1 when this session holds none.
 
-Advisory: exits 0 whatever it finds (2 only for unknown skill names / bad usage).
+Advisory: a sweep exits 0 whatever it finds (2 for unknown skill names / bad usage).
+--strict: exit 4 on CACHE-AHEAD / REPO-MISSING / DIVERGENT, 5 when a cache root is
+unreadable. Reconcile modes: 3 when another session holds the claim.
 """
 
 
@@ -807,6 +817,9 @@ def main(argv: list[str] | None = None) -> int:
     mode.add_argument('--release-reconcile', metavar='SKILL',
                       help="release this session's reconcile claim on SKILL")
     ap.add_argument('--purpose', help='with --claim-reconcile: what the reconcile is')
+    ap.add_argument('--strict', action='store_true',
+                    help='exit 4 when any skill is CACHE-AHEAD / REPO-MISSING / DIVERGENT, '
+                         'and 5 when the cache is unreadable (default: always 0, advisory)')
     ap.add_argument('--force', action='store_true',
                     help="with --claim-reconcile: take over another session's claim")
     a = ap.parse_args(argv)
@@ -815,6 +828,8 @@ def main(argv: list[str] | None = None) -> int:
     # 131aac6; same failure the blank-name guard below blocks for --only "").
     reconcile = (a.claim_reconcile if a.claim_reconcile is not None
                  else a.release_reconcile)
+    if a.strict and reconcile is not None:
+        ap.error('--strict applies to sweeps, not --claim-reconcile / --release-reconcile')
     if (a.purpose is not None or a.force) and a.claim_reconcile is None:
         ap.error('--purpose and --force only apply to --claim-reconcile')
     if reconcile is not None:
@@ -835,7 +850,7 @@ def main(argv: list[str] | None = None) -> int:
         # sweep (refute 2026-11-25, C5). Run with no arguments for a full sweep.
         ap.error('no skill names given (blank --only / name) -- refusing to fall back to '
                  'a full sweep; run with no arguments for that')
-    return run(a.check_staged, only=names or None)
+    return run(a.check_staged, only=names or None, strict=a.strict)
 
 
 if __name__ == '__main__':

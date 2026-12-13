@@ -18,6 +18,7 @@ explain-usage
 google-workspace
 import-memory
 mcp-builder
+morning
 pdf
 pptx
 schedule
@@ -34,3 +35,32 @@ humanize-writing
 # ORA-authored but deliberately local-only: personal, non-firm financial data (#247). The
 # repo is PUBLIC; .gitignore already excludes it, this is the second, independent layer.
 personal-portfolio
+# Cloudflare marketplace plugin (all 25 skills it ships, 2026-12-12). Capture #346 picked up
+# two of them (cloudflare, programmable-flow-protection); the rest would follow on the next
+# plugin update. None collides with an ORA skill name; check here before naming a new ORA
+# skill after any of these, since a listed name is never captured.
+agents-sdk
+artifacts
+basin
+cf-cli
+cloudflare
+cloudflare-app-bootstrap
+cloudflare-email-service
+cloudflare-one
+cloudflare-one-migrations
+durable-objects
+flagship
+frameworks-on-cloudflare
+gateway-workers
+k2
+nextjs-on-cloudflare
+programmable-flow-protection
+sandbox-migrate-to-next
+sandbox-next
+sandbox-stable
+turnstile-spin
+web-perf
+workers-best-practices
+workers-development
+workers-profiling
+wrangler

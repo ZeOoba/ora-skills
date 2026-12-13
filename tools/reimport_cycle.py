@@ -23,8 +23,9 @@ Usage
         per skill (log liveness + verify). ONLY if every skill is CONFIRMED:
         one combined event-log append via append-event-log.py --entry-file
         (exit 0 required), THEN pending_reimport.py clear per skill, THEN the
-        closing sweep (repo_first_check, frontmatter_sweep,
-        verify_installed_cache). Any non-CONFIRMED verdict stops with exit 1
+        closing sweep (repo_first_check --strict, frontmatter_sweep,
+        verify_installed_cache; a finding in ANY skill exits 1, and the append
+        still stands -- fix the finding, never re-run close). Any non-CONFIRMED verdict stops with exit 1
         and appends nothing. After a successful append it runs
         `reimport_correlate.py consume`; if that fails, close still finishes but
         exits 1 (the append stands -- re-run only `consume`, not close).
@@ -191,7 +192,9 @@ def cmd_close(skills: list[str], note: str | None, clear: bool, sweep: bool,
     if sweep:
         print("== closing sweep")
         rc = 0
-        for args in (["repo_first_check.py"], ["frontmatter_sweep.py"],
+        # --strict (2026-12-11): the default sweep always exits 0, so "exit 0" here hid a
+        # DIVERGENT deal-execution. Strict exits 4 on CACHE-AHEAD/REPO-MISSING/DIVERGENT.
+        for args in (["repo_first_check.py", "--strict"], ["frontmatter_sweep.py"],
                      ["verify_installed_cache.py", *skills]):
             r = _run([str(TOOLS / args[0]), *args[1:]], echo=False)
             tail = (r.stdout + r.stderr).strip().splitlines()[-1:] or [""]

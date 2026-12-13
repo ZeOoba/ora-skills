@@ -2,6 +2,7 @@
 
 Full-text entries rolled off the inline Changelog under the 6-entry retention rule (2026-10-30). Repo-only; excluded from packaging. Open range: later compressions (v1.10–v1.12) append here.
 
+- **v1.12 (2026-09-13, Fable re-review follow-up):** Step 2a rule item 6 now states that the flag-age line is excluded from FAIL-aging tracking, like the EMAIL-ONLY row. The same review lowered three `min_bytes` floors and tightened one `must_not_match` in the state file (not in this file). Rule block stays byte-identical to `ora-health-guard` v1.15 B.2(C.0c).
 - **v1.11 (2026-09-13, OI-281/OI-288):** New Step 2a, the Notion-publishing-degraded → email-only rule. It reads `~/.claude/maintenance/_state/notion-publish-degraded.json`, the single source of truth. That file holds the flag, `review_by`, the matching rules, a 51-entry producers roster (48 tasks) and `dark_producers`.
   - **Delivery proof, not run proof.** A rostered producer's missing page becomes an `EMAIL-ONLY (Notion degraded, OI-288)` advisory only when one send-log `[OK] Sent` line satisfies all of these: it matches the pattern, it does not match `must_not_match`, it has `bytes >= min_bytes`, and it falls on the expected ET date. A too-small or `not run` / `COVERAGE GAP` notice is a `fallback notice without report body` and is flagged as before.
   - **Downgrade only.** Flag missing, unreadable or `active:false` → unchanged behaviour. The rule never cites search-index lag while active.

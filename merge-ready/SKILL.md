@@ -20,7 +20,17 @@ Stop at the first hard failure and report it; do not skip ahead.
 
 1. **State.** `gh pr view <n> --json state,isDraft,mergeable,mergeStateStatus,baseRefName,headRefName,headRefOid,statusCheckRollup,commits`. Not OPEN, draft, or CONFLICTING: stop.
 2. **Stack / base.** If the base is another feature branch (stacked chain), the parent must merge first; after it lands, retarget or rebase before this one. Never merge a child into a dead parent branch.
-3. **Overlap.** `gh pr list --state open --json number,title,headRefName,files` and compare file sets. Flag any open PR touching the same files, and any other session's PR that already covers the change (check `list_sessions` and the active-work claims) before duplicating or merging.
+   A `capture/runtime-cache-*` PR (title says DO NOT MERGE AS-IS) is never a merge candidate. List it as such and move on. `tools/sweep_capture_prs.py` closes it once its content lands on main.
+3. **Overlap.**
+   - **Open PRs.** `gh pr list --state open --json number,title,headRefName,files` and compare file sets. Flag any open PR touching the same files.
+   - **Live claims.** Run `python C:/Users/Owner/ora-skills/tools/pr_claim_check.py --pr <n> --repo-dir <local checkout of the PR's repo>` unpiped and read its last-line `RESULT_JSON`. It joins live `claim_work.py` claims (same TTL as the broadcast) to the PR's files across every worktree of that checkout.
+     - `OWNER`: another session claimed a path inside the worktree on this PR's head branch, so the PR is that session's. Do not merge it from here. Name the session and its `host_session_id` (a `local_…` id usable with SendMessage), and stop.
+     - `OVERLAP`: another session is editing the same files elsewhere. Report it and resolve the order before merging.
+     - `UNSCOPED`: a live claim with no declared paths, from any working folder. It cannot be proven disjoint, so check that session's work before merging.
+     - Exit 2 means at least one hit. Exit 1 (`UNKNOWN`) means not cleared.
+     - Your own session's claims are excluded automatically (`CLAUDE_CODE_SESSION_ID`).
+     - A detached worktree at the PR's head SHA counts as the head worktree. Rename sources count as PR files.
+   - **Sessions.** Cross-check `list_sessions` for a session whose PR already covers the change.
 4. **Freshness.** `git rev-list --left-right --count origin/<base>...origin/<head>`. Behind and conflicting: hand off to `branch-catchup`. Do not resolve conflicts inline in a shared checkout.
 5. **Checks.** Classify every non-green check:
    - REAL: reproduce locally, report; do not merge.

@@ -2,6 +2,7 @@
 a synthetic git repo / origin / cache (never the live repo or runtime cache)."""
 import io
 import os
+import shutil
 import subprocess
 import sys
 from contextlib import redirect_stdout
@@ -566,6 +567,136 @@ class EndToEndTests(unittest.TestCase):
 
 
 
+class QueueTests(EndToEndTests):
+    """pending_push retries: an entry whose branch is gone can never succeed, so it is
+    dropped once and recorded; anything that could still be pushed stays queued."""
+
+    # the inherited capture tests already run in EndToEndTests
+    test_capture_run = None
+    test_dry_run_writes_nothing = None
+
+    def setUp(self):
+        super().setUp()
+        # Queue behaviour only: with nothing to capture, back-to-back runs in the same
+        # second cannot collide on the second-resolution capture branch name.
+        shutil.rmtree(self.cache)
+        self.cache.mkdir()
+
+    def _queue(self, branch):
+        entry = {'branch': branch, 'rows': [['gone', ['SKILL.md'], 'x']], 'stamp': 's'}
+        crc.save_state({'fingerprints': {}, 'pending_push': [entry],
+                        'captured': {'gone': [{'files': {'SKILL.md': 'h'}, 'branch': branch,
+                                               'at': 'x'}]}})
+        return entry
+
+    def _run_fast(self):
+        out = io.StringIO()
+        with redirect_stdout(out):
+            rc = crc.run(full=False, dry_run=False, cache_root=self.cache)
+        return rc, out.getvalue()
+
+    def _block(self, branch):
+        def push(entry):
+            if entry['branch'] == branch:
+                raise RuntimeError('push refused')
+            return 'https://example/pr/2'
+        crc.push_and_pr = push
+
+    def test_branch_that_no_longer_exists_is_dropped_once(self):
+        branch = crc.BRANCH_PREFIX + 'gone'
+        entry = self._queue(branch)
+        self._block(branch)
+        rc, log = self._run_fast()
+        self.assertEqual(rc, 0, log)
+        self.assertIn(f'DROPPED {branch}', log)
+        state = crc.load_state()
+        self.assertEqual(state['pending_push'], [])
+        self.assertEqual([d['branch'] for d in state['dropped_push']], [branch])
+        self.assertEqual(state['dropped_push'][0]['rows'], entry['rows'])
+        self.assertTrue(state['dropped_push'][0]['dropped_at'])
+        # The capture record stays: the identical file set must not be captured again.
+        self.assertEqual(len(state['captured']['gone']), 1)
+        rc, log = self._run_fast()
+        self.assertEqual(rc, 0, log)
+        self.assertNotIn('DROPPED', log)
+
+    def test_existing_branch_stays_queued_when_the_push_is_refused(self):
+        branch = crc.BRANCH_PREFIX + 'blocked'
+        _g(self.repo, 'branch', branch)
+        entry = self._queue(branch)
+        self._block(branch)
+        rc, log = self._run_fast()
+        self.assertEqual(rc, 1)
+        self.assertNotIn('DROPPED', log)
+        self.assertEqual(crc.load_state()['pending_push'], [entry])
+
+    def test_branch_left_only_on_origin_is_not_dropped(self):
+        branch = crc.BRANCH_PREFIX + 'pushed'
+        _g(self.repo, 'push', '-q', 'origin', f'main:refs/heads/{branch}')
+        _g(self.repo, 'fetch', '-q', 'origin')
+        entry = self._queue(branch)
+        self._block(branch)
+        rc, log = self._run_fast()
+        self.assertEqual(rc, 1)
+        self.assertNotIn('DROPPED', log)
+        self.assertEqual(crc.load_state()['pending_push'], [entry])
+
+    def test_unreadable_ref_is_not_read_as_a_missing_branch(self):
+        # A real damaged ref file, local then origin-tracking: `show-ref --verify` exits 1
+        # for these exactly as it does for a deleted branch.
+        for base in ('refs/heads', 'refs/remotes/origin'):
+            for content in ('', 'abc123'):
+                with self.subTest(base=base, content=content):
+                    branch = crc.BRANCH_PREFIX + 'damaged'
+                    ref = self.repo / '.git' / base / branch
+                    ref.parent.mkdir(parents=True, exist_ok=True)
+                    ref.write_text(content, encoding='ascii')
+                    entry = self._queue(branch)
+                    self._block(branch)
+                    rc, log = self._run_fast()
+                    ref.unlink()
+                    self.assertEqual(rc, 1, log)
+                    self.assertNotIn('DROPPED', log)
+                    self.assertEqual(crc.load_state()['pending_push'], [entry])
+
+    def _run_with_probe(self, probe, result):
+        """One fast run in which git subcommand `probe` returns `result`."""
+        real = crc._git
+
+        def fake(*args, **kw):
+            if args[0] == probe:
+                return subprocess.CompletedProcess(args, *result)
+            return real(*args, **kw)
+        crc._git = fake
+        try:
+            return self._run_fast()
+        finally:
+            crc._git = real
+
+    def test_git_failure_is_not_read_as_a_missing_branch(self):
+        branch = crc.BRANCH_PREFIX + 'unknown'
+        for probe in ('for-each-ref', 'show-ref'):
+            for stderr in ('fatal: not a git repository', ''):
+                with self.subTest(probe=probe, stderr=stderr):
+                    entry = self._queue(branch)
+                    self._block(branch)
+                    rc, log = self._run_with_probe(probe, (128, '', stderr))
+                    self.assertEqual(rc, 1, log)
+                    self.assertNotIn('DROPPED', log)
+                    self.assertEqual(crc.load_state()['pending_push'], [entry])
+
+    def test_unlistable_ref_directory_is_not_read_as_a_missing_branch(self):
+        # With the ref directory locked, for-each-ref exits 0 and prints nothing at all.
+        branch = crc.BRANCH_PREFIX + 'hidden'
+        _g(self.repo, 'branch', branch)
+        entry = self._queue(branch)
+        self._block(branch)
+        rc, log = self._run_with_probe('for-each-ref', (0, '', ''))
+        self.assertEqual(rc, 1, log)
+        self.assertNotIn('DROPPED', log)
+        self.assertEqual(crc.load_state()['pending_push'], [entry])
+
+
 class RpmStorePluginCapture(EndToEndTests):
     """R34-6 follow-up: the capture enumerates and reads rpm store-plugin installs too.
     Same fixture as EndToEndTests, but alpha's platform-side edit lives ONLY under the
@@ -604,6 +735,64 @@ class RpmStorePluginCapture(EndToEndTests):
         self.assertEqual(rc, 1)
         self.assertEqual(self.pushed, [])
         self.assertFalse(crc.STATE_FILE.exists())
+
+
+class SweepScheduleTests(unittest.TestCase):
+    """main() runs the capture-PR sweep at most once a day; never on --dry-run."""
+
+    def setUp(self):
+        from datetime import datetime, timezone
+        self.now = datetime(2026, 12, 11, 12, 0, 0, tzinfo=timezone.utc)
+        self.tmp = tempfile.TemporaryDirectory()
+        t = Path(self.tmp.name)
+        self.saved = {k: getattr(crc, k) for k in
+                      ('STATE_DIR', 'STATE_FILE', 'LOG_FILE', 'LOCK_FILE', 'run')}
+        crc.STATE_DIR = t / 'state'
+        crc.STATE_FILE = crc.STATE_DIR / 'state.json'
+        crc.LOG_FILE = crc.STATE_DIR / 'capture.log'
+        crc.LOCK_FILE = crc.STATE_DIR / '.lock'
+        crc.run = lambda full, dry_run: 0
+        import sweep_capture_prs
+        self.scp, self.real_sweep, self.calls = sweep_capture_prs, sweep_capture_prs.sweep, []
+        def fake_sweep(repo, log=print, heartbeat=None):
+            self.assertTrue(callable(heartbeat))  # lock kept fresh during a long sweep
+            heartbeat()
+            self.calls.append(repo)
+            return 0
+        sweep_capture_prs.sweep = fake_sweep
+
+    def tearDown(self):
+        for k, v in self.saved.items():
+            setattr(crc, k, v)
+        self.scp.sweep = self.real_sweep
+        self.tmp.cleanup()
+
+    def test_due_when_never_run_or_unreadable(self):
+        self.assertTrue(crc.sweep_due(None, self.now))
+        self.assertTrue(crc.sweep_due('garbage', self.now))
+
+    def test_not_due_within_a_day(self):
+        self.assertFalse(crc.sweep_due('2026-12-11T00:00:01Z', self.now))
+        self.assertTrue(crc.sweep_due('2026-12-10T12:00:00Z', self.now))
+
+    def test_main_sweeps_once_then_throttles(self):
+        with redirect_stdout(io.StringIO()):
+            self.assertEqual(crc.main([]), 0)
+            self.assertEqual(crc.main([]), 0)
+        self.assertEqual(len(self.calls), 1)
+        self.assertIn('last_sweep', crc.load_state())
+
+    def test_dry_run_never_sweeps(self):
+        with redirect_stdout(io.StringIO()):
+            crc.main(['--dry-run'])
+        self.assertEqual(self.calls, [])
+
+    def test_sweep_failure_surfaces_as_exit_1(self):
+        def boom(repo, log=print, heartbeat=None):
+            raise RuntimeError('gh down')
+        self.scp.sweep = boom
+        with redirect_stdout(io.StringIO()):
+            self.assertEqual(crc.main([]), 1)
 
 
 if __name__ == '__main__':

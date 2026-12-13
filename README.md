@@ -33,7 +33,7 @@ git tooling that keeps the library itself honest.
 
 | | |
 |---|---|
-| Live skills | 109 top-level folders with a `SKILL.md` (recount: `ls */SKILL.md \| wc -l`) |
+| Live skills | 114 top-level folders with a `SKILL.md` (recount: `ls */SKILL.md \| wc -l`) |
 | Shared data | [`target-markets.json`](target-markets.json), the canonical buy-box market list, injected into 8 skills at package time |
 | Shared code | [`tools/ora_doc_qc.py`](tools/ora_doc_qc.py), the document-QC harness, injected into 5 QC skills as `scripts/ora_doc_qc.py` |
 | Tooling | [`tools/`](tools): packaging, CI gates, drift and mirror sync, hooks, 26 `tools/test_*.py` suites |
@@ -81,7 +81,7 @@ derived copies; Cowork only picks up a change when a packaged `.skill` is import
 
 ## Skill catalog
 
-109 skills, grouped by domain. One more, `personal-portfolio`, is kept local-only and gitignored because it holds personal (non-firm) financial data. Purposes are condensed from each skill's frontmatter `description`;
+114 skills, grouped by domain. One more, `personal-portfolio`, is kept local-only and gitignored because it holds personal (non-firm) financial data. Purposes are condensed from each skill's frontmatter `description`;
 the `SKILL.md` is authoritative. Expand a group to browse it.
 
 <details open>
@@ -104,13 +104,14 @@ the `SKILL.md` is authoritative. Expand a group to browse it.
 </details>
 
 <details open>
-<summary><strong>Acquisitions: underwriting</strong> (12)</summary>
+<summary><strong>Acquisitions: underwriting</strong> (13)</summary>
 
 | Skill | Purpose |
 |---|---|
 | `acquisition-underwriting` | The single funnel for deal evaluation: SCREEN, SNAPSHOT, COMPS, UNDERWRITE and FULL modes against the buy-box scorecard |
 | `acquisition-underwriting-eval-harness` | Golden-set regression check for doctrine edits to `acquisition-underwriting`; never a live screen |
 | `retail-underwrite-lens` | Retail strip and neighborhood-center lens tabs for FULL-mode underwriting |
+| `multifamily-underwrite-pipeline` | Build procedure for a multifamily FULL underwrite: engine, live-formula workbook, charts and IC memo, after `acquisition-underwriting` |
 | `cost-seg-tax-layer` | After-tax returns: cost-segregation allocation, recapture and a per-state tax layer |
 | `ora-millage-lookup` | Resolves a parcel's tax rate, assessed value and tax history from verified government sources |
 | `property-tax-timing` | Year-by-year tax line when the first year is billed on the seller's base (DC, Michigan): reset tax year and A/B/C/PW cases |
@@ -167,7 +168,7 @@ the `SKILL.md` is authoritative. Expand a group to browse it.
 </details>
 
 <details>
-<summary><strong>Asset and property management</strong> (15)</summary>
+<summary><strong>Asset and property management</strong> (17)</summary>
 
 | Skill | Purpose |
 |---|---|
@@ -175,10 +176,12 @@ the `SKILL.md` is authoritative. Expand a group to browse it.
 | `exception-detection` | Anomaly and exception scan across financial, tenant, pipeline and system data |
 | `rent-roll-qc` | Final quality audit and institutional formatting of a rent roll before external delivery |
 | `rent-roll-reconciliation` | Reconciles the tenant database against an authoritative rent-roll or PM export |
+| `ora-rent-roll-snapshot` | Reads the shared weekly owned-asset rent-roll snapshot and enforces its 45-day stale flag |
 | `pm-portal-pnl-export` | Bulk-downloads and merges monthly P&L exports from property-manager portals |
 | `capex-budgeting` | Multi-year capital plans and reserve studies |
 | `capital-asset-register` | Building-system asset register: nameplate data, remaining useful life, replacement pipeline |
 | `capital-bid-comparison` | Levels competing contractor bids, code-checks them and recommends an award |
+| `quote-intake` | Reviews one contractor quote or invoice, benchmarks its unit price and writes the ledger row |
 | `vendor-management` | Vendor prequalification, scoring and RFPs; QC mode scans a single proposal or service agreement |
 | `insurance-renewal-review` | Premium history, rate-versus-exposure split and renewal decision from carrier declarations |
 | `tax-appeal` | Property-tax assessment analysis and appeal decision |
@@ -190,15 +193,17 @@ the `SKILL.md` is authoritative. Expand a group to browse it.
 </details>
 
 <details>
-<summary><strong>Finance, capital and reporting</strong> (9)</summary>
+<summary><strong>Finance, capital and reporting</strong> (11)</summary>
 
 | Skill | Purpose |
 |---|---|
 | `debt-management` | Refinancing, lender selection, term sheets, covenants, hedging; sole path for payoff statements |
+| `lender-package-review` | Borrower-side review of a lender term sheet, commitment or loan-document package, and the draft-to-final record after closing |
 | `disposition-analysis` | Hold, refinance, 1031 or sell decision engine (defaults to hold plus cash-out refinance) |
 | `disposition-om` | Seller-side Offering Memorandum, live-formula cash-flow model and seller CA for an ORA sale; the sell decision itself is `disposition-analysis` |
 | `cash-position-monitor` | Multi-entity consolidated cash position across the QuickBooks entity files |
 | `monthly-close` | Monthly accounting and operations close checklist |
+| `cpa-reply-intake` | Files, dumps and reconciles the workbooks and tax guidance ORA's CPA sends back; never sends a reply |
 | `annual-cycle` | Year-end close, annual budget, tax planning and audit prep |
 | `portfolio-growth` | Long-range AUM growth, acquisition capacity and capital-deployment scenarios |
 | `portfolio-reporting` | Portfolio-level and investor-ready performance reporting |
@@ -280,7 +285,7 @@ the Claude platform at runtime and are deliberately not vendored here.
 
 ```text
 ora-skills/
-├── <skill>/                 one folder per skill (109)
+├── <skill>/                 one folder per skill (114)
 │   ├── SKILL.md             required: frontmatter + procedure
 │   ├── references/          optional lookup data and doctrine
 │   ├── scripts/             optional helpers (and their test_*.py suites)
@@ -308,7 +313,7 @@ eval harness's daily `runs/` output.
 | CI gates | `skill_ci_gates.py`, `run_suite.sh`, `run_skill_suites.sh` |
 | Packaging | `package_skills.py`, `package_batch.py`, `build_plugin.py`, `release_plugin.py` (plugin tooling dormant) |
 | Drift and reimport | `repo_first_check.py`, `pending_reimport.py`, `skill_drift_report.py`, `reimport_cycle.py`, `reimport_correlate.py`, `stage_transfer.py`, `entry_b_precheck.py`, `verify_installed_cache.py`, `verify_install.ps1` |
-| Mirror sync | `sync_appdata_mirror.py` (Cowork cache), `sync_local_skills_mirror.py` (Code mirror), `capture_runtime_cache.py` + `register_capture_task.ps1` |
+| Mirror sync | `sync_appdata_mirror.py` (Cowork cache), `sync_local_skills_mirror.py` (Code mirror), `capture_runtime_cache.py` + `register_capture_task.ps1` (launched through `run_hidden.py`) |
 | Frontmatter and lint | `description_budget.py`, `desc_lengths.py`, `frontmatter_sweep.py`, `skill_md_normalize.py`, `script_resource_lint.py`, `doctrine_consistency.py`, `lint_skill_dollar_args.py` (no dollar-digit figures in SKILL.md bodies; CI) |
 | Hooks and safety | `install_hooks.py`, `prepush_confidential_scan.py`, `catch_up_main.py` |
 | Shared and misc | `ora_doc_qc.py`, `review_copy.py`, `pause_resume.py`, `notion_fetch_digest.py`, `usage_ledger.py`, `backtest_agenda.py` |
