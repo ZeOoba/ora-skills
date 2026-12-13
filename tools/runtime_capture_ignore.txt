@@ -18,6 +18,7 @@ explain-usage
 google-workspace
 import-memory
 mcp-builder
+morning
 pdf
 pptx
 schedule
