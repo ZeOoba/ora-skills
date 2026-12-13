@@ -3,7 +3,7 @@ name: "multifamily-underwrite-pipeline"
 description: "Use when running an ORA multifamily FULL underwrite (OM upload) to build the engine, live-formula workbook, charts and IC memo from the reusable memo pipeline, after acquisition-underwriting."
 ---
 
-# Multifamily underwrite pipeline (ORA) (v1.0)
+# Multifamily underwrite pipeline (ORA) (v1.1)
 
 Companion to `acquisition-underwriting` (doctrine lives there; this skill is the build procedure). Invoke `acquisition-underwriting` with NO arguments first (arguments corrupt dollar figures in its loaded text).
 
@@ -69,8 +69,9 @@ OneDrive `Investment Candidates -- 2026/Claude outputs/tools/ora-mf-kit/` (12/05
 ## Known gaps
 - No MF row in RCT v03: replacement cost is PROVISIONAL USD 240K/unit POINT ex-land for 2-story wood frame; basis floor is reported, not decision-grade.
 - Stage 2.3 concentration needs the live Master Workbook in `Business\Property Financials` (connect that folder).
-- Agency/HUD debt scenarios: reuse OneDrive `Investment Candidates -- 2026/Claude outputs/tools/ora_mf_debt.py` (v1.1, with the taxable-income and after-tax rows; the copy in `acquisition-underwriting/scripts/` is older) when asked.
+- Agency/HUD debt scenarios: use `acquisition-underwriting/scripts/ora_mf_debt.py` (v1.3 or later: after-tax rows and a bridge loan at close) when asked. Do not use the older OneDrive copies in `Claude outputs/tools/` or a deal folder.
 
 ## Changelog
 
+- v1.1 (2026-12-13): Debt scenarios point to the merged `ora_mf_debt.py` v1.3 in acquisition-underwriting instead of the OneDrive copy.
 - v1.0 (2026-12-12): First repo version, landed from the platform copy. Deal, property and partner names generalised because this repo is public; the source-folder path is now a pattern. No procedure step changed.
