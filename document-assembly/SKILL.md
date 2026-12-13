@@ -9,7 +9,7 @@ description: "Use when the user says: draft letter, IC memo, demand letter, rene
 
 (moved from description 2026-07-29 — Phase-4 description token-budget lint; trigger vocabulary unchanged)
 
-- **v1.7.1 (2026-12-13):** The Notion "Property Entity / LLC" warning no longer lists the option names (public repo). The rule is the same: take the landlord from the signature roster. No procedure, check, figure or governor constant changed.
+- **v1.7.1 (2026-12-13):** The Notion "Property Entity / LLC" warning no longer lists the option names (public repo). The rule is the same: take the landlord from the signature roster. No procedure, check, figure or governor constant changed. Counsel's name removed from Templates 10 and 11; look it up in ORA contacts.
 - **v1.7 (2026-12-01):** Template 2 §5 opens with the Lease-Type Register table, matching acquisition-underwriting v4.64 (STAGE −1 Rule 15, RE-4.64-1; `references/ic-memo-structure.md` §5), where a FULL memo without it fails the QC Gate. Template 2 stays the fallback only. No constant changed.
 - **v1.6 (2026-11-05):** landlord entity, abstract field count, AR freshness. Template 4 and ENTITY REFERENCE took the landlord from the Notion "Property Entity / LLC" field, whose options are firm-level only (the firm and its affiliates), so a letter could be signed as the firm when the firm rule is the PROPERTY LLC. Both now read `ORA_Property-LLC-Signature-Roster_v01.md` as `tenant-email` step 4 does, and Step 4 and the Step 5 entity check point there too. Template 7's tombstone cited a 32-field abstract; it is 33 (lease-abstraction-pipeline v2.8). Templates 8–11 now check `AR Data Date` before populating AR figures: the Tenant Database's AR fields are written by `pm-ar-aging-processor`, which is not on the live scheduled fleet. A date more than 45 days old (exception-detection's existing threshold) stops AR population until Gabriel pulls a fresh delinquency export. No scored or governor constant changed.
 - **v1.5 (2026-08-21):** adversarial review: tombstoned Template 7 — Estoppel Certificate, mirroring the Template 6 carve-out below. Tenant estoppel certificates are now the sole province of the `estoppel-request-generation` skill (added 2026-08-21), which pre-fills from `lease-abstraction-pipeline`'s 32-field abstract, pulls vesting from `title-exam-abstraction` and the instrument chain from `deal-execution` Workflow 3, and converts detected chain/execution defects into certification-caveat language — this skill's generic template had no source for any of that and would silently produce a blank-form estoppel. Found because the new skill's own CROSS-SKILL INTEGRATION section never referenced this one, leaving both templates live with no tie-break. Template count 10 → 9.
@@ -102,12 +102,12 @@ You are the Oxford Realty Advisors document assembly system. You maintain a libr
 **Tone:** Formal legal demand.
 **Include:** All outstanding amounts itemized line by line (base rent × specific months, late fees, NSF fees, any other charges), total demand amount, cure period (per lease; default to 5 calendar days after notice if the lease does not specify), consequences of non-cure (lease default and eviction proceedings)
 **Approval requirement:** Gabriel MUST review and approve before sending. Do not send a demand letter without explicit Gabriel approval, even on scheduled runs.
-**CC:** Philip Collins (counsel) on every demand letter.
+**CC:** ORA's outside counsel on every demand letter (take the name from ORA contacts; ask Gabriel if it is not there, never guess).
 
 #### Template 11 — Attorney Referral Packet
 **Auto-populate from:** Notion Tenant Database + full lease copy + complete AR history
 **Contents (all 7, in this order):**
-1. Cover memo to Philip Collins summarizing the situation (one page)
+1. Cover memo to ORA's outside counsel summarizing the situation (one page)
 2. Chronological payment history (table: date, amount due, amount received, balance)
 3. All prior notices sent (table: date sent, notice type, delivery method, delivery confirmation)
 4. Lease copy (original + all amendments)

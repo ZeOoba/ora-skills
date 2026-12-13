@@ -146,16 +146,16 @@ kids.push(table(['Lease','Terms','Reading'],[
 
 // ---------- 6 CAPITAL STRUCTURE AND RISK
 kids.push(H1('Capital structure and risk watch'));
-kids.push(lede('Leverage is low and coverage is strong on three of four external loans. One loan is above the 40% LTV governor on model value, and one balloons within 14 months.'));
-kids.push(img('c9_debt.png',640)); kids.push(cap('Figure 9. LTV and DSCR on the four externally financed assets. LTV uses the model valuation at assumed cap rates and is an estimate, not an appraisal. Governors: LTV 40%, DSCR 1.25x.'));
+kids.push(lede('[One or two sentences: overall leverage and coverage, any loan above the LTV governor, and the nearest maturity.]'));
+kids.push(img('c9_debt.png',640)); kids.push(cap('Figure 9. LTV and DSCR on the externally financed assets. LTV uses the model valuation at assumed cap rates and is an estimate, not an appraisal. Governors: LTV 40%, DSCR 1.25x.'));
 const loans=S.loans.map(l=>[l[0],$(l[3]),(l[4]*100).toFixed(2)+'%',l[5],l[6]+' mo',pc(l[1]),l[2].toFixed(2)+'x']);
 const lt=S.loans.reduce((a,l)=>a+l[3],0);
 loans.push(['Total / blended',$(lt),'','','','','']);
 kids.push(table(['Asset','Balance','Rate','Maturity','To maturity','LTV','DSCR'],loans,[2200,1400,900,1400,1300,1220,1300],{align:['l','r','r','r','r','r','r'],total:true,boldFirst:true}));
 kids.push(sp(80));
-kids.push(bullet([B('9050 Red Branch, 4.25% to 1/1/2028. '),'Balance $1.31M at 15% LTV and 3.74x coverage. It is inside the 18-month balloon alert. The 4.25% coupon is unlikely to be matched at refinance [FORECAST], but the low leverage leaves room to upsize and return equity.']));
-kids.push(bullet([B('3540 E 5th, 54% LTV and 1.48x DSCR. '),'The only asset above the 40% LTV governor on model value. Confirm the valuation basis before relying on this figure; the lease is NNN with 2.5% steps through 2033, so coverage improves each August.']));
-kids.push(bullet([B('[Asset], no debt, idle cash. '),'Interest expense fell to near zero while interest income rose, which points to a payoff and a large entity cash balance. Redeploying it toward the acquisition plan is a direct value lever.']));
+kids.push(bullet([B('[Asset A], [rate] to [maturity]. '),'Balance [$] at [x]% LTV and [x]x coverage. State whether it is inside the 18-month balloon alert and what a refinance would change; tag any outlook [FORECAST].']));
+kids.push(bullet([B('[Asset B], [x]% LTV and [x]x DSCR. '),'Name any asset above the 40% LTV governor on model value, and confirm the valuation basis before relying on the figure.']));
+kids.push(bullet([B('[Asset C], [debt status, cash position]. '),'Say what changed in interest expense and income, and whether idle cash could go toward the acquisition plan.']));
 kids.push(new Paragraph({heading:HeadingLevel.HEADING_2,pageBreakBefore:true,spacing:{before:0,after:90},children:[new TextRun({text:'Model valuation snapshot',font:FH,size:30,bold:true,color:NAVY})]}));
 const DB=D.xt.debt; const dnames=Object.keys(DB).sort((a,b)=>DB[b].val_o-DB[a].val_o);
 const vrows=dnames.map(n=>{const x=DB[n];return [short[n]||n,x.own<1?pc(x.own):'100%',$k(x.noi_o),pc(x.cap,2),$k(x.val_o),x.loan_bal&&x.lender?$k(x.loan_bal):'none']});
@@ -168,13 +168,13 @@ const insEx={};D.xt.ins.filter(i=>i.status!=='Current'&&!['9620 State 350','East
 const irow=Object.entries(insEx).sort((a,b)=>a[1].exp.localeCompare(b[1].exp)).map(([e,x])=>[short[e]||e,x.st,x.exp,$(x.p)]);
 kids.push(table(['Asset','Tracker status','Policy end','Premium'],irow,[3300,2400,2000,2020],{align:['l','l','r','r'],boldFirst:true}));
 kids.push(cap('Source: Notion insurance tracker (30 policy lines, $193K total premium). Status may lag renewals; confirm each renewal binder is logged. 9620 State GL and property were cancelled and replaced by a Hartford BOP running to 5/28/2027.'));
-kids.push(callout('Risk',`The tracker shows expired policies at Rarig (3/19/2026), Red Branch (8/31/2026) and Westerville (9/18/2026), a cancelled floater at Club Solar (5/10/2026), and a Northwood package renewing 10/25/2026. If any of these are real lapses, they are a lender-covenant and uninsured-loss exposure far larger than the premium. Confirm coverage this week; it takes one call per asset.`,RED));
+kids.push(callout('Risk',`The tracker shows expired policies at Rarig (3/19/2026), Red Branch (8/31/2026) and Westerville (9/18/2026), a cancelled floater at Club Solar (5/10/2026), and a Northwood package renewing 10/25/2026. If any of these are real lapses, they are an uninsured-loss exposure far larger than the premium. Confirm coverage this week; it takes one call per asset.`,RED));
 
 // ---------- 7 ACTION PLAN
 kids.push(H1('90-day action plan'));
 kids.push(lede('Sequenced by speed to cash and by cost of delay. The first thirty days confirm facts that decide whether a problem is real.'));
 kids.push(table(['Window','Action','Asset','Value at stake'],[
- [{t:'Days 0-30',bold:true,color:RED},'Confirm every insurance policy is in force and logged','Rarig, Red Branch, Westerville, Solar, Northwood','Covenant and loss exposure'],
+ [{t:'Days 0-30',bold:true,color:RED},'Confirm every insurance policy is in force and logged','Rarig, Red Branch, Westerville, Solar, Northwood','Loss exposure'],
  ['','Confirm Sept rent billed and collected; confirm prior $15,000 scope','3883 Livingston','$81K/yr'],
  ['','Solar production audit: monthly output, meter reads, power-sale statements 2024-26','Club Solar','$105K/yr'],
  ['','FVC unit rent roll Jun-Sep 2026; split vacancy, concessions, rent cuts','FVC','$92K/yr'],
@@ -185,7 +185,7 @@ kids.push(table(['Window','Action','Asset','Value at stake'],[
  ['','Roof condition report and replace-vs-repair; rebid snow with per-push and seasonal cap','9050 Red Branch','$40K/yr'],
  [{t:'Days 60-90',bold:true,color:GREEN},'Issue RFPs: snow, landscaping, trash, janitorial per metro; management fee; blanket insurance','Portfolio','$52K/yr combined'],
  ['','Open the 2027 renewal program: 47 leases, NNN conversion, mark-to-market','Portfolio','$86K per +5%'],
- ['','Red Branch refinance plan ahead of 1/1/2028; 55 New Plant renewal or backfill and cash deployment','Red Branch, 55 New Plant','Maturity and rollover risk']],[1200,4500,2200,1820],{align:['l','l','l','l'],size:16}));
+ ['','[Asset A] refinance plan ahead of [maturity]; 55 New Plant renewal or backfill','[Asset A], 55 New Plant','Maturity and rollover risk']],[1200,4500,2200,1820],{align:['l','l','l','l'],size:16}));
 kids.push(sp(100));
 kids.push(callout('Decision for Gabriel',`The largest decision is how hard to push NNN conversion on the 2027 class. The upside is a permanent lift in recoveries; the cost is renewal friction with tenants at assets already below 86% occupancy. The assets with the weakest recovery and the weakest occupancy (FVC, Rarig, 9620) are where the trade-off is tightest, and the tenants at Red Branch and 3540 E 5th show the structure is achievable.`));
 
