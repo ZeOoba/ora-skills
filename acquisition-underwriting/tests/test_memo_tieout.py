@@ -904,10 +904,59 @@ class TieOutTests(unittest.TestCase):
         old = [mt.v472.Result(mt.v472.Claim(**claim), "TIED"), mt.v472.Result(mt.v472.Claim(**claim), "UNTIED"),
                mt.v472.Result(mt.v472.Claim(**{**claim, "text": "9%"}), "CONFLICT", note="n"),
                mt.v472.Result(mt.v472.Claim(**{**claim, "paragraph": 3}), "AMBIGUOUS")]
-        self.assertEqual([r.status for r in mt.both_pass(new, old)], ["TIED", "UNTIED", "CONFLICT", "AMBIGUOUS"])
-        self.assertEqual([r.status for r in mt.both_pass(new, [])], ["TIED"])
+        self.assertEqual([r.status for r in mt.both_pass(new, old, {2, 3})], ["TIED", "UNTIED", "CONFLICT", "AMBIGUOUS"])
+        self.assertEqual([r.status for r in mt.both_pass(new, [], {2, 3})], ["TIED"])
+        self.assertEqual([(r.claim.text, r.status) for r in mt.both_pass(new, old[2:3], {2, 3})],   # one figure each, not the same
+                         [("65%", "TIED"), ("9%", "CONFLICT")])
         new.append(mt.Result(mt.Claim(**{**claim, "paragraph": 3}), "TIED", "S!B1"))   # the failure lands on its own row
-        self.assertEqual([(r.claim.paragraph, r.status) for r in mt.both_pass(new, old[3:])], [(2, "TIED"), (3, "AMBIGUOUS")])
+        self.assertEqual([(r.claim.paragraph, r.status) for r in mt.both_pass(new, old[3:], {2, 3})], [(2, "TIED"), (3, "AMBIGUOUS")])
+
+    def _footnoted(self, paras):
+        """a memo whose "^1^" parts are superscript runs; a list of parts is one paragraph."""
+        memo = self.tmp / "m.docx"
+        run = lambda t: ("<w:r>" + ('<w:rPr><w:vertAlign w:val="superscript"/></w:rPr>' if t[0] == "^" else "")
+                         + f'<w:t xml:space="preserve">{t.strip("^")}</w:t></w:r>')
+        body = "".join("<w:p>" + "".join(map(run, p)) + "</w:p>" for p in paras)
+        with zipfile.ZipFile(memo, "w") as z:
+            z.writestr("word/document.xml", '<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">'
+                       f"<w:body>{body}</w:body></w:document>")
+        return memo
+
+    def test_a_v472_failure_is_never_put_on_another_figures_row(self):   # round 7, F1
+        model = self._gate_model()
+        fails = "Within covenant DSCR is 1.25x."   # only the v4.72 reader fails this 1.25x
+        # v4.72 reads "1.25x" + superscript "1" as "1.25x1", not a figure, so its first 1.25x is this reader's second one
+        for first, want in (("DSCR floor of 1.25x", "TIED"), ("Year 1 DSCR 1.25x", "CONFLICT")):
+            memo = self._footnoted([[first, "^1^", ". " + fails]])
+            self.assertEqual([r.status for r in mt.run_reader(memo, model)[0]], [want, "TIED"], first)
+            self.assertEqual([r.status for r in mt.v472.run(memo, model)[0]], ["CONFLICT"], first)
+            res = mt.run(memo, model)[0]
+            self.assertEqual([r.status for r in res], [want, "TIED", "CONFLICT"], first)
+            self.assertIn("do not read this memo's paragraphs alike", res[2].note, first)
+            self.assertIn("covenant DSCR is 1.25x", res[2].claim.context, first)
+        # a paragraph that is only a footnote mark is left out by this reader, so the two number the paragraphs differently
+        memo = self._footnoted([["^1^"], [fails], ["DSCR floor of 1.25x."]])
+        res = mt.run(memo, model)[0]
+        self.assertEqual([r.status for r in res], ["TIED", "TIED", "CONFLICT"])
+        self.assertIn("covenant DSCR is 1.25x", res[2].claim.context)
+        memo = self._footnoted([["^1^"], [fails], [fails]])   # alike, but v4.72's paragraph 2 is this reader's paragraph 1
+        self.assertEqual([r.status for r in mt.run(memo, model)[0]], ["TIED", "TIED", "CONFLICT", "CONFLICT"])
+
+    def test_two_figures_hidden_by_two_footnotes_are_not_taken_for_one(self):   # round 8
+        # the "1" hides the first 1.25x from v4.72; "* 2026" hides the second from this reader. Each lists one 1.25x.
+        model = self._model([("Min DSCR", 1.25), ("Year 1 DSCR", 1.40), ("Year 3 DSCR", 1.45)], ())
+        for first, year, want in (("Minimum DSCR", None, "TIED"), ("Year 3 DSCR", "3", "CONFLICT")):
+            memo = self._footnoted([[f"{first} 1.25x", "^1^", ". Year 1 DSCR 1.25x", "^*^", " 2026 budget."]])
+            self.assertEqual([(r.claim.year, r.status) for r in mt.run_reader(memo, model)[0]], [(year, want)], first)
+            self.assertEqual([(r.claim.year, r.status) for r in mt.v472.run(memo, model)[0]], [("1", "CONFLICT")], first)
+            self.assertEqual([(r.claim.year, r.status) for r in mt.run(memo, model)[0]],
+                             [(year, want), ("1", "CONFLICT")], first)
+
+    def test_a_v472_failure_outranks_near(self):   # round 7, F2
+        memo, model = self._memo(["Returns are on target - IRR 15.05%."]), self._gate_model()
+        self.assertEqual([r.status for r in mt.run_reader(memo, model)[0]], ["NEAR"])
+        self.assertIn(mt.run(memo, model)[0][0].status, mt.FAILING)
+        self.assertEqual(mt.main([str(memo), str(model), "--out", str(self.tmp / "r.md")]), 1)
 
     def test_a_memo_the_v472_reader_cannot_read_is_an_input_error(self):
         with mock.patch.object(mt.v472, "run", side_effect=ValueError("no figures")):

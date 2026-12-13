@@ -872,28 +872,41 @@ def render_md(memo: Path, model: Path, results: list[Result], uncached: int, war
 
 
 # ------------------------------------------------------------------------ main
-def both_pass(new: list[Result], old: list) -> list[Result]:
+def both_pass(new: list[Result], old: list, same_text: set[int]) -> list[Result]:
     """the results of this reader, with every figure the v4.72 reader fails marked as failing.
 
-    Each v4.72 failure ends up in the list as a failing result: on the same figure's row, or as a row of its own when
-    that figure is not in this reader's list. So the list fails whenever either reader fails."""
-    def keyed(results):
-        seen: dict = {}
-        for r in results:
-            k = (r.claim.paragraph, r.claim.text)
-            seen[k] = seen.get(k, 0) + 1
-            yield (*k, seen[k]), r
+    Each v4.72 failure ends up in the list as a failing result, so the list fails whenever either reader fails. It goes
+    on the same figure's row only in a paragraph whose text both readers read the same (`same_text`, paragraph numbers).
+    Elsewhere (a footnote mark read as text by one reader can hide a figure from it) which row it belongs to is not
+    known, so it gets a row of its own: the report may name a figure twice, but never blames or hides the wrong one.
+    Equal figure lists do not prove equal figures: two footnotes can hide a different 1.25x from each reader."""
+    def by_paragraph(results):
+        out: dict = {}
+        for i, r in enumerate(results):
+            out.setdefault(r.claim.paragraph, []).append((i, r))
+        return out
 
-    out = dict(keyed(new))
-    for k, o in keyed(old):
-        n = out.get(k)
-        if o.status not in FAILING or (n is not None and n.status in FAILING):
-            continue
-        read = f"this version reads it as {n.status} to {n.cell}" if n is not None else "this version does not list it"
-        out[k] = Result(n.claim if n is not None else Claim(**asdict(o.claim)), o.status, o.cell, o.cell_value,
-                        o.cell_label, "; ".join(x for x in (o.note, f"fails on the v4.72 reading; {read}") if x),
-                        list(o.candidates))
-    return list(out.values())
+    out, rows = list(new), by_paragraph(new)
+    for para, olds in by_paragraph(old).items():
+        news = rows.get(para, [])
+        same = para in same_text and [r.claim.text for _, r in news] == [o.claim.text for _, o in olds]
+        for k, (_, o) in enumerate(olds):
+            if o.status not in FAILING:
+                continue
+            i, n = news[k] if same else (None, None)
+            if n is not None and n.status in FAILING:
+                continue
+            read = (f"this version reads it as {n.status} to {n.cell}" if n is not None
+                    else "the two versions do not read this memo's paragraphs alike, so compare this with the other "
+                         "rows (the paragraph number here is v4.72's)")
+            row = Result(n.claim if n is not None else Claim(**asdict(o.claim)), o.status, o.cell, o.cell_value,
+                         o.cell_label, "; ".join(x for x in (o.note, f"fails on the v4.72 reading; {read}") if x),
+                         list(o.candidates))
+            if n is not None:
+                out[i] = row
+            else:
+                out.append(row)
+    return out
 
 
 def run(memo: Path, model: Path, near_pct: float = 0.5, ignore: list[str] | None = None,
@@ -901,7 +914,11 @@ def run(memo: Path, model: Path, near_pct: float = 0.5, ignore: list[str] | None
     """the gate: both readers. An input error in either one is an input error here."""
     new, uncached, warnings = run_reader(memo, model, near_pct, ignore, allow_uncached)
     old, _, _ = v472.run(memo, model, near_pct, ignore, allow_uncached)
-    return both_pass(new, old), uncached, warnings
+    ours, theirs = read_docx_paragraphs(memo), v472.read_docx_paragraphs(memo)
+    # This reader drops every paragraph v4.72 drops, so an equal count means the same numbering. With another count a
+    # number can stand for two paragraphs that happen to read alike, so no row is shared.
+    same_text = {i for i, (a, b) in enumerate(zip(ours, theirs), 1) if a == b} if len(ours) == len(theirs) else set()
+    return both_pass(new, old, same_text), uncached, warnings
 
 
 def run_reader(memo: Path, model: Path, near_pct: float = 0.5, ignore: list[str] | None = None,
