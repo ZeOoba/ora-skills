@@ -1,4 +1,4 @@
-"""ora_mf_debt v1.0 (2026-11-20) — reusable fully-amortizing agency / HUD debt scenarios for ORA multifamily underwrites.
+"""ora_mf_debt v1.3 (2026-12-13) — reusable fully-amortizing agency / HUD debt scenarios for ORA multifamily underwrites.
 
 First used on a 2026-11-20 DC multifamily underwrite. Deal-agnostic: the caller supplies NOI, cash flow, all-in basis,
 net sale and an optional entity-tax hook; this module supplies loan terms, sizing, schedules, levered cash flows and a
@@ -6,6 +6,9 @@ formula-driven openpyxl block.
 
 Status: INFORMATIONAL. The doctrine refi (terms in ora_walk/doctrine.py) stays the gating levered case; these scenarios sit beside it and never move a floor. The DOCTRINE_REFI preset reads its
 constants from ora_walk.doctrine (single home for governor constants); this module never changes them.
+
+v1.3 merges the OneDrive copies into this one: taxable-income and after-tax rows (their v1.1) and the interest-only
+bridge at close (their v1.2), on top of this copy's doctrine constants and input checks. This is the only copy to edit.
 
 Rates are UST-linked spreads [EST] calibrated to Northmarq's 11/18/2026 indications (HUD 6.30-6.80%; UST 4.9955%).
 Re-quote before relying on them; structural terms (amortization, MIP, LTV/DSCR, occupancy) are program rules.
@@ -221,11 +224,37 @@ def _styles():
                 NOTE=Font(name="DM Sans", size=9, color="595959"), CENTER=Alignment(horizontal="center"))
 
 
+def _check_options(entity, federal, bridge, tax_expr, fund_year):
+    """Reject option sets that would write a wrong or half-built block."""
+    for name, opt, keys in (("entity", entity, {"rate", "exempt", "dep_ref"}),
+                            ("federal", federal, {"rate", "dep_ref", "sale_tax_expr"}),
+                            ("bridge", bridge, {"amount", "rate", "fee", "fixed"})):
+        if opt is not None and set(opt) != keys:
+            raise ValueError(f"{name} needs exactly the keys {sorted(keys)}, got {sorted(opt)}")
+    if entity and tax_expr:
+        raise ValueError("pass entity or tax_expr, not both: each writes the entity-tax row")
+    if bridge:
+        if fund_year < 1:
+            raise ValueError("a bridge needs fund_year >= 1: the permanent loan repays it at the end of fund_year")
+        if bridge["amount"] <= 0 or min(bridge["rate"], bridge["fee"], bridge["fixed"]) < 0:
+            raise ValueError("bridge needs amount > 0 and rate, fee, fixed >= 0")
+
+
 def write_loan_block(ws, r, t, *, years, noi_ref, cfbu_ref, allin_ref, sale_expr, exit_year,
-                     tax_expr=None, fund_year=1, value_ref=None, stab_noi_ref=None, notes=None):
+                     tax_expr=None, fund_year=1, value_ref=None, stab_noi_ref=None, notes=None,
+                     entity=None, federal=None, bridge=None):
     """Write one formula-driven loan scenario starting at row r. Columns: A label, B = Y0, C.. = Y1..Y{years}.
     noi_ref(y)/cfbu_ref(y): cell refs for model year y. sale_expr: formula text (no '=') for after-tax net sale at exit.
-    tax_expr(y, deduction_expr): formula text for entity tax in year y, or None. Returns (next_row, refs)."""
+    tax_expr(y, deduction_expr): formula text for entity tax in year y, or None. Returns (next_row, refs).
+
+    Options (each adds rows; without them the block is the plain v1.0 block):
+    entity = dict(rate=ref, exempt=ref, dep_ref=fn(y)): entity taxable income = CFBU - depreciation - interest - MIP -
+      exemption, taxed at rate * MAX(0, taxable). Use instead of tax_expr.
+    federal = dict(rate=ref, dep_ref=fn(y), sale_tax_expr=text): federal taxable income = CFBU - entity tax - interest -
+      MIP - federal depreciation; federal tax (a loss is a cash benefit in that year, not a carryforward); after-tax
+      levered CF, less sale_tax_expr at exit. Loan and bridge fees are cash costs only, not amortized as deductions.
+    bridge = dict(amount=, rate=, fee=, fixed=) numbers: interest-only loan drawn at close, interest paid through
+      fund_year and deductible, principal repaid at the end of fund_year when the permanent loan funds."""
     from openpyxl.utils import get_column_letter as _L
     _check_years(fund_year, exit_year, years)
     if exit_year - fund_year > t["amort"]:
@@ -233,9 +262,10 @@ def write_loan_block(ws, r, t, *, years, noi_ref, cfbu_ref, allin_ref, sale_expr
                          "CUMPRINC/CUMIPMT return #NUM! past the last period")
     if t["loan"] <= 0 or t["rate"] <= 0:
         raise ValueError("write_loan_block needs loan > 0 and rate > 0 (CUMPRINC/CUMIPMT return #NUM! otherwise)")
+    _check_options(entity, federal, bridge, tax_expr, fund_year)
     S = _styles()
     notes = notes or {}
-    ws.cell(r, 1, t["label"]).font = S["HF"]
+    ws.cell(r, 1, t["label"] + ("  ·  bank bridge at close → permanent loan" if bridge else "")).font = S["HF"]
     for cc in range(1, years + 3): ws.cell(r, cc).fill = S["HFILL"]
     r += 1; inp = {}
     spec = [("loan", "Loan amount", USD), ("rate", "Note rate", PCT), ("amort", "Amortization = term (yrs)", "0"),
@@ -243,6 +273,10 @@ def write_loan_block(ws, r, t, *, years, noi_ref, cfbu_ref, allin_ref, sale_expr
             ("fixed", "Third-party / fixed costs", USD), ("prepay_exit", "Prepayment premium at exit", PCT)]
     kk = exit_year - fund_year
     t = dict(t, prepay_exit=t["prepay"][kk - 1] if 1 <= kk <= len(t["prepay"]) else 0.0)
+    if bridge:
+        t.update({f"b_{k}": v for k, v in bridge.items()})
+        spec += [("b_amount", "Bridge loan at close (interest-only)", USD), ("b_rate", "Bridge rate", PCT),
+                 ("b_fee", "Bridge origination fee % of loan", PCT), ("b_fixed", "Bridge legal / appraisal", USD)]
     for k, lab, fmt in spec:
         ws.cell(r, 1, lab); c = ws.cell(r, 2, t[k]); c.number_format = fmt; c.font = S["BLUE"]
         ws.cell(r, 3, notes.get(k, "")).font = S["NOTE"]
@@ -250,12 +284,19 @@ def write_loan_block(ws, r, t, *, years, noi_ref, cfbu_ref, allin_ref, sale_expr
     for i, v in enumerate(["Year"] + list(range(0, years + 1))):
         c = ws.cell(r, 1 + i, v); c.font = S["HF"]; c.fill = S["HFILL"]; c.alignment = S["CENTER"]
     r += 1
-    names = ["Beginning balance", "Principal", "Interest", "Ending balance", "MIP", "Debt service", "DSCR (NOI / DS)",
-             "Entity tax (levered)", "Levered CF"]
+    BD, BI = "Bridge draw / (repayment)", "Bridge interest"
+    TE, TF = "Taxable income — entity (levered)", "Taxable income — federal (levered)"
+    FT, AT = "Federal income tax", "After-tax levered CF"
+    names = (([BD, BI] if bridge else [])
+             + ["Beginning balance", "Principal", "Interest", "Ending balance", "MIP", "Debt service", "DSCR (NOI / DS)"]
+             + ([TE] if entity else []) + ["Entity tax (levered)", "Levered CF"] + ([TF, FT, AT] if federal else []))
     rr = {n: r + i for i, n in enumerate(names)}
     for n in names: ws.cell(rr[n], 1, n)
     LN, RT, AM = inp["loan"], inp["rate"], inp["amort"]
     net = f"({LN}*(1-{inp['upfront_pct']})-{inp['fixed']})"
+    if bridge:
+        b_net = f"({inp['b_amount']}*(1-{inp['b_fee']})-{inp['b_fixed']})"
+        ws[f"B{rr[BD]}"] = f"={inp['b_amount']}"
     for y in range(1, years + 1):
         c = _L(y + 2); k = y - fund_year; ded = "0"
         if k > t["amort"] and y > exit_year:
@@ -269,25 +310,46 @@ def write_loan_block(ws, r, t, *, years, noi_ref, cfbu_ref, allin_ref, sale_expr
             ws[f"{c}{rr['Debt service']}"] = f"={c}{rr['Principal']}+{c}{rr['Interest']}+{c}{rr['MIP']}"
             ws[f"{c}{rr['DSCR (NOI / DS)']}"] = f"={noi_ref(y)}/{c}{rr['Debt service']}"
             ded = f"({c}{rr['Interest']}+{c}{rr['MIP']})"   # bracketed: callers may write `cf-{ded}`
-        ws[f"{c}{rr['Entity tax (levered)']}"] = f"={tax_expr(y, ded)}" if tax_expr else "=0"
+        if bridge:
+            ws[f"{c}{rr[BI]}"] = f"={inp['b_amount']}*{inp['b_rate']}" if y <= fund_year else "=0"
+            ws[f"{c}{rr[BD]}"] = f"=-{inp['b_amount']}" if y == fund_year else "=0"
+            if y <= fund_year: ded = f"({c}{rr[BI]})"
+        if entity:
+            ws[f"{c}{rr[TE]}"] = f"={cfbu_ref(y)}-({entity['dep_ref'](y)})-{ded}-({entity['exempt']})"
+            ws[f"{c}{rr['Entity tax (levered)']}"] = f"=({entity['rate']})*MAX(0,{c}{rr[TE]})"
+        else:
+            ws[f"{c}{rr['Entity tax (levered)']}"] = f"={tax_expr(y, ded)}" if tax_expr else "=0"
         f_ = f"={cfbu_ref(y)}-{c}{rr['Entity tax (levered)']}"
         if y == fund_year: f_ += f"+{net}"
+        if bridge and y <= fund_year: f_ += f"-{c}{rr[BI]}+{c}{rr[BD]}"
         if k >= 1: f_ += f"-{c}{rr['Debt service']}"
         if y == exit_year: f_ += f"+{sale_expr}-{c}{rr['Ending balance']}*(1+{inp['prepay_exit']})"
         ws[f"{c}{rr['Levered CF']}"] = f_
-    ws[f"B{rr['Levered CF']}"] = f"=-{allin_ref}" + (f"+{net}" if fund_year == 0 else "")
+        if federal:
+            ws[f"{c}{rr[TF]}"] = (f"={cfbu_ref(y)}-{c}{rr['Entity tax (levered)']}-{ded}"
+                                  f"-({federal['dep_ref'](y)})")
+            ws[f"{c}{rr[FT]}"] = f"=-({federal['rate']})*{c}{rr[TF]}"
+            ws[f"{c}{rr[AT]}"] = (f"={c}{rr['Levered CF']}+{c}{rr[FT]}"
+                                  + (f"-({federal['sale_tax_expr']})" if y == exit_year else ""))
+    at_close = f"=-{allin_ref}" + (f"+{net}" if fund_year == 0 else "") + (f"+{b_net}" if bridge else "")
+    ws[f"B{rr['Levered CF']}"] = at_close
+    if federal: ws[f"B{rr[AT]}"] = at_close
     for n in names:
         for col in range(2, years + 3): ws.cell(rr[n], col).number_format = X if n.startswith("DSCR") else USD
     r = r + len(names); res = {}
     E = _L(exit_year + 2); D2 = _L(fund_year + 3)
-    out = [("Levered IRR", f"=IRR(B{rr['Levered CF']}:{E}{rr['Levered CF']})", PCT),
-           ("Equity multiple", f"=IF(B{rr['Levered CF']}<0,SUM(C{rr['Levered CF']}:{E}{rr['Levered CF']})/-B{rr['Levered CF']},NA())", X),
+    # Equity still in after the permanent loan funds. A repaid bridge leaves its own fee and fixed costs behind.
+    left = f"{allin_ref}-{net}" + (f"+{inp['b_amount']}-{b_net}" if bridge else "")
+    out = [("Levered IRR", f"=IRR(B{rr['Levered CF']}:{E}{rr['Levered CF']})", PCT)]
+    if federal: out.append(("Levered IRR — after all taxes", f"=IRR(B{rr[AT]}:{E}{rr[AT]})", PCT))
+    if bridge: out.append(("Equity at close (after bridge)", f"={allin_ref}-{b_net}", USD))
+    out += [("Equity multiple", f"=IF(B{rr['Levered CF']}<0,SUM(C{rr['Levered CF']}:{E}{rr['Levered CF']})/-B{rr['Levered CF']},NA())", X),
            ("Net loan proceeds (after fees)", f"={net}", USD),
-           ("Equity left in after funding", f"={allin_ref}-{net}", USD),
+           ("Equity left in after funding", f"={left}", USD),
            # N/A when the first full year is the exit year (the sale would be in it) or no equity remains.
            ("First full-year cash-on-cash on remaining equity",
             "=NA()" if exit_year == fund_year + 1 else
-            f"=IF({allin_ref}-{net}>0,{D2}{rr['Levered CF']}/({allin_ref}-{net}),NA())", PCT),
+            f"=IF({left}>0,{D2}{rr['Levered CF']}/({left}),NA())", PCT),
            ("Loan constant incl. MIP (first full year)", f"={D2}{rr['Debt service']}/{LN}", PCT),
            ("Minimum DSCR to exit", f"=MIN({D2}{rr['DSCR (NOI / DS)']}:{E}{rr['DSCR (NOI / DS)']})", X)]
     if value_ref: out.append(("LTV at stabilized value", f"={LN}/{value_ref}", PCT))
