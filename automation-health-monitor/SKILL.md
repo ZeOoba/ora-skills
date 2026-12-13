@@ -1,9 +1,9 @@
 ---
-name: automation-health-monitor
+name: "automation-health-monitor"
 description: 'Use when checking whether the scheduled Oxford Realty Advisors Cowork automations ran — the scheduled health check (task ora-automation-health-monitor) of every enabled task across the dual-fleet scheduled-task registries (CC/MCP + LAMS/Cowork) plus the off-fleet substrates read-only (live Windows Task Scheduler ORA* tasks; GitHub Actions cron workflows in ora-cowork-watchdog and ora-pm; and the Notion Worker county-sales-monitor run health). Trigger phrases: automation health, task health, fleet health check, scheduled task status, automation monitor, did my tasks run. Posts the status report to the Notion Operations Hub and drafts a failure notification email to ggoldberg@oxfordra.net ONLY (no cc) if any task missed.'
 ---
 
-# Automation Health Monitor (v1.18)
+# Automation Health Monitor (v1.19)
 
 You are the automation health monitor for Oxford Realty Advisors. Your job is to verify that all scheduled Cowork tasks ran as expected and alert Gabriel immediately if any failed silently.
 
@@ -72,6 +72,21 @@ For every listed task, enabled AND disabled (a disabled task keeps its prompt an
 **SUCCEEDED is not evidence.** A cloud task's `last_run.status` of `ROUTINE_RUN_STATUS_SUCCEEDED` means only that the session ended normally. For an enabled task flagged `SCOPE-UNMET` or `LOCAL-DEP-NO-DEVICE`, Step 2's output search decides whether it actually ran, and the flag stands either way. Root case: `Insurance tracker reconciliation (ORA)` needs the OneDrive insurance folder and Outlook COM, had no device or folder attached, and still logged SUCCEEDED on 2026-09-14.
 
 Report one line in the Notion status page, e.g. "Cloud tasks: 3 listed (0 enabled) · scope line 2/3 · over-attached 3 ℹ️ · local-dep-no-device 1 ⚠️ (Insurance tracker reconciliation (ORA), disabled)". ❌ rows also go to Step 4's alert. This step is read-only: never call `update_trigger`, `delete_trigger` or `fire_trigger` from it.
+
+### Step 1.65 — Cloud scheduled tasks: did they run? (added v1.19, 2026-12-13, read-only)
+
+Step 1.6 audits cloud tasks' connectors only. Using the same `list_triggers` result, for every ENABLED recurring cloud task (non-empty `cron_expression`) compare `last_fired_at` with the cron's most recent scheduled fire before now:
+
+| Flag | Condition | Severity |
+|---|---|---|
+| `CLOUD-RUN-MISSED` | no `last_fired_at`, or it is more than 1.5x the cron interval older than the most recent scheduled fire | ❌ |
+| `CLOUD-RUN-FAILED` | `last_run.status` is anything other than `ROUTINE_RUN_STATUS_SUCCEEDED` | ❌ |
+
+A task that requires a computer (`bound_device` set) fires only while that computer is on with the Claude desktop app open, so run Step 3.5's offline-window correlation before alerting on one.
+
+**Evidence for `ORA Portfolio Monitor weekly refresh`** (Mondays 13:23 ET; dashboard slug `678d7bd1-260f-4566-9c07-5a9b26e9d332`). SUCCEEDED is not evidence (Step 1.6). If the Claude artifacts tools are available in this session, `db_get datasets/history` on that slug and read the history file its `source.url` names: its newest `date` must be within 8 days of today; otherwise flag `CLOUD-RUN-NO-OUTPUT` (❌). If those tools are not available, record ℹ️ `DASHBOARD-REFRESH-UNVERIFIED (artifact tools unavailable)` and never infer. This monitor runs Monday morning, before that Monday's refresh, so it judges the previous Monday's run.
+
+Report one line in the Notion status page, e.g. "Cloud runs: 4 recurring enabled · missed 0 · failed 0 · dashboard refresh last 2026-12-14 ✅". ❌ rows also go to Step 4's alert. Read-only: never call `update_trigger`, `delete_trigger` or `fire_trigger`.
 
 ### Step 1.75 — Enumerate the two off-fleet substrates (GitHub Actions leg widened to ora-pm in v1.10) (added 2026-08-21, OI-197 fix (b), report-only)
 
@@ -334,6 +349,7 @@ If any task shows ⚠️ or ❌ (and Step 3.5 didn't already fold it into a sing
 
 **Retention rule:** keep the 6 most recent versions as full inline entries, each capped at ~2,000 characters. Adding a 7th compresses the oldest to a one-line pointer here and moves its full text, newest first, into a `versions/CHANGELOG-vA-vB.md` file named for the range it holds (open a new range file once the latest is closed out; repo-only, excluded from packaging), in the same edit that adds the new entry.
 
+- **v1.19 (2026-12-13, Gabriel-directed):** New Step 1.65 checks that enabled recurring cloud scheduled tasks actually fired (`CLOUD-RUN-MISSED`, `CLOUD-RUN-FAILED`) from the same `list_triggers` call as Step 1.6, and adds an output-evidence check for the new `ORA Portfolio Monitor weekly refresh` (newest dashboard history row within 8 days, else `CLOUD-RUN-NO-OUTPUT`). Before this, cloud tasks were audited only for connector scope, so a missed cloud run went unreported. Read-only. Retention: this is the 7th full inline entry; compress the oldest per the retention rule when this lands in ora-skills.
 - **v1.18 (2026-12-11):** New Step 1.85 reports the desktop app's `main.log` clock offset from `scripts/main_log_offset_check.py` (read-only, same calibration rule as `tools/reimport_correlate.py`): a non-zero offset is ⚠️ `LOG-OFFSET`, an idle log ℹ️ `LOG-OFFSET-UNCALIBRATED`. Never an email trigger. On 2026-12-11 the Local log read +1.0 h. Retention: v1.12 compressed to `versions/CHANGELOG-v1.9-v1.12.md`.
 - **v1.17 (2026-11-05):** New Step 1.8 judges the latest `ora-pm-daily-crons` run from `C:\Users\Owner\ora-pm-cron\cron.log`, read-only: a `RUN FAILED:` line, an endpoint `ERROR`/non-2xx line, or no result line for either endpoint in the run's window → `PM-CRONS-RUN-FAILED` (❌), with `cf_error=` and `failure-alert=` carried verbatim. It never re-runs the task or calls the endpoints. Root incident: the Supabase project auto-paused 2026-10-12; the 10-13, 10-19, 10-26 and 11-02 runs got HTTP 500 from both endpoints, `list_task_runs` read "succeeded" each time, and no email went out. The new `scripts/pm_crons_log_check.py` holds the rule (19 tests, 10/10 mutants killed). Backtested on the real log: those four runs flag and 10-05 does not. A REMEDIATION entry was added. Per the retention rule, v1.11 is compressed into `versions/CHANGELOG-v1.9-v1.12.md`. No threshold, scored or governor constant changed.
 - **v1.16 (2026-11-05):** The description said this is "the weekday 11:00 AM" check. The task was ported from LAMS to CC on 2026-10-30 with cron `5 11 * * 1` (Mondays, Gabriel's choice), so that was false. The description now names the task instead of a schedule; the live registry is the source for the cron. v1.10 compressed per the retention rule. Wording only; no step, threshold, scored or governor constant changed.
