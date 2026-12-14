@@ -155,17 +155,17 @@ Report as **one fleet-level line** in the off-fleet subsection, not per PR/branc
 1. **The run itself:** `gh workflow list --repo ZeOoba/ora-county-sales-monitor --all --json path,state`, `gh variable list --repo ZeOoba/ora-county-sales-monitor`, and `gh run list --repo ZeOoba/ora-county-sales-monitor --workflow=weekly.yml --event schedule --limit 2 --json databaseId,status,conclusion,createdAt`.
    - **`JOB-DISABLED` (❌):** the workflow state is not `active`. GitHub switches off schedules in a public repo after 60 days without activity; the job re-enables itself each run, but GitHub does not document that this resets the clock.
    - **`JOB-PAUSED` (ℹ️):** `WEEKLY_ENABLED` is not `true`. That is the deliberate off switch. Say so and skip `JOB-MISSED` and `JOB-STALE`.
-   - **`JOB-MISSED` (❌, from Mon 2026-12-21 on):** no scheduled run has `createdAt` at or after the most recent Monday 03:17 UTC. GitHub starts scheduled runs late, sometimes by hours, and can drop one; this check runs about 12 hours after the slot, so a normal late start does not trip it. Do not wait for `JOB-STALE`: the data still looks a week fresh.
-   - **`JOB-FAILED` (❌):** the newest scheduled run has `status` `completed` and a conclusion other than `success` (`failure`, `cancelled`, `timed_out`), with at least one step run. A run still in progress is ℹ️. Quote its `<County>: ERROR` or `stopped:` lines from `gh run view <id> --log` (the log is public and holds counts and statuses only). A zero-step failure is an Actions capacity block: classify it per the capacity paragraph above.
+   - **`JOB-MISSED` (❌, from Mon 2026-12-21 on):** no scheduled run has `createdAt` at or after the most recent Monday 03:17 UTC. GitHub starts scheduled runs late, sometimes by hours, and can drop one, so raise this only once 6 hours have passed since the slot. If `JOB-DISABLED` also fires, report the two as one incident. Do not wait for `JOB-STALE`: the data still looks a week fresh.
+   - **`JOB-FAILED` (❌):** the newest scheduled run has `status` `completed` and a conclusion other than `success` (`failure`, `cancelled`, `timed_out`), with at least one step run. A run still in progress is ℹ️; `skipped` (recorded while the job is paused) is not a failure. Quote its `<County>: ERROR` or `stopped:` lines from `gh run view <id> --log` (the log is public and holds counts and statuses only). A zero-step failure is an Actions capacity block: classify it per the capacity paragraph above.
    - First scheduled run: Mon 2026-12-21 03:17 UTC. No scheduled run before then is not a finding; the 2026-12-14 runs were manual.
 2. **The data**, via the Notion MCP (`notion-query-data-sources`). Sources of record: Comps `collection://4366ecd8-9e59-81a5-87ab-000bfdf2feee`, Coverage `collection://4366ecd8-9e59-81fa-9497-000b6a63815b`. If either id no longer resolves, report `COUNTY-DB-UNREADABLE` (⚠️) and stop this check; do not search for a replacement. A usage-limit error is `[unverifiable]`, not a finding: report part 1 and say so.
 
 ```sql
--- 1. newest Coverage rows (15 per run)
+-- 1. newest two runs, 15 Coverage rows each
 SELECT "County","Status","date:Run Date:start" AS run_date,"date:Window Start:start" AS win_start,
        "date:Newest Sale Date:start" AS newest_sale,"Transactions","Notes"
 FROM "collection://4366ecd8-9e59-81fa-9497-000b6a63815b"
-ORDER BY run_date DESC, "County" LIMIT 15;
+ORDER BY run_date DESC, "County" LIMIT 30;
 
 -- 2. comps freshness: rows per county by Last Synced and Sale Date range
 SELECT "County","date:Last Synced:start" AS last_synced,COUNT(*) AS n,
