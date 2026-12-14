@@ -3,7 +3,7 @@ name: "county-sales-monitor"
 description: "Use when Gabriel wants a recurring digest of recently RECORDED industrial sales and transfers (bldg SF under 150,000) across ORA target-market counties, or new comps for the Notion comps database. Trigger on: recent industrial sales, county sales tracker, sales digest, recent county transfers, what traded, who's buying or selling industrial in a market, new comps since [date], set up a sales feed. MARKET INTELLIGENCE, not sourcing: does NOT replace county-parcel-screen (off-market owner call lists, motivated sellers, delinquent-tax/estate leads). Single-property comp grids route to acquisition-underwriting COMPS mode."
 ---
 
-# county-sales-monitor (v0.13.2)
+# county-sales-monitor (v0.14)
 
 Produce a recurring digest of recently recorded industrial sales and transfers
 across ORA's target-market counties, so Gabriel sees what actually traded — at
@@ -61,7 +61,8 @@ county verified individually before it's trusted in a real digest.
   "quiet" for its most recent 3-4 months — that is expected source behavior,
   not a coverage regression, and Step 8's regression check must not conflate
   the two (see Step 8 below).
-- **Polk IA** (Des Moines) — `POLKCOUNTY.csv` commercial sales export, 1987 to
+- **Polk IA** (Des Moines) — **NO SOURCE since November 2026 (see §9): the county
+  retired this export. What follows describes it as it was.** `POLKCOUNTY.csv` commercial sales export, 1987 to
   current, but lagging (newest `initial_entry_date` 2026-07-30 as of
   2026-10-01): `sale_date`, `price`, `instrument`
   (Deed | Contract), `seller`, `buyer`, book/pg, plus the CAMA snapshot
@@ -196,14 +197,14 @@ the digest header — a digest without its window is uninterpretable later.
 **Recording lag is real and it is the main correctness trap.** County data drops
 lag the actual deed recording by days to weeks, and different counties refresh
 on different cadences (Franklin's tax-accounting files are periodic bulk drops;
-Polk's sales CSV lags: newest `initial_entry_date` was 2026-07-30 as of 2026-10-01, so judge freshness by it, not by assumption; Ottawa's is annual). A strict `sale_date IN
+Polk's sales CSV lags: newest `initial_entry_date` was 2026-07-30 as of 2026-10-01, and the county retired it in November 2026, §9; Ottawa's is annual). A strict `sale_date IN
 window` query will permanently miss every deed that posted late. So: query the
 window, **and also** diff the full recent-sales key set against the prior run's
 persisted key set, and surface late arrivals in a separate `LATE-POSTED` block
 with their true sale date. Key = county + parcel ID + sale date + price.
 
 ### 2. Pull the universe, per county
-Scope is Tier A only (Franklin OH, Baltimore Co MD, Polk IA, Cook IL, Indianapolis cluster IN) — the
+Scope is Tier A only (Franklin OH, Baltimore Co MD, Polk IA (no source since 2026-11, §9), Cook IL, Indianapolis cluster IN) — the
 mappings below for other counties are carried forward for the documented
 expansion phase, not exercised in v0.2. Industrial use codes only, taken from
 county-parcel-screen's already-resolved mapping — Ohio DTE 300-series (`CLASSCD`/`CLASS` 3xx); Jackson MO Ascend
@@ -338,7 +339,10 @@ markets, median $/SF where derivable, plus any coverage regression (a Tier A
 county that returned nothing when it previously returned something is a
 **finding**, not an empty result) — with a link to the Notion database view.
 
-**Exception, Baltimore Co MD only:** its TRADATE lag runs ~4+ months (see the
+**Exception, Polk IA:** `SOURCE UNAVAILABLE` is expected (§9). Report it as a note
+("no source", never "no sales"), not as a finding.
+
+**Exception, Baltimore Co MD:** its TRADATE lag runs ~4+ months (see the
 Tier A coverage note above), so a run reporting few or zero new Baltimore Co
 transactions is EXPECTED, not a regression — do not flag it as one on its own.
 Only escalate Baltimore Co as a real finding if the pattern itself changes:
@@ -352,16 +356,24 @@ an external surface and must not be forwarded outside the firm without review
 (Invariant 3 applies to any row that touches an active confidential deal).
 
 ### 9. Recurring execution — digest scheduling is NOT part of this skill
-**As of v0.6 (2026-10-02) pull + filter + format run as a hosted Notion Worker**
-(`county-sales-monitor`, worker id `01a0fa61-6ca4-78f2-895d-5aafe648dbbf`, repo
-`C:\Users\Owner\ora-county-sales-monitor`), refreshing weekly a trailing
-365-day window (the 30-day digest window stays the digest's scope), Tier A
-comps only, writing to the two "(Worker)" databases under References. Worker
-semantics differ from §1/§5 where noted: LATE-POSTED means first seen more
-than 30 days after the sale date on any post-baseline cycle, and `Price PSF`
-is also blank on SF-INCOMPLETE rows. That makes the *store* current
-without the Desktop app or either scheduler fleet. It does not email: the
-monthly digest remains a separate reader of those databases.
+**As of v0.14 (2026-12-14) pull + filter + format run as a weekly GitHub Actions
+job** (`weekly.yml` in `ZeOoba/ora-county-sales-monitor`, Sunday night ET; local
+checkout `C:\Users\Owner\ora-county-sales-monitor`). It replaced the hosted Notion
+Worker, which stopped on 2026-11-29 when Notion limited Workers to the Business
+plan. The job drives the same engine over the same trailing 365-day window (the
+30-day digest window stays the digest's scope) and writes the two "(Weekly)"
+databases under References. Below, "the worker" means that engine. Its semantics
+differ from §1/§5 where noted: LATE-POSTED means first seen more than 30 days
+after the sale date on any run after the county's own baseline, and `Price PSF`
+is also blank on SF-INCOMPLETE rows. The store stays current without the Desktop
+app or either scheduler fleet. The job does not email: the monthly digest remains
+a separate reader of those databases.
+
+**Polk IA has no source.** In November 2026 the county retired its CSV exports;
+the replacement site is behind a bot check (never work around it) and the county
+GIS publishes no sale prices. The job records `SOURCE UNAVAILABLE` for Polk. Say
+so in any digest; never read its missing sales as a quiet market. The 64 saved
+Polk comps stay, newest sale 2026-07-24.
 
 **Franklin Transfer-file ingest (v0.7, deployed 2026-10-02).** Each cycle the
 worker lists the auditor's newest "YYYY-MM-DD Tax Accounting" folder, reads the
@@ -474,23 +486,26 @@ parcel, labelled as inferred, and is never a classification input.
   Sale Price, Building SF, SF Source, Price PSF, Buyer, Seller, Use Code, Use
   Description, Flags (multi-select), Source, Run Date. Upsert key = County +
   Parcel ID + Sale Date + Sale Price (match before insert, never blind-append).
-- **Worker-managed databases (LIVE, deployed 2026-10-02; nested under Knowledge
-  Base `3386ecd8`):**
-  - `County Sales Comps (Worker)` — database `3ed6ecd8-9e59-8168-a367-df08b6ff6d3b`,
-    data source `collection://28bae38c-f495-4c9e-9edc-b86c0ae2c413`. One row per
-    transaction; upsert key `County|Parcel|SaleDate|Price`; County options are
-    `Franklin` / `Baltimore County` / `Polk` / `Cook` (the legacy DB uses `Franklin OH` /
-    `Baltimore Co MD` / `Polk IA`). Adds `Comp Key`, `Parcel Count`,
-    `First Seen`, `Days to First Seen`, `Last Synced`, `Convey Number`,
-    `Instrument Type`, and the `SF-INCOMPLETE`, `MULTI-PARCEL-INFERRED` and
-    `RATIO-REVIEW` flags.
-  - `County Sales Coverage (Worker)` — database `3ed6ecd8-9e59-81b1-947b-dff540312cfc`,
-    data source `collection://f26e704a-9191-436b-85cf-fd64258928be`. One row per
-    county per cycle (10 Tier A + 4 Tier C = 14, after the v0.11 deploy).
-  - Managed databases are read-only to everything but the worker; schema changes
-    go through a worker redeploy and can drop data. Ops: pause with
-    `ntn workers capabilities disable <sync>`; never delete the worker or the
-    databases.
+- **Weekly databases (LIVE since 2026-12-14; nested under Knowledge Base `3386ecd8`):**
+  - `County Sales Comps (Weekly)` — database `4366ecd8-9e59-8186-a59a-c4c9f68a74fc`,
+    data source `collection://4366ecd8-9e59-81a5-87ab-000bfdf2feee`. One row per
+    transaction; upsert key `County|Parcel|SaleDate|Price`; County labels are
+    `Franklin` / `Baltimore County` / `Polk` / `Cook` / `Hamilton` and the six
+    `... IN` counties (the legacy DB uses `Franklin OH` / `Baltimore Co MD` /
+    `Polk IA`). Adds `Comp Key`, `Parcel Count`, `First Seen`,
+    `Days to First Seen`, `Last Synced`, `Convey Number`, `Instrument Type`, and
+    the `SF-INCOMPLETE`, `MULTI-PARCEL-INFERRED` and `RATIO-REVIEW` flags.
+  - `County Sales Coverage (Weekly)` — database `4366ecd8-9e59-816d-80db-c7350e92a19a`,
+    data source `collection://4366ecd8-9e59-81fa-9497-000b6a63815b`. One row per
+    county per run (11 Tier A, including Polk, + 4 Tier C = 15). `SF Cache` on
+    Hamilton's rows is the job's own memory: never edit it.
+  - Only the job writes to them. It rebuilds its memory from these rows, so never
+    edit `Comp Key` or `First Seen`, and never add or duplicate rows by hand. Ops:
+    the repo's `docs/plans/2026-12-14-github-weekly-job.md`. Off switch: the
+    repository variable `WEEKLY_ENABLED`.
+  - The old `County Sales Comps (Worker)` and `County Sales Coverage (Worker)`
+    databases hold the same history up to 2026-11-29 and no longer update. Keep
+    them as an archive; do not read them for current data.
   - The legacy `County Sales Comps` database (above) is retained, unmodified,
     pending Gabriel's decision on archiving.
 - `../county-parcel-screen/references/county-endpoints.v1.json` — machine-readable
@@ -518,6 +533,11 @@ sales, so ratio-based arm's-length tests must be per-county, never global.
 
 **Per-entry length cap (same pass, and the reason the count cap alone is not enough).** The 6-entry rule bounds how MANY entries are inline, never how LARGE each is. Cap each full inline entry at **~2,000 characters**. An entry that would exceed it states its finding and verdict inline and puts the detail in the versions file or the relevant memory file. Check both caps in the pass that adds an entry.
 
+- **v0.14 (2026-12-14, Gabriel-directed):** The store moved from the hosted Notion
+  Worker to a weekly GitHub Actions job and two new "(Weekly)" databases; all 842
+  comps and 116 coverage rows were copied and compared field by field. Polk IA
+  marked as having no source. v0.11 compressed under the retention rule. No
+  doctrine, tier rule, flag, SF cap or use-code list changed.
 - **v0.13.2 (2026-11-23):** Changelog retention (Automation Audit R34-5): adopted the 6-entry / ~2,000-char rule above and applied it in the same pass. v0.10 back to v0.1 (11 entries, incl. v0.9 at 5,330 characters) moved verbatim to `versions/CHANGELOG-v0.1-v0.10.md`, one-line summaries left inline. Changelog text only; no procedure, trigger, description, tier or constant changed.
 - **v0.13.1 (2026-11-15):** Wording only: dollar figures in the body now read "USD n" with no dollar sign before a digit (the main-branch v0.12.1 rewrite, re-applied to the v0.13 cache capture, PR #268). No value changed.
 - **v0.13 (2026-11-14):** Hamilton OH promoted from Tier B to Tier A (no building
@@ -531,13 +551,7 @@ sales, so ratio-based arm's-length tests must be per-county, never global.
   are Tier B/C". That was true while Tier A held three clusters; with Cook IL
   (v0.10) and the Indianapolis cluster (v0.11) promoted it is six, so the line
   now names no count. Wording only; no county, tier or price rule changed.
-- **v0.11 (2026-10-30):** Indianapolis cluster IN (Marion, Hamilton, Boone,
-  Hendricks, Johnson, Hancock) promoted to Tier A as a partial-price source. The
-  Worker adapter is `src/counties/indiana.ts` + `src/sdf.ts`. Only priced
-  disclosures are emitted; confidential ones are counted on coverage. Industrial
-  class list 330/340/345/346/350/370 **ratified by Gabriel 2026-10-30**.
-  Worker county labels carry the state suffix (`Marion IN` ...) to stay distinct
-  from same-named counties elsewhere. No change to scored or governor constants.
+- **v0.11 (2026-10-30):** Indianapolis cluster IN promoted to Tier A (partial prices). Full text: `versions/CHANGELOG-v0.11-v0.16.md`
 - **v0.10 (2026-10-30):** Cook IL promoted to Tier A. Full text: `versions/CHANGELOG-v0.1-v0.10.md`
 - **v0.9.1 (2026-10-29):** Spelled out the cross-skill path of `dl_resume.py` (wording only). Full text: `versions/CHANGELOG-v0.1-v0.10.md`
 - **v0.9 (2026-10-15):** Closed the v0.8 Worker defect: Franklin government/exempt exclusion. Full text: `versions/CHANGELOG-v0.1-v0.10.md`
