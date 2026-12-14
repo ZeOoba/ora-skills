@@ -61,7 +61,8 @@ county verified individually before it's trusted in a real digest.
   "quiet" for its most recent 3-4 months — that is expected source behavior,
   not a coverage regression, and Step 8's regression check must not conflate
   the two (see Step 8 below).
-- **Polk IA** (Des Moines) — `POLKCOUNTY.csv` commercial sales export, 1987 to
+- **Polk IA** (Des Moines) — **NO SOURCE since November 2026 (see §9): the county
+  retired this export. What follows describes it as it was.** `POLKCOUNTY.csv` commercial sales export, 1987 to
   current, but lagging (newest `initial_entry_date` 2026-07-30 as of
   2026-10-01): `sale_date`, `price`, `instrument`
   (Deed | Contract), `seller`, `buyer`, book/pg, plus the CAMA snapshot
@@ -196,14 +197,14 @@ the digest header — a digest without its window is uninterpretable later.
 **Recording lag is real and it is the main correctness trap.** County data drops
 lag the actual deed recording by days to weeks, and different counties refresh
 on different cadences (Franklin's tax-accounting files are periodic bulk drops;
-Polk's sales CSV lags: newest `initial_entry_date` was 2026-07-30 as of 2026-10-01, so judge freshness by it, not by assumption; Ottawa's is annual). A strict `sale_date IN
+Polk's sales CSV lags: newest `initial_entry_date` was 2026-07-30 as of 2026-10-01, and the county retired it in November 2026, §9; Ottawa's is annual). A strict `sale_date IN
 window` query will permanently miss every deed that posted late. So: query the
 window, **and also** diff the full recent-sales key set against the prior run's
 persisted key set, and surface late arrivals in a separate `LATE-POSTED` block
 with their true sale date. Key = county + parcel ID + sale date + price.
 
 ### 2. Pull the universe, per county
-Scope is Tier A only (Franklin OH, Baltimore Co MD, Polk IA, Cook IL, Indianapolis cluster IN) — the
+Scope is Tier A only (Franklin OH, Baltimore Co MD, Polk IA (no source since 2026-11, §9), Cook IL, Indianapolis cluster IN) — the
 mappings below for other counties are carried forward for the documented
 expansion phase, not exercised in v0.2. Industrial use codes only, taken from
 county-parcel-screen's already-resolved mapping — Ohio DTE 300-series (`CLASSCD`/`CLASS` 3xx); Jackson MO Ascend
@@ -338,7 +339,10 @@ markets, median $/SF where derivable, plus any coverage regression (a Tier A
 county that returned nothing when it previously returned something is a
 **finding**, not an empty result) — with a link to the Notion database view.
 
-**Exception, Baltimore Co MD only:** its TRADATE lag runs ~4+ months (see the
+**Exception, Polk IA:** `SOURCE UNAVAILABLE` is expected (§9). Report it as a note
+("no source", never "no sales"), not as a finding.
+
+**Exception, Baltimore Co MD:** its TRADATE lag runs ~4+ months (see the
 Tier A coverage note above), so a run reporting few or zero new Baltimore Co
 transactions is EXPECTED, not a regression — do not flag it as one on its own.
 Only escalate Baltimore Co as a real finding if the pattern itself changes:
