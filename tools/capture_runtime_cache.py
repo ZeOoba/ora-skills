@@ -78,6 +78,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
+import pending_reimport as _pending_reimport  # noqa: E402
 from pending_reimport import (  # noqa: E402
     CACHE_ROOT, REPO, _primary_checkout, _read_bytes_long, installed_skill_dir,
     installed_skill_dirs, unreachable_cache_roots,
@@ -286,12 +287,15 @@ def platform_made(cache_root: Path) -> set:
     stays the safe failure."""
     try:
         data = json.loads((Path(cache_root).parent / 'manifest.json').read_text(encoding='utf-8'))
-    except (OSError, ValueError):
+    except (OSError, ValueError, RecursionError):
         return set()
     entries = data.get('skills') if isinstance(data, dict) else None
-    return {e['name'] for e in (entries if isinstance(entries, list) else [])
-            if isinstance(e, dict) and e.get('creatorType') == 'anthropic'
-            and isinstance(e.get('name'), str)}
+    makers = {}
+    for e in entries if isinstance(entries, list) else []:
+        if isinstance(e, dict) and isinstance(e.get('name'), str):
+            makers.setdefault(e['name'], []).append(e.get('creatorType'))
+    # A name that also has an entry by anyone else is not Anthropic's alone: keep it.
+    return {name for name, by in makers.items() if all(m == 'anthropic' for m in by)}
 
 
 def installed_dirs(cache_root: Path, ignore: set = frozenset(),
@@ -305,6 +309,20 @@ def installed_dirs(cache_root: Path, ignore: set = frozenset(),
     return {s: d for s, d in installed_skill_dirs(cache_root, rpm_root).items()
             if (d / 'SKILL.md').is_file() and s not in ignore
             and not (s in stock and d.parent == Path(cache_root))}
+
+
+def shadowed_store_copies(cache_root: Path, ignore: set = frozenset(),
+                          rpm_root: Path = None) -> list:
+    """Anthropic skills skipped by installed_dirs() whose name a store plugin also installs.
+    The legacy copy wins every lookup, so that plugin's copy is never seen: say so."""
+    rpm = Path(_pending_reimport.RPM_ROOT if rpm_root is None else rpm_root)
+    skipped = {s for s in platform_made(cache_root) - set(ignore)
+               if (Path(cache_root) / s / 'SKILL.md').is_file()
+               and not (REPO / s / 'SKILL.md').is_file()}
+    try:
+        return sorted({d.name for d in rpm.glob('plugin_*/skills/*') if d.name in skipped})
+    except OSError:
+        return []
 
 
 def installed_skills(cache_root: Path, ignore: set = frozenset(), rpm_root: Path = None) -> list:
@@ -562,7 +580,11 @@ def run(full: bool, dry_run: bool, cache_root: Path = CACHE_ROOT, rpm_root: Path
                 rc = 1
         save_state(state)
 
-    dirs = installed_dirs(cache_root, load_ignore(), rpm_root)
+    ignore = load_ignore()
+    dirs = installed_dirs(cache_root, ignore, rpm_root)
+    for s in shadowed_store_copies(cache_root, ignore, rpm_root):
+        _log(f"WARNING {s}: Anthropic's copy is skipped, but a store plugin also installs a "
+             'skill of this name, which is not captured -- check it by hand')
     skills = sorted(dirs)
     fps = {s: fingerprint(dirs[s]) for s in skills}
     candidates = skills if full else changed_skills(fps, state['fingerprints'])

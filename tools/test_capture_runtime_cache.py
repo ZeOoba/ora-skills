@@ -142,9 +142,22 @@ class PlatformManifestTests(unittest.TestCase):
         self.assertEqual(self._installed(), everything)
         for raw in (b'{not json', b'[]', b'null', b'{"skills": null}', b'\xff\xfe\x00',
                     b'{"skills": ["stock-new", {"name": ["x"], "creatorType": "anthropic"},'
-                    b' {"creatorType": "anthropic"}]}'):
+                    b' {"creatorType": "anthropic"}]}', b'[' * 200000):
             (self.base / 'manifest.json').write_bytes(raw)
             self.assertEqual(self._installed(), everything, raw)
+
+    def test_name_also_made_by_someone_else_is_kept(self):
+        for order in (('anthropic', 'user'), ('user', 'anthropic'), ('anthropic', None)):
+            self._manifest([{'name': 'stock-new', 'creatorType': m} for m in order])
+            self.assertIn('stock-new', self._installed(), order)
+
+    def test_store_plugin_copy_hidden_by_a_skipped_skill_is_reported(self):
+        self._skill(self.rpm / 'plugin_1' / 'skills' / 'stock-new')
+        self._skill(self.rpm / 'plugin_1' / 'skills' / 'user-made')
+        self._manifest([{'name': 'stock-new', 'creatorType': 'anthropic'}])
+        self.assertEqual(crc.shadowed_store_copies(self.cache, frozenset(), self.rpm),
+                         ['stock-new'])
+        self.assertEqual(crc.shadowed_store_copies(self.cache, {'stock-new'}, self.rpm), [])
 
     def test_repo_skill_is_kept_whatever_the_manifest_says(self):
         repo = self.base / 'repo'
