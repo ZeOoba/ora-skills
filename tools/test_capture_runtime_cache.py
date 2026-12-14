@@ -158,6 +158,21 @@ class PlatformManifestTests(unittest.TestCase):
         self.assertEqual(crc.shadowed_store_copies(self.cache, frozenset(), self.rpm),
                          ['stock-new'])
         self.assertEqual(crc.shadowed_store_copies(self.cache, {'stock-new'}, self.rpm), [])
+        with mock.patch.object(crc, 'REPO', self.cache):    # held by the repo: not skipped
+            self.assertEqual(crc.shadowed_store_copies(self.cache, frozenset(), self.rpm), [])
+
+    def test_store_folder_without_a_skill_is_not_reported(self):
+        (self.rpm / 'plugin_1' / 'skills' / 'stock-new').mkdir(parents=True)
+        self._manifest([{'name': 'stock-new', 'creatorType': 'anthropic'}])
+        self.assertEqual(crc.shadowed_store_copies(self.cache, frozenset(), self.rpm), [])
+
+    def test_run_logs_a_hidden_store_copy(self):
+        log = mock.Mock()
+        with mock.patch.multiple(crc, _log=log, installed_dirs=mock.Mock(return_value={}),
+                                 shadowed_store_copies=mock.Mock(return_value=['stock-new'])):
+            crc.run(full=False, dry_run=True, cache_root=self.cache, rpm_root=self.rpm)
+        self.assertTrue([c for c in log.call_args_list
+                         if c.args[0].startswith('WARNING stock-new:')], log.call_args_list)
 
     def test_repo_skill_is_kept_whatever_the_manifest_says(self):
         repo = self.base / 'repo'

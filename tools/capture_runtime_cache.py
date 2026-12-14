@@ -314,13 +314,15 @@ def installed_dirs(cache_root: Path, ignore: set = frozenset(),
 def shadowed_store_copies(cache_root: Path, ignore: set = frozenset(),
                           rpm_root: Path = None) -> list:
     """Anthropic skills skipped by installed_dirs() whose name a store plugin also installs.
-    The legacy copy wins every lookup, so that plugin's copy is never seen: say so."""
+    The legacy copy wins every lookup, so that plugin's copy is never seen: say so.
+    Names in the ignore file are excluded: those were ruled out by hand."""
     rpm = Path(_pending_reimport.RPM_ROOT if rpm_root is None else rpm_root)
     skipped = {s for s in platform_made(cache_root) - set(ignore)
                if (Path(cache_root) / s / 'SKILL.md').is_file()
                and not (REPO / s / 'SKILL.md').is_file()}
     try:
-        return sorted({d.name for d in rpm.glob('plugin_*/skills/*') if d.name in skipped})
+        return sorted({d.name for d in rpm.glob('plugin_*/skills/*')
+                       if d.name in skipped and (d / 'SKILL.md').is_file()})
     except OSError:
         return []
 
