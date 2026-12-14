@@ -1,6 +1,7 @@
 """Tests for tools/capture_runtime_cache.py: pure helpers, plus an end-to-end run against
 a synthetic git repo / origin / cache (never the live repo or runtime cache)."""
 import io
+import json
 import os
 import shutil
 import subprocess
@@ -10,6 +11,7 @@ import tempfile
 import time
 import unittest
 from pathlib import Path
+from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
@@ -101,6 +103,61 @@ class IgnoreTests(unittest.TestCase):
             (root / 'ora-a' / 'SKILL.md').write_text('x', encoding='utf-8')
             (root / 'docx' / 'SKILL.md').write_text('x', encoding='utf-8')
             self.assertEqual(crc.installed_skills(root, {'docx'}), ['ora-a'])
+
+
+class PlatformManifestTests(unittest.TestCase):
+    """The platform's manifest.json beside the legacy cache says who made each skill. One
+    made by Anthropic is never captured, so a skill Anthropic adds needs no ignore entry."""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.base = Path(self.tmp.name)
+        self.cache = self.base / 'skills'
+        self.rpm = self.base / 'rpm'
+        self.rpm.mkdir()
+        for name in ('stock-new', 'user-made', 'unlisted'):
+            self._skill(self.cache / name)
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def _skill(self, d):
+        d.mkdir(parents=True)
+        (d / 'SKILL.md').write_text('x', encoding='utf-8')
+
+    def _manifest(self, skills):
+        (self.base / 'manifest.json').write_text(json.dumps({'skills': skills}),
+                                                 encoding='utf-8')
+
+    def _installed(self):
+        return crc.installed_skills(self.cache, frozenset(), self.rpm)
+
+    def test_anthropic_skill_is_skipped_and_the_rest_are_kept(self):
+        self._manifest([{'name': 'stock-new', 'creatorType': 'anthropic'},
+                        {'name': 'user-made', 'creatorType': 'user'}])
+        self.assertEqual(self._installed(), ['unlisted', 'user-made'])
+
+    def test_missing_or_unreadable_manifest_skips_nothing(self):
+        everything = ['stock-new', 'unlisted', 'user-made']
+        self.assertEqual(self._installed(), everything)
+        for raw in (b'{not json', b'[]', b'null', b'{"skills": null}', b'\xff\xfe\x00',
+                    b'{"skills": ["stock-new", {"name": ["x"], "creatorType": "anthropic"},'
+                    b' {"creatorType": "anthropic"}]}'):
+            (self.base / 'manifest.json').write_bytes(raw)
+            self.assertEqual(self._installed(), everything, raw)
+
+    def test_repo_skill_is_kept_whatever_the_manifest_says(self):
+        repo = self.base / 'repo'
+        self._skill(repo / 'stock-new')
+        self._manifest([{'name': 'stock-new', 'creatorType': 'anthropic'}])
+        with mock.patch.object(crc, 'REPO', repo):
+            self.assertIn('stock-new', self._installed())
+
+    def test_store_plugin_install_is_kept(self):
+        # The manifest describes the legacy cache only, never an rpm store-plugin copy.
+        self._skill(self.rpm / 'plugin_1' / 'skills' / 'plugin-skill')
+        self._manifest([{'name': 'plugin-skill', 'creatorType': 'anthropic'}])
+        self.assertIn('plugin-skill', self._installed())
 
 
 class DedupTests(unittest.TestCase):

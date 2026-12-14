@@ -278,13 +278,33 @@ def load_ignore() -> set:
         return set()
 
 
+def platform_made(cache_root: Path) -> set:
+    """Skills the platform's own manifest.json (beside the legacy cache's skills dir) marks
+    as made by Anthropic. On 2026-12-14 two skills Anthropic had just added were captured
+    because the hand-kept ignore file did not name them yet. Anything unreadable or of an
+    unexpected shape contributes nothing: an unmarked skill is captured for review, which
+    stays the safe failure."""
+    try:
+        data = json.loads((Path(cache_root).parent / 'manifest.json').read_text(encoding='utf-8'))
+    except (OSError, ValueError):
+        return set()
+    entries = data.get('skills') if isinstance(data, dict) else None
+    return {e['name'] for e in (entries if isinstance(entries, list) else [])
+            if isinstance(e, dict) and e.get('creatorType') == 'anthropic'
+            and isinstance(e.get('name'), str)}
+
+
 def installed_dirs(cache_root: Path, ignore: set = frozenset(),
                    rpm_root: Path = None) -> dict:
     """{skill: installed dir} across the legacy cache AND the rpm store-plugin root,
     each resolved the same way every other drift reader resolves it (R34-6 follow-up:
-    reading only the legacy cache saw none of the ~100 rpm-installed skills)."""
+    reading only the legacy cache saw none of the ~100 rpm-installed skills). Leaves out
+    names in `ignore` and Anthropic's own skills (platform_made), except a name this repo
+    holds and an rpm copy, which the manifest does not describe."""
+    stock = {s for s in platform_made(cache_root) if not (REPO / s / 'SKILL.md').is_file()}
     return {s: d for s, d in installed_skill_dirs(cache_root, rpm_root).items()
-            if (d / 'SKILL.md').is_file() and s not in ignore}
+            if (d / 'SKILL.md').is_file() and s not in ignore
+            and not (s in stock and d.parent == Path(cache_root))}
 
 
 def installed_skills(cache_root: Path, ignore: set = frozenset(), rpm_root: Path = None) -> list:
