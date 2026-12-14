@@ -286,6 +286,10 @@ def changed_files(commit: str) -> list[str]:
     return [ln.strip() for ln in out.splitlines() if ln.strip()]
 
 
+def is_merge_commit(commit: str) -> bool:
+    return len(_git('rev-list', '--no-walk', '--parents', commit).split()) > 2
+
+
 def is_skill_dir(top: str) -> bool:
     return top not in SKIP and (REPO / top / 'SKILL.md').is_file()
 
@@ -1024,7 +1028,14 @@ def cmd_record_range(old: str, new: str) -> None:
 
 def cmd_record(commit: str, files: list[str] | None = None, shorthash: str | None = None,
                subject: str | None = None) -> None:
-    files = changed_files(commit) if files is None else files
+    if files is None:
+        # A merge commit off main (a feature branch taking main in) changes nothing that is
+        # ready to reimport: main's side is already recorded, and the branch's own work is
+        # recorded by its commits and again when the primary pulls it into main
+        # (record-range). Merge 2ad200f recorded seven installed skills this way (2026-12-13).
+        if is_merge_commit(commit) and not is_canonical_checkout():
+            return
+        files = changed_files(commit)
     hits = affected_skills(files)
     if not hits:
         return

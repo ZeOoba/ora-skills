@@ -1449,6 +1449,41 @@ class RecordRangeForPulls(CmdRecordDeliberatelyUnpublishedWarning):
         self._range(old, 'HEAD')
         self.assertIn('merged/pulled 1 commit(s)', self.fake_ledger['merged-skill'])
 
+    def _record_head(self):
+        with unittest.mock.patch('sys.stdout', new_callable=__import__('io').StringIO):
+            pr.cmd_record('HEAD')
+
+    def _merge_main_into_side(self):
+        """A side branch with its own commit merges main, which changed main-side-skill."""
+        self._git('checkout', '-q', '-b', 'side')
+        self._commit_skill('side-skill', 'name: side-skill\n', 'side edit')
+        self._git('checkout', '-q', 'main')
+        self._commit_skill('main-side-skill', 'name: main-side-skill\nv2\n', 'main edit')
+        self._git('checkout', '-q', 'side')
+        self._git('merge', '-q', '--no-ff', '-m', 'merge main into side', 'main')
+
+    def test_merge_commit_on_a_side_branch_records_nothing(self):
+        # 2026-12-13: merge 2ad200f on a feature branch recorded seven installed skills.
+        self._merge_main_into_side()
+        self.fake_ledger.clear()
+        self._record_head()
+        self.assertEqual(self.fake_ledger, {})
+
+    def test_ordinary_commit_on_a_side_branch_is_still_recorded(self):
+        self._git('checkout', '-q', '-b', 'side')
+        self._commit_skill('side-skill', 'name: side-skill\n', 'side edit')
+        self.fake_ledger.clear()
+        self._record_head()
+        self.assertEqual(set(self.fake_ledger), {'side-skill'})
+
+    def test_merge_commit_on_main_is_recorded_and_carries_the_side_branch(self):
+        self._merge_main_into_side()
+        self._git('checkout', '-q', 'main')
+        self._git('merge', '-q', '--no-ff', '-m', 'merge side', 'side')
+        self.fake_ledger.clear()
+        self._record_head()
+        self.assertEqual(set(self.fake_ledger), {'side-skill'})
+
     def test_post_rewrite_hook_records_rebases_only(self):
         hook = (Path(__file__).resolve().parent / 'hooks' / 'post-rewrite').read_text(encoding='utf-8')
         self.assertIn('[ "$1" = rebase ] && python tools/pending_reimport.py record-range '
