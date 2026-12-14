@@ -1030,10 +1030,13 @@ def cmd_record(commit: str, files: list[str] | None = None, shorthash: str | Non
                subject: str | None = None) -> None:
     if files is None:
         # A merge commit off main (a feature branch taking main in) changes nothing that is
-        # ready to reimport: main's side is already recorded, and the branch's own work is
-        # recorded by its commits and again when the primary pulls it into main
-        # (record-range). Merge 2ad200f recorded seven installed skills this way (2026-12-13).
+        # ready to reimport: main's side is recorded when the primary pulls it, and the
+        # branch's own work is recorded by its commits and again when the primary pulls it
+        # into main (record-range). Merge 2ad200f recorded seven installed skills this way
+        # (2026-12-13).
         if is_merge_commit(commit) and not is_canonical_checkout():
+            print('pending_reimport: merge commit outside the primary checkout on main; '
+                  'nothing recorded')
             return
         files = changed_files(commit)
     hits = affected_skills(files)
