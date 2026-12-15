@@ -1,6 +1,6 @@
 ---
 name: deal-execution
-description: "Use for an ORA acquisition from executed LOI through closing: PSA drafting and review, seller redlines (incl. Litera compares), DD and closing checklists, title review, PSA-vs-LOI conformance, and the pre-sign and pre-send gates. Pre-LOI work: acquisition-underwriting; LOIs to loi-generation."
+description: "Use for an ORA acquisition from executed LOI through closing: PSA drafting and review, seller redlines (incl. Litera compares), DD and closing checklists, title review, PSA-vs-LOI and estoppel conformance, pre-sign and pre-send gates. Pre-LOI work: acquisition-underwriting; LOIs: loi-generation."
 ---
 
 # Deal Execution — Oxford Realty Advisors (v1.21)

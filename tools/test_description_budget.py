@@ -133,6 +133,10 @@ check("listing: no description over LISTING_CAP",
       [nm for nm, n, _ in _rows if n > LISTING_CAP], [])
 check("listing: repo total within LISTING_TOTAL",
       sum(n for _, n, _ in _rows) <= LISTING_TOTAL, True)
+from description_budget import listing, main  # noqa: E402
+check("listing: an unreadable skill fails, not 0 chars", listing(["no-such-skill"]), 1)
+check("listing: refuses to combine with --budget",
+      main(["x", "--listing", "--budget", "40", "loi-generation"]), 1)
 
 print()
 if FAILURES:

@@ -49,7 +49,7 @@ turn. The skill may then read its `references/`, run its `scripts/` or fill its 
 ```yaml
 ---
 name: example-skill            # must equal the folder name
-description: Use when ...        # triggers + tie-breaks, <= 1024 chars, no versions or dates
+description: Use when ...        # <= 300 chars (listing budget), one tie-break max, no versions or dates
 ---
 # Example Skill (v1.0)           # version lives in the body H1, changelog in the body
 ```
@@ -327,7 +327,8 @@ eval harness's daily `runs/` output.
       reconciled before your commit's mirror sync can overwrite it.
 - [ ] Create `<skill-name>/SKILL.md`; the folder name is kebab-case and equals the frontmatter `name`.
 - [ ] Write the `description` as routing, not summary: lead with "Use when ...", list trigger phrases,
-      add "NOT X, use Y" tie-breaks, stay within 1024 characters. No version, date, changelog or step
+      at most one "X goes to Y" tie-break, stay within 300 characters
+      (`python tools/description_budget.py --listing`). No version, date, changelog or step
       summary (the gate rejects them). Overflow vocabulary goes in a `## BODY TRIGGERS` section.
 - [ ] Put the version in the body H1 as `# Title (vX.Y)` and history under `## Changelog`. If a change
       touches a scored or governor constant (DSCR, LTV, scorecard weights), say explicitly whether

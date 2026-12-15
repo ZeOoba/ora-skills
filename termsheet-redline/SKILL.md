@@ -1,6 +1,6 @@
 ---
 name: termsheet-redline
-description: "Use when ORA counters on the other side's paper (lease renewal RFP, tenant or landlord proposal, term sheet, counterparty LOI .docx): tracked-change markup from a short change list, cover email draft and round log. Triggers: redline their RFP, counter on their term sheet. Draft only."
+description: "Use when ORA counters on the other side's business-terms paper (renewal RFP, tenant or landlord proposal, term sheet, counterparty LOI .docx): tracked-change markup, cover email draft, round log. Triggers: redline their RFP, counter on their term sheet. Full lease/PSA redlines: legal-intelligence."
 ---
 
 # Term-Sheet Redline (v1.0)

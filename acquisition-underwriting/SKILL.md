@@ -1,6 +1,6 @@
 ---
 name: "acquisition-underwriting"
-description: "The single funnel for evaluating, screening, pricing or underwriting an ORA industrial/flex acquisition (modes SCREEN, SNAPSHOT, UNDERWRITE, COMPS, FULL). Triggers: underwrite, screen this deal, OM or broker package, cap rate, pro forma, IRR, buy box, scorecard, reassessed taxes, market research."
+description: "The single funnel for screening, pricing or underwriting an ORA industrial/flex acquisition (modes SCREEN, SNAPSHOT, UNDERWRITE, COMPS, FULL). Triggers: underwrite, screen this deal, OM, cap rate, pro forma, IRR, buy box, scorecard, reassessed taxes, transfer tax, abatement/PILOT, market research."
 ---
 
 # Acquisition Underwriting — Oxford Realty Advisors (v4.75 — Buy Box & Scorecard v1.1)
