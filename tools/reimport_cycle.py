@@ -162,8 +162,13 @@ def cmd_close(skills: list[str], note: str | None, clear: bool, sweep: bool,
               "installs. Nothing appended.")
         return 1
     today = _dt.date.today().isoformat()
-    body = note or (f"{', '.join(skills)} reimported via Cowork Save-skill; "
-                    "reimport_correlate CONFIRMED.")
+    # The confirmation line is always written: a --note used to REPLACE it, and a note
+    # without the word "confirmed" then made pending_reimport refuse to clear a verified
+    # install (2026-12-15, lease-renewal-pipeline, cleared with --force). Every skill is
+    # CONFIRMED by this point, so the line is true whatever the note says.
+    confirmed = (f"{', '.join(skills)} reimported via Cowork Save-skill; "
+                 "reimport_correlate CONFIRMED.")
+    body = f"{note}\n\n{confirmed}" if note else confirmed
     entry = REPO / "_staging" / today / "reimport_cycle_entry.md"
     entry.parent.mkdir(parents=True, exist_ok=True)
     header = f"## {today} -- {', '.join(skills)} reimport"

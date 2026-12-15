@@ -113,5 +113,40 @@ class CloseSweepIsStrict(unittest.TestCase):
         self.assertIn('closing sweep reported findings', out)
 
 
+
+class CloseNoteKeepsConfirmation(unittest.TestCase):
+    """2026-12-15: close --note "re-imported on second Save click" replaced the
+    CONFIRMED line, so pending_reimport's log-before-clear guard refused a verified
+    install. The note is now kept AND the confirmation line is always written."""
+
+    def test_custom_note_still_records_confirmation(self):
+        import datetime as dt
+        import io
+        import subprocess
+        import tempfile
+        import unittest.mock as m
+        from contextlib import redirect_stdout
+        import shutil
+        import pending_reimport as pr
+        repo = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, repo, True)
+        ok = lambda args, echo=True: subprocess.CompletedProcess(args, 0, stdout='', stderr='')
+        with m.patch.object(rc, '_run', side_effect=ok), \
+                m.patch.object(rc, 'REPO', repo), \
+                m.patch.object(rc._rcor, 'install_snapshot', return_value={}), \
+                m.patch.object(rc._rcor, 'mark_logged'), \
+                m.patch.object(rc._claims, 'foreign_holder', return_value=None), \
+                m.patch.object(rc._claims, 'release'), \
+                redirect_stdout(io.StringIO()):
+            code = rc.cmd_close(['demo-skill'], 're-imported on second Save click',
+                                clear=False, sweep=False)
+        self.assertEqual(code, 0)
+        entry = (repo / '_staging' / dt.date.today().isoformat()
+                 / 'reimport_cycle_entry.md').read_text(encoding='utf-8')
+        self.assertIn('re-imported on second Save click', entry)
+        self.assertIn('reimport_correlate CONFIRMED.', entry)
+        self.assertTrue(pr._CONFIRM_RE.search(entry))
+
+
 if __name__ == '__main__':
     unittest.main()

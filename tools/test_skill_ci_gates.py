@@ -640,11 +640,32 @@ class StagedImportTargets(TempRepo):
         self.assertEqual(g.staged_import_targets('a', self.root, deps={'a': ['target-markets.json']}), [])
 
 
+def _git_bash():
+    """Git for Windows' bash when it is installed but not on PATH (a plain Windows
+    shell), found from `git --exec-path` (<root>/mingw64/libexec/git-core ->
+    <root>/bin/bash.exe). None when there is no such bash, so the FAIL below still fires
+    on a machine with no bash at all."""
+    git = shutil.which('git')
+    if not git:
+        return None
+    try:
+        ep = subprocess.run([git, '--exec-path'], capture_output=True, text=True).stdout.strip()
+    except OSError:
+        return None
+    if not ep:
+        return None
+    parents = Path(ep).parents
+    if len(parents) < 3:
+        return None
+    cand = parents[2] / 'bin' / 'bash.exe'
+    return str(cand) if cand.is_file() else None
+
+
 class RunSuiteGlobArgs(unittest.TestCase):
     """tools/run_suite.sh's optional GLOB arguments (used by run_skill_suites.sh)."""
 
     def run_suite(self, *args):
-        bash = shutil.which('bash')
+        bash = shutil.which('bash') or _git_bash()
         if bash is None:
             self.fail('bash not on PATH')
         return subprocess.run([bash, str(REPO / 'tools' / 'run_suite.sh'), *args],
