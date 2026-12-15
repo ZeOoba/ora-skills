@@ -1,6 +1,6 @@
 ---
 name: "parcel-data-recovery"
-description: "Use to recover missing building SF, market value, year built or tax-delinquency data for rows in an ORA off-market screen workbook from county GIS and CAMA sources, then patch the master. Triggers: recover SF, parcel data gap, UNSCREENABLE or DATA-GAP rows. Companion to county-parcel-screen."
+description: "Use to recover missing building SF, market value, year built or tax-delinquency data in an ORA off-market screen workbook from county sources and patch the master. Companion to county-parcel-screen. Triggers: UNSCREENABLE rows, DATA-GAP rows, CAMA extract, county GIS pull, Wyandotte KS."
 ---
 
 # Parcel Data Recovery — ORA Off-Market Screens (v1.14)

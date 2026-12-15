@@ -1,6 +1,8 @@
 ---
 name: ratify-hurdle-rate
-description: "Use when Gabriel says ratify, confirm or lock in the hurdle rate: formal ratification of ORA's unlevered IRR hurdle in the capital_config table. Requires migration 015_hurdle_rate.sql to be applied first."
+description: >
+  Use when Gabriel says ratify, confirm or lock in the hurdle rate: formal ratification of ORA's unlevered IRR hurdle in the
+  capital_config table. Requires migration 015_hurdle_rate.sql to be applied first.
 ---
 
 # ratify-hurdle-rate (v1.3)
