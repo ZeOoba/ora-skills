@@ -16,6 +16,8 @@ Evaluate → compare → rule → graft → log → dispose. The deliverable is 
 5. **Graft minimal diffs** — each ratified fragment goes to its correct home per layering doctrine (one fact, one home). Never edit third-party plugin caches (updates clobber); lane commands own overlays on plugin skills. Commit own touched-set only; shared-checkout rules apply.
 6. **Log and dispose** — event_log entry citing the ruling, then an explicit disposition for the artifact: **SUPERSEDED** (pipeline covers it), **FILED** (named home; only if it will be used on a surface the pipeline doesn't reach), or **REJECTED** (record why — ECC-repo precedent). No loose templates left in transcripts as implicit adoptions.
 
+Tie-break: a plugin from the Claude plugin directory goes to `directory-plugin-comparison` first; it returns here for step 6.
+
 ## Common mistakes
 
 | Mistake | Fix |
