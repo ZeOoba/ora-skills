@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Tests for land_gate.evaluate. Stdlib only: python land/tests/test_land_gate.py"""
+"""Tests for land_gate.evaluate. Stdlib only: python merge-ready/tests/test_land_gate.py"""
 import json
 import sys
 import unittest

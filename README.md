@@ -33,7 +33,7 @@ git tooling that keeps the library itself honest.
 
 | | |
 |---|---|
-| Live skills | 116 top-level folders with a `SKILL.md` (recount: `ls */SKILL.md \| wc -l`) |
+| Live skills | 115 top-level folders with a `SKILL.md` (recount: `ls */SKILL.md \| wc -l`) |
 | Shared data | [`target-markets.json`](target-markets.json), the canonical buy-box market list, injected into 8 skills at package time |
 | Shared code | [`tools/ora_doc_qc.py`](tools/ora_doc_qc.py), the document-QC harness, injected into 5 QC skills as `scripts/ora_doc_qc.py` |
 | Tooling | [`tools/`](tools): packaging, CI gates, drift and mirror sync, hooks, 26 `tools/test_*.py` suites |
@@ -81,7 +81,7 @@ derived copies; Cowork only picks up a change when a packaged `.skill` is import
 
 ## Skill catalog
 
-116 skills, grouped by domain. One more, `personal-portfolio`, is kept local-only and gitignored because it holds personal (non-firm) financial data. Purposes are condensed from each skill's frontmatter `description`;
+115 skills, grouped by domain. One more, `personal-portfolio`, is kept local-only and gitignored because it holds personal (non-firm) financial data. Purposes are condensed from each skill's frontmatter `description`;
 the `SKILL.md` is authoritative. Expand a group to browse it.
 
 <details open>
@@ -244,7 +244,7 @@ the `SKILL.md` is authoritative. Expand a group to browse it.
 </details>
 
 <details>
-<summary><strong>Engineering, git and repo tooling</strong> (14)</summary>
+<summary><strong>Engineering, git and repo tooling</strong> (13)</summary>
 
 | Skill | Purpose |
 |---|---|
@@ -254,7 +254,6 @@ the `SKILL.md` is authoritative. Expand a group to browse it.
 | `branch-catchup` | Brings a long-lived branch up to date with `origin/main` in a worktree, conflict by conflict |
 | `adversarial-merge-gate` | Second-reviewer gate before merging blast-radius or multi-session changes |
 | `merge-ready` | Merge-readiness gate for one or several PRs, merge on explicit yes, post-merge cleanup |
-| `land` | Thin readiness-to-merge chain for one explicitly named PR |
 | `package-and-stage-skill` | Packages a repo skill edit into a validated, importable `.skill` |
 | `repo-architecture` | Navigation guide to the most active ORA repos: layout, data flow, deploy path, gotchas |
 | `repo-architecture-review` | Cross-repo architecture-diagram audit producing a ranked punch list |
@@ -287,7 +286,7 @@ the Claude platform at runtime and are deliberately not vendored here.
 
 ```text
 ora-skills/
-├── <skill>/                 one folder per skill (116)
+├── <skill>/                 one folder per skill (115)
 │   ├── SKILL.md             required: frontmatter + procedure
 │   ├── references/          optional lookup data and doctrine
 │   ├── scripts/             optional helpers (and their test_*.py suites)
@@ -465,7 +464,7 @@ Never delete. Every step below exists because a past retirement skipped it.
 5. Remove it from the [catalog](#skill-catalog).
 
 Retired so far include `deal-screen`, `cap-rate-snapshot`, `market-comp-analyzer` and `underwrite`
-(absorbed into `acquisition-underwriting` modes), `rent-comp` (absorbed into COMPS mode), and
+(absorbed into `acquisition-underwriting` modes), `rent-comp` (absorbed into COMPS mode), `land` (absorbed into `merge-ready`), and
 `census-acs-extract`, `re-operations`, `maintenance-analytics`, `conversation-archival`,
 `code-debugging-optimizations`, `oxford-cc-strategic-audit`, `build-with-gate-reviews` and
 `investor-relations`.

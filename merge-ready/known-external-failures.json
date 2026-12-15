@@ -1,5 +1,5 @@
 {
-  "_doc": "Checks that may be red without stopping /land. Only entries listed here are informational; every other failing check stops the run. Match is exact on repo + check name. Add an entry only with evidence of a non-code cause, and remove it when the cause is fixed.",
+  "_doc": "Checks that may be red without stopping merge-ready (single-PR land path). Only entries listed here are informational; every other failing check stops the run. Match is exact on repo + check name. Add an entry only with evidence of a non-code cause, and remove it when the cause is fixed.",
   "informational": [
     {
       "repo": "ZeOoba/Website",

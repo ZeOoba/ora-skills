@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""land_gate.py - readiness verdict for /land. Stdlib only.
+"""land_gate.py - readiness verdict for merge-ready's single-PR land path. Stdlib only.
 
 Reads `gh pr view --json state,mergeable,reviewDecision,files` and
 `gh pr checks --json name,bucket,state,link` from files, plus
