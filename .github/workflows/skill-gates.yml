@@ -65,12 +65,6 @@ jobs:
       - name: Frontmatter (all skills) + tree hygiene + shared-dep declarations
         run: python tools/skill_ci_gates.py frontmatter
 
-      # The harness lists every skill in one fixed-size listing; past it, descriptions render
-      # as bare names and stop triggering (35 skills on 2026-12-15, PRs 401/402). Fails on any
-      # description over 300 chars or a repo total over LISTING_TOTAL.
-      - name: Skill-listing description budget
-        run: python tools/description_budget.py --listing
-
       - name: No tracked Claude memory files (node_type memory / event_log frontmatter)
         run: python tools/skill_ci_gates.py memory-files
 
@@ -89,6 +83,13 @@ jobs:
         env:
           GITHUB_EVENT_BEFORE: ${{ github.event.before }}
         run: python tools/skill_ci_gates.py suite-continuity --base auto
+
+      # The harness lists every skill in one fixed-size listing; past it, descriptions render
+      # as bare names and stop triggering (35 skills on 2026-12-15, PRs 401/402). Fails on any
+      # description over 300 chars or a repo total over LISTING_TOTAL. Last in the job
+      # so a budget failure never hides the other gates' results.
+      - name: Skill-listing description budget
+        run: python tools/description_budget.py --listing
 
   skill-tests:
     runs-on: ${{ vars.CI_RUNNER == 'self' && fromJSON('["self-hosted","windows","ora-ci"]') || 'ubuntu-latest' }}

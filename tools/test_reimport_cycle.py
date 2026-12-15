@@ -126,8 +126,10 @@ class CloseNoteKeepsConfirmation(unittest.TestCase):
         import tempfile
         import unittest.mock as m
         from contextlib import redirect_stdout
+        import shutil
         import pending_reimport as pr
         repo = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, repo, True)
         ok = lambda args, echo=True: subprocess.CompletedProcess(args, 0, stdout='', stderr='')
         with m.patch.object(rc, '_run', side_effect=ok), \
                 m.patch.object(rc, 'REPO', repo), \
