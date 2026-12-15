@@ -33,7 +33,7 @@ git tooling that keeps the library itself honest.
 
 | | |
 |---|---|
-| Live skills | 114 top-level folders with a `SKILL.md` (recount: `ls */SKILL.md \| wc -l`) |
+| Live skills | 116 top-level folders with a `SKILL.md` (recount: `ls */SKILL.md \| wc -l`) |
 | Shared data | [`target-markets.json`](target-markets.json), the canonical buy-box market list, injected into 8 skills at package time |
 | Shared code | [`tools/ora_doc_qc.py`](tools/ora_doc_qc.py), the document-QC harness, injected into 5 QC skills as `scripts/ora_doc_qc.py` |
 | Tooling | [`tools/`](tools): packaging, CI gates, drift and mirror sync, hooks, 26 `tools/test_*.py` suites |
@@ -81,7 +81,7 @@ derived copies; Cowork only picks up a change when a packaged `.skill` is import
 
 ## Skill catalog
 
-114 skills, grouped by domain. One more, `personal-portfolio`, is kept local-only and gitignored because it holds personal (non-firm) financial data. Purposes are condensed from each skill's frontmatter `description`;
+116 skills, grouped by domain. One more, `personal-portfolio`, is kept local-only and gitignored because it holds personal (non-firm) financial data. Purposes are condensed from each skill's frontmatter `description`;
 the `SKILL.md` is authoritative. Expand a group to browse it.
 
 <details open>
@@ -168,7 +168,7 @@ the `SKILL.md` is authoritative. Expand a group to browse it.
 </details>
 
 <details>
-<summary><strong>Asset and property management</strong> (17)</summary>
+<summary><strong>Asset and property management</strong> (18)</summary>
 
 | Skill | Purpose |
 |---|---|
@@ -179,6 +179,7 @@ the `SKILL.md` is authoritative. Expand a group to browse it.
 | `ora-rent-roll-snapshot` | Reads the shared weekly owned-asset rent-roll snapshot and enforces its 45-day stale flag |
 | `pm-portal-pnl-export` | Bulk-downloads and merges monthly P&L exports from property-manager portals |
 | `capex-budgeting` | Multi-year capital plans and reserve studies |
+| `asset-business-plan` | One plan per owned asset, then a quarterly plan-vs-actual review against ratified variance flags |
 | `capital-asset-register` | Building-system asset register: nameplate data, remaining useful life, replacement pipeline |
 | `capital-bid-comparison` | Levels competing contractor bids, code-checks them and recommends an award |
 | `quote-intake` | Reviews one contractor quote or invoice, benchmarks its unit price and writes the ledger row |
@@ -265,11 +266,12 @@ the `SKILL.md` is authoritative. Expand a group to browse it.
 </details>
 
 <details>
-<summary><strong>Setup, governance and website</strong> (6)</summary>
+<summary><strong>Setup, governance and website</strong> (7)</summary>
 
 | Skill | Purpose |
 |---|---|
 | `ora-setup-audit` | The canonical audit of the Claude Code/Cowork setup: skills, plugins, connectors, hooks, fleets |
+| `directory-plugin-comparison` | Compares a Claude directory plugin with the ORA stack, component by component, with an install verdict |
 | `external-artifact-intake` | Evaluates an outside prompt, repo, skill or plugin against the current setup |
 | `ora-open-decisions` | Collects every open decision in a session and asks them as ranked multiple choice |
 | `cowork-settings` | Versions, diffs and publishes the Cowork global settings document |
@@ -285,7 +287,7 @@ the Claude platform at runtime and are deliberately not vendored here.
 
 ```text
 ora-skills/
-├── <skill>/                 one folder per skill (114)
+├── <skill>/                 one folder per skill (116)
 │   ├── SKILL.md             required: frontmatter + procedure
 │   ├── references/          optional lookup data and doctrine
 │   ├── scripts/             optional helpers (and their test_*.py suites)
