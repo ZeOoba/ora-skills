@@ -1,6 +1,6 @@
 ---
 name: "estoppel-request-generation"
-description: "Use to build tenant estoppel certificate requests pre-filled from abstracted lease data, putting every known lease defect to the tenant to cure. Triggers: estoppel, tenant estoppel, SNDA, send estoppels, what should the estoppels say; also DD on occupied acquisitions. Draft only; Gabriel sends."
+description: "Use to draft and send tenant estoppel certificate requests pre-filled from abstracted lease data, putting every known lease defect to the tenant to cure. Triggers: draft or send estoppels, estoppel or SNDA forms, what should the estoppels say. Clause analysis: legal-intelligence. Draft only."
 ---
 
 # Estoppel Request Generation — Oxford Realty Advisors (v1.3)

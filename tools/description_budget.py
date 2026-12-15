@@ -17,10 +17,11 @@ Usage:
   python tools/description_budget.py                 # every skill, tightest first
   python tools/description_budget.py <skill> [...]   # named skills
   python tools/description_budget.py --budget 40 <skill>
-  python tools/description_budget.py --listing
-        # skill-LISTING budget: every description <= LISTING_CAP chars and the
-        # repo total <= LISTING_TOTAL. Exit 1 on either breach.
         # exit 1 unless <skill> has >= 40 chars of headroom -- use before a planned edit
+  python tools/description_budget.py --listing [<skill> ...]
+        # skill-LISTING budget: every description <= LISTING_CAP chars and the
+        # repo total <= LISTING_TOTAL. Exit 1 on either breach or on any unreadable
+        # skill. Cannot be combined with --budget.
 
 Exit: 0 = all named skills fit (and clear --budget if given), 1 = at least one does not.
 """
@@ -144,20 +145,27 @@ def skills():
 
 def listing(targets):
     """Per-skill cap plus repo-wide total for the skill-listing budget."""
-    rows = [read(s) for s in targets]
-    over = sorted(((n, nm) for nm, n, err in rows if n > LISTING_CAP), reverse=True)
-    total = sum(n for _, n, _ in rows)
+    rows = [(s, *read(s)) for s in targets]
+    # An unreadable skill counts 0 chars, so it must fail rather than pass quietly.
+    errs = [(s, err) for s, _, _, err in rows if err]
+    for s, err in errs:
+        print(f"{s:34} ERROR {err}")
+    over = sorted(((n, s) for s, _, n, err in rows if not err and n > LISTING_CAP),
+                  reverse=True)
+    total = sum(n for _, _, n, _ in rows)
     for n, nm in over:
         print(f"{nm:34} {n:>5}/{LISTING_CAP}  OVER listing cap by {n - LISTING_CAP}")
     print(f"listing total {total}/{LISTING_TOTAL} across {len(rows)} skills"
           f"  (headroom {LISTING_TOTAL - total})")
-    return 1 if over or total > LISTING_TOTAL else 0
+    return 1 if errs or over or total > LISTING_TOTAL else 0
 
 
 def main(argv):
     want = 0
     args = argv[1:]
     if "--listing" in args:
+        if "--budget" in args:
+            print("--listing cannot be combined with --budget"); return 1
         args.remove("--listing")
         return listing(args or list(skills()))
     if "--budget" in args:

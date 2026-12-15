@@ -1,6 +1,6 @@
 ---
 name: legal-intelligence
-description: "ORA legal analysis and clause library: review, compare, redline or negotiate leases, PSAs, loan documents, solar leases and vendor contracts on counterparty paper (indemnity, default, guaranty, CAM, assignment, SNDA). PSA drafts enter via deal-execution; estoppels: estoppel-request-generation."
+description: "ORA legal analysis and clause library: review, compare, redline or negotiate leases, PSAs, loan docs, solar leases and vendor contracts on counterparty paper, incl. SNDA and estoppel-clause analysis. PSA drafts enter via deal-execution; estoppel certificate drafting: estoppel-request-generation."
 ---
 
 # Legal Intelligence — Oxford Realty Advisors (v1.4.3)
