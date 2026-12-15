@@ -1,9 +1,15 @@
 ---
 name: insurance-renewal-review
-description: "Use when the user says: review insurance policies, insurance renewal review, how has insurance changed, premium history, shop our insurance, self-insure, insurance declarations, coverage changes, deductible options, insurance dashboard — or points at a folder of insurance PDFs/declarations. Also trigger when a folder holds scanned carrier declarations (Erie, Selective, Westchester/Chubb, Mesa, Hartford) and the user asks for trends, comparisons, or a renewal decision, or asks whether the trackers and named insureds match the declarations. Oxford Realty Advisors property insurance renewal review."
+description: "Use for ORA property insurance renewal review: premium history and trends, coverage and deductible changes, shopping or self-insuring, declarations dashboards, or checking trackers and named insureds against carrier declarations. Triggers: insurance renewal, premium history, review our policies."
 ---
 
 # Insurance Renewal Review — ORA (v2.0.3)
+
+## BODY TRIGGERS
+
+Full trigger and routing text moved from the frontmatter description to keep the skill listing within its size budget:
+
+Use when the user says: review insurance policies, insurance renewal review, how has insurance changed, premium history, shop our insurance, self-insure, insurance declarations, coverage changes, deductible options, insurance dashboard — or points at a folder of insurance PDFs/declarations. Also trigger when a folder holds scanned carrier declarations (Erie, Selective, Westchester/Chubb, Mesa, Hartford) and the user asks for trends, comparisons, or a renewal decision, or asks whether the trackers and named insureds match the declarations. Oxford Realty Advisors property insurance renewal review.
 
 Codifies the extraction/compare/flag pass built 2026-08-13 and materially extended 2026-08-17 (adding a 7th property, correcting two analytical errors, and reconciling three source workbooks against the declarations).
 

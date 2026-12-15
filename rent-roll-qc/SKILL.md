@@ -1,9 +1,15 @@
 ---
 name: rent-roll-qc
-description: "Use when the user mentions: audit rent roll, QC rent roll, rent roll check, clean up rent roll, prep rent roll, finalize rent roll, rent roll before sending, review rent roll, rent roll ready to send, polish rent roll, institutional rent roll, format rent roll for delivery, or any request to quality-check a rent roll spreadsheet before sending it to a third party — the final quality audit and institutional polish for rent roll spreadsheets before external delivery. Also trigger when the user uploads a rent roll file and mentions a recipient such as a lender, PM company, property manager, investor, buyer, broker, attorney, or appraiser, and on any rent roll received from a seller or broker during underwriting intake (inbound column-integrity check, Step 0A). This skill does NOT change data values — it fixes structural defects, standardizes inconsistencies, and flags gaps the user must resolve before delivery."
+description: "Use to QC and institutionally polish a rent roll before it goes to a lender, PM, investor, buyer, broker, attorney or appraiser, and to check an inbound seller rent roll's columns. Fixes structure and flags gaps; never changes data values. Triggers: QC rent roll, rent roll ready to send."
 ---
 
 # Rent Roll QC — Pre-Delivery Audit and Inbound Integrity Check (v1.2.1)
+
+## BODY TRIGGERS
+
+Full trigger and routing text moved from the frontmatter description to keep the skill listing within its size budget:
+
+Use when the user mentions: audit rent roll, QC rent roll, rent roll check, clean up rent roll, prep rent roll, finalize rent roll, rent roll before sending, review rent roll, rent roll ready to send, polish rent roll, institutional rent roll, format rent roll for delivery, or any request to quality-check a rent roll spreadsheet before sending it to a third party — the final quality audit and institutional polish for rent roll spreadsheets before external delivery. Also trigger when the user uploads a rent roll file and mentions a recipient such as a lender, PM company, property manager, investor, buyer, broker, attorney, or appraiser, and on any rent roll received from a seller or broker during underwriting intake (inbound column-integrity check, Step 0A). This skill does NOT change data values — it fixes structural defects, standardizes inconsistencies, and flags gaps the user must resolve before delivery.
 
 Two uses. **Outbound:** a final quality audit before a rent roll goes to an external counterparty (Steps 0–2). **Inbound:** a column-integrity check on any rent roll received from a seller or broker, run before NOI is built (Step 0A). **Do not change, fabricate, or infer any data values in either use.**
 

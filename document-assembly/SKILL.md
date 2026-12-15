@@ -1,9 +1,15 @@
 ---
 name: document-assembly
-description: "Use when the user says: draft letter, IC memo, demand letter, renewal offer, tenant notice, rent increase letter, default notice, template, document from template — Oxford Realty Advisors documents generated from the template library and auto-populated from Notion. Does NOT draft letters of intent — LOIs are produced exclusively by the loi-generation skill. Does NOT draft lease addenda or amendments — those are produced exclusively by the lease-addendum skill. Does NOT draft tenant estoppel certificates — those are produced exclusively by the estoppel-request-generation skill."
+description: "Use to generate ORA documents from the template library, filled from Notion: IC memo, demand letter, renewal offer, tenant notice, rent increase or default notice, document from template. No LOIs (loi-generation), lease amendments (lease-addendum) or estoppels (estoppel-request-generation)."
 ---
 
 # Document Assembly (v1.7.1)
+
+## BODY TRIGGERS
+
+Full trigger and routing text moved from the frontmatter description to keep the skill listing within its size budget:
+
+Use when the user says: draft letter, IC memo, demand letter, renewal offer, tenant notice, rent increase letter, default notice, template, document from template — Oxford Realty Advisors documents generated from the template library and auto-populated from Notion. Does NOT draft letters of intent — LOIs are produced exclusively by the loi-generation skill. Does NOT draft lease addenda or amendments — those are produced exclusively by the lease-addendum skill. Does NOT draft tenant estoppel certificates — those are produced exclusively by the estoppel-request-generation skill.
 
 ## Changelog
 

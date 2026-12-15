@@ -1,9 +1,15 @@
 ---
 name: verified-deal-recon
-description: "Use whenever ONE named acquisition target — a street address, a property name, or a single offering memorandum — needs a real pursue/pass decision before underwriting: Oxford Realty Advisors' adversarially-verified SINGLE-TARGET PRE-SCREEN DEFAULT. Trigger on: pre-screen this, screen this property, is this worth underwriting, first look, recon this deal, verified deal recon, should we pursue, worth a look. NOT for batch-triaging a broker inbox and NOT for off-market owner lead-lists. Does NOT underwrite — hands off to acquisition-underwriting."
+description: "ORA's single-target pre-screen default: an adversarially verified pursue/pass call on one named target (address, property or OM) before underwriting. Triggers: pre-screen this, is this worth underwriting, first look, should we pursue. Not for broker batches; hands off to acquisition-underwriting."
 ---
 
 # Verified Deal Recon — ORA single-target pre-screen (v1.8)
+
+## BODY TRIGGERS
+
+Full trigger and routing text moved from the frontmatter description to keep the skill listing within its size budget:
+
+Use whenever ONE named acquisition target — a street address, a property name, or a single offering memorandum — needs a real pursue/pass decision before underwriting: Oxford Realty Advisors' adversarially-verified SINGLE-TARGET PRE-SCREEN DEFAULT. Trigger on: pre-screen this, screen this property, is this worth underwriting, first look, recon this deal, verified deal recon, should we pursue, worth a look. NOT for batch-triaging a broker inbox and NOT for off-market owner lead-lists. Does NOT underwrite — hands off to acquisition-underwriting.
 
 Runs the `verified-deal-recon` workflow: one recon pass, three adversarial verifiers working independently, one synthesized brief. The verifiers do their own research and are instructed to refute the recon — that adversarial step is the whole point, and it is what separates this from the bare `deal-recon` agent (instant first-look only).
 

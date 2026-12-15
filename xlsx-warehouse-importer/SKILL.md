@@ -1,10 +1,16 @@
 ---
 name: xlsx-warehouse-importer
-description: "Use when a spreadsheet or JSON extract (broker loss runs, PCA/capex register, assessor export, dec pages, any xlsx a Cowork session produced) must be loaded into the oxford-command-center SQLite warehouse as a new importer script — scaffold, validation rules, property-id crosswalk, idempotency and test checklist. Trigger on: import this xlsx into the warehouse, new importer script, warehouse:import, load the register into the warehouse, loss-run importer, PCA importer, ingest extraction register, importer template. Pattern source is scripts/import-insurance-data.ts. Does NOT cover the P&L/QuickBooks ingest (ingest.ts), migrations (architect-owned) or surfaces that read the data."
+description: "Use to load a spreadsheet or JSON extract (loss runs, PCA or capex register, assessor export, dec pages) into the oxford-command-center SQLite warehouse as a new importer script: scaffold, validation, property-id crosswalk, idempotency, tests. Not the QuickBooks ingest, migrations or readers."
 license: ORA Internal
 ---
 
 # xlsx-to-warehouse importer (v1.0.2)
+
+## BODY TRIGGERS
+
+Full trigger and routing text moved from the frontmatter description to keep the skill listing within its size budget:
+
+Use when a spreadsheet or JSON extract (broker loss runs, PCA/capex register, assessor export, dec pages, any xlsx a Cowork session produced) must be loaded into the oxford-command-center SQLite warehouse as a new importer script — scaffold, validation rules, property-id crosswalk, idempotency and test checklist. Trigger on: import this xlsx into the warehouse, new importer script, warehouse:import, load the register into the warehouse, loss-run importer, PCA importer, ingest extraction register, importer template. Pattern source is scripts/import-insurance-data.ts. Does NOT cover the P&L/QuickBooks ingest (ingest.ts), migrations (architect-owned) or surfaces that read the data.
 
 The importer pattern has been built for assessments, insurance loss runs and dec pages, and is next needed for the PCA register. Reuse it; do not reinvent it. Reference implementation: `oxford-command-center/scripts/import-insurance-data.ts` (read it first, it is the spec). Sibling: `oxford-command-center/scripts/import-assessments.ts`.
 

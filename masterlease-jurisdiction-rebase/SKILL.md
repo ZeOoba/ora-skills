@@ -1,9 +1,15 @@
 ---
 name: masterlease-jurisdiction-rebase
-description: "Use when the user mentions: new master lease version, rebase the lease templates, regenerate the MD/MO templates, jurisdiction overlay, conform the lease to a state, state-conformed lease template, update property lease forms, lease template for Easton / Salisbury / Northwood / Raytown / Columbia, or uploads a new ORA_MasterLease_ShallowBayIndustrial_v*.docx or ORA_MasterLease_ShallowBay_MultiTenantMG_v*.docx (v2.x NNN / v3.x MG lines, read from the footer tag). Also use when adding a NEW property or state overlay, or converting a property to NNN. Rebases Oxford Realty Advisors jurisdiction-conformed Master Lease property templates onto a new master revision in one command, and generates state-conformed (MD/MO) property templates from the OH-anchored master. Companion to lease-form-qc (which QCs drafted leases); this skill produces the templates leases are drafted FROM."
+description: "Use to rebase ORA's state-conformed Master Lease property templates onto a new master revision, add a property or state overlay, or convert a property to NNN. Triggers: new master lease version, rebase the lease templates, jurisdiction overlay. Makes templates; lease-form-qc checks drafted leases."
 ---
 
 # Master Lease Jurisdiction Rebase — Oxford Realty Advisors (v1.11.1)
+
+## BODY TRIGGERS
+
+Full trigger and routing text moved from the frontmatter description to keep the skill listing within its size budget:
+
+Use when the user mentions: new master lease version, rebase the lease templates, regenerate the MD/MO templates, jurisdiction overlay, conform the lease to a state, state-conformed lease template, update property lease forms, lease template for Easton / Salisbury / Northwood / Raytown / Columbia, or uploads a new ORA_MasterLease_ShallowBayIndustrial_v*.docx or ORA_MasterLease_ShallowBay_MultiTenantMG_v*.docx (v2.x NNN / v3.x MG lines, read from the footer tag). Also use when adding a NEW property or state overlay, or converting a property to NNN. Rebases Oxford Realty Advisors jurisdiction-conformed Master Lease property templates onto a new master revision in one command, and generates state-conformed (MD/MO) property templates from the OH-anchored master. Companion to lease-form-qc (which QCs drafted leases); this skill produces the templates leases are drafted FROM.
 
 One-command regeneration of state-conformed property lease templates whenever the
 controlled master (`ORA_MasterLease_ShallowBayIndustrial_v*.docx`) revs. Built from the

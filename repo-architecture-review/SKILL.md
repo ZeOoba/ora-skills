@@ -1,10 +1,16 @@
 ---
 name: repo-architecture-review
-description: "Use when Gabriel says: review my repos, audit my architecture, review the diagrams in my repos, cross-repo review, how do my systems talk to each other, find inefficiencies across my apps — a cross-repo architecture-diagram audit of Oxford Realty Advisors' GitHub repos (mermaid in README/docs, .drawio, .puml, plus surrounding prose) screened against failure patterns already proven costly here. Produces a prioritized, evidence-cited punch list — does not implement fixes. Distinct from `ora-setup-audit` (audits the Claude Code/Cowork setup itself, not application repos)."
+description: "Use for a cross-repo architecture-diagram audit of ORA's GitHub repos (mermaid, drawio, puml, prose) against failure patterns proven costly here; yields a prioritized, cited punch list, no fixes. Triggers: review my repos, audit my architecture, how do systems talk. Setup audits: ora-setup-audit."
 license: ORA Internal
 ---
 
 # Repo Architecture Review (v1.1)
+
+## BODY TRIGGERS
+
+Full trigger and routing text moved from the frontmatter description to keep the skill listing within its size budget:
+
+Use when Gabriel says: review my repos, audit my architecture, review the diagrams in my repos, cross-repo review, how do my systems talk to each other, find inefficiencies across my apps — a cross-repo architecture-diagram audit of Oxford Realty Advisors' GitHub repos (mermaid in README/docs, .drawio, .puml, plus surrounding prose) screened against failure patterns already proven costly here. Produces a prioritized, evidence-cited punch list — does not implement fixes. Distinct from `ora-setup-audit` (audits the Claude Code/Cowork setup itself, not application repos).
 
 v1.1 (2026-10-13): Step 2 gains a mandatory clone-currency check (fetch, behind/ahead/dirty table); Step 4 reads diagrams from `origin/main` when a clone is behind. Cause: the 2026-10-13 review ran against stale clones.
 

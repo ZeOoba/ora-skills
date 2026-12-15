@@ -1,9 +1,15 @@
 ---
 name: termsheet-redline
-description: Use when ORA counters a broker's or counterparty's business-terms document on THEIR paper -- a lease renewal RFP, tenant or landlord proposal, term sheet, or counterparty LOI (.docx) -- by marking up their own document as tracked changes from a short change list, then drafting the cover email and logging the round. Trigger on redline their RFP, mark up the broker's proposal, counter on their term sheet, redline this proposal with our numbers, revise the redline with new rent, track changes on their LOI. NOT ORA's own lease paper (new leases use lease-generation; amendments use lease-addendum); NOT full lease, PSA or loan-document redlines (legal-intelligence, deal-execution); NOT ORA-issued LOIs (loi-generation); NOT deciding the renewal terms or modelling them (lease-renewal-pipeline and its renewal_economics.py reference script). Draft only: the cover email is never sent without Gabriel's in-turn confirmation.
+description: "Use when ORA counters on the other side's paper (lease renewal RFP, tenant or landlord proposal, term sheet, counterparty LOI .docx): tracked-change markup from a short change list, cover email draft and round log. Triggers: redline their RFP, counter on their term sheet. Draft only."
 ---
 
 # Term-Sheet Redline (v1.0)
+
+## BODY TRIGGERS
+
+Full trigger and routing text moved from the frontmatter description to keep the skill listing within its size budget:
+
+Use when ORA counters a broker's or counterparty's business-terms document on THEIR paper -- a lease renewal RFP, tenant or landlord proposal, term sheet, or counterparty LOI (.docx) -- by marking up their own document as tracked changes from a short change list, then drafting the cover email and logging the round. Trigger on redline their RFP, mark up the broker's proposal, counter on their term sheet, redline this proposal with our numbers, revise the redline with new rent, track changes on their LOI. NOT ORA's own lease paper (new leases use lease-generation; amendments use lease-addendum); NOT full lease, PSA or loan-document redlines (legal-intelligence, deal-execution); NOT ORA-issued LOIs (loi-generation); NOT deciding the renewal terms or modelling them (lease-renewal-pipeline and its renewal_economics.py reference script). Draft only: the cover email is never sent without Gabriel's in-turn confirmation.
 
 Turns a list of business-term changes into a tracked-changes redline of the counterparty's own Word document, author "Oxford Realty Advisors". Built from a renewal negotiation in which the same broker RFP was redlined three times in one day; `scripts/termsheet_redline.py` reproduces the hand-built final redline exactly.
 

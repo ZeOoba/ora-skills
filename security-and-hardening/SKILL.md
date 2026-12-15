@@ -1,9 +1,15 @@
 ---
 name: security-and-hardening
-description: Use when a dedicated security review or hardening pass against vulnerabilities is the explicit ask — authentication, data storage, external integrations, or untrusted-input handling — once a feature exists or is designed. Generic "build a feature" / "fix a bug" requests route through Engineering OS's lane triage first; this is not a first-touch gate on every feature.
+description: "Use when a dedicated security review or hardening pass is the explicit ask (authentication, data storage, external integrations, untrusted input) once a feature exists or is designed. Ordinary build or fix requests go through Engineering OS lane triage first."
 ---
 
 # Security and Hardening
+
+## BODY TRIGGERS
+
+Full trigger and routing text moved from the frontmatter description to keep the skill listing within its size budget:
+
+Use when a dedicated security review or hardening pass against vulnerabilities is the explicit ask — authentication, data storage, external integrations, or untrusted-input handling — once a feature exists or is designed. Generic "build a feature" / "fix a bug" requests route through Engineering OS's lane triage first; this is not a first-touch gate on every feature.
 
 ## Overview
 

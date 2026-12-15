@@ -1,10 +1,16 @@
 ---
 name: branch-catchup
-description: Bring a long-lived branch up to date with origin/main safely when the checkout is shared and dirty. Use when Gabriel says "merge main into [branch]", "the branch is N commits behind main", "sync the feature branch", "resolve the conflicts after main moved", or when ora-checkout-merge-forward reports BLOCKED_CONFLICT or BLOCKED_DIRTY_OVERLAP. Worktree-isolated; resolves each conflict by which side is the reviewed superset; verifies before pushing. Code surface only. NOT for landing your own small change (isolated-commit) and NOT for a routine clean merge-forward (the daily corrector handles that).
+description: "Use to bring a long-lived branch up to date with origin/main when the checkout is shared and dirty: merge main into a branch, N commits behind, conflicts after main moved, or BLOCKED_CONFLICT / BLOCKED_DIRTY_OVERLAP from the merge-forward task. Not for landing your own change (isolated-commit)."
 license: ORA Internal
 ---
 
 # Branch catch-up (merge origin/main into a long-lived branch)
+
+## BODY TRIGGERS
+
+Full trigger and routing text moved from the frontmatter description to keep the skill listing within its size budget:
+
+Bring a long-lived branch up to date with origin/main safely when the checkout is shared and dirty. Use when Gabriel says "merge main into [branch]", "the branch is N commits behind main", "sync the feature branch", "resolve the conflicts after main moved", or when ora-checkout-merge-forward reports BLOCKED_CONFLICT or BLOCKED_DIRTY_OVERLAP. Worktree-isolated; resolves each conflict by which side is the reviewed superset; verifies before pushing. Code surface only. NOT for landing your own small change (isolated-commit) and NOT for a routine clean merge-forward (the daily corrector handles that).
 
 Proven 2026-09-19 on `feat/model-canary-probe-step25` (114 ahead / 203 behind, 15 conflicts, 90 dirty files from other sessions). Every step below either ran or was learned from a failure.
 

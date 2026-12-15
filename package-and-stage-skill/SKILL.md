@@ -1,9 +1,15 @@
 ---
 name: package-and-stage-skill
-description: "Use when the user says: package a skill, stage a skill, repackage skill, re-upload skill, install pre-packaged .skill, or after a drift check reports \"repo newer → re-upload needed\" — the ORA skill packaging and staging helper, companion to the skill-store drift check (tools/skill_drift_report.py), for getting a repo skill edit onto the Cowork/claude.ai platform as a validated, importable .skill via tools/package_skills.py (never Compress-Archive). Does NOT register — Gabriel clicks Save skill. Multi-file skills route to Cowork, not desktop Settings. Plugin-bundled skills rebuild the plugin instead of a standalone .skill."
+description: "Use to package and stage a repo skill edit as a validated, importable .skill via tools/package_skills.py (never Compress-Archive), incl. after a drift check says re-upload. Triggers: package, stage or re-upload a skill. Does not register: Gabriel clicks Save skill. Plugin skills: rebuild plugin."
 ---
 
 # package-and-stage-skill (v1.42)
+
+## BODY TRIGGERS
+
+Full trigger and routing text moved from the frontmatter description to keep the skill listing within its size budget:
+
+Use when the user says: package a skill, stage a skill, repackage skill, re-upload skill, install pre-packaged .skill, or after a drift check reports "repo newer → re-upload needed" — the ORA skill packaging and staging helper, companion to the skill-store drift check (tools/skill_drift_report.py), for getting a repo skill edit onto the Cowork/claude.ai platform as a validated, importable .skill via tools/package_skills.py (never Compress-Archive). Does NOT register — Gabriel clicks Save skill. Multi-file skills route to Cowork, not desktop Settings. Plugin-bundled skills rebuild the plugin instead of a standalone .skill.
 
 Companion to the skill-store drift check, whose deterministic verdict is `tools/skill_drift_report.py`. The weekly `ora-skill-store-drift-check` task that runs it is registered on the LAMS/Cowork fleet, dark since 2026-10-30 (a deliberate ruling), so no weekly drift comment arrives until it is migrated to CC; run the report directly instead. Turns a "repo newer → re-upload to Cowork/claude.ai needed" finding (or any repo skill edit that must reach the platform) into one staged, one-click installer.
 

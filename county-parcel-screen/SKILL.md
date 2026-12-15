@@ -1,9 +1,15 @@
 ---
 name: "county-parcel-screen"
-description: "Use when the user mentions: parcel screen, county screen, ring screen, off-market sourcing, owner outreach list, cold call list, delinquent tax leads, motivated sellers, estate owners, long-hold owners, assessor or auditor parcel data, or off-market industrial candidates in ANY target market or new county. Also \"next market\", \"run the screen on X\", or owner-level lead lists from public property records. Recorded-sales tracking routes to county-sales-monitor; a single already-identified target routes to verified-deal-recon (deal-recon agent for a first look only); an inbound broker batch routes to deal-flow-triage.\n"
+description: "Use for off-market sourcing from county parcel data in any ORA target market or new county: parcel or ring screen, owner outreach or cold-call lists, delinquent-tax, estate and long-hold owners, motivated sellers. Recorded sales: county-sales-monitor; a single known target: verified-deal-recon."
 ---
 
 # county-parcel-screen (v1.8.2)
+
+## BODY TRIGGERS
+
+Full trigger and routing text moved from the frontmatter description to keep the skill listing within its size budget:
+
+Use when the user mentions: parcel screen, county screen, ring screen, off-market sourcing, owner outreach list, cold call list, delinquent tax leads, motivated sellers, estate owners, long-hold owners, assessor or auditor parcel data, or off-market industrial candidates in ANY target market or new county. Also "next market", "run the screen on X", or owner-level lead lists from public property records. Recorded-sales tracking routes to county-sales-monitor; a single already-identified target routes to verified-deal-recon (deal-recon agent for a first look only); an inbound broker batch routes to deal-flow-triage.
 
 Generate off-market industrial acquisition leads for Oxford Realty Advisors from
 public county property data. The screen finds owners with the CAPACITY to sell at

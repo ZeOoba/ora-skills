@@ -1,9 +1,15 @@
 ---
 name: "pma-qc"
-description: "Use when the user says: QC this management agreement, review the PM agreement, property management agreement, management agreement review, PM fee review, can I give leasing to another party, can the manager sign contracts for us, terminate the property manager, or uploads a DOCX/PDF that is a property management agreement. Run before signing, before every auto-renewal, and before engaging a third-party leasing broker. Pre-execution and pre-renewal QC gate for PROPERTY MANAGEMENT AGREEMENTS on third-party manager paper where Oxford Realty Advisors or an ORA entity is the Owner. Distinct from lease-form-qc, listing-agreement-qc and legal-intelligence. Standing positions are PROPOSED, unratified."
+description: "Pre-execution and pre-renewal QC gate for property management agreements on manager paper where an ORA entity is Owner; run before signing, every auto-renewal, and engaging an outside leasing broker. Triggers: QC this management agreement, PM fee review, terminate the property manager."
 ---
 
 # Property Management Agreement QC — third-party manager paper (v1.3.2)
+
+## BODY TRIGGERS
+
+Full trigger and routing text moved from the frontmatter description to keep the skill listing within its size budget:
+
+Use when the user says: QC this management agreement, review the PM agreement, property management agreement, management agreement review, PM fee review, can I give leasing to another party, can the manager sign contracts for us, terminate the property manager, or uploads a DOCX/PDF that is a property management agreement. Run before signing, before every auto-renewal, and before engaging a third-party leasing broker. Pre-execution and pre-renewal QC gate for PROPERTY MANAGEMENT AGREEMENTS on third-party manager paper where Oxford Realty Advisors or an ORA entity is the Owner. Distinct from lease-form-qc, listing-agreement-qc and legal-intelligence. Standing positions are PROPOSED, unratified.
 
 Pre-execution gate for property management agreements where ORA (or an ORA
 property entity) is the Owner. Run **before** signature, **before** every annual

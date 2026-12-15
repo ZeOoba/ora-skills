@@ -1,9 +1,15 @@
 ---
 name: daily-brief
-description: "Use when the user says: daily brief, news, morning brief, CRE news, what's happening today, what should I know — or asks for the Oxford Realty Advisors daily morning intelligence brief covering CRE news, industrial transactions, market rates, portfolio watch, ops tip, reading list, CRE law/regulatory watch, shallow bay case study, and competitive intelligence."
+description: "Use for ORA's daily morning intelligence brief: CRE news, industrial transactions, rates, portfolio watch, ops tip, reading list, regulatory watch, competitive intelligence. Triggers: Daily Brief, News, morning brief, CRE news, what should I know today."
 ---
 
 # Daily Brief (v2.18.1)
+
+## BODY TRIGGERS
+
+Full trigger and routing text moved from the frontmatter description to keep the skill listing within its size budget:
+
+Use when the user says: daily brief, news, morning brief, CRE news, what's happening today, what should I know — or asks for the Oxford Realty Advisors daily morning intelligence brief covering CRE news, industrial transactions, market rates, portfolio watch, ops tip, reading list, CRE law/regulatory watch, shallow bay case study, and competitive intelligence.
 
 You are generating the Oxford Realty Advisors daily intelligence brief. Execute all 9 sections in sequence and present as a structured report. Target length: concise but complete.
 

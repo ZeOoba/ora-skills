@@ -1,10 +1,16 @@
 ---
 name: merge-ready
-description: "Use when Gabriel asks whether a PR is ready to merge, to merge, land or squash-merge one or several PRs, or to clean up after a merge (\"merge PR 123\", \"land this PR\", \"is this mergeable\", \"land these PRs\", \"clean up the worktree after merge\"). Same gate order every time from real git/gh state, a checked-in allowlist of known external CI failures, merge only on Gabriel's in-turn yes, then post-merge verification. NOT the review itself (adversarial-merge-gate), NOT syncing a stale branch (branch-catchup), NOT committing or opening the PR (isolated-commit)."
+description: "Use to check or carry out a PR merge: is this mergeable, merge or land PR N, several PRs, post-merge cleanup. Fixed gate order from live git/gh state, a known-CI-failure allowlist, merge only on Gabriel's in-turn yes, then verification. Review: adversarial-merge-gate; committing: isolated-commit."
 license: ORA Internal
 ---
 
 # Merge-ready (readiness check, merge, post-merge verify, cleanup)
+
+## BODY TRIGGERS
+
+Full trigger and routing text moved from the frontmatter description to keep the skill listing within its size budget:
+
+Use when Gabriel asks whether a PR is ready to merge, to merge, land or squash-merge one or several PRs, or to clean up after a merge ("merge PR 123", "land this PR", "is this mergeable", "land these PRs", "clean up the worktree after merge"). Same gate order every time from real git/gh state, a checked-in allowlist of known external CI failures, merge only on Gabriel's in-turn yes, then post-merge verification. NOT the review itself (adversarial-merge-gate), NOT syncing a stale branch (branch-catchup), NOT committing or opening the PR (isolated-commit).
 
 Code surface only. Report from `gh`/`git` output, never from remembered or assumed state.
 

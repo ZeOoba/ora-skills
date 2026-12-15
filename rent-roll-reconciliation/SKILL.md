@@ -1,9 +1,15 @@
 ---
 name: rent-roll-reconciliation
-description: "Use whenever the user uploads a rent roll and says it's correct / authoritative and anything that doesn't match should be fixed, or asks to reconcile, audit, true-up, or sync the Tenant Database against a rent roll, master workbook, or PM export — reconciling the Oxford Realty Advisors Notion Tenant Database against an authoritative rent roll export (xlsx): property/suite mistags, missing SF/rent/lease-date/escalation fields, phantom or duplicate tenant records, and genuine gaps. Also trigger on 'rent roll reconciliation,' 'true up the tenant DB,' 'does the rent roll match Notion,' or after any monthly/quarterly rent roll refresh. This is a whole-portfolio pass (all properties, all tenants) — do not treat it as a single-tenant lookup task (use a plain Notion Tenant Database search for that instead)."
+description: "Use for a whole-portfolio reconciliation of ORA's Notion Tenant Database against an authoritative rent roll or PM export: mistags, missing fields, phantom or duplicate tenants, gaps. Triggers: reconcile or true up the tenant DB, does the rent roll match Notion. Not for single-tenant lookups."
 ---
 
 # Rent Roll Reconciliation (v1.0.1)
+
+## BODY TRIGGERS
+
+Full trigger and routing text moved from the frontmatter description to keep the skill listing within its size budget:
+
+Use whenever the user uploads a rent roll and says it's correct / authoritative and anything that doesn't match should be fixed, or asks to reconcile, audit, true-up, or sync the Tenant Database against a rent roll, master workbook, or PM export — reconciling the Oxford Realty Advisors Notion Tenant Database against an authoritative rent roll export (xlsx): property/suite mistags, missing SF/rent/lease-date/escalation fields, phantom or duplicate tenant records, and genuine gaps. Also trigger on 'rent roll reconciliation,' 'true up the tenant DB,' 'does the rent roll match Notion,' or after any monthly/quarterly rent roll refresh. This is a whole-portfolio pass (all properties, all tenants) — do not treat it as a single-tenant lookup task (use a plain Notion Tenant Database search for that instead).
 
 ## Why this exists
 

@@ -1,9 +1,15 @@
 ---
 name: notion-quota-fallback
-description: Use when a Notion query fails with a "Query Data Source" usage-limit / quota error, or when the workspace's SQL-mode Notion query quota is already known to be exhausted and you still need to query, filter, or count rows in a Notion database. Also consult it proactively before running any large or repeated SQL-mode notion-query-data-sources call against a big database (a rent roll, tenant database, deal pipeline, etc.) in a session that has already burned meaningful quota, since hitting the limit mid-task stalls the work. Also use when the Notion UI's "+Filter" control appears to hang in a browser-automation session and a multi-condition Notion database filter isn't opening in the browser.
+description: "Use when a Notion Query Data Source call fails on a usage or quota limit, when that quota is known to be spent, before large repeated SQL-mode queries on big databases, or when the Notion +Filter control hangs in browser automation. Gives alternate ways to query, filter and count rows."
 ---
 
 # Notion Quota Fallback
+
+## BODY TRIGGERS
+
+Full trigger and routing text moved from the frontmatter description to keep the skill listing within its size budget:
+
+Use when a Notion query fails with a "Query Data Source" usage-limit / quota error, or when the workspace's SQL-mode Notion query quota is already known to be exhausted and you still need to query, filter, or count rows in a Notion database. Also consult it proactively before running any large or repeated SQL-mode notion-query-data-sources call against a big database (a rent roll, tenant database, deal pipeline, etc.) in a session that has already burned meaningful quota, since hitting the limit mid-task stalls the work. Also use when the Notion UI's "+Filter" control appears to hang in a browser-automation session and a multi-condition Notion database filter isn't opening in the browser.
 
 ## Why this exists
 

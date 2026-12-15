@@ -1,9 +1,15 @@
 ---
 name: ora-millage-lookup
-description: "Use whenever the user mentions: millage, mill rate, certified tax rate, effective tax rate, property tax lookup, tax rate by district, assessed value lookup, assessment lookup, taxable value, tax history, county assessor pull, auditor tax record, parcel tax record, reassessed tax, or when an Oxford Realty Advisors acquisition SCREEN/UNDERWRITE has an unresolved property-tax figure — resolves a parcel's property-tax rate and taxable base from verified government endpoints. Companion to acquisition-underwriting STAGE 2.5 item 5 (millage lookup ladder), which caps any deal with an unknown reassessed tax at T2 WATCH. Distinct from tax-appeal, which owns the assessment-challenge workflow; this skill only resolves the rate and base."
+description: "Use to resolve a parcel's property-tax rate and taxable base from verified government sources. Triggers: millage, mill rate, effective tax rate, assessed or taxable value, tax history, assessor or auditor record, or an ORA screen with an unknown reassessed tax. Assessment appeals go to tax-appeal."
 ---
 
 # ORA Millage & Assessment Lookup (v1.4)
+
+## BODY TRIGGERS
+
+Full trigger and routing text moved from the frontmatter description to keep the skill listing within its size budget:
+
+Use whenever the user mentions: millage, mill rate, certified tax rate, effective tax rate, property tax lookup, tax rate by district, assessed value lookup, assessment lookup, taxable value, tax history, county assessor pull, auditor tax record, parcel tax record, reassessed tax, or when an Oxford Realty Advisors acquisition SCREEN/UNDERWRITE has an unresolved property-tax figure — resolves a parcel's property-tax rate and taxable base from verified government endpoints. Companion to acquisition-underwriting STAGE 2.5 item 5 (millage lookup ladder), which caps any deal with an unknown reassessed tax at T2 WATCH. Distinct from tax-appeal, which owns the assessment-challenge workflow; this skill only resolves the rate and base.
 
 Purpose: turn `[EST]` property-tax figures into sourced, reproducible ones. Under Buy Box v1.1 an unknown reassessed tax caps a deal at **T2 WATCH**, and `acquisition-underwriting` STAGE 2.5 item 5 makes a rate-pull attempt a **pre-FULL requirement** — this skill is that attempt, executed the same way every time.
 

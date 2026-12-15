@@ -1,9 +1,15 @@
 ---
 name: register-scheduled-task
-description: Use when the user says register/schedule/add a cron task, update a task's cron, pause/disable/retire a task, pause all routines / unpause or resume the fleet, or any skill/workflow needs a new recurring job — register, update, pause, or retire an ORA scheduled task via the supervised create_scheduled_task/update_scheduled_task MCP tools ONLY. JSON-splice registration is PROHIBITED. Covers both fleets (CC/MCP + LAMS/Cowork), PAUSE-vs-RETIRE, bounded pauses and their resume, money-moving tasks (offhost-backup), one-time task progress markers, and editing a live task's SKILL.md. The sole path for any 'schedule this' / recurring-task ask — never the generic schedule skill.
+description: "Sole path to register, update, pause, resume or retire an ORA scheduled task on either fleet, via the supervised create/update_scheduled_task MCP tools only; JSON splicing is prohibited. Triggers: schedule this, add a cron task, pause all routines, retire a task. Never the generic schedule skill."
 ---
 
 # Register Scheduled Task (ORA) (v2.31)
+
+## BODY TRIGGERS
+
+Full trigger and routing text moved from the frontmatter description to keep the skill listing within its size budget:
+
+Use when the user says register/schedule/add a cron task, update a task's cron, pause/disable/retire a task, pause all routines / unpause or resume the fleet, or any skill/workflow needs a new recurring job — register, update, pause, or retire an ORA scheduled task via the supervised create_scheduled_task/update_scheduled_task MCP tools ONLY. JSON-splice registration is PROHIBITED. Covers both fleets (CC/MCP + LAMS/Cowork), PAUSE-vs-RETIRE, bounded pauses and their resume, money-moving tasks (offhost-backup), one-time task progress markers, and editing a live task's SKILL.md. The sole path for any 'schedule this' / recurring-task ask — never the generic schedule skill.
 
 **RULE 1 — MCP ONLY.** Register and update tasks EXCLUSIVELY via the `create_scheduled_task` / `update_scheduled_task` MCP tools, in a SUPERVISED session, on the surface where the task should run. If the MCP tool is unavailable in the current session (e.g., unsupervised/scheduled context), STOP and tell Gabriel to run the registration from a supervised session — do not improvise a filesystem path.
 

@@ -1,11 +1,17 @@
 ---
 name: lease-renewal-pipeline
-description: Use when the user mentions upcoming lease expirations, renewal pipeline, which leases are expiring, renewal tracking, expiring leases this quarter, or asks to check/run the lease renewal cycle. Flags upcoming lease expirations across the portfolio and routes renewal-letter drafting through document-assembly. Does not itself draft a letter or score tenant risk — see document-assembly and tenant-intelligence.
+description: "Use to flag upcoming ORA lease expirations and run the renewal cycle. Triggers: renewal pipeline, which leases are expiring, expiring this quarter, renewal tracking. Letters are drafted via document-assembly; tenant risk scoring is tenant-intelligence."
 user-invocable: true
 allowed-tools: Read Glob Grep Write Bash WebSearch WebFetch mcp__c5f4869f-7d3a-4472-a66a-8e61315feb51__notion-search mcp__c5f4869f-7d3a-4472-a66a-8e61315feb51__notion-fetch mcp__a3e380ce-2ea9-4b42-92d9-37c588a4b760__search_crm_objects mcp__c0ea3c01-b8f1-4371-aa06-08a1449f59fc__outlook_email_search
 ---
 
 # Lease Renewal Pipeline (v1.4.1)
+
+## BODY TRIGGERS
+
+Full trigger and routing text moved from the frontmatter description to keep the skill listing within its size budget:
+
+Use when the user mentions upcoming lease expirations, renewal pipeline, which leases are expiring, renewal tracking, expiring leases this quarter, or asks to check/run the lease renewal cycle. Flags upcoming lease expirations across the portfolio and routes renewal-letter drafting through document-assembly. Does not itself draft a letter or score tenant risk — see document-assembly and tenant-intelligence.
 
 ## Instructions
 

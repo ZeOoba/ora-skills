@@ -1,9 +1,15 @@
 ---
 name: "property-tax-timing"
-description: "Use when an ORA underwrite's property tax lags the purchase: the first year is billed on the seller's assessment and the price reaches the base later (DC, Michigan). Builds the year-by-year tax line, the reset tax year and the A/B/C/PW assessment cases for the model and the walk solver. Trigger on: seller's bill first, tax reset year, DC tax year, new-owner petition, Michigan uncapping, Taxable Value uncaps, tax case A B C, probability-weighted tax. NOT a rate or assessment lookup (use ora-millage-lookup) and NOT an appeal filing or appeal-candidate sweep (use tax-appeal). The reassessment doctrine itself lives in acquisition-underwriting (UNDERWRITING CONVENTIONS, State Reassessment Matrix)."
+description: "Use when an ORA underwrite's property tax lags the purchase (first year on the seller's assessment, reset later, e.g. DC, Michigan): builds the yearly tax line, reset year and A/B/C/PW cases. Triggers: tax reset year, Michigan uncapping, probability-weighted tax. Rate lookups: ora-millage-lookup."
 ---
 
 # Property-Tax Timing (v1.1)
+
+## BODY TRIGGERS
+
+Full trigger and routing text moved from the frontmatter description to keep the skill listing within its size budget:
+
+Use when an ORA underwrite's property tax lags the purchase: the first year is billed on the seller's assessment and the price reaches the base later (DC, Michigan). Builds the year-by-year tax line, the reset tax year and the A/B/C/PW assessment cases for the model and the walk solver. Trigger on: seller's bill first, tax reset year, DC tax year, new-owner petition, Michigan uncapping, Taxable Value uncaps, tax case A B C, probability-weighted tax. NOT a rate or assessment lookup (use ora-millage-lookup) and NOT an appeal filing or appeal-candidate sweep (use tax-appeal). The reassessment doctrine itself lives in acquisition-underwriting (UNDERWRITING CONVENTIONS, State Reassessment Matrix).
 
 In some jurisdictions a sale does not reset the tax base on day one. ORA pays the seller's bill first, and the purchase price reaches the base only at a later tax year, through the assessor or an appeal. Modeling the at-price tax from Year 1 overstates Year-1 NOI and the walk. This skill builds the correct tax line. Companion to `acquisition-underwriting` (UNDERWRITING CONVENTIONS, property tax) and the State Reassessment Matrix.
 

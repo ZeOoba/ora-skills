@@ -1,9 +1,15 @@
 ---
 name: "parcel-data-recovery"
-description: "Use when an Oxford Realty Advisors off-market screen workbook has rows lacking Bldg SF or auditor values and county-level building SF, market value, year-built, or tax-delinquency data must be recovered from county GIS/CAMA sources (Jackson MO, Wyandotte KS, Clay MO, Hamilton/Butler/Clermont/Warren OH; endpoints and their last-verified status in references/endpoints.md). Trigger on: recover SF, missing building SF, parcel data gap, UNSCREENABLE rows, DATA-GAP rows, county GIS pull, footprint SF, assessor values, CAMA extract, recover year built, recover market value, tax delinquency flags, refresh parcel data, re-run P1 on recovered data, off-market master rebuild. Companion to county-parcel-screen; patches an existing master."
+description: "Use to recover missing building SF, market value, year built or tax-delinquency data for rows in an ORA off-market screen workbook from county GIS and CAMA sources, then patch the master. Triggers: recover SF, parcel data gap, UNSCREENABLE or DATA-GAP rows. Companion to county-parcel-screen."
 ---
 
 # Parcel Data Recovery — ORA Off-Market Screens (v1.14)
+
+## BODY TRIGGERS
+
+Full trigger and routing text moved from the frontmatter description to keep the skill listing within its size budget:
+
+Use when an Oxford Realty Advisors off-market screen workbook has rows lacking Bldg SF or auditor values and county-level building SF, market value, year-built, or tax-delinquency data must be recovered from county GIS/CAMA sources (Jackson MO, Wyandotte KS, Clay MO, Hamilton/Butler/Clermont/Warren OH; endpoints and their last-verified status in references/endpoints.md). Trigger on: recover SF, missing building SF, parcel data gap, UNSCREENABLE rows, DATA-GAP rows, county GIS pull, footprint SF, assessor values, CAMA extract, recover year built, recover market value, tax delinquency flags, refresh parcel data, re-run P1 on recovered data, off-market master rebuild. Companion to county-parcel-screen; patches an existing master.
 
 Recovers the inputs that block P1 Buy Box economics (building SF, market value, year built, delinquency) from county GIS/CAMA sources, then recomputes P1 and rebuilds the off-market master workbook.
 

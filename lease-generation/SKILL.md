@@ -1,9 +1,15 @@
 ---
 name: "lease-generation"
-description: "Oxford Realty Advisors NEW-LEASE production skill: LOI, term sheet or typed deal terms to an execution-ready lease on ORA paper, with redline and LOI conformance memo. Use when the user says: generate the lease, draft the lease from this LOI, fill in the lease template, new lease for [suite/tenant], lease from these terms, or uploads an LOI/proposal and wants a lease. NOT amendments (lease-addendum), template maintenance (masterlease-jurisdiction-rebase), counterparty paper (legal-intelligence), LOIs (loi-generation), or grading an EXISTING lease against its LOI (lease-form-qc LOI-Lease Audit mode). Draft only; send needs confirmation."
+description: "Use to turn an LOI, term sheet or typed deal terms into an execution-ready new lease on ORA paper, with a redline and LOI conformance memo. Triggers: generate the lease, draft the lease from this LOI, new lease for a suite. Not amendments (lease-addendum) or grading (lease-form-qc). Draft only."
 ---
 
 # lease-generation — LOI/term sheet → execution-ready ORA lease (v1.3)
+
+## BODY TRIGGERS
+
+Full trigger and routing text moved from the frontmatter description to keep the skill listing within its size budget:
+
+Oxford Realty Advisors NEW-LEASE production skill: LOI, term sheet or typed deal terms to an execution-ready lease on ORA paper, with redline and LOI conformance memo. Use when the user says: generate the lease, draft the lease from this LOI, fill in the lease template, new lease for [suite/tenant], lease from these terms, or uploads an LOI/proposal and wants a lease. NOT amendments (lease-addendum), template maintenance (masterlease-jurisdiction-rebase), counterparty paper (legal-intelligence), LOIs (loi-generation), or grading an EXISTING lease against its LOI (lease-form-qc LOI-Lease Audit mode). Draft only; send needs confirmation.
 
 Per-deal production skill. It sits between the two skills that already exist on either side of it:
 `masterlease-jurisdiction-rebase` **maintains** the property templates; `lease-form-qc` **grades** a lease.

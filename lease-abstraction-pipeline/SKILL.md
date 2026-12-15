@@ -1,9 +1,15 @@
 ---
 name: lease-abstraction-pipeline
-description: 'Use when the user mentions: abstract this lease, abstract/parse leases, extract lease data or terms, lease abstract, summarize/read/review this lease, process lease folder, batch lease, lease pipeline, run lease abstraction, update rent roll from leases, or scheduled lease scan — for one or more commercial leases uploaded directly or in a folder, SharePoint, or Google Drive. Also trigger when an uploaded PDF/DOCX appears to be a commercial lease, or on "run the lease pipeline" / "process the leases" / "update my rent roll". Covers single-document and batch lease abstraction and rent roll data extraction for Oxford Realty Advisors; autonomous unattended operation — do not pause mid-run.'
+description: "Use to abstract one or many commercial leases (upload, folder, SharePoint, Drive) into ORA's structured fields and update the rent roll. Triggers: abstract this lease, extract lease terms, process the lease folder, run the lease pipeline, update rent roll from leases. Runs unattended; no pausing."
 ---
 
 # Lease Abstraction Pipeline — Oxford Realty Advisors (v2.9.1)
+
+## BODY TRIGGERS
+
+Full trigger and routing text moved from the frontmatter description to keep the skill listing within its size budget:
+
+Use when the user mentions: abstract this lease, abstract/parse leases, extract lease data or terms, lease abstract, summarize/read/review this lease, process lease folder, batch lease, lease pipeline, run lease abstraction, update rent roll from leases, or scheduled lease scan — for one or more commercial leases uploaded directly or in a folder, SharePoint, or Google Drive. Also trigger when an uploaded PDF/DOCX appears to be a commercial lease, or on "run the lease pipeline" / "process the leases" / "update my rent roll". Covers single-document and batch lease abstraction and rent roll data extraction for Oxford Realty Advisors; autonomous unattended operation — do not pause mid-run.
 
 Autonomous batch extraction of 33 structured data fields from every lease in a target folder. Outputs a master XLSX workbook, upserts Notion Tenant Database, and sends a completion summary. Designed for unattended execution.
 

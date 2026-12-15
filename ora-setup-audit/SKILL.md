@@ -1,10 +1,16 @@
 ---
 name: ora-setup-audit
-description: Use when Gabriel asks to audit, refine, optimize, or investigate his Claude Code/Cowork setup — skills, plugins, MCP connectors, hooks, or the dual scheduled-task fleet — wants to reduce token spend, asks what's redundant or safe to remove, wants to prune/declutter/clean up unused skills/plugins/connectors/routines, asks to evaluate or lint all skills, or references "the artifact" meaning the System Schematic or the Automation Audit. THE canonical skill for this class of request — check it before building a parallel one. Formerly claude-setup-audit.
+description: "The canonical skill for auditing or optimizing Gabriel's Claude Code and Cowork setup: skills, plugins, MCP connectors, hooks, both task fleets. Triggers: audit my setup, reduce token spend, what is safe to remove, prune unused skills, lint all skills, the System Schematic or Automation Audit."
 license: ORA Internal
 ---
 
 # ORA Setup Audit (v1.18)
+
+## BODY TRIGGERS
+
+Full trigger and routing text moved from the frontmatter description to keep the skill listing within its size budget:
+
+Use when Gabriel asks to audit, refine, optimize, or investigate his Claude Code/Cowork setup — skills, plugins, MCP connectors, hooks, or the dual scheduled-task fleet — wants to reduce token spend, asks what's redundant or safe to remove, wants to prune/declutter/clean up unused skills/plugins/connectors/routines, asks to evaluate or lint all skills, or references "the artifact" meaning the System Schematic or the Automation Audit. THE canonical skill for this class of request — check it before building a parallel one. Formerly claude-setup-audit.
 
 Formal, evidence-grounded audit of the Claude Code/Cowork environment itself — not a codebase, the harness. Produces the same keep/fix/combine/delete verdict format the "ORA Automation Audit" artifact has used since its first revision, continued in place rather than replaced.
 

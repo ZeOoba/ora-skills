@@ -1,9 +1,15 @@
 ---
 name: title-exam-abstraction
-description: 'Use when the user mentions: title exam, title commitment, title report, prelim, Schedule B, Schedule B-II exceptions, title exceptions, encumbrance review, cross-collateral, cross-default, assignment of rents, mortgage payoff, easement of record, deed restriction, chain of title, vesting, legal description, mortgage location survey, ALTA survey, or uploads a title exam / commitment / recorded instrument — abstracts it for Oxford Realty Advisors and turns every encumbrance into a tracked deal-terms-register item. Also trigger when a deal folder contains title work older than 90 days. Never substitutes for counsel.'
+description: "Use to abstract a title exam, commitment or recorded instrument for ORA, turning each encumbrance into a tracked deal-terms item: Schedule B exceptions, easements, restrictions, vesting, chain of title, surveys. Also when deal-folder title work is over 90 days old. Never substitutes for counsel."
 ---
 
 # Title Exam Abstraction — Oxford Realty Advisors (v1.1)
+
+## BODY TRIGGERS
+
+Full trigger and routing text moved from the frontmatter description to keep the skill listing within its size budget:
+
+Use when the user mentions: title exam, title commitment, title report, prelim, Schedule B, Schedule B-II exceptions, title exceptions, encumbrance review, cross-collateral, cross-default, assignment of rents, mortgage payoff, easement of record, deed restriction, chain of title, vesting, legal description, mortgage location survey, ALTA survey, or uploads a title exam / commitment / recorded instrument — abstracts it for Oxford Realty Advisors and turns every encumbrance into a tracked deal-terms-register item. Also trigger when a deal folder contains title work older than 90 days. Never substitutes for counsel.
 
 Turns title work into a decision. Three outputs, every time: **what is established**, **what must be
 cleared before closing**, and **what remains unknown and who is ordering it**.

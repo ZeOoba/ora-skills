@@ -1,9 +1,15 @@
 ---
 name: listing-agreement-qc
-description: "Use when the user says: QC this listing agreement, check this listing before I sign, review the brokerage agreement, listing agreement review, compare listing agreements, exclusive right to sell, exclusive right to lease, commission schedule, broker engagement, or uploads a DOCX/PDF that is a listing agreement. Run before ANY listing is signed or countersigned. Pre-execution QC gate for BROKER LISTING AGREEMENTS on counterparty paper where Oxford Realty Advisors is the Owner. Distinct from lease-form-qc (ORA's own lease paper) and legal-intelligence."
+description: "Pre-execution QC gate for broker listing agreements on counterparty paper where ORA is the Owner; run before any listing is signed. Triggers: QC this listing agreement, review the brokerage agreement, exclusive right to sell or lease, commission schedule, compare listing agreements."
 ---
 
 # Listing Agreement QC — counterparty brokerage paper (v1.3.1)
+
+## BODY TRIGGERS
+
+Full trigger and routing text moved from the frontmatter description to keep the skill listing within its size budget:
+
+Use when the user says: QC this listing agreement, check this listing before I sign, review the brokerage agreement, listing agreement review, compare listing agreements, exclusive right to sell, exclusive right to lease, commission schedule, broker engagement, or uploads a DOCX/PDF that is a listing agreement. Run before ANY listing is signed or countersigned. Pre-execution QC gate for BROKER LISTING AGREEMENTS on counterparty paper where Oxford Realty Advisors is the Owner. Distinct from lease-form-qc (ORA's own lease paper) and legal-intelligence.
 
 Pre-execution gate for broker listing agreements where ORA is the Owner. Run
 **before** signature or countersignature. This audits the *brokerage engagement*

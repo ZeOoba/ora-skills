@@ -1,10 +1,16 @@
 ---
 name: isolated-commit
-description: Use when landing your own reviewed, ready-to-commit change in a shared ORA git checkout (~/.claude, ora-skills, website-canonical, oxford-command-center) that other Claude Code sessions may be concurrently editing — claiming/staging/pushing a change you just finished writing, not triaging someone else's ambient dirty files.
+description: "Use to land your own finished, reviewed change in a shared ORA git checkout (~/.claude, ora-skills, website-canonical, oxford-command-center) that other sessions may be editing: claim, stage, commit, push. Not for triaging someone else's dirty files (dirty-tree-triage)."
 license: ORA Internal
 ---
 
 # Isolated Commit
+
+## BODY TRIGGERS
+
+Full trigger and routing text moved from the frontmatter description to keep the skill listing within its size budget:
+
+Use when landing your own reviewed, ready-to-commit change in a shared ORA git checkout (~/.claude, ora-skills, website-canonical, oxford-command-center) that other Claude Code sessions may be concurrently editing — claiming/staging/pushing a change you just finished writing, not triaging someone else's ambient dirty files.
 
 ## Overview
 

@@ -1,10 +1,16 @@
 ---
 name: submarket-spatial-analysis
-description: "Use when the user mentions: submarket, spatial analysis, drive time, isochrone, intermodal proximity, highway access, last-mile, demographics, ring demographics, demographic study, IC memo demographic appendix, working-age population, employment density, population growth, MSA, micropolitan, traffic count, locational benchmark, location quality score, GIS, mapping, CoStar report ingest, submarket vs. peer set, or any task requiring geographic analysis of ORA properties or acquisition candidates relative to demand drivers."
+description: "Use for geographic analysis of ORA properties or candidates against demand drivers: submarket, drive time or isochrone, highway and intermodal access, ring demographics, employment density, traffic counts, location quality score, GIS mapping, CoStar ingest, IC memo demographic appendix."
 license: ORA Internal
 ---
 
 # Submarket Spatial Analysis (v1.11.2)
+
+## BODY TRIGGERS
+
+Full trigger and routing text moved from the frontmatter description to keep the skill listing within its size budget:
+
+Use when the user mentions: submarket, spatial analysis, drive time, isochrone, intermodal proximity, highway access, last-mile, demographics, ring demographics, demographic study, IC memo demographic appendix, working-age population, employment density, population growth, MSA, micropolitan, traffic count, locational benchmark, location quality score, GIS, mapping, CoStar report ingest, submarket vs. peer set, or any task requiring geographic analysis of ORA properties or acquisition candidates relative to demand drivers.
 
 Analyze ORA properties and acquisition candidates against spatial demand drivers: highway access, intermodal proximity, last-mile geography, employment, and demographics.
 

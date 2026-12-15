@@ -1,9 +1,15 @@
 ---
 name: evidence-dossier-drafting
-description: Use when orchestrating 2+ subagent drafters producing documents, artifacts, reports, or memos whose factual claims must be verifiable (artifact refreshes, audit reports, closeout matrices, IC-adjacent summaries) — a facts dossier with inline F-id citations and an adversarial refuter pass that prevents plausible-but-wrong output. Not needed for single-agent prose or pure-opinion content.
+description: "Use when two or more subagent drafters produce documents whose factual claims must be verifiable (artifact refreshes, audit reports, closeout matrices, IC-adjacent summaries): a facts dossier with F-id citations plus an adversarial refuter pass. Not for single-agent prose."
 ---
 
 # Evidence-Dossier Drafting (F-id pipeline)
+
+## BODY TRIGGERS
+
+Full trigger and routing text moved from the frontmatter description to keep the skill listing within its size budget:
+
+Use when orchestrating 2+ subagent drafters producing documents, artifacts, reports, or memos whose factual claims must be verifiable (artifact refreshes, audit reports, closeout matrices, IC-adjacent summaries) — a facts dossier with inline F-id citations and an adversarial refuter pass that prevents plausible-but-wrong output. Not needed for single-agent prose or pure-opinion content.
 
 Proven 2026-07-18 (architecture-refresh): 3 parallel drafters + 1 refuter over a 29-fact
 dossier; the refuter killed 10 real defects pre-publish. The mechanism converts "the

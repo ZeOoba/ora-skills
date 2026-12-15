@@ -1,10 +1,16 @@
 ---
 name: annual-cycle
-description: "Use when the user mentions: year-end, annual close, annual budget, year in review, tax planning, annual report, 1099 cycle, K-1 prep, audit prep, year-end distribution, fiscal year close, annual cycle, or any task related to the firm's annual rhythm — Oxford Realty Advisors' year-end and annual planning cycle, twin to monthly-close. Distinct from portfolio-reporting, which owns investor and portfolio reporting deliverables. Powers the ora-annual-budget-kickoff (first business day of November) and ora-year-end-review (late February, prior fiscal year) scheduled tasks."
+description: "Use for ORA's year-end and annual planning cycle: annual close, annual budget, year in review, tax planning, 1099s, K-1 prep, audit prep, year-end distribution. Twin of monthly-close; powers the annual budget kickoff and year-end review tasks. Investor reporting goes to portfolio-reporting."
 license: ORA Internal
 ---
 
 # Annual Cycle (v1.3)
+
+## BODY TRIGGERS
+
+Full trigger and routing text moved from the frontmatter description to keep the skill listing within its size budget:
+
+Use when the user mentions: year-end, annual close, annual budget, year in review, tax planning, annual report, 1099 cycle, K-1 prep, audit prep, year-end distribution, fiscal year close, annual cycle, or any task related to the firm's annual rhythm — Oxford Realty Advisors' year-end and annual planning cycle, twin to monthly-close. Distinct from portfolio-reporting, which owns investor and portfolio reporting deliverables. Powers the ora-annual-budget-kickoff (first business day of November) and ora-year-end-review (late February, prior fiscal year) scheduled tasks.
 
 Coordinate the firm's annual rhythm: budget kickoff, year-end review, tax planning, audit prep, K-1 cycle, LP year-end communications, and (v1.1) the principals' personal-1040 review that every entity K-1 flows into.
 

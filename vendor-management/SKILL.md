@@ -1,10 +1,16 @@
 ---
 name: vendor-management
 license: ORA Internal
-description: "Use for ORA vendor relationships, in two modes. MANAGE (default): prequalification, scoring, RFP issuance, contract intake, performance review — trigger on vendor, contractor, prequalify, vendor score, 1099, W-9, COI, MSA, concentration, rebid, onboarding, offboarding, vendor audit. QC: pre-execution defect scan of a SINGLE proposal or service agreement (paving, roofing, snow, HVAC) where an ORA property entity is Owner — trigger on QC this vendor contract, review this proposal before I sign, should we sign this bid, wrong Purchaser entity. Run QC before ANY proposal is signed. Multi-bid leveling routes to capital-bid-comparison. Distinct from pma-qc, listing-agreement-qc, legal-intelligence."
+description: "ORA vendor relationships in two modes. MANAGE: prequalification, scoring, RFPs, W-9, COI, MSA, performance review, onboarding. QC: pre-signature defect scan of a single vendor proposal or service agreement, run before any is signed. Multi-bid leveling: capital-bid-comparison."
 ---
 
 # Vendor Management (v2.2.2)
+
+## BODY TRIGGERS
+
+Full trigger and routing text moved from the frontmatter description to keep the skill listing within its size budget:
+
+Use for ORA vendor relationships, in two modes. MANAGE (default): prequalification, scoring, RFP issuance, contract intake, performance review — trigger on vendor, contractor, prequalify, vendor score, 1099, W-9, COI, MSA, concentration, rebid, onboarding, offboarding, vendor audit. QC: pre-execution defect scan of a SINGLE proposal or service agreement (paving, roofing, snow, HVAC) where an ORA property entity is Owner — trigger on QC this vendor contract, review this proposal before I sign, should we sign this bid, wrong Purchaser entity. Run QC before ANY proposal is signed. Multi-bid leveling routes to capital-bid-comparison. Distinct from pma-qc, listing-agreement-qc, legal-intelligence.
 
 Two modes for the vendor relationship. **MANAGE** (default) owns the lifecycle —
 prequalification, onboarding, RFP/rebid, performance review, concentration, COI/W-9
