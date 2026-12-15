@@ -2,7 +2,7 @@
 name: deploy-site
 description: Use when making changes to the oxfordra.net website or deploying updates — build, draft/preview deploy, or production deploy of the site to Netlify.
 user-invocable: true
-allowed-tools: Read Glob Grep Edit Write Bash WebFetch mcp__Claude_Browser__preview_start mcp__Claude_Browser__computer mcp__a66aaa4a-ffcd-4066-b2af-79c4ce807809__netlify-deploy-services-reader mcp__a66aaa4a-ffcd-4066-b2af-79c4ce807809__netlify-deploy-services-updater
+allowed-tools: Read Glob Grep Edit Write Bash WebFetch mcp__Claude_Browser__preview_start mcp__Claude_Browser__computer mcp__fcb92c38-3abc-4280-8574-ebaffc3ac03c__netlify-deploy-services-reader mcp__fcb92c38-3abc-4280-8574-ebaffc3ac03c__netlify-deploy-services-updater
 ---
 
 # Deploy Site (v1.0)
