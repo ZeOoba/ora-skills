@@ -1,9 +1,15 @@
 ---
 name: repo-architecture
-description: Use when working in, or asking how to navigate, any of Gabriel's 7 most-active GitHub repos (ora-skills, ~/.claude/ora-claude-config, oxford-command-center, Website/website-canonical, AAOS, ora-county-sales-monitor, ora-pm) - purpose, layout, data flow, deploy path, gotchas, and which files to read first. Point-in-time snapshot; verify counts and paths against the repo.
+description: "Use when working in or navigating any of Gabriel's 7 most-active repos (ora-skills, ora-claude-config, oxford-command-center, website-canonical, AAOS, ora-county-sales-monitor, ora-pm): purpose, layout, data flow, deploy path, gotchas, files to read first. A snapshot; verify against the repo."
 ---
 
 # Repo architecture map (v1.1.1)
+
+## BODY TRIGGERS
+
+Full trigger and routing text moved from the frontmatter description to keep the skill listing within its size budget:
+
+Use when working in, or asking how to navigate, any of Gabriel's 7 most-active GitHub repos (ora-skills, ~/.claude/ora-claude-config, oxford-command-center, Website/website-canonical, AAOS, ora-county-sales-monitor, ora-pm) - purpose, layout, data flow, deploy path, gotchas, and which files to read first. Point-in-time snapshot; verify counts and paths against the repo.
 
 Selected by `pushedAt` (gh repo list), last verified 2026-11-30 against origin/main of each repo. Local checkouts under `C:\Users\Owner`. **Visibility: all seven are PUBLIC** (ora-skills, ora-claude-config, oxford-command-center, Website, AAOS, ora-pm by Gabriel ruling, latest 2026-12-13; ora-county-sales-monitor found public 2026-12-13 and verified 2026-12-14). Every public repo is an external surface under Invariant 3: no active confidential deal in any commit, branch, tag or PR text. `ora-memory-private` (private backup target of `ora-memory-private-backup`, no architecture) now outranks AAOS by `pushedAt` and is deliberately excluded. Counts drift - verify before quoting. Facts marked (unverified) were not checked against source.
 

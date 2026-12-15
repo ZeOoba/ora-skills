@@ -123,6 +123,17 @@ check("read() reports the conservative (packager) count",
       (_err, _n), (None, len(packager_description(_fm))))
 check("read(): packager count >= folded count", _n >= len(extract_description(_fm)), True)
 
+# --- skill-listing budget (2026-12-15) ---
+# Every description must fit LISTING_CAP and the repo total LISTING_TOTAL, or later
+# skills render name-only in the harness listing. This asserts the live repo state.
+from description_budget import LISTING_CAP, LISTING_TOTAL, skills  # noqa: E402
+
+_rows = [read(s) for s in skills()]
+check("listing: no description over LISTING_CAP",
+      [nm for nm, n, _ in _rows if n > LISTING_CAP], [])
+check("listing: repo total within LISTING_TOTAL",
+      sum(n for _, n, _ in _rows) <= LISTING_TOTAL, True)
+
 print()
 if FAILURES:
     print("FAILED: %d of the checks above" % len(FAILURES))

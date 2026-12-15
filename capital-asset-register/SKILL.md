@@ -1,9 +1,15 @@
 ---
 name: capital-asset-register
-description: "Use when maintaining ORA's per-property building asset register — nameplate capture, remaining useful life, and the replacement pipeline that feeds the annual capital plan. Trigger on: asset register, equipment register, how old is this unit, what model is it, nameplate, serial number, remaining useful life, EUL, when does this need replacing, replacement pipeline, building systems inventory, walk the roof, capital plan inputs."
+description: "Use to maintain ORA's per-property building asset register: nameplate capture, model and serial, age, remaining useful life and the replacement pipeline feeding the capital plan. Triggers: asset register, equipment register, how old is this unit, EUL, when does this need replacing, walk the roof."
 ---
 
 # Capital Asset Register (v1.0.1)
+
+## BODY TRIGGERS
+
+Full trigger and routing text moved from the frontmatter description to keep the skill listing within its size budget:
+
+Use when maintaining ORA's per-property building asset register — nameplate capture, remaining useful life, and the replacement pipeline that feeds the annual capital plan. Trigger on: asset register, equipment register, how old is this unit, what model is it, nameplate, serial number, remaining useful life, EUL, when does this need replacing, replacement pipeline, building systems inventory, walk the roof, capital plan inputs.
 
 One row per physical building-system asset across the portfolio, permanent for that
 asset's life. The register answers three questions that ORA could not previously answer

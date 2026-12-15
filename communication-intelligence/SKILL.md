@@ -1,9 +1,15 @@
 ---
 name: communication-intelligence
-description: "Use when the user mentions: write an email, draft a response, compose a message, reply to, reach out to, follow up with, send a letter to, communicate with, notify, or any request to produce a written communication to a broker, vendor, lender, attorney, or other external counterparty. Also trigger when the user receives an email and needs help crafting a response, or wants a draft enriched with relationship context (Notion, HubSpot, conversation history). Tenant comms route to tenant-email instead (CLAUDE.md Comms drafting tie-break)."
+description: "Use to draft a written communication to an external counterparty (broker, vendor, lender, attorney): write an email, draft a reply, follow up, reach out, notify, with relationship context from Notion, HubSpot and history. Tenant communications go to tenant-email."
 ---
 
 # Communication Intelligence — Oxford Realty Advisors (v1.6.1)
+
+## BODY TRIGGERS
+
+Full trigger and routing text moved from the frontmatter description to keep the skill listing within its size budget:
+
+Use when the user mentions: write an email, draft a response, compose a message, reply to, reach out to, follow up with, send a letter to, communicate with, notify, or any request to produce a written communication to a broker, vendor, lender, attorney, or other external counterparty. Also trigger when the user receives an email and needs help crafting a response, or wants a draft enriched with relationship context (Notion, HubSpot, conversation history). Tenant comms route to tenant-email instead (CLAUDE.md Comms drafting tie-break).
 
 ## MODULE 1: CONTEXT ENRICHMENT WORKFLOW
 

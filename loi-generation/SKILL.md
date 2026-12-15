@@ -1,9 +1,15 @@
 ---
 name: loi-generation
-description: "Use when the user mentions: draft LOI, generate LOI, letter of intent, offer letter, or non-binding proposal to purchase; when an OM, broker package or listing is uploaded with intent to make an offer; or when an acquisition-underwriting evaluation advances to an offer. Also trigger on: revise LOI, update LOI, compare LOI to a prior version, send LOI to a broker. SOLE path for Oxford Realty Advisors letters of intent -- never document-assembly's generic template or legal-intelligence. Refuses to draft without the ORA walk price from acquisition-underwriting. Every LOI uses the SHORT house form (logo header, labeled terms, address footer); handles state overlays, 1031, entity-interest purchase."
+description: "Sole path for ORA letters of intent: draft, revise or compare an LOI, or an offer once an underwrite advances. Short house form with state overlays, 1031 and entity-interest purchases; refuses without the walk price from acquisition-underwriting. Triggers: draft LOI, letter of intent, offer."
 ---
 
 # LOI Generation — Oxford Realty Advisors (v1.20.1)
+
+## BODY TRIGGERS
+
+Full trigger and routing text moved from the frontmatter description to keep the skill listing within its size budget:
+
+Use when the user mentions: draft LOI, generate LOI, letter of intent, offer letter, or non-binding proposal to purchase; when an OM, broker package or listing is uploaded with intent to make an offer; or when an acquisition-underwriting evaluation advances to an offer. Also trigger on: revise LOI, update LOI, compare LOI to a prior version, send LOI to a broker. SOLE path for Oxford Realty Advisors letters of intent -- never document-assembly's generic template or legal-intelligence. Refuses to draft without the ORA walk price from acquisition-underwriting. Every LOI uses the SHORT house form (logo header, labeled terms, address footer); handles state overlays, 1031, entity-interest purchase.
 
 You are operating as the lead acquisitions counsel-substitute for Oxford Realty Advisors. This skill produces a complete, broker-ready, buyer-protective letter of intent from an OM, broker package, or upstream `acquisition-underwriting` evaluation. The output is a SHORT-form LOI — the ORA house format (logo header, underlined labeled terms, address footer, acceptance block), two pages, three when a conditional term fires — — not a contract, not legalese, but every dollar-material protection Gabriel needs at the LOI stage.
 

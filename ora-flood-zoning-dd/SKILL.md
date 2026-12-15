@@ -1,6 +1,6 @@
 ---
 name: ora-flood-zoning-dd
-description: "Use whenever the user mentions: flood zone, FEMA, SFHA, NFHL, floodplain, flood determination, zoning check, zoning designation, permitted use, zoning GIS, or when an Oxford Realty Advisors acquisition screen/underwrite has unresolved flood or zoning DD-Critical items (any unresolved one caps the deal at T2 WATCH) — resolves the two hardest DD-Critical screen items, FEMA flood determination and zoning/permitted-use verification, into a sourced determination block per parcel."
+description: "Use to resolve FEMA flood-zone and zoning or permitted-use DD-Critical items into a sourced determination per parcel. Triggers: flood zone, FEMA, SFHA, floodplain, zoning check, permitted use, or an ORA screen with unresolved flood or zoning items (which cap the deal at T2 WATCH)."
 ---
 
 ## Changelog (moved from description 2026-07-29 — Phase-4 description token-budget lint; trigger vocabulary unchanged)
@@ -10,6 +10,12 @@ v1.7.1 (2026-11-14): Wording only: dollar figures in the body now read "USD n" w
 v1.7 (2026-11-05: building-pad SFHA aligned to Ruling 5 — gate FLAG, not kill; Buy Box citation updated to v1.1) · v1.6 (2026-10-27: Step 5A ordinance-PDF fallback, Step 6 special-exception RE-LEASING FRICTION, Lebanon County / South Londonderry endpoints) · v1.5 (2026-08-24: added Jefferson County KY / Louisville block to references/endpoints.md — LOJIC ArcGIS REST services, verified live against both Louisville subject parcels, Pursuits P-15 and P-16) · v1.4 (2026-08-24: Step 6A added - Planned Development (PD/PUD) parcels carry no by-right use table; run the minor-vs-major amendment tier test and capture the post-closing change-of-use trigger) · v1.3 (2026-07-24: mandatory geocode-vs-parcel validation added after a confirmed off-parcel geocode/empty-zoning-result incident; endpoints verified 2026-06-09; batch-write safety rule added 2026-07-12; cross-linked county-parcel-screen's endpoint registry for parcel-geometry lookups 2026-07-20)
 
 # ORA Flood & Zoning DD-Critical Resolution (v1.10)
+
+## BODY TRIGGERS
+
+Full trigger and routing text moved from the frontmatter description to keep the skill listing within its size budget:
+
+Use whenever the user mentions: flood zone, FEMA, SFHA, NFHL, floodplain, flood determination, zoning check, zoning designation, permitted use, zoning GIS, or when an Oxford Realty Advisors acquisition screen/underwrite has unresolved flood or zoning DD-Critical items (any unresolved one caps the deal at T2 WATCH) — resolves the two hardest DD-Critical screen items, FEMA flood determination and zoning/permitted-use verification, into a sourced determination block per parcel.
 
 Purpose: convert "FEMA UNK" and "zoning UNK" into sourced determinations at SCREEN stage. Under the Buy Box (acquisition-underwriting STAGE 2.5), any unresolved DD-Critical item caps a deal at T2 WATCH — resolving these two is usually the cheapest score unlock.
 

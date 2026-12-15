@@ -1,10 +1,16 @@
 ---
 name: capex-budgeting
-description: "Use when the user mentions: capex budget, capital plan (building-system reserves — for AUM deployment capacity use portfolio-growth), reserve study, multi-year capital, capex schedule, capex forecast, building system replacement, capital reserve, replacement reserve, capex line item, sinking fund, deferred maintenance financial plan, or any task that requires building a capital plan beyond reactive maintenance — multi-year capital expenditure planning and reserve studies for Oxford Realty Advisors, bridging reactive maintenance into financial planning."
+description: "Use for ORA multi-year capital planning and reserve studies: capex budget or forecast, building-system replacement, replacement reserve, sinking fund, deferred-maintenance financial plan. Building-system reserves only; AUM deployment capacity goes to portfolio-growth."
 license: ORA Internal
 ---
 
 # Capex Budgeting (v1.2)
+
+## BODY TRIGGERS
+
+Full trigger and routing text moved from the frontmatter description to keep the skill listing within its size budget:
+
+Use when the user mentions: capex budget, capital plan (building-system reserves — for AUM deployment capacity use portfolio-growth), reserve study, multi-year capital, capex schedule, capex forecast, building system replacement, capital reserve, replacement reserve, capex line item, sinking fund, deferred maintenance financial plan, or any task that requires building a capital plan beyond reactive maintenance — multi-year capital expenditure planning and reserve studies for Oxford Realty Advisors, bridging reactive maintenance into financial planning.
 
 Build multi-year capital plans and reserve studies that translate physical asset condition into financial cash-flow obligations.
 

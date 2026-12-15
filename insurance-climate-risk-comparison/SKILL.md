@@ -1,9 +1,15 @@
 ---
 name: insurance-climate-risk-comparison
-description: "Use when the user mentions: insurance cost comparison, climate risk, natural disaster risk, climate change risk, disaster exposure, hazard risk, FEMA National Risk Index, how a market compares on insurance or climate, or is evaluating a new/entry-phase Oxford Realty Advisors target market and needs its insurance-cost and natural-disaster/climate-change risk profile benchmarked against the national average and the other target markets, for underwriting and market-entry decisions. Distinct from insurance-renewal-review (single-property premium history/renewal decisions) and ora-flood-zoning-dd (single-parcel FEMA flood-zone/zoning DD-Critical gate) — this skill is MARKET-level and comparative, and never gates a deal."
+description: "Use to benchmark an ORA target market's insurance cost and natural-disaster and climate-risk profile (FEMA National Risk Index) against the national average and other target markets, for market entry. Market-level only; never gates a deal. Single-property renewals: insurance-renewal-review."
 ---
 
 # Insurance & Climate Risk Market Comparison (ORA) (v1.2)
+
+## BODY TRIGGERS
+
+Full trigger and routing text moved from the frontmatter description to keep the skill listing within its size budget:
+
+Use when the user mentions: insurance cost comparison, climate risk, natural disaster risk, climate change risk, disaster exposure, hazard risk, FEMA National Risk Index, how a market compares on insurance or climate, or is evaluating a new/entry-phase Oxford Realty Advisors target market and needs its insurance-cost and natural-disaster/climate-change risk profile benchmarked against the national average and the other target markets, for underwriting and market-entry decisions. Distinct from insurance-renewal-review (single-property premium history/renewal decisions) and ora-flood-zoning-dd (single-parcel FEMA flood-zone/zoning DD-Critical gate) — this skill is MARKET-level and comparative, and never gates a deal.
 
 Purpose: given a target market, answer "how exposed is this market to insurance cost and natural-disaster/climate risk, relative to the national picture and to ORA's other target markets" — for underwriting judgment and market-entry decisions. This is reference context, not a gate: it does not touch acquisition-underwriting's Buy Box scorecard, Stage 1 floors, or any governor constant (DSCR/LTV). Gabriel applies the judgment; this skill supplies the sourced comparison.
 

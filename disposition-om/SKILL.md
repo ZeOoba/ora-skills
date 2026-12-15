@@ -1,9 +1,15 @@
 ---
 name: "disposition-om"
-description: "Use when ORA is selling or testing a sale of its own property/portfolio and needs a broker-style Offering Memorandum plus live Excel cash-flow model (config-driven, WALT rent roll). Trigger on: build our OM, draft our offering memorandum, sale package for our property, disposition OM, OM for our portfolio. NOT the hold, refinance, 1031 or sell decision (use disposition-analysis), NOT a standalone buyer confidentiality agreement (use seller-ca-generation), and NOT a review of another seller's OM for acquisition (use verified-deal-recon or acquisition-underwriting)."
+description: "Use when ORA is selling or testing a sale of its own property or portfolio and needs a broker-style Offering Memorandum with a live Excel cash-flow model. Triggers: build our OM, sale package, disposition OM. The sell decision goes to disposition-analysis; buyer CAs to seller-ca-generation."
 ---
 
 # Disposition OM (v1.6.1)
+
+## BODY TRIGGERS
+
+Full trigger and routing text moved from the frontmatter description to keep the skill listing within its size budget:
+
+Use when ORA is selling or testing a sale of its own property/portfolio and needs a broker-style Offering Memorandum plus live Excel cash-flow model (config-driven, WALT rent roll). Trigger on: build our OM, draft our offering memorandum, sale package for our property, disposition OM, OM for our portfolio. NOT the hold, refinance, 1031 or sell decision (use disposition-analysis), NOT a standalone buyer confidentiality agreement (use seller-ca-generation), and NOT a review of another seller's OM for acquisition (use verified-deal-recon or acquisition-underwriting).
 
 Seller-side Offering Memorandum (v03 brokerage style; page cap 10 for a single-tenant single property, 20 for everything else), an Argus-style live-formula Excel model and the seller CA, built by one command for any ORA property or portfolio. Deal narrative lives in one per-deal JSON. The rent roll comes from the shared snapshot. Market figures and sale comps come from the shared, dated market block for the city. The Python engine is an independent check: the model must tie to it to the dollar.
 

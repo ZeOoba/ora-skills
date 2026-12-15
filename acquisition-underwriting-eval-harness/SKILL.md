@@ -1,9 +1,15 @@
 ---
 name: acquisition-underwriting-eval-harness
-description: "Use when a doctrine edit to acquisition-underwriting (a scorecard-weight amendment, a new QC-gate rule, a ruling/amendment, an RCT table revision) needs a regression check against the frozen SCREEN-mode golden set. Trigger on: eval harness, golden set, golden-set regression, replay the golden set, did the doctrine change move scores, rebaseline the goldens, harness run, scheduled-poll, doctrine skip gate. NOT a live deal-evaluation tool — never invoke this for an actual acquisition screen (that is acquisition-underwriting). PILOT — piloted on one skill only; runs as a daily-polling scheduled task."
+description: "Use to regression-check a doctrine edit to acquisition-underwriting (scorecard weights, QC-gate rule, ruling, RCT table) against the frozen SCREEN golden set. Triggers: eval harness, golden set, rebaseline the goldens, did the doctrine change move scores. Never for a live deal screen."
 ---
 
 # Acquisition-Underwriting Eval Harness (v1.6.1 — pilot)
+
+## BODY TRIGGERS
+
+Full trigger and routing text moved from the frontmatter description to keep the skill listing within its size budget:
+
+Use when a doctrine edit to acquisition-underwriting (a scorecard-weight amendment, a new QC-gate rule, a ruling/amendment, an RCT table revision) needs a regression check against the frozen SCREEN-mode golden set. Trigger on: eval harness, golden set, golden-set regression, replay the golden set, did the doctrine change move scores, rebaseline the goldens, harness run, scheduled-poll, doctrine skip gate. NOT a live deal-evaluation tool — never invoke this for an actual acquisition screen (that is acquisition-underwriting). PILOT — piloted on one skill only; runs as a daily-polling scheduled task.
 
 Companion to `acquisition-underwriting/SKILL.md`, not a replacement for it. This skill answers
 one question the firm previously had no way to answer: **after a doctrine edit, did the skill's

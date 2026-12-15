@@ -1,9 +1,15 @@
 ---
 name: settlement-basis-extraction
-description: "Use when the user says: import settlement statements, build the basis register, extract closing costs, OCR the settlement PDFs, make scanned tax returns searchable, capitalize closing charges, reconcile a settlement to Schedule L, or points at a folder of HUD-1/ALTA settlement statements, deeds, or closing packages — extracting acquisition/disposition data from HUD-1/ALTA settlement statements into a capitalizable-basis register for Oxford Realty Advisors property entities. Also trigger when a new acquisition or disposition closes and the settlement package needs to be worked into the entity's basis and the portfolio's EXCHANGE_1031 tracking."
+description: "Use to extract HUD-1 or ALTA settlement statement data into a capitalizable-basis register for ORA property entities, incl. OCR of scans, Schedule L reconciliation and 1031 tracking. Triggers: import settlement statements, build the basis register, capitalize closing charges; also at closing."
 ---
 
 # Settlement-Basis Extraction — ORA (v1.6.1)
+
+## BODY TRIGGERS
+
+Full trigger and routing text moved from the frontmatter description to keep the skill listing within its size budget:
+
+Use when the user says: import settlement statements, build the basis register, extract closing costs, OCR the settlement PDFs, make scanned tax returns searchable, capitalize closing charges, reconcile a settlement to Schedule L, or points at a folder of HUD-1/ALTA settlement statements, deeds, or closing packages — extracting acquisition/disposition data from HUD-1/ALTA settlement statements into a capitalizable-basis register for Oxford Realty Advisors property entities. Also trigger when a new acquisition or disposition closes and the settlement package needs to be worked into the entity's basis and the portfolio's EXCHANGE_1031 tracking.
 
 ## When to use this
 

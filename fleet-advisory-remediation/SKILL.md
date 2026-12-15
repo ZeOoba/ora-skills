@@ -1,10 +1,16 @@
 ---
 name: fleet-advisory-remediation
-description: Use when the user pastes or references a fleet-status/setup-self-audit/automation-health-monitor advisory report, says fix these advisories, dark tasks, fleet hygiene sweep, or clean up the scheduled-task fleet across the dual CC/MCP + LAMS/Cowork scheduled-task fleet. Stale-data-producer symptoms route to orphaned-task-forensics; `fleet-status.py` reads both fleets regardless of surface. Cross-fleet handoffs are dispatched to a NATIVE on-device Cowork session by name, never a bare "Cowork session" (a cloud sandbox carries none of the scheduled-task MCP tools).
+description: "Use when Gabriel pastes or cites a fleet-status, setup-self-audit or automation-health advisory, or says fix these advisories, dark tasks, fleet hygiene sweep: triages it into mechanical fixes across both scheduled-task fleets. Stale-data producer symptoms go to orphaned-task-forensics."
 license: ORA Internal
 ---
 
 # Fleet Advisory Remediation (v1.4)
+
+## BODY TRIGGERS
+
+Full trigger and routing text moved from the frontmatter description to keep the skill listing within its size budget:
+
+Use when the user pastes or references a fleet-status/setup-self-audit/automation-health-monitor advisory report, says fix these advisories, dark tasks, fleet hygiene sweep, or clean up the scheduled-task fleet across the dual CC/MCP + LAMS/Cowork scheduled-task fleet. Stale-data-producer symptoms route to orphaned-task-forensics; `fleet-status.py` reads both fleets regardless of surface. Cross-fleet handoffs are dispatched to a NATIVE on-device Cowork session by name, never a bare "Cowork session" (a cloud sandbox carries none of the scheduled-task MCP tools).
 
 Turns a `fleet-status.py`/`setup-self-audit.py`/`automation-health-monitor` advisory dump into triaged, executed (where safe) or handed-off (where not) fixes — replacing the ad hoc `TaskCreate`/`TaskUpdate` scratch list this has been rebuilt as at least twice.
 

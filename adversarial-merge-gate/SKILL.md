@@ -1,9 +1,15 @@
 ---
 name: adversarial-merge-gate
-description: Use when a pull request or branch is about to merge and a single reviewer's pass is not enough — blast-radius changes (hooks, config, governance, financial or security-gate code), any branch touched by more than one session, or any PR whose commit message makes verification claims. Also use when a bot status check is the only thing standing between a change and main.
+description: "Use before merging a PR or branch where one reviewer is not enough: blast-radius changes (hooks, config, governance, financial or security-gate code), branches touched by several sessions, PRs whose commit messages claim verification, or when a bot check is the only gate."
 ---
 
 # Adversarial merge gate
+
+## BODY TRIGGERS
+
+Full trigger and routing text moved from the frontmatter description to keep the skill listing within its size budget:
+
+Use when a pull request or branch is about to merge and a single reviewer's pass is not enough — blast-radius changes (hooks, config, governance, financial or security-gate code), any branch touched by more than one session, or any PR whose commit message makes verification claims. Also use when a bot status check is the only thing standing between a change and main.
 
 Five reviewers, one narrow mandate each, no knowledge of each other's findings, all
 against one pinned diff. Then fixes for confirmed findings only, then the whole swarm

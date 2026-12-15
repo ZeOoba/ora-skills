@@ -1,9 +1,15 @@
 ---
 name: "deal-folder-intake"
-description: "Use when the user says: store this deal, archive this package, save these files for [property], file this broker package, set up a deal folder, keep this for the record, or uploads a multi-file acquisition package (OM, leases, tax bills, site plan, Argus/CoStar exports, models, IC memos) without asking for an underwrite — archives it into a permanent, hash-verified Oxford Realty Advisors deal folder. Does NOT underwrite, screen, or price — that is acquisition-underwriting; does NOT pre-screen a single target — that is verified-deal-recon. Run it AFTER an underwrite to make the package permanent, or standalone to park a package that has not been underwritten yet."
+description: "Use to archive a multi-file acquisition package (OM, leases, tax bills, models, IC memos) into a permanent, hash-verified ORA deal folder. Triggers: store this deal, file this broker package, set up a deal folder. Does not underwrite or screen; run after an underwrite or to park an unscreened one."
 ---
 
 # DEAL FOLDER INTAKE — ORA acquisition package archiving (v1.2)
+
+## BODY TRIGGERS
+
+Full trigger and routing text moved from the frontmatter description to keep the skill listing within its size budget:
+
+Use when the user says: store this deal, archive this package, save these files for [property], file this broker package, set up a deal folder, keep this for the record, or uploads a multi-file acquisition package (OM, leases, tax bills, site plan, Argus/CoStar exports, models, IC memos) without asking for an underwrite — archives it into a permanent, hash-verified Oxford Realty Advisors deal folder. Does NOT underwrite, screen, or price — that is acquisition-underwriting; does NOT pre-screen a single target — that is verified-deal-recon. Run it AFTER an underwrite to make the package permanent, or standalone to park a package that has not been underwritten yet.
 
 Turns a pile of uploaded deal documents into a permanent, verifiable deal folder: **structure → hash-verify → manifest → mirror → memory pointer → register reconciliation.** Session upload folders are ephemeral; anything not archived is lost when the session ends.
 

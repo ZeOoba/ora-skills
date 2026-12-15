@@ -1,9 +1,15 @@
 ---
 name: acquisition-proposal-generation
-description: "Use when Gabriel needs to generate or revise Oxford Realty Advisors' seller-facing Acquisition Proposal — a two-page, non-legalistic business-terms offer document positioned as an alternative to a traditional LOI. Trigger on: acquisition proposal, offer document, business-terms offer, proposal to purchase, \"not a legalistic LOI\", make an offer, template offer letter, proposal template. Distinct from loi-generation (the formal conditional-block LOI with QC gate and state overlays) — use THIS skill when the deal calls for a short, principal-to-principal offer that pushes legal detail into the PSA rather than the offer document itself."
+description: "Use to draft or revise ORA's two-page, seller-facing Acquisition Proposal: a plain business-terms offer that leaves legal detail to the PSA. Triggers: acquisition proposal, offer document, proposal to purchase, make an offer, not a legalistic LOI. Formal LOIs go to loi-generation."
 ---
 
 # Acquisition Proposal Generation (v3.4)
+
+## BODY TRIGGERS
+
+Full trigger and routing text moved from the frontmatter description to keep the skill listing within its size budget:
+
+Use when Gabriel needs to generate or revise Oxford Realty Advisors' seller-facing Acquisition Proposal — a two-page, non-legalistic business-terms offer document positioned as an alternative to a traditional LOI. Trigger on: acquisition proposal, offer document, business-terms offer, proposal to purchase, "not a legalistic LOI", make an offer, template offer letter, proposal template. Distinct from loi-generation (the formal conditional-block LOI with QC gate and state overlays) — use THIS skill when the deal calls for a short, principal-to-principal offer that pushes legal detail into the PSA rather than the offer document itself.
 
 ## What this produces
 

@@ -1,10 +1,16 @@
 ---
 name: ora-open-decisions
-description: Use when Gabriel says "ask all open decisions", "what do you need from me", "list the open decision items", "ask me the open questions", or "multiple choice with recommendations" — collects every decision still open in the session and asks them as ranked multiple-choice, recommended option first, then acts on the answers. Not for routine confirmation of a single action (use the invariant's own in-turn confirmation) and not for deciding things the request, code or defaults already settle.
+description: "Use when Gabriel says ask all open decisions, what do you need from me, list the open questions, or multiple choice with recommendations: collects every decision still open in the session, asks them ranked with the recommendation first, then acts on the answers."
 license: ORA Internal
 ---
 
 # ORA Open Decisions (v1.0)
+
+## BODY TRIGGERS
+
+Full trigger and routing text moved from the frontmatter description to keep the skill listing within its size budget:
+
+Use when Gabriel says "ask all open decisions", "what do you need from me", "list the open decision items", "ask me the open questions", or "multiple choice with recommendations" — collects every decision still open in the session and asks them as ranked multiple-choice, recommended option first, then acts on the answers. Not for routine confirmation of a single action (use the invariant's own in-turn confirmation) and not for deciding things the request, code or defaults already settle.
 
 Turns the scattered "needs your OK / ask" items from a session into one batch of multiple-choice questions, so Gabriel decides in one pass and work resumes in the same turn. Implements `rules.md` §10 (multiple choice, recommended first, one-line tradeoff) for the batch case.
 

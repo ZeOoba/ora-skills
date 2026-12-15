@@ -1,14 +1,17 @@
 ---
 name: ratify-hurdle-rate
 description: >
-  Use when Gabriel says: ratify hurdle rate, confirm hurdle rate, lock in IRR hurdle,
-  ratify the 8%, make the hurdle rate official, sign off on hurdle rate, or capital
-  allocation hurdle ratification — formal ratification of the Oxford Realty Advisors unlevered
-  IRR hurdle rate in the capital_config table. Requires migration 015_hurdle_rate.sql to be applied
-  (adds hurdle_rate_* columns to capital_config).
+  Use when Gabriel says ratify, confirm or lock in the hurdle rate: formal ratification of ORA's unlevered IRR hurdle in the
+  capital_config table. Requires migration 015_hurdle_rate.sql to be applied first.
 ---
 
 # ratify-hurdle-rate (v1.3)
+
+## BODY TRIGGERS
+
+Full trigger and routing text moved from the frontmatter description to keep the skill listing within its size budget:
+
+Use when Gabriel says: ratify hurdle rate, confirm hurdle rate, lock in IRR hurdle, ratify the 8%, make the hurdle rate official, sign off on hurdle rate, or capital allocation hurdle ratification — formal ratification of the Oxford Realty Advisors unlevered IRR hurdle rate in the capital_config table. Requires migration 015_hurdle_rate.sql to be applied (adds hurdle_rate_* columns to capital_config).
 
 Formally ratify the ORA unlevered IRR hurdle rate. Updates the `capital_config` table's
 `hurdle_rate_ratification` column from `proposed` → `ratified`, stamps Gabriel's name

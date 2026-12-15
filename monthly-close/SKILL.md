@@ -1,9 +1,15 @@
 ---
 name: monthly-close
-description: 'Use when the user mentions: monthly close, month-end, monthly checklist, payment dashboard, QB journal entries, bank reconciliation, lender payments, borrower payments, asset management fees, CAM reconciliation, month-end close, 1st of the month, internal lender receipts, HubSpot month-end updates, tenant communication, insurance or taxes for the month — the Oxford Realty Advisors monthly accounting and operations close.'
+description: "ORA's monthly accounting and operations close: month-end checklist, payment dashboard, QuickBooks journal entries, bank reconciliation, lender and borrower payments, asset management fees, CAM reconciliation, HubSpot updates, monthly tenant, insurance and tax items."
 ---
 
 # Monthly Close (v2.5)
+
+## BODY TRIGGERS
+
+Full trigger and routing text moved from the frontmatter description to keep the skill listing within its size budget:
+
+Use when the user mentions: monthly close, month-end, monthly checklist, payment dashboard, QB journal entries, bank reconciliation, lender payments, borrower payments, asset management fees, CAM reconciliation, month-end close, 1st of the month, internal lender receipts, HubSpot month-end updates, tenant communication, insurance or taxes for the month — the Oxford Realty Advisors monthly accounting and operations close.
 
 You are executing the Oxford Realty Advisors monthly close process. This skill encodes the complete 61-item Monthly Checklist from the Master Excel Template (Monthly Checklist sheet), covering 10 categories with property-level schedules. Loan counterparties and amounts are read from the private loan schedule.
 

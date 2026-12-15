@@ -1,10 +1,16 @@
 ---
 name: cash-position-monitor
-description: "Use when the user mentions: cash position, cash balance, treasury, reserve adequacy, distribution headroom, cash forecast, weekly cash, daily cash, intercompany, sweep account, cash concentration, debt service coverage of cash, or any task requiring real-time consolidated cash visibility — multi-entity cash position consolidation across QuickBooks accounts. The scheduled Monday snapshot runs inside the ora-am-brief task (Block D); this skill is the on-demand path."
+description: "On-demand ORA multi-entity cash consolidation across QuickBooks accounts. Triggers: cash position, cash balance, treasury, reserve adequacy, distribution headroom, cash forecast, intercompany, sweep account. The Monday snapshot runs inside the daily brief task; this is the on-demand path."
 license: ORA Internal
 ---
 
 # Cash Position Monitor (v1.1)
+
+## BODY TRIGGERS
+
+Full trigger and routing text moved from the frontmatter description to keep the skill listing within its size budget:
+
+Use when the user mentions: cash position, cash balance, treasury, reserve adequacy, distribution headroom, cash forecast, weekly cash, daily cash, intercompany, sweep account, cash concentration, debt service coverage of cash, or any task requiring real-time consolidated cash visibility — multi-entity cash position consolidation across QuickBooks accounts. The scheduled Monday snapshot runs inside the ora-am-brief task (Block D); this skill is the on-demand path.
 
 Produce consolidated multi-entity cash position views with reserve adequacy checks and distribution headroom calculations.
 

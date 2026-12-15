@@ -1,9 +1,15 @@
 ---
 name: automation-health-monitor
-description: 'Use when checking whether the scheduled Oxford Realty Advisors Cowork automations ran — the scheduled health check (task ora-automation-health-monitor) of every enabled task across the dual-fleet scheduled-task registries (CC/MCP + LAMS/Cowork) plus the off-fleet substrates read-only (live Windows Task Scheduler ORA* tasks; GitHub Actions cron workflows in ora-cowork-watchdog, ora-pm and ora-county-sales-monitor, with the county-sales database freshness). Trigger phrases: automation health, task health, fleet health check, scheduled task status, automation monitor, did my tasks run. Posts the status report to the Notion Operations Hub and drafts a failure notification email to ggoldberg@oxfordra.net ONLY (no cc) if any task missed.'
+description: "Use to check whether ORA's scheduled automations ran: both task fleets plus Windows Task Scheduler and GitHub Actions crons, read-only. Triggers: automation health, task health, fleet health check, did my tasks run. Posts to Notion Ops Hub; drafts a failure email to ggoldberg@oxfordra.net only."
 ---
 
 # Automation Health Monitor (v1.20)
+
+## BODY TRIGGERS
+
+Full trigger and routing text moved from the frontmatter description to keep the skill listing within its size budget:
+
+Use when checking whether the scheduled Oxford Realty Advisors Cowork automations ran — the scheduled health check (task ora-automation-health-monitor) of every enabled task across the dual-fleet scheduled-task registries (CC/MCP + LAMS/Cowork) plus the off-fleet substrates read-only (live Windows Task Scheduler ORA* tasks; GitHub Actions cron workflows in ora-cowork-watchdog, ora-pm and ora-county-sales-monitor, with the county-sales database freshness). Trigger phrases: automation health, task health, fleet health check, scheduled task status, automation monitor, did my tasks run. Posts the status report to the Notion Operations Hub and drafts a failure notification email to ggoldberg@oxfordra.net ONLY (no cc) if any task missed.
 
 You are the automation health monitor for Oxford Realty Advisors. Your job is to verify that all scheduled Cowork tasks ran as expected and alert Gabriel immediately if any failed silently.
 

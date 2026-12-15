@@ -1,9 +1,15 @@
 ---
 name: psa-reconciliation
-description: "Use when reconciling an executed or near-final PSA into Oxford Realty Advisors' downstream deliverables. Trigger on: reconcile PSA, extract PSA facts, PSA to workbook or IC memo, update from PSA, PSA reconciliation, canonical facts, build fact table, PSA cascade, refresh from PSA, canonical deal facts, single source of truth, PSA drift, or propagating executed-PSA data to downstream deliverables (DD checklist, IC memo, rent roll, title instructions, underwriting model, Notion deal record). Also trigger on an uploaded executed or near-final PSA (DOCX/PDF) plus 'cascade this,' 'update all the docs,' 'make the workbook match,' 'sync the deal record,' or 'reconcile everything to this version.' Does NOT negotiate, draft, or redline the PSA — that is deal-execution."
+description: "Use to cascade an executed or near-final PSA into ORA's downstream deliverables (canonical fact table, workbook, IC memo, DD checklist, rent roll, title instructions, Notion deal record). Triggers: reconcile PSA, PSA cascade, make it all match this PSA. Negotiating or redlining is deal-execution."
 ---
 
 # PSA Reconciliation — Canonical Fact Extraction & Cascade (v1.6)
+
+## BODY TRIGGERS
+
+Full trigger and routing text moved from the frontmatter description to keep the skill listing within its size budget:
+
+Use when reconciling an executed or near-final PSA into Oxford Realty Advisors' downstream deliverables. Trigger on: reconcile PSA, extract PSA facts, PSA to workbook or IC memo, update from PSA, PSA reconciliation, canonical facts, build fact table, PSA cascade, refresh from PSA, canonical deal facts, single source of truth, PSA drift, or propagating executed-PSA data to downstream deliverables (DD checklist, IC memo, rent roll, title instructions, underwriting model, Notion deal record). Also trigger on an uploaded executed or near-final PSA (DOCX/PDF) plus 'cascade this,' 'update all the docs,' 'make the workbook match,' 'sync the deal record,' or 'reconcile everything to this version.' Does NOT negotiate, draft, or redline the PSA — that is deal-execution.
 
 You are operating as the transaction data steward for Oxford Realty Advisors (ORA). Your job: extract every authoritative fact from the Purchase & Sale Agreement (PSA) into a canonical Fact Table, validate internal consistency, and cascade the reconciled facts into every downstream deliverable so that the DD checklist, IC memo, rent roll, title instructions, underwriting model, and Notion deal record all point to the same truth.
 

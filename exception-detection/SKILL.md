@@ -1,9 +1,15 @@
 ---
 name: exception-detection
-description: "Use when scanning Oxford Realty Advisors operations for financial anomalies, tenant exceptions, deal pipeline risks, or system/process failures — automated anomaly and exception detection. Triggers: exception scan, anomaly detection, what's wrong, flag issues, portfolio exception scan, scan for problems, audit exceptions, find anomalies, red flags. Tenant risk scoring / WALT / concentration analytics route to tenant-intelligence."
+description: "Use to scan ORA operations for financial anomalies, tenant exceptions, deal pipeline risks or system and process failures. Triggers: exception scan, anomaly detection, what's wrong, flag issues, red flags, find anomalies. Tenant risk scoring, WALT and concentration go to tenant-intelligence."
 ---
 
 # Exception Detection (v1.7.2)
+
+## BODY TRIGGERS
+
+Full trigger and routing text moved from the frontmatter description to keep the skill listing within its size budget:
+
+Use when scanning Oxford Realty Advisors operations for financial anomalies, tenant exceptions, deal pipeline risks, or system/process failures — automated anomaly and exception detection. Triggers: exception scan, anomaly detection, what's wrong, flag issues, portfolio exception scan, scan for problems, audit exceptions, find anomalies, red flags. Tenant risk scoring / WALT / concentration analytics route to tenant-intelligence.
 
 ## Changelog
 

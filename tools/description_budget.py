@@ -17,6 +17,9 @@ Usage:
   python tools/description_budget.py                 # every skill, tightest first
   python tools/description_budget.py <skill> [...]   # named skills
   python tools/description_budget.py --budget 40 <skill>
+  python tools/description_budget.py --listing
+        # skill-LISTING budget: every description <= LISTING_CAP chars and the
+        # repo total <= LISTING_TOTAL. Exit 1 on either breach.
         # exit 1 unless <skill> has >= 40 chars of headroom -- use before a planned edit
 
 Exit: 0 = all named skills fit (and clear --budget if given), 1 = at least one does not.
@@ -24,6 +27,17 @@ Exit: 0 = all named skills fit (and clear --budget if given), 1 = at least one d
 import os, re, sys
 
 LIMIT = 1024
+
+# Skill-listing budget (Automation Audit, 2026-12-15). The harness gives the whole
+# skill listing a fixed size; once the descriptions outgrow it, later skills render
+# as bare names and stop triggering reliably. On 2026-12-15, 35 ORA skills had lost
+# their descriptions (incl. loi-generation and daily-brief) at a 56,352-char total;
+# the listing appeared to hold about 35,400 chars of ORA descriptions (inferred
+# from where the cutoff fell, not a documented number). The 1024 importer cap above
+# is per skill and never caught this. Overflow trigger text goes in the body under
+# `## BODY TRIGGERS`.
+LISTING_CAP = 300
+LISTING_TOTAL = 33000
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 FM = re.compile(r"^---\n(.*?)\n---\n", re.S)
 
@@ -128,9 +142,24 @@ def skills():
             yield e
 
 
+def listing(targets):
+    """Per-skill cap plus repo-wide total for the skill-listing budget."""
+    rows = [read(s) for s in targets]
+    over = sorted(((n, nm) for nm, n, err in rows if n > LISTING_CAP), reverse=True)
+    total = sum(n for _, n, _ in rows)
+    for n, nm in over:
+        print(f"{nm:34} {n:>5}/{LISTING_CAP}  OVER listing cap by {n - LISTING_CAP}")
+    print(f"listing total {total}/{LISTING_TOTAL} across {len(rows)} skills"
+          f"  (headroom {LISTING_TOTAL - total})")
+    return 1 if over or total > LISTING_TOTAL else 0
+
+
 def main(argv):
     want = 0
     args = argv[1:]
+    if "--listing" in args:
+        args.remove("--listing")
+        return listing(args or list(skills()))
     if "--budget" in args:
         i = args.index("--budget")
         try:

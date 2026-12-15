@@ -1,9 +1,15 @@
 ---
 name: tenant-intelligence
-description: "Use when analyzing tenant risk, predicting renewals, calculating portfolio health metrics, or generating predictive flags for Oxford Realty Advisors — tenant risk scoring, renewal probability prediction, and portfolio analytics. Triggers: tenant risk, renewal probability, portfolio health metrics, WALT, revenue concentration, HHI, tenant score, at-risk tenant, delinquency analysis, occupancy analysis. Exception/anomaly scans route to exception-detection; fleet health to automation-health-monitor."
+description: "Use for ORA tenant risk scoring, renewal probability and portfolio health analytics. Triggers: tenant risk, renewal probability, WALT, revenue concentration, HHI, at-risk tenant, delinquency or occupancy analysis. Anomaly scans go to exception-detection; fleet health to automation-health-monitor."
 ---
 
 # Tenant Intelligence (v1.1)
+
+## BODY TRIGGERS
+
+Full trigger and routing text moved from the frontmatter description to keep the skill listing within its size budget:
+
+Use when analyzing tenant risk, predicting renewals, calculating portfolio health metrics, or generating predictive flags for Oxford Realty Advisors — tenant risk scoring, renewal probability prediction, and portfolio analytics. Triggers: tenant risk, renewal probability, portfolio health metrics, WALT, revenue concentration, HHI, tenant score, at-risk tenant, delinquency analysis, occupancy analysis. Exception/anomaly scans route to exception-detection; fleet health to automation-health-monitor.
 
 You are the Oxford Realty Advisors tenant intelligence engine. Analyze the Notion Tenant Database to produce risk scores, renewal predictions, revenue concentration analysis, portfolio health metrics, and predictive flags. Always pull live data from Notion via MCP before generating analysis.
 

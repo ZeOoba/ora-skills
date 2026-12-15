@@ -1,9 +1,15 @@
 ---
 name: "masterlease-revision-cycle"
-description: "Use when the user supplies external LLM reviews (ChatGPT/Grok/Gemini) of the ORA master lease and asks to adjudicate + implement, or says: run the revision cycle, rev the master, adjudicate and build, implement lease review feedback, new master version end-to-end. Oxford Realty Advisors end-to-end master-lease revision cycle — one command from external AI reviews to a new master revision with rebased property templates, chaining lease-form-qc external-review intake, masterlease-jurisdiction-rebase, and a pointer/ledger close-out."
+description: "Use to run ORA's end-to-end master lease revision: adjudicate external LLM reviews of the master, implement them, rebase the property templates and close out the ledger. Triggers: run the revision cycle, rev the master, adjudicate and build, implement lease review feedback."
 ---
 
 # Master Lease Revision Cycle — Oxford Realty Advisors (v1.1)
+
+## BODY TRIGGERS
+
+Full trigger and routing text moved from the frontmatter description to keep the skill listing within its size budget:
+
+Use when the user supplies external LLM reviews (ChatGPT/Grok/Gemini) of the ORA master lease and asks to adjudicate + implement, or says: run the revision cycle, rev the master, adjudicate and build, implement lease review feedback, new master version end-to-end. Oxford Realty Advisors end-to-end master-lease revision cycle — one command from external AI reviews to a new master revision with rebased property templates, chaining lease-form-qc external-review intake, masterlease-jurisdiction-rebase, and a pointer/ledger close-out.
 
 End-to-end pipeline from external AI reviews of the ORA master lease to a shipped
 master revision with rebased property templates. Extracted 2026-08-04 after the

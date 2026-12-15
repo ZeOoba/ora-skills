@@ -1,9 +1,15 @@
 ---
 name: portfolio-reporting
-description: "Use when the user mentions: portfolio report, quarterly report, annual report, investor report, portfolio summary, portfolio overview, portfolio performance, KPI report, management report, board presentation, portfolio PowerPoint, or any request to produce a summary of portfolio performance across all properties and markets — Oxford Realty Advisors portfolio-level reporting and investor-ready output generation. Also trigger when the user asks for a consolidated view of the entire Oxford portfolio."
+description: "Use for ORA portfolio-level and investor-ready reporting across all properties and markets: portfolio, quarterly, annual or investor report, KPI or management report, board presentation, portfolio PowerPoint, consolidated portfolio view."
 ---
 
 # Portfolio Reporting — Oxford Realty Advisors (v1.2.1)
+
+## BODY TRIGGERS
+
+Full trigger and routing text moved from the frontmatter description to keep the skill listing within its size budget:
+
+Use when the user mentions: portfolio report, quarterly report, annual report, investor report, portfolio summary, portfolio overview, portfolio performance, KPI report, management report, board presentation, portfolio PowerPoint, or any request to produce a summary of portfolio performance across all properties and markets — Oxford Realty Advisors portfolio-level reporting and investor-ready output generation. Also trigger when the user asks for a consolidated view of the entire Oxford portfolio.
 
 ## MODULE 1: REPORT TYPES
 

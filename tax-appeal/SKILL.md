@@ -1,9 +1,15 @@
 ---
 name: tax-appeal
-description: "Use whenever the user mentions: property tax, tax assessment, tax appeal, assessed value, tax reduction, county assessor, millage rate, tax bill, reassessment, tax protest, tax grievance, income approach valuation, or any request to evaluate whether an Oxford Realty Advisors property tax assessment should be appealed. Also trigger when the user uploads a property tax bill or assessment notice."
+description: "Use to evaluate whether an ORA property tax assessment should be appealed and to run the appeal: assessment, assessed value, tax reduction, protest or grievance, income-approach valuation, or an uploaded tax bill or assessment notice. Rate and base lookups alone go to ora-millage-lookup."
 ---
 
 # Property Tax Appeal Decision Engine (v1.4.1)
+
+## BODY TRIGGERS
+
+Full trigger and routing text moved from the frontmatter description to keep the skill listing within its size budget:
+
+Use whenever the user mentions: property tax, tax assessment, tax appeal, assessed value, tax reduction, county assessor, millage rate, tax bill, reassessment, tax protest, tax grievance, income approach valuation, or any request to evaluate whether an Oxford Realty Advisors property tax assessment should be appealed. Also trigger when the user uploads a property tax bill or assessment notice.
 
 Systematic tax assessment analysis and appeal recommendation for Oxford Realty Advisors.
 

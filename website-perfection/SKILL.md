@@ -1,9 +1,15 @@
 ---
 name: website-perfection
-description: "Use when the user mentions: PageSpeed, Lighthouse, Core Web Vitals, website fixes, site performance, image optimization, SEO audit, meta tags, structured data, JSON-LD, sitemap, redirects, soft 404, duplicate URLs, analytics installation, GA4, LinkedIn pixel, AI search visibility, llms.txt, accessibility, WCAG, Netlify headers, CSP, CLS, LCP, TBT, oxfordra.net improvements, or any task related to auditing, optimizing, or improving the Oxford Realty Advisors website."
+description: "Use to audit, optimize or improve oxfordra.net: PageSpeed, Lighthouse, Core Web Vitals, image optimization, SEO, structured data, sitemap and redirects, GA4 and pixels, AI search visibility, llms.txt, WCAG accessibility, Netlify headers and CSP."
 ---
 
 # Website Perfection — Oxford Realty Advisors (v1.2.2)
+
+## BODY TRIGGERS
+
+Full trigger and routing text moved from the frontmatter description to keep the skill listing within its size budget:
+
+Use when the user mentions: PageSpeed, Lighthouse, Core Web Vitals, website fixes, site performance, image optimization, SEO audit, meta tags, structured data, JSON-LD, sitemap, redirects, soft 404, duplicate URLs, analytics installation, GA4, LinkedIn pixel, AI search visibility, llms.txt, accessibility, WCAG, Netlify headers, CSP, CLS, LCP, TBT, oxfordra.net improvements, or any task related to auditing, optimizing, or improving the Oxford Realty Advisors website.
 
 **v1.2 (2026-09-30):** Added §4a Phase 0 (`scripts/seo_crawl.py`, a read-only live crawl against the §4.D invariants; `scripts/psi_check.py`, PageSpeed Insights via a keyed API; plus the monthly off-site data pull from GSC, Bing Webmaster Tools and Ahrefs Webmaster Tools) and a common-mistakes row on summarising fetch tools. Replaces evaluating third-party SEO plugins: SearchFit SEO and Manifold were SUPERSEDED by this skill plus the script. No financial or governor constants involved.
 **v1.1 (2026-09-13):** Rebased on the live site after the 2026-09-13 SEO audit (website-canonical PR #77). Removed stale v1.0 premises: the www host (the site is non-www), Indianapolis as a market (a false claim, removed from the site in PR #56), placeholder GA4/LinkedIn IDs, the "Score Your Deal" CTA, Google Fonts guidance (fonts are self-hosted), and a sample CSP that would have broken reCAPTCHA, the map tiles and SharePoint uploads. Added: repo/build/verify pipeline, the local vs. deploy-preview verification split, a live-state baseline, an AI-search section, and SEO invariants pinned by `tests/site/seo.test.mjs`. No financial or governor constants involved.

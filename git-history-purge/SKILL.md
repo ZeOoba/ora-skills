@@ -1,10 +1,16 @@
 ---
 name: git-history-purge
-description: Use when private data (deal figures, phone numbers, a notes or memory folder, a work email in commit authors, a leaked file) must be removed from the HISTORY of a GitHub repo, not just from its tip - especially a PUBLIC repo with many branches, a live local checkout that a scheduled task pushes from, or old pull requests that still show the data. Trigger on: purge history, rewrite history, scrub history, filter-repo, BFG, remove from all commits, force-push every branch, the data is still in old commits, old PRs still show it, old branches or worktrees still on pre-purge history, GitHub Support sensitive-data removal, refs/pull. NOT for removing data from the current tree only (a normal reviewed PR), NOT for rotating a leaked live secret (rotate first; a purge never un-leaks it), NOT for syncing a stale branch (branch-catchup) or triaging dirty trees (dirty-tree-triage).
+description: "When private data (deal figures, phone numbers, a memory folder, a work email in authors, a leaked file) must be purged from a GitHub repo's history, not just its tip. Triggers: rewrite history, filter-repo, BFG, old PRs still show it. Rotate a leaked secret first; tip-only removal is a plain PR."
 license: ORA Internal
 ---
 
 # Git history purge (v2.4.10)
+
+## BODY TRIGGERS
+
+Full trigger and routing text moved from the frontmatter description to keep the skill listing within its size budget:
+
+Use when private data (deal figures, phone numbers, a notes or memory folder, a work email in commit authors, a leaked file) must be removed from the HISTORY of a GitHub repo, not just from its tip - especially a PUBLIC repo with many branches, a live local checkout that a scheduled task pushes from, or old pull requests that still show the data. Trigger on: purge history, rewrite history, scrub history, filter-repo, BFG, remove from all commits, force-push every branch, the data is still in old commits, old PRs still show it, old branches or worktrees still on pre-purge history, GitHub Support sensitive-data removal, refs/pull. NOT for removing data from the current tree only (a normal reviewed PR), NOT for rotating a leaked live secret (rotate first; a purge never un-leaks it), NOT for syncing a stale branch (branch-catchup) or triaging dirty trees (dirty-tree-triage).
 
 Run for real on two public repos: a config repo (2026-11-20: 313 branches + 1 tag rewritten, then 2026-11-24 local cleanup to 0 changed commits) and ora-skills (2026-11-23). Every step below either ran or was learned from a failure.
 

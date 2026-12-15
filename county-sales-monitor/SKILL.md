@@ -1,9 +1,15 @@
 ---
 name: "county-sales-monitor"
-description: "Use when Gabriel wants a recurring digest of recently RECORDED industrial sales and transfers (bldg SF under 150,000) across ORA target-market counties, or new comps for the Notion comps database. Trigger on: recent industrial sales, county sales tracker, sales digest, recent county transfers, what traded, who's buying or selling industrial in a market, new comps since [date], set up a sales feed. MARKET INTELLIGENCE, not sourcing: does NOT replace county-parcel-screen (off-market owner call lists, motivated sellers, delinquent-tax/estate leads). Single-property comp grids route to acquisition-underwriting COMPS mode."
+description: "Use for a recurring digest of recently recorded industrial sales and transfers under 150,000 SF across ORA target counties, or new comps for the Notion comps database. Triggers: recent industrial sales, what traded, sales feed, new comps since a date. Market intelligence, not off-market sourcing."
 ---
 
 # county-sales-monitor (v0.14)
+
+## BODY TRIGGERS
+
+Full trigger and routing text moved from the frontmatter description to keep the skill listing within its size budget:
+
+Use when Gabriel wants a recurring digest of recently RECORDED industrial sales and transfers (bldg SF under 150,000) across ORA target-market counties, or new comps for the Notion comps database. Trigger on: recent industrial sales, county sales tracker, sales digest, recent county transfers, what traded, who's buying or selling industrial in a market, new comps since [date], set up a sales feed. MARKET INTELLIGENCE, not sourcing: does NOT replace county-parcel-screen (off-market owner call lists, motivated sellers, delinquent-tax/estate leads). Single-property comp grids route to acquisition-underwriting COMPS mode.
 
 Produce a recurring digest of recently recorded industrial sales and transfers
 across ORA's target-market counties, so Gabriel sees what actually traded — at

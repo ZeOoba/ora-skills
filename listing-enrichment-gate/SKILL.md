@@ -1,9 +1,15 @@
 ---
 name: "listing-enrichment-gate"
-description: "Verify a broker listing's SF, year built, construction, use class, site coverage, owner and flip history against county/public sources before scoring; run on every new on-market deal before it is scored or logged T1, and for the ora-deal-sourcing-scan STEP 3D T1 verify pass (use code, footprint-to-parcel coverage, listing clear height). Trigger on: enrich this listing, verify listing SF, check the use code, is this really industrial, site coverage, flip history, certify the listing data. NOT a deal verdict — a pursue/pass pre-screen routes to verified-deal-recon and scoring to acquisition-underwriting SCREEN; off-market parcel SF/value gaps route to parcel-data-recovery; FEMA flood and zoning permitted-use determinations route to ora-flood-zoning-dd."
+description: "Verify a broker listing's SF, year built, construction, use class, site coverage, owner and flip history against county sources before an on-market deal is scored or logged T1. Triggers: enrich this listing, verify listing SF, is this really industrial. Pursue/pass verdicts: verified-deal-recon."
 ---
 
 # listing-enrichment-gate (v1.6)
+
+## BODY TRIGGERS
+
+Full trigger and routing text moved from the frontmatter description to keep the skill listing within its size budget:
+
+Verify a broker listing's SF, year built, construction, use class, site coverage, owner and flip history against county/public sources before scoring; run on every new on-market deal before it is scored or logged T1, and for the ora-deal-sourcing-scan STEP 3D T1 verify pass (use code, footprint-to-parcel coverage, listing clear height). Trigger on: enrich this listing, verify listing SF, check the use code, is this really industrial, site coverage, flip history, certify the listing data. NOT a deal verdict — a pursue/pass pre-screen routes to verified-deal-recon and scoring to acquisition-underwriting SCREEN; off-market parcel SF/value gaps route to parcel-data-recovery; FEMA flood and zoning permitted-use determinations route to ora-flood-zoning-dd.
 
 Run BEFORE a listing is scored or logged as T1. Output is a PROVISIONAL or CERTIFIED record in the Deal Sourcing Log (collection://9a6ae219-85a3-4621-899c-c757fd062f8b). Dedupe against Deal Sourcing Log and Acquisition Pipeline (bcfe4a03) first.
 

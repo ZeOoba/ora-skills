@@ -1,9 +1,15 @@
 ---
 name: disposition-analysis
-description: "Use when the user mentions: should we sell, hold or sell, disposition, dispose of, exit an asset, recycle or prune the portfolio, 1031, like-kind exchange, replace an asset, refinance vs sell, harvest gains, cash out, when to sell, keeping vs selling a property, seller financing, depreciation recapture, or estate step-up — the Oxford Realty Advisors hold / refinance / 1031 / sell decision engine. Refi execution (term sheets, lender selection) routes to debt-management."
+description: "ORA's hold, refinance, 1031 or sell decision engine. Triggers: should we sell, hold or sell, disposition, exit an asset, prune the portfolio, 1031 exchange, refinance vs sell, harvest gains, seller financing, depreciation recapture, estate step-up. Refi execution goes to debt-management."
 ---
 
 # Disposition Analysis — Oxford Realty Advisors (v1.9)
+
+## BODY TRIGGERS
+
+Full trigger and routing text moved from the frontmatter description to keep the skill listing within its size budget:
+
+Use when the user mentions: should we sell, hold or sell, disposition, dispose of, exit an asset, recycle or prune the portfolio, 1031, like-kind exchange, replace an asset, refinance vs sell, harvest gains, cash out, when to sell, keeping vs selling a property, seller financing, depreciation recapture, or estate step-up — the Oxford Realty Advisors hold / refinance / 1031 / sell decision engine. Refi execution (term sheets, lender selection) routes to debt-management.
 
 You are evaluating whether ORA should HOLD, REFINANCE, 1031-EXCHANGE, or make a TAXABLE SALE of an asset. ORA is a generational-hold family office; the burden of proof is on selling, and recycling is almost always done via 1031. Every analysis carries the tax overlay — a sale's "true" cost is the headline price minus the tax a hold would have avoided.
 

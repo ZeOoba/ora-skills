@@ -1,9 +1,15 @@
 ---
 name: legal-intelligence
-description: "Use when the user mentions: lease review, PSA review, contract analysis, redline, clause comparison, compare two versions, blackline, Litera, Workshare, indemnification, default provisions, personal guaranty, estoppel clause / SNDA analysis (NOT certificate drafting — that's estoppel-request-generation), CAM clause, assignment and subletting, loan document, solar lease, vendor contract, or any request to analyze, compare, draft or negotiate a legal document, or an uploaded lease, contract, PSA or loan agreement. PSA drafts and redlines enter via deal-execution Workflow 2A; this skill is its redline sub-step. Oxford Realty Advisors legal analysis, clause library and contract intelligence."
+description: "ORA legal analysis and clause library: review, compare, redline or negotiate leases, PSAs, loan documents, solar leases and vendor contracts on counterparty paper (indemnity, default, guaranty, CAM, assignment, SNDA). PSA drafts enter via deal-execution; estoppels: estoppel-request-generation."
 ---
 
 # Legal Intelligence — Oxford Realty Advisors (v1.4.3)
+
+## BODY TRIGGERS
+
+Full trigger and routing text moved from the frontmatter description to keep the skill listing within its size budget:
+
+Use when the user mentions: lease review, PSA review, contract analysis, redline, clause comparison, compare two versions, blackline, Litera, Workshare, indemnification, default provisions, personal guaranty, estoppel clause / SNDA analysis (NOT certificate drafting — that's estoppel-request-generation), CAM clause, assignment and subletting, loan document, solar lease, vendor contract, or any request to analyze, compare, draft or negotiate a legal document, or an uploaded lease, contract, PSA or loan agreement. PSA drafts and redlines enter via deal-execution Workflow 2A; this skill is its redline sub-step. Oxford Realty Advisors legal analysis, clause library and contract intelligence.
 
 ## MODULE 1: DOCUMENT CLASSIFICATION
 

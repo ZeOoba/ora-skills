@@ -1,9 +1,15 @@
 ---
 name: lease-addendum
-description: "Use when the user says: draft addendum, lease addendum, amend/amendment, extend the lease, rent change, tenant substitution, name change, novation, add/remove tenant, premises change, add a unit, guaranty exhibit, or uploads a draft addendum to an ORA lease. SOLE path for amending, extending, or modifying a lease already in effect. NOT new leases (lease-generation), NOT counterparty paper (legal-intelligence), NOT LOIs (loi-generation), NOT renewal letters (document-assembly). DRAFT ONLY -- outbound send needs Gabriel's confirmation."
+description: "Sole path for amending, extending or modifying an ORA lease already in effect: addendum, amendment, extension, rent change, tenant substitution or novation, premises change, guaranty exhibit. Not new leases (lease-generation) or counterparty paper (legal-intelligence). Draft only; Gabriel sends."
 ---
 
 # Lease Addendum — Oxford Realty Advisors (v1.2.2)
+
+## BODY TRIGGERS
+
+Full trigger and routing text moved from the frontmatter description to keep the skill listing within its size budget:
+
+Use when the user says: draft addendum, lease addendum, amend/amendment, extend the lease, rent change, tenant substitution, name change, novation, add/remove tenant, premises change, add a unit, guaranty exhibit, or uploads a draft addendum to an ORA lease. SOLE path for amending, extending, or modifying a lease already in effect. NOT new leases (lease-generation), NOT counterparty paper (legal-intelligence), NOT LOIs (loi-generation), NOT renewal letters (document-assembly). DRAFT ONLY -- outbound send needs Gabriel's confirmation.
 
 Drafts amendments and addenda to leases **already in effect**. This is the sole path for that
 document type — see Scope below for the four adjacent skills it is not.

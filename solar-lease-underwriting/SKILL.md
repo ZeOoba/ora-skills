@@ -1,9 +1,15 @@
 ---
 name: solar-lease-underwriting
-description: "Use when evaluating, negotiating, or reviewing a rooftop solar, community solar, or PPA-style lease proposal (King Energy, Wunderpower or any developer) before signature, or auditing an already-executed one. Trigger on: solar lease, rooftop lease, community solar, King Energy, Wunderpower, roof rent, solar PPA, Site Access Fee, ITC, SREC, solar rent benchmark, should we lease our roof, solar developer proposal, solar lease economics, roof de/re, behind-the-meter solar. Oxford Realty Advisors rooftop solar / community-solar lease underwriting skill. Companion to legal-intelligence (clause-level contract review) and acquisition-underwriting (whole-property acquisition) — this skill owns the counterparty-economics, pre-signature property checks and rent-benchmarking layer specific to third-party rooftop energy leases."
+description: "Use to evaluate, negotiate or audit a rooftop solar, community solar or PPA-style lease proposal (King Energy, Wunderpower or any developer): counterparty economics, roof checks, rent benchmarks. Triggers: solar lease, roof rent, should we lease our roof. Clause review: legal-intelligence."
 ---
 
 # Solar / Rooftop Lease Underwriting (ORA) (v1.3.2)
+
+## BODY TRIGGERS
+
+Full trigger and routing text moved from the frontmatter description to keep the skill listing within its size budget:
+
+Use when evaluating, negotiating, or reviewing a rooftop solar, community solar, or PPA-style lease proposal (King Energy, Wunderpower or any developer) before signature, or auditing an already-executed one. Trigger on: solar lease, rooftop lease, community solar, King Energy, Wunderpower, roof rent, solar PPA, Site Access Fee, ITC, SREC, solar rent benchmark, should we lease our roof, solar developer proposal, solar lease economics, roof de/re, behind-the-meter solar. Oxford Realty Advisors rooftop solar / community-solar lease underwriting skill. Companion to legal-intelligence (clause-level contract review) and acquisition-underwriting (whole-property acquisition) — this skill owns the counterparty-economics, pre-signature property checks and rent-benchmarking layer specific to third-party rooftop energy leases.
 
 ## Scope and skill tie-break
 

@@ -1,11 +1,17 @@
 ---
 name: owner-outreach
-description: Use whenever the user mentions owner outreach, off-market letters, T1 letter pack, T2 call sheet, outreach conversion report, cold outreach queue, owner mailing, motivated seller outreach, off-market owner letters, or asks to refresh/run/check the weekly Oxford Realty Advisors off-market owner cold-outreach cycle -- even if they just say "run outreach" or "what's in the owner outreach queue this week." Input is the off-market master built by parcel-data-recovery / acquisition-underwriting off-market screens; dedup runs against the Notion Owner Outreach ledger. DRAFT ONLY -- this is outbound counterparty communication (Hard Invariant 1); nothing is ever sent without Gabriel's explicit confirmation.
+description: "Use for ORA's weekly off-market owner cold-outreach cycle: T1 letter pack, T2 call sheet, outreach queue and conversion report, deduped against the Notion Owner Outreach ledger. Triggers: run outreach, owner outreach, off-market letters. Draft only; nothing is sent without Gabriel's confirmation."
 metadata:
   type: ora-operations
 ---
 
 # Owner Outreach — Oxford Realty Advisors off-market cold-outreach pipeline (v1.4)
+
+## BODY TRIGGERS
+
+Full trigger and routing text moved from the frontmatter description to keep the skill listing within its size budget:
+
+Use whenever the user mentions owner outreach, off-market letters, T1 letter pack, T2 call sheet, outreach conversion report, cold outreach queue, owner mailing, motivated seller outreach, off-market owner letters, or asks to refresh/run/check the weekly Oxford Realty Advisors off-market owner cold-outreach cycle -- even if they just say "run outreach" or "what's in the owner outreach queue this week." Input is the off-market master built by parcel-data-recovery / acquisition-underwriting off-market screens; dedup runs against the Notion Owner Outreach ledger. DRAFT ONLY -- this is outbound counterparty communication (Hard Invariant 1); nothing is ever sent without Gabriel's explicit confirmation.
 
 Weekly refresh of the T1 (first-touch) owner-outreach cycle: off-market master → queue → Notion dedup →
 letter pack. Three scripts live in the project folder and do the real work — this skill's job is to run
