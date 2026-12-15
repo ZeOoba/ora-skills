@@ -48,9 +48,9 @@ For each asset, for the last closed quarter and year to date:
 Lines: occupancy, rental revenue, recoveries, opex, NOI, capex, renewals signed vs floor, new leases vs asking, loss-to-lease, delinquency over 30 days.
 
 Flags (**ratified by Gabriel in-turn 2026-12-14**; change only on his in-turn ruling, recorded in the Changelog):
-- NOI below plan by more than 5% or $10,000 for the quarter, whichever is larger.
+- NOI below plan by more than 5% or USD 10,000 for the quarter, whichever is larger.
 - Occupancy more than 5 points below plan.
-- Capex more than 15% over the quarter's plan, or any unplanned item over $25,000.
+- Capex more than 15% over the quarter's plan, or any unplanned item over USD 25,000.
 - Any renewal signed below its floor: red, whatever its size.
 - Delinquency over 30 days above one month's rent for any tenant.
 - Any trigger from PLAN step 6 met: route the asset to the named skill.
@@ -72,5 +72,5 @@ A quarterly REVIEW task, registered only through register-scheduled-task on the 
 
 ## Changelog
 
-- v1.1 (2026-12-14): Gabriel ratified the five REVIEW flags as drafted (NOI 5% or $10K, occupancy 5 points, capex 15% or $25K unplanned, renewal below floor, delinquency over 30 days above one month's rent) and the quarterly slot, with a single-asset PLAN pilot first. Concentration uses the acquisition-underwriting >50% single-tenant line (the draft 20% threshold is dropped); file and folder names generalised for the public repo.
+- v1.1 (2026-12-14): Gabriel ratified the five REVIEW flags as drafted (NOI 5% or USD 10K, occupancy 5 points, capex 15% or USD 25K unplanned, renewal below floor, delinquency over 30 days above one month's rent) and the quarterly slot, with a single-asset PLAN pilot first. Concentration uses the acquisition-underwriting >50% single-tenant line (the draft 20% threshold is dropped); file and folder names generalised for the public repo.
 - v1.0 (2026-12-14): Initial version. Origin: a directory-plugin comparison found no ORA skill that sets a per-asset plan and checks actuals against it.
