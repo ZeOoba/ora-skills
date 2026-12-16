@@ -770,6 +770,48 @@ class Round3(Base):
         self.assertIn("the commit stands", out)
         self.assertEqual(len(json.loads(out.split("RESULT_JSON=", 1)[1])["committed"]), 1)
 
+    def test_a_failed_commit_is_not_credited_with_someone_elses_commit(self):
+        self.write("tracked.md", "one\ntwo\n")
+        snap = self.old_snapshot()
+        real = cwf._commit
+
+        def fails_while_head_moves(repo, rel, msg_path):
+            tree = self.git("rev-parse", "HEAD^{tree}").stdout.strip()
+            other = self.git("commit-tree", tree, "-p", "HEAD", "-m", "other session").stdout.strip()
+            self.git("update-ref", "HEAD", other)
+            return 1, "", "rejected by pre-commit hook"
+
+        cwf._commit = fails_while_head_moves
+        try:
+            rc, out = self.run_cli("--plan", str(self.plan(("tracked.md", "s"))), "--snapshot", str(snap))
+        finally:
+            cwf._commit = real
+        self.assertEqual(rc, 2, out)
+        result = json.loads(out.split("RESULT_JSON=", 1)[1])
+        self.assertEqual(result["committed"], [])
+        self.assertIn("NOT this file's commit", out)
+        self.assertIn("unstaged it", out)
+        self.assertEqual(self.staged(), [])
+        self.assertEqual(self.git("log", "-1", "--format=%s").stdout.strip(), "other session")
+
+    def test_an_interrupt_after_staging_unstages_and_ends_with_a_result(self):
+        self.write("tracked.md", "one\ntwo\n")
+        snap = self.old_snapshot()
+        real = cwf._commit
+
+        def interrupted(repo, rel, msg_path):
+            raise KeyboardInterrupt
+
+        cwf._commit = interrupted
+        try:
+            rc, out = self.run_cli("--plan", str(self.plan(("tracked.md", "s"))), "--snapshot", str(snap))
+        finally:
+            cwf._commit = real
+        self.assertEqual(rc, 2, out)
+        self.assertIn('"verdict": "STOPPED"', out)
+        self.assertEqual(self.staged(), [])
+        self.assertEqual(self.count(), 2)
+
     def test_an_edit_between_the_recheck_and_the_add_is_reported(self):
         p = self.write("tracked.md", "one\ntwo\n")
         snap = self.old_snapshot()

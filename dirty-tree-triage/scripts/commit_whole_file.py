@@ -326,6 +326,22 @@ def _unstage(repo, rel):
             % ((err or "exit %d, no error text" % rc).strip()[:200], rel, rel))
 
 
+def _is_our_commit(repo, rel, before, staged_blob):
+    """True only when HEAD is a commit made on top of `before` that touches
+    exactly `rel` with the blob we staged. A moved HEAD alone proves nothing:
+    another session can commit in the same window."""
+    rc, out, _ = ind._git(repo, "rev-parse", "--verify", "-q", "HEAD^")
+    parent = out.strip() if rc == 0 else None
+    if parent != before:
+        return False
+    rc, out, _ = ind._git(repo, "diff-tree", "--root", "--no-commit-id", "--name-only",
+                          "-r", "-z", "HEAD")
+    if rc != 0 or [p for p in out.split("\0") if p] != [rel]:
+        return False
+    rc, out, _ = ind._git(repo, "rev-parse", "--verify", "-q", "HEAD:" + rel)
+    return rc == 0 and out.strip() == staged_blob
+
+
 def commit_one(repo, rel, subject, body, snap, branch):
     """Re-check, stage and commit `rel` alone. Returns the new sha, or None when
     the file is already clean. Raises RuntimeError on a stop; the message says
@@ -363,9 +379,13 @@ def commit_one(repo, rel, subject, body, snap, branch):
                 f.write("\n" + body.strip() + "\n")
         before = ind.head_sha(repo)
         rc, out, err = _commit(repo, rel, msg_path)
-        if rc != 0 and ind.head_sha(repo) == before:
-            raise RuntimeError("git commit failed for %s (exit %d): %s"
-                               % (rel, rc, (err or out).strip()[:600] or "no output"))
+        if rc != 0 and not _is_our_commit(repo, rel, before, staged_blob):
+            now_head = ind.head_sha(repo)
+            moved = ("" if now_head == before else
+                     "; HEAD was moved to %s by someone else during the attempt, that is NOT "
+                     "this file's commit" % now_head)
+            raise RuntimeError("git commit failed for %s (exit %d): %s%s"
+                               % (rel, rc, (err or out).strip()[:600] or "no output", moved))
         commit_rc = rc
     except BaseException as exc:  # anything after the add, Ctrl-C included: never leave our path staged silently
         note = _unstage(repo, rel)
@@ -469,6 +489,11 @@ def main(argv=None):
         rel = entry["path"]
         try:
             sha = commit_one(repo, rel, entry["subject"], body, snap, branch)
+        except KeyboardInterrupt:
+            result["problems"].append("interrupted while committing %s" % rel)
+            print("STOP: interrupted while committing %s (see the INTERRUPTED line, if any, "
+                  "for whether it was unstaged)" % rel)
+            return finish("STOPPED", 2)
         except Exception as exc:
             result["problems"].append(str(exc))
             if isinstance(exc, LandedStop):
