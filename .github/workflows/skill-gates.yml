@@ -82,6 +82,11 @@ jobs:
           GITHUB_EVENT_BEFORE: ${{ github.event.before }}
         run: python tools/skill_ci_gates.py target-markets --base auto
 
+      - name: Shared cross-repo contract (schema, stamp, clusters, version bump vs base)
+        env:
+          GITHUB_EVENT_BEFORE: ${{ github.event.before }}
+        run: python tools/skill_ci_gates.py shared-contract --base auto
+
       - name: Skill suites present vs base (no silent drop-out)
         env:
           GITHUB_EVENT_BEFORE: ${{ github.event.before }}
