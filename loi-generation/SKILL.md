@@ -3,7 +3,7 @@ name: loi-generation
 description: "Sole path for ORA letters of intent: draft, revise or compare an LOI, or an offer once an underwrite advances. Short house form with state overlays, 1031 and entity-interest purchases; refuses without the walk price from acquisition-underwriting. Triggers: draft LOI, letter of intent, offer."
 ---
 
-# LOI Generation — Oxford Realty Advisors (v1.20.1)
+# LOI Generation — Oxford Realty Advisors (v1.20.2)
 
 ## BODY TRIGGERS
 
@@ -77,6 +77,8 @@ The entity-purchase election (`{{ENTITY_INTEREST_SENTENCE}}`, Other Conditions) 
 Never ship "membership interests" against a corporate seller.
 
 **Template hook (v1.15):** `{{ENTITY_INTEREST_SENTENCE}}` in Other Conditions, built with `{{ENTITY_INTEREST_TYPE}}` (references/short-form.md). Default empty: fill only when Seller holds the Property through a single-asset entity AND Buyer wants the entity-purchase option (or Gabriel asks for it, e.g. an Ohio drop-and-swap); never for a trust seller (deed conveyance, trustee in the acceptance block).
+
+**Entity-election toggle (v1.20.2; patch v4.78 item 4).** When the entity election is on, set the sentence from the suffix table above and add the entity records to Due Diligence through `{{DD_DELIVERY_ADDITIONS}}` (formation documents, operating or partnership agreement, ownership and member list, good-standing certificate). Then build and run `templates/qc_shortform.py` as usual; QC #18 still applies. The one-step helper `loi_entity_toggle.py` (proved on the proof-deal LOI v02: 3 pages, QC pass) is built outside this repo and is not installed here; without it, make the same three edits by hand and say so. It builds only; it never sends.
 
 ### 0b. Format — SHORT only (v1.15; CONDENSED and STANDARD retired)
 
@@ -378,6 +380,7 @@ Notion (`notion-search`/`notion-fetch`/`notion-update-page` — Pipeline Tracker
 
 ## VERSIONING
 
+- v1.20.2 (2026-12-17): Entity-election toggle: entity records added to Due Diligence via `{{DD_DELIVERY_ADDITIONS}}` when the election is on (Rule 0). No QC check, token or template changed. Ratifier: Gabriel, in-turn 2026-12-17 ("Do these", patch v4.78 item 4).
 - v1.20.1 (2026-12-13): Counsel's name removed from `references/short-form.md` (public repo). No rule changed.
 - v1.20 — 2026-11-23, consumer sweep for `acquisition-underwriting` v4.58 (RE-4.58-1): `Walk Price` definition and QC #23 (SKILL.md and `references/qc-gate.md`) state that a Component Lens deal's walk is the binding (lower) walk, the Base walk is never the comparator, and a stored walk on a lens-trigger deal without a `COMPONENT LENS` line, or a v4.57 lens walk, is re-solved (and any exception re-ratified) first. No phase, gate, template or governor change.
 - v1.19.1 — 2026-11-15, wording parity: the Phase 5 QC table row #23 now carries the v4.53 re-solve clause that `references/qc-gate.md` (the operative #23) already had. No behaviour change.
