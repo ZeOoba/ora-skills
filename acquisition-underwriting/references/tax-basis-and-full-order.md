@@ -2,7 +2,7 @@
 
 Added v4.78 (2026-12-17) from the entity-structure patch proposal (Gabriel, in-turn 2026-12-17: "Do these"). SKILL.md carries short stubs; this file is binding. No scorecard weight, floor, gate, governor (DSCR 1.25x, LTV 40% aggregate / 65% per property) or QC-gate rule changes.
 
-**Tooling status.** The scripts named here were built in the the proof deal session (`the proof deal's `source/` folder: engine.py` with its `tax_basis` switch, `engine_reset.py`, `tools/ora-v2-kit/after_tax_tab.py`, `after_tax_mirror.py`, `release_check.py`). They are NOT in this repo yet. Until they are merged here, build the same logic by hand, state in the memo that the helper was not available, and never cite a script as run when it was not.
+**Tooling status.** The scripts named here were built in the proof-deal session (`engine.py` with its `tax_basis` switch, `engine_reset.py`, `tools/ora-v2-kit/after_tax_tab.py`, `after_tax_mirror.py`, `release_check.py`). They are NOT in this repo yet. Until they are merged here, build the same logic by hand, state in the memo that the helper was not available, and never cite a script as run when it was not.
 
 ## 1. TAX BASIS switch (UNDERWRITE and FULL, Inputs)
 
@@ -12,7 +12,7 @@ Year-1 tax = IF(TAX BASIS = Entity, entity-structure appraised value, price) x a
 
 - **Entity** = purchase of the seller LLC's interests. No deed is recorded, so the county appraisal stands. **Deed** = fee purchase; tax is reassessed at the price per the State Reassessment Matrix.
 - Report both cases side by side, plus a reset-year case (the year the county reaches the price or a new value). The case that governs the walk stays the one the State Reassessment Matrix and `property-tax-timing` name; the switch never changes it by itself.
-- Proof: the proof deal (Ohio NNN, entity structure), the Entity case raised the walk (five figures) (NNN pass-through; the tenant bears the tax). The effect on a non-NNN deal is the NOI effect, not a pass-through.
+- Proof: on the proof deal (Ohio NNN, entity structure) the Entity case raised the walk by a five-figure amount (NNN pass-through; the tenant bears the tax). The effect on a non-NNN deal is the NOI effect, not a pass-through.
 - This refines the SKILL.md statement that an entity purchase is "generally a BAD trade" in cyclical states: the Entity case can win on tax, but it still forfeits cost seg and 100% bonus (carryover basis) and assumes the entity's liabilities. Show both.
 - **Memo must state the entity risks** `[verify with counsel]`: inherited liability; county revaluation (the appraisal stands only until the county moves it); exit buyers reset on a recorded deed; Ohio HB 126 on a recorded deed; title insurance does not impute the entity's history to the buyer.
 
