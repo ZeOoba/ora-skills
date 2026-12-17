@@ -4921,7 +4921,7 @@ class Round13SkillTextTest(unittest.TestCase):
         top = re.search(r"^## Changelog\n- v([0-9.]+) ", md, re.M)
         self.assertTrue(head and top, "header or changelog not found")
         self.assertEqual(head.group(1), top.group(1))
-        self.assertEqual(head.group(1), "2.4.10")
+        self.assertEqual(head.group(1), "2.4.11")
         entry = md[top.start():].split("\n")[1]
         self.assertLessEqual(len(entry), 820, len(entry))
 

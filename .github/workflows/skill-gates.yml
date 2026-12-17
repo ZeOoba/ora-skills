@@ -65,6 +65,9 @@ jobs:
       - name: Frontmatter (all skills) + tree hygiene + shared-dep declarations
         run: python tools/skill_ci_gates.py frontmatter
 
+      - name: SKILL.md body-size caps (move reference-only text to references/)
+        run: python tools/skill_ci_gates.py body-size
+
       - name: No tracked Claude memory files (node_type memory / event_log frontmatter)
         run: python tools/skill_ci_gates.py memory-files
 

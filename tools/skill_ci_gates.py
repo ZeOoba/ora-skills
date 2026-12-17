@@ -34,6 +34,12 @@ Subcommands (each exits 0 clean, 1 on a finding, 2 on a usage/environment error)
                            (last top-level assignment) of HEAD's tools/package_skills.py differs
                            from the imported value (e.g. a mutation via .add/.discard/|=/rebind). R may be `auto`, as for
                            target-markets. Runs in CI only, not in tools/run_skill_suites.sh.
+  body-size                fail if any skill's SKILL.md exceeds its word cap (Python str.split(); about
+                           2% above `LC_ALL=C wc -w` on text with non-ASCII punctuation): BODY_WORD_CAP for every skill, or its BODY_WORD_CAP_OVERRIDES
+                           entry. An override is a ratchet: lower it when the skill is trimmed, and
+                           never raise it; move reference-only sections to references/ instead
+                           (2026-12-17, ora-setup-audit R40: acquisition-underwriting had no cap
+                           and reached 28,517 words).
   packaged-layout          package() every skill that declares a SHARED_ROOT_DEPS .py file into
                            a temp dir OUTSIDE the repo (so the dev-checkout sys.path fallback
                            to tools/ cannot resolve), extract it, and confirm each staged
@@ -74,6 +80,33 @@ from package_skills import (  # noqa: E402
 )
 
 TARGET_MARKETS = 'target-markets.json'
+
+# Body-size cap (words per SKILL.md). Raise nothing here: split reference-only text into references/.
+BODY_WORD_CAP = 9000
+BODY_WORD_CAP_OVERRIDES = {
+    'acquisition-underwriting': 27500,  # 27,150 after the v4.76 split (29,088 before); lower it on the next trim, never raise it
+}
+
+
+def body_size_findings(repo: Path = REPO, cap: int = BODY_WORD_CAP,
+                       overrides: dict | None = None) -> list[str]:
+    overrides = BODY_WORD_CAP_OVERRIDES if overrides is None else overrides
+    out = []
+    for d in skill_dirs(repo):
+        words = len((d / 'SKILL.md').read_text(encoding='utf-8', errors='replace').split())
+        limit = overrides.get(d.name, cap)
+        if words > limit:
+            out.append(f'{d.name}: SKILL.md is {words} words, over its cap of {limit} '
+                       f'(move reference-only sections to references/ with a stub and pointer)')
+    return out
+
+
+def cmd_body_size() -> int:
+    findings = body_size_findings()
+    for f in findings:
+        print(f, file=sys.stderr)
+    print(f'body-size: {len(skill_dirs())} skills, {len(findings)} over cap')
+    return 1 if findings else 0
 
 def skill_dirs(repo: Path = REPO) -> list[Path]:
     return [d for d in sorted(repo.iterdir())
@@ -677,6 +710,8 @@ def main(argv=None) -> int:
             print(f'excluded (CI_EXCLUDE): {rel} -- {reason}', file=sys.stderr)
         print('\n'.join(files))
         return 0
+    if cmd == 'body-size':
+        return cmd_body_size()
     if cmd == 'packaged-layout':
         return cmd_packaged_layout()
     if cmd == 'memory-files':

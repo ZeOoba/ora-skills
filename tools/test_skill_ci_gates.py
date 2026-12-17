@@ -627,6 +627,24 @@ class CliAgainstRealRepo(unittest.TestCase):
         self.assertFalse((REPO / 'lease-form-qc' / 'scripts' / 'ora_doc_qc.py').exists())
 
 
+class BodySize(TempRepo):
+    def test_over_default_cap_is_flagged_and_override_applies(self):
+        _skill(self.root, 'big', body='word ' * 30)
+        _skill(self.root, 'ok', body='word ' * 5)
+        out = g.body_size_findings(self.root, cap=20, overrides={})
+        self.assertEqual(len(out), 1)
+        self.assertTrue(out[0].startswith('big: '))
+        self.assertEqual(g.body_size_findings(self.root, cap=20, overrides={'big': 100}), [])
+
+    def test_real_repo_is_under_every_cap(self):
+        self.assertEqual(g.body_size_findings(), [])
+
+    def test_cli_body_size_clean(self):
+        r = subprocess.run([sys.executable, str(REPO / 'tools' / 'skill_ci_gates.py'), 'body-size'],
+                           capture_output=True, text=True, encoding='utf-8')
+        self.assertEqual(r.returncode, 0, r.stderr)
+
+
 class StagedImportTargets(TempRepo):
     def test_finds_importers_but_not_the_module_itself(self):
         _skill(self.root, 'a', files={'scripts/x.py': 'from shared import f\n',
