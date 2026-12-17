@@ -8,7 +8,9 @@ import tempfile
 import unittest
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-from lib.doctrine_skip_gate import RUN, SKIP, classify  # noqa: E402
+from lib.doctrine_skip_gate import (  # noqa: E402
+    OPERATIVE_REFERENCES, RUN, SKIP, classify, classify_refs,
+)
 
 GATE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "doctrine_skip_gate.py")
 
@@ -116,6 +118,67 @@ class CliTests(unittest.TestCase):
         r = self._run(None, BASE)
         self.assertEqual(r.returncode, 10, r.stderr)
         self.assertEqual(json.loads(r.stdout)["decision"], RUN)
+
+
+class ReferenceTests(unittest.TestCase):
+    def _dirs(self, mutate=None, drop=None):
+        base = tempfile.mkdtemp()
+        self.addCleanup(__import__("shutil").rmtree, base, True)
+        out = []
+        for side in ("prior", "current"):
+            d = os.path.join(base, side)
+            os.makedirs(d)
+            for n in OPERATIVE_REFERENCES:
+                if side == "current" and n == drop:
+                    continue
+                text = "rule text\r\n" if side == "prior" else "rule text\n"
+                if side == "current" and n == mutate:
+                    text = "rule text changed\n"
+                with open(os.path.join(d, n), "w", encoding="utf-8", newline="") as f:
+                    f.write(text)
+            out.append(d)
+        return out
+
+    def test_unchanged_skips_across_line_endings(self):
+        p, c = self._dirs()
+        self.assertEqual(classify_refs(p, c).decision, SKIP)
+
+    def test_changed_reference_runs(self):
+        for name in OPERATIVE_REFERENCES:
+            p, c = self._dirs(mutate=name)
+            v = classify_refs(p, c)
+            self.assertEqual(v.decision, RUN, name)
+            self.assertIn(name, v.reason)
+
+    def test_missing_current_reference_runs(self):
+        p, c = self._dirs(drop=OPERATIVE_REFERENCES[0])
+        self.assertEqual(classify_refs(p, c).decision, RUN)
+
+    def test_no_prior_dir_runs(self):
+        _, c = self._dirs()
+        self.assertEqual(classify_refs(None, c).decision, RUN)
+
+    def test_cli_changed_reference_exit_10_when_skill_unchanged(self):
+        p, c = self._dirs(mutate=OPERATIVE_REFERENCES[1])
+        with tempfile.TemporaryDirectory() as d:
+            sk = os.path.join(d, "SKILL.md")
+            with open(sk, "w", encoding="utf-8", newline="") as f:
+                f.write(BASE)
+            r = subprocess.run(
+                [sys.executable, GATE, "--prior", sk, "--current", sk,
+                 "--prior-refs", p, "--current-refs", c],
+                capture_output=True, text=True,
+            )
+        self.assertEqual(r.returncode, 10, r.stderr)
+
+    def test_cli_without_refs_args_unchanged_behavior(self):
+        with tempfile.TemporaryDirectory() as d:
+            sk = os.path.join(d, "SKILL.md")
+            with open(sk, "w", encoding="utf-8", newline="") as f:
+                f.write(BASE)
+            r = subprocess.run([sys.executable, GATE, "--prior", sk, "--current", sk],
+                               capture_output=True, text=True)
+        self.assertEqual(r.returncode, 0, r.stderr)
 
 
 if __name__ == "__main__":
