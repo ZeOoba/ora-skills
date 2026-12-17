@@ -3,7 +3,7 @@ name: acquisition-underwriting-eval-harness
 description: "Use to regression-check a doctrine edit to acquisition-underwriting (scorecard weights, QC-gate rule, ruling, RCT table) against the frozen SCREEN golden set. Triggers: eval harness, golden set, rebaseline the goldens, did the doctrine change move scores. Never for a live deal screen."
 ---
 
-# Acquisition-Underwriting Eval Harness (v1.6.1 — pilot)
+# Acquisition-Underwriting Eval Harness (v1.7 — pilot)
 
 ## BODY TRIGGERS
 
@@ -72,8 +72,9 @@ irreducible rather than a research gap (finding 4 — GS-C's Tenancy & Lease):
 
 **Step -1 — patch-time skip gate (added 2026-10-23, v4.35 session).** Every session that edits `acquisition-underwriting/SKILL.md` runs the gate BEFORE reporting done, against the pre-edit backup it took when it checked the base hash (v4.8 stamp rule):
 ```
-python lib/doctrine_skip_gate.py --prior <pre-edit backup> --current <acquisition-underwriting>/SKILL.md
+python lib/doctrine_skip_gate.py --prior <pre-edit backup> --current <acquisition-underwriting>/SKILL.md --prior-refs <pre-edit backup of references/> --current-refs <acquisition-underwriting>/references
 ```
+Five operative blocks moved to `references/` in acquisition-underwriting v4.76 (`OPERATIVE_REFERENCES` in the gate); a change to any of them returns RUN, so back up `references/` with the SKILL.md and pass both `--*-refs` directories. Without them the gate sees only SKILL.md.
 Exit 0 = SKIP: state "harness skipped: change confined to the changelog/intro" in the hand-off. Exit 10 = RUN: either run Steps 0-5 now or record "harness RUN pending" in the hand-off so the scheduled poll's hash check picks it up. A reporting-only line placed in the body still returns RUN (v4.35 did); the gate is never overridden by judgment. Put reporting-only additions in a `references/` file where possible, not under a `## ` heading of SKILL.md.
 
 **Step 0 — provenance.** Capture the current `acquisition-underwriting/SKILL.md` git commit hash
@@ -286,6 +287,7 @@ Standing limitations, each in force today. **Read `references/findings-and-limit
 
 ## Changelog
 
+- **v1.7 (2026-12-17):** Skip gate also diffs the five operative blocks that acquisition-underwriting v4.76 moved into `references/` (`OPERATIVE_REFERENCES` in `lib/doctrine_skip_gate.py`; new optional `--prior-refs` and `--current-refs`). A change to any of them, or a missing file, returns RUN; other `references/` files stay reporting-only. Without the new flags behavior is unchanged. Scored constants (DSCR, LTV, scorecard weights, tolerances): none changed. Tests: 6 added in `lib/test_doctrine_skip_gate.py`.
 - **v1.6.1 (2026-11-14):** Wording only: dollar figures in the body now read "USD n" with no dollar sign before a digit, because a skill invoked with arguments has every dollar-digit sequence in its body replaced by an argument token (`tools/lint_skill_dollar_args.py`). No value, rule, threshold or constant changed.
 - **v1.6 (2026-11-12):** Golden-set identifiers pseudonymized (egress audit, finding `eval-golden-set-real-pipeline-public`; the repo is public). Deals are now GS-A to GS-F: `deal_id`, file names, `deal_name`, `inputs.address`, street numbers, ZIPs, parcel IDs, a zoning case number, a litigation caption, tenant, broker and neighbor names were replaced with synthetic aliases or role descriptions across `golden_set/`, `fixtures/`, `lib/` docstrings and test names, `references/` and this file. Market, submarket, asset type and every number are unchanged: a numeric fingerprint of every golden and fixture JSON value matched before and after, and the lib suite and self-test pass unchanged. The alias-to-deal key is kept off-repo. Caveat: the replay prompt's "disregard SKILL.md discussion of THIS EXACT property (by street address)" clause can no longer match by address, because the frozen inputs no longer carry one; `acquisition-underwriting` doctrine files still cite the original addresses (open item for Gabriel). No tolerance, golden value, floor constant or governor changed.
 - **v1.5 (2026-11-08):** Non-finite number guards (audit row `eval-harness-nan-passes`). `abs(NaN) > tol` is False, so a NaN combined score or tolerance used to return PASS. Every number guard in `lib/diff_verdict.py`, `lib/aggregate_replays.py` and `lib/parse_replays.py` now rejects NaN and ±Infinity; a non-finite combined/tolerance raises, a non-finite category or scalar is a reported gap, and a non-finite `combined_range` raises. Replay fenced blocks and golden files load through `parse_replays.load_json_strict`, which refuses the `NaN`/`Infinity` literals, floats that overflow to infinity and integers too large to convert to float (REFUTE pass: those used to escape as an `OverflowError` traceback outside the 0/3/4 exit contract). New suite `lib/test_nonfinite_guards.py` (runs in CI). No tolerance, golden value, DSCR/YoC floor constant or governor changed.

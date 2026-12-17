@@ -10,12 +10,19 @@ current file. Any doubt resolves to RUN.
 Named residual risk: an operative rule pasted into the changelog prose above the first heading
 would be skipped. That is accepted in exchange for not replaying on version-bump edits.
 
+Since v4.76 five operative blocks live in acquisition-underwriting/references/ (OPERATIVE_REFERENCES).
+They are doctrine, not reporting text, so a change to any of them also returns RUN. The check needs
+--prior-refs / --current-refs (directories holding those files); when only --current-refs is given
+there is nothing to diff and the answer is RUN. Other references/ files stay reporting-only.
+
 CLI: python doctrine_skip_gate.py --prior <snapshot> --current <SKILL.md>
+         [--prior-refs <dir> --current-refs <dir>]
      prints JSON {decision, reason}; exit 0 = SKIP, 10 = RUN (including every error path).
 """
 
 import argparse
 import json
+import os
 import re
 import sys
 from collections import namedtuple
@@ -24,6 +31,14 @@ SKIP = "SKIP"
 RUN = "RUN"
 
 Verdict = namedtuple("Verdict", ["decision", "reason"])
+
+OPERATIVE_REFERENCES = (
+    "intake-rules-17-19.md",
+    "multifamily-conventions.md",
+    "cook-county-rules.md",
+    "agency-price-case-live-walk.md",
+    "after-tax-step.md",
+)
 
 _FIRST_SECTION = re.compile(r"^## ", re.MULTILINE)
 
@@ -54,10 +69,39 @@ def classify(prior_text, current_text):
     return Verdict(SKIP, "all changes confined to frontmatter/intro/changelog above the first '## ' heading")
 
 
+def _read_refs(directory):
+    out = {}
+    for name in OPERATIVE_REFERENCES:
+        try:
+            with open(os.path.join(directory, name), encoding="utf-8") as f:
+                out[name] = _normalize(f.read())
+        except FileNotFoundError:
+            out[name] = None
+    return out
+
+
+def classify_refs(prior_dir, current_dir):
+    """RUN if any operative reference differs, is missing, or cannot be compared; else SKIP."""
+    if not prior_dir or not current_dir:
+        return Verdict(RUN, "operative references present but no prior/current directory pair to diff")
+    prior = _read_refs(prior_dir)
+    current = _read_refs(current_dir)
+    for name in OPERATIVE_REFERENCES:
+        if current[name] is None:
+            return Verdict(RUN, f"operative reference missing in current: {name}")
+        if prior[name] is None:
+            return Verdict(RUN, f"operative reference missing in prior snapshot: {name}")
+        if prior[name] != current[name]:
+            return Verdict(RUN, f"operative reference changed: {name}")
+    return Verdict(SKIP, "operative references unchanged")
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--prior", required=True)
     parser.add_argument("--current", required=True)
+    parser.add_argument("--prior-refs")
+    parser.add_argument("--current-refs")
     args = parser.parse_args(argv)
     try:
         try:
@@ -68,6 +112,8 @@ def main(argv=None):
         with open(args.current, encoding="utf-8") as f:
             current = f.read()
         verdict = classify(prior, current)
+        if verdict.decision == SKIP and (args.prior_refs or args.current_refs):
+            verdict = classify_refs(args.prior_refs, args.current_refs)
     except Exception as e:  # any failure must fall to a full run, never a skip
         verdict = Verdict(RUN, f"gate error: {type(e).__name__}: {e}")
     print(json.dumps(verdict._asdict()))
