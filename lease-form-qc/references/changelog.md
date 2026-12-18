@@ -5,6 +5,9 @@ Moved VERBATIM from SKILL.md in the v2.12.3 core-first split; the governing core
 
 **Retention rule:** keep the 6 most recent versions as full inline entries, each capped at ~2,000 characters. Adding a 7th compresses the oldest to a one-line pointer here and moves its full text, newest first, into a `versions/CHANGELOG-vA-vB.md` file named for the range it holds (open a new range file once the latest is closed out; repo-only, excluded from packaging), in the same edit that adds the new entry.
 
+### v2.12.4 (2026-12-18) — stale template section refreshed
+- "Preventing recurrence" (`references/external-review-and-rationale.md`) named a superseded master and Exhibit B by version. It now points to `lease-generation` (which template), `masterlease-jurisdiction-rebase` (which master is current, per form line), and says when a separate Exhibit B is attached and when the template already contains it. It names no current version. The rules stay: never copy the last executed lease, run this QC after filling tokens, re-verify numeric cross-references. No check, class, position or threshold changed. v2.11 moved to `versions/` under the retention rule.
+
 ### v2.12.3 (2026-12-18) — structure only: core-first split
 - SKILL.md body split: Class 5f/5g and the mutation suite, the LOI conformance and LOI-Lease Audit modes, the external-review intake and rationale sections, and this changelog moved VERBATIM to four `references/` files behind a read-when REFERENCE INDEX, so the governing core (standing positions, how to run, Classes 1-5e and 6-9, decision gates, output) sits in the first ~3,500 words. No check, class, position or wording changed; BODY TRIGGERS stays the first section. Ratifier: Gabriel, by merging the PR (in-turn yes required).
 
@@ -48,16 +51,7 @@ credit. Mutation entries added for L1 and R1; all three lease-form-qc suites pas
 Wording only: dollar figures in the body now read "USD n" with no dollar sign before a digit, because a skill invoked with arguments has every dollar-digit sequence in its body replaced by an argument token (`tools/lint_skill_dollar_args.py`). No value, rule, threshold or constant changed.
 
 ### v2.11 (2026-10-15) — mutation suite; FP7 single-tenant branch
-
-New `tests/test_lease_qc_mutations.py` (see "Mutation suite"): 290 mutation cases over the
-v2.7 / v2.8 / v3.0 / v3.1 masters, every active check covered (60 / 68 / 65 / 73), F16 N/A on
-v3.x declared, coverage and harness self-tests. `plan_scan()` split so `plan_from_text()` plans
-an in-memory document exactly as the CLI does. FP7: single-tenant branch (exclusive parking and
-no allocation → the designation right replaces the allocation element; reasonable access still
-required), for the OH-SingleTenant-NNN v2.8 template, whose rebase drops the P7 allocation
-fragment by Gabriel's decision; 4 new tests in `test_lease_qc_v30.py`. Performance only:
-`_sentences`, `_paras` and `_linewise` memoised (pure functions of the text). No other check
-changed; `tests/test_lease_qc.py` 145 and `test_lease_qc_v30.py` 27 pass.
+Full text: `versions/CHANGELOG-v2.11.md`.
 
 ### v2.10.1 (2026-10-15, Phase 1 build) — FP anchors widened on real v2.8/v3.1 wording
 Full text: `versions/CHANGELOG-v2.10.1.md`.
