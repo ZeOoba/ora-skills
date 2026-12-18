@@ -17,6 +17,7 @@ import argparse
 import re
 import subprocess
 import sys
+import textwrap
 from pathlib import Path
 
 from reportlab.lib.pagesizes import LETTER
@@ -74,8 +75,41 @@ def parse_markdown(md_path: Path) -> dict:
     meta["supersedes"] = (re.search(r"\*\*Supersedes:\*\*\s*(.+)", text) or [None, "?"])[1].strip()
 
     block_m = re.search(r"```\n(# IDENTITY.*?)\n```", text, re.DOTALL)
-    meta["settings_block"] = block_m.group(1) if block_m else ""
+    if block_m:
+        meta["settings_block"] = block_m.group(1)
+        return meta
+
+    # Operating Prompt format (v4.0 on): the file IS the pasted text, with no governance header and
+    # no fence. Version comes from the title line and the date from the filename; nothing is guessed
+    # for the rows the file does not carry, they are left out of the PDF's metadata table.
+    title = text.lstrip("\ufeff").splitlines()[0] if text.strip() else ""
+    title_m = re.match(r"ORA Global Operating Prompt v(\d+(?:\.\d+)*)\b", title)
+    if not title_m or not re.search(r"(?m)^# IDENTITY$", text):
+        raise SystemExit(f"{md_path.name}: no fenced settings block and not a bare Operating Prompt; "
+                         "refusing to build an empty PDF")
+    date_m = re.match(r"(\d{4})(\d{2})(\d{2})_", md_path.name)
+    meta["version"] = title_m[1]
+    meta["effective"] = "-".join(date_m.groups()) if date_m else "?"
+    meta["settings_block"] = text.lstrip("\ufeff").strip()
     return meta
+
+
+# Characters of PlexMono at the Code style's size that fit the frame. Preformatted never wraps, so a
+# longer line would run off the page (and out of the visible PDF) with no error.
+WRAP_COLS = 94
+
+
+def wrap_block(section: str) -> str:
+    """Fold over-long lines; a bullet's continuation lines are indented. Short lines are untouched."""
+    out = []
+    for line in section.split("\n"):
+        if len(line) <= WRAP_COLS:
+            out.append(line)
+            continue
+        bullet = re.match(r"\s*(?:-|\d+\.)\s+", line)
+        out += textwrap.wrap(line, WRAP_COLS, subsequent_indent=" " * (bullet.end() if bullet else 0),
+                             break_long_words=True, break_on_hyphens=False)
+    return "\n".join(out)
 
 
 def build_styles():
@@ -159,7 +193,7 @@ def build_pdf(md_path: Path, out_path: Path, font_dir: Path) -> None:
     ]
     meta_tbl = Table(
         [[Paragraph(f"<b>{k}</b>", styles["meta"]),
-          Paragraph(v, styles["body"])] for k, v in meta_rows],
+          Paragraph(v, styles["body"])] for k, v in meta_rows if v != "?"],
         colWidths=[1.1*inch, 5.5*inch])
     meta_tbl.setStyle(TableStyle([
         ("VALIGN", (0,0), (-1,-1), "TOP"),
@@ -179,10 +213,12 @@ def build_pdf(md_path: Path, out_path: Path, font_dir: Path) -> None:
     story.append(Paragraph("Settings Block", styles["h2"]))
     story.append(Paragraph(
         "Paste the block below into Cowork → Settings → User Preferences, "
-        "replacing the current block in full.", styles["body"]))
+        "replacing the current block in full." if meta["settings_block"] == wrap_block(meta["settings_block"]) else
+        "Reading copy: long lines are wrapped for print. Paste from the markdown file, "
+        "not from this PDF, into Cowork → Settings → User Preferences.", styles["body"]))
 
     for section in meta["settings_block"].split("\n\n"):
-        story.append(Preformatted(section, styles["code"]))
+        story.append(Preformatted(wrap_block(section), styles["code"]))
         story.append(Spacer(1, 2))
 
     story.append(Spacer(1, 0.2*inch))
