@@ -67,7 +67,7 @@ spec=[
 ('Reinvestment rate on cash, pre-tax',0.05,'Reinv',P,'Taxed at ORD'),
 ('Refi LTV max',0.65,'LTV',P,''),
 ('Refi DSCR min',1.25,'DSCR','0.00"x"',''),
-('Refi rate',0.07,'RefiR',P,'10-yr UST + 200 bps'),
+('Refi rate',0.07,'RefiR',P,'Lender quote when one exists, else 10-yr UST + 200 bps'),
 ('Refi amortization (yrs)',25,'RefiAm','0',''),
 ('Refi cost % of loan',0.01,'RefiC',P,''),
 ('Market loan rate for cash-equivalent value',0.07,'MktR',P,''),

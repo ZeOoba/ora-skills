@@ -3,7 +3,7 @@ name: lease-abstraction-pipeline
 description: "Use to abstract one or many commercial leases (upload, folder, SharePoint, Drive) into ORA's structured fields and update the rent roll. Triggers: abstract this lease, extract lease terms, process the lease folder, run the lease pipeline, update rent roll from leases. Runs unattended; no pausing."
 ---
 
-# Lease Abstraction Pipeline — Oxford Realty Advisors (v2.9.1)
+# Lease Abstraction Pipeline — Oxford Realty Advisors (v2.10)
 
 ## BODY TRIGGERS
 
@@ -228,10 +228,13 @@ Extract every field. Mark `NOT FOUND` if absent.
 | 4 — Expiration Heatmap | Count of expirations by quarter, next 5 years. Highlight quarters with 3+ expirations. |
 | 5 — Portfolio Analytics | WALT (by SF), avg rent PSF (weighted by SF), occupancy-weighted total rent, % with guaranty, % with ROFR, % NNN vs. gross, rent PSF std dev with outlier flags (>1.5 SD). |
 | 6 — Skipped Files | File name, reason, timestamp. |
+| 7 — Pending Human Check | While the STEP 7 rent-roll write gate is CLOSED: one row per Notion write the pipeline would have made (tenant, property, suite, field, current Notion value, abstracted value, source page, critical-field yes/no). A human approves or corrects each row before it is written. |
 
 ---
 
 ## STEP 7 — NOTION UPSERT
+
+**Rent-roll write gate (D32; Gabriel, 2026-12-18, in-turn).** Abstracts feed the rent roll (the Tenant Database writes below) unattended only after the AI lease reader is certified on the OI-414 pilot answer key (Gabriel's hand-checked six-lease check sheet) at **100% on every critical field — rent (Fields 14-16 and the rent schedule), term (commencement and expiration dates), options (renewal, termination, purchase/ROFR/ROFO) and recoveries (Fields 18, 19, 31, 32)** — and **≥97% across all fields**. Until then the gate is **CLOSED**: the pipeline still runs end to end without pausing (extraction, XLSX, flags), but it writes nothing to the Tenant Database; every write it would make goes to Tab 7 (Pending Human Check) and the STEP 8 notification says `Rent-roll write gate CLOSED (OI-414 not certified): [N] writes pending human check`. A human-checked row may then be written under the rules below. The gate OPENS only when Gabriel records the certification in-turn (pilot scores, date, reader model and prompt version) as a version bump of this skill. Certification is tied to that reader model and prompt: changing either, or a later spot-check below the bar, CLOSES the gate again until re-scored. Even with the gate open, a critical-field value with any CRITICAL flag is routed to Tab 7, not written.
 
 Target database: ORA Notion Tenant Database. Every Notion field named in this step is a live Tenant Database property (schema checked 2026-11-05); never write to a property name the live schema does not have.
 
@@ -306,6 +309,7 @@ Leases expiring within 12 months: [N]
 
 Output: [SharePoint link to XLSX]
 Notion: [N] records updated, [N] records created
+Rent-roll write gate: [CLOSED: N writes pending human check (Tab 7) | OPEN: certified (date, model)]
 
 Top issues requiring your review:
 1. [Top CRITICAL flag summary]
@@ -362,6 +366,7 @@ See `references/extraction-edge-cases.md` for guidance on:
 
 ## Changelog
 
+- v2.10 (2026-12-18): STEP 7 rent-roll write gate (decision D32; Gabriel, 2026-12-18, in-turn): abstracts feed the Tenant Database unattended only after OI-414 certification at 100% on critical fields (rent, term, options, recoveries) and ≥97% overall; until then every write is staged in the new Tab 7 (Pending Human Check) for a human check, and the STEP 8 notification reports the gate state. The run itself still completes unattended without pausing. No field definitions, extraction rules or governor constants changed (DSCR 1.25x, LTV 65% per property, 40% aggregate).
 - v2.9.1 (2026-11-14): Wording only: dollar figures in the body now read "USD n" with no dollar sign before a digit, because a skill invoked with arguments has every dollar-digit sequence in its body replaced by an argument token (`tools/lint_skill_dollar_args.py`). No value, rule, threshold or constant changed.
 - v2.9 (2026-11-05): STEP 7 rewritten against the live Tenant Database schema (checked 2026-11-05). The v2.8 mapping wrote property names the database does not have (`Property`, `Suite`, `Lease End`, `Current Rent (monthly)`, `Rent PSF`, `Renewal Options`, `Guaranty`, `Days Until Expiration`, `Flag Count`, `Flag Status`), and its rent rows would have overwritten current rent with Year-1 rent on every update. Now: the match key is `Tenant Name` + `Property Address` + `Suite / Unit`, using `rent-roll-reconciliation`'s Step 4 fuzzy name rule. Field 4 resolves to an existing `Property Address` option, or the tenant is flagged `DATA-GAP` and not written. `Monthly Rent` and `Rent PSF (Annual)` are written on create only, because the rent roll owns current rent, SF and escalation dates. `Personal Guaranty` and `Lease Type` now map onto their live select options. Added `Guarantor Name`, `Security Deposit`, and `Lease Status` on create only, because lease-renewal-pipeline's active scope excludes a row created with a blank status. `Days to Expiration` is a read-only formula and is not written; Flag Count and Flag Status stay in the XLSX (Tab 1). STEP 2 now defines `SOURCE_CLASS` (CANONICAL / ARCHIVE / UPLOAD), which estoppel-request-generation has consumed since its v1.2 but this pipeline never defined; it is carried in Tab 1 and in the STEP 7 source note. Field 31 does not classify into the malformed-looking 8th CAM Recovery Type option until Gabriel confirms its name. No extraction field, derived metric or quality-flag threshold changed. Review corrections applied the same day: the `Personal Guaranty` and `Security Deposit` rows were tightened. Second-round review corrections: matching skips retired rows, normalizes suites, applies rent-roll-reconciliation's suite-boundary and portfolio-wide search rules, and writes nothing on 0 or 2+ candidates; Field 2 goes to `Tenant Legal Entity Name` and `Tenant Name` is create-only; Lease Status is `Active` or blank, never derived `Expired`; lease dates are create or blank-only; rent on create is the period covering today; overwrites need `CANONICAL` + `EXECUTED`; `UPLOAD COPY` note added. Round-2 review corrections: two-plus candidates write nothing; zero candidates run the portfolio-wide search and create only if nothing is found; creating a row requires `EXECUTED` and a current expiration (Gabriel's ruling, "Executed + current only"); `SF` is written from Field 6 on create; the companion SCHEDULED_TASK.md step 5 now points at these rules, and its stale "2.2" and "v1.1" version stamps were dropped. No scored or governor constant changed.
 - v2.8 (2026-09-28): added Field 33 (Parking terms) and widened Field 24 to capture the assignment/sublet admin fee, whether it is owed if the request is denied, and cost/attorney-fee reimbursement. Origin: 9620 State Route 350 shared-occupancy request — the parking allocation formula and the USD 500 per-request fee were only discoverable by re-reading the full lease, and the Notion Tenant Database had no field for either. STEP 7 now writes two new Tenant Database text fields (`Assignment / Sublet Terms (Lease)`, `Parking Terms (Lease)`) with a mandatory source/execution note. Added one STEP 5 warning cross-referencing occupancy-by-another-party language. Rebuilt the field, metric, flag, XLSX-tab and Notion-mapping tables as proper Markdown tables (the synced copy had them collapsed into run-on text); no field, formula, flag threshold or routing rule from v2.7 changed. Field count 32 -> 33.

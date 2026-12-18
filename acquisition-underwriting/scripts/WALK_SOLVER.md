@@ -17,7 +17,7 @@ Every walk price used to be re-derived by hand or by an LLM from a 395-line doct
 `all-in = price × 1.02 + CapEx + lease-up carry`. **Walk = the lowest leg.** All floors are flags, not kills (Ruling 5).
 
 It also reports, at the walk price:
-- Refi proceeds, sized to the lesser of 65% LTV and 1.25x DSCR, at UST + 200 bps, 25-yr amortization and 1% cost, with the binding constraint.
+- Refi proceeds, sized to the lesser of 65% LTV and 1.25x DSCR, at the lender's quoted rate when the deal JSON carries `lender_quote_rate` + `lender_quote_source` (v4.79, D26), else UST + 200 bps, 25-yr amortization and 1% cost, with the binding constraint.
 - The DSCR floor test: DSCR at a 65%-LTV loan on stabilized NOI must be at least 1.25x.
 - The breakeven exit cap below which DSCR binds.
 - Levered IRR, reported only and never used as a floor.

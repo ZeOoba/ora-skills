@@ -60,7 +60,7 @@ def render(res: dict, ust_note: str) -> str:
         + "".join(f" + {v * 1e4:.0f} bps {k}" for k, v in F['irr_floor_addons'])
         + f" · exit cap {_pct(F['exit_cap'])} |",
         "",
-        f"**Refi governor (reported at walk):** rate {_pct(R['refi_rate'])}, constant {_pct(R['debt_constant'])}, "
+        f"**Refi governor (reported at walk):** rate {_pct(R['refi_rate'])} ({R.get('refi_rate_basis', 'UST + 200 bps')}), constant {_pct(R['debt_constant'])}, "
         f"loan {_usd(R['loan'])} — **{R['binding_constraint']} binds**; DSCR @65% LTV "
         f"{'—' if R['dscr_at_65_ltv'] is None else format(R['dscr_at_65_ltv'], '.2f') + 'x'} "
         f"({'PASS' if R['dscr_floor_pass'] else 'FLOOR-FLAGGED'}); "

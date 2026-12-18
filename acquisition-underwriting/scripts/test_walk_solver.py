@@ -658,6 +658,25 @@ class Refi(unittest.TestCase):
             self.assertGreaterEqual(300_000 / (r.refi["loan"] * r.refi["debt_constant"]), 1.25 - 1e-9)
             self.assertAlmostEqual(r.refi["net_refi_proceeds"], 0.99 * r.refi["loan"])
 
+    def test_lender_quote_governs_else_ust_plus_200(self):
+        # D26 (v4.79): lender quote when one exists, else 10-yr UST + 200 bps.
+        no_q = solve(base(), 0.045)
+        self.assertAlmostEqual(no_q.refi["refi_rate"], 0.065, places=9)
+        self.assertIn("UST + 200", no_q.refi["refi_rate_basis"])
+        q = solve(base(lender_quote_rate=0.0612, lender_quote_source="Synthetic Bank term sheet 2026-12-01"), 0.045)
+        self.assertAlmostEqual(q.refi["refi_rate"], 0.0612, places=9)
+        self.assertIn("lender quote", q.refi["refi_rate_basis"])
+        self.assertAlmostEqual(q.refi["debt_constant"], annual_debt_constant(0.0612), places=12)
+        self.assertEqual(q.walk_price, no_q.walk_price)  # refi is reported only; the walk legs are unlevered
+
+    def test_lender_quote_input_guards(self):
+        for kw in (dict(lender_quote_rate=0.065),                                   # no source
+                   dict(lender_quote_rate=6.5, lender_quote_source="x"),             # whole percent
+                   dict(lender_quote_rate=float("nan"), lender_quote_source="x"),
+                   dict(lender_quote_source="Synthetic Bank")):                     # source, no rate
+            with self.assertRaises(ValueError):
+                solve(base(**kw), 0.045)
+
 
 class AskAndPortfolio(unittest.TestCase):
     def test_ask_gap(self):

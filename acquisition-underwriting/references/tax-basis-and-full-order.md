@@ -23,10 +23,11 @@ FULL workbooks carry an After-Tax tab with live formulas: unlevered federal plus
 ## 3. FULL-mode order: checker before memo
 
 1. Engine tie-out PASS (`uw_tieout.py`).
-2. Dispatch `underwriting-checker` on the model and the engine only (no memo yet; pass `model`, Fable or Opus 5.5 floor).
+2. Dispatch `underwriting-checker` on the model and the engine only (no memo yet; pass `model` explicitly: Opus 5.5 for every financial model, never Fable; v4.79).
 3. Resolve or record each finding in the model.
 4. Build the memo.
 5. Memo-to-model check (advisory lead list, `memo_tieout.py`; `underwriting-checker` stays the gate).
-6. `release_check.py` / `release_gate.py`.
+6. Independent verifier final pass on the finished memo + model (v4.79, D33): a separate agent that built neither, pinned at Opus 5.5, re-derives the headline numbers and checks sources; PASS is required before delivery and is recorded in Appendix A.
+7. `release_check.py` / `release_gate.py`, then delivery to Gabriel.
 
-Reason: on the proof deal the checker ran after the memo and found 5 stale workbook strings and 3 wording errors, which forced a rebuild. A memo-side correction after step 4 reruns steps 5 and 6.
+Reason: on the proof deal the checker ran after the memo and found 5 stale workbook strings and 3 wording errors, which forced a rebuild. A memo-side correction after step 4 reruns steps 5 to 7.
