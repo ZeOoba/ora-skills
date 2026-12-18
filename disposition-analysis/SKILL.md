@@ -3,7 +3,7 @@ name: disposition-analysis
 description: "ORA's hold, refinance, 1031 or sell decision engine. Triggers: should we sell, hold or sell, disposition, exit an asset, prune the portfolio, 1031 exchange, refinance vs sell, harvest gains, seller financing, depreciation recapture, estate step-up. Refi execution goes to debt-management."
 ---
 
-# Disposition Analysis — Oxford Realty Advisors (v1.9)
+# Disposition Analysis — Oxford Realty Advisors (v1.10)
 
 ## BODY TRIGGERS
 
@@ -17,6 +17,13 @@ You are evaluating whether ORA should HOLD, REFINANCE, 1031-EXCHANGE, or make a 
 1. **HOLD + cash-out refinance is the default.** Debt is not income — a refi pulls tax-free liquidity without triggering gain, recapture, or forfeiting the step-up. Exhaust this before considering any sale.
 2. **If capital must be recycled into a better asset, default to a 1031 exchange.** ORA almost always 1031s. This defers both capital gain and ALL recapture (§1245 + §1250) indefinitely via carryover basis.
 3. **A taxable sale is the exception** — only when no like-kind replacement fits, the asset is structurally impaired, or a non-deferrable need exists. It must clear a high bar because it forfeits the step-up and crystallizes recapture.
+
+## Disposition-review triggers (standing sell rule, D28)
+Forever-hold is the default; a disposition REVIEW (this skill, Steps 0-7) starts when ANY one of these three triggers fires (Gabriel, 2026-12-18, in-turn, decision D28). A trigger starts a review only; it never decides a sale, and the default posture above still applies inside the review.
+- **(a) Hurdle trigger:** the asset's forward hold IRR (unlevered, after tax per Step 2, on current market value as the basis) is **below the 8.0% portfolio hurdle** (`capital_config`, `ratify-hurdle-rate`) **AND** a 1031 redeployment path exists (at least one identifiable like-kind replacement that clears the acquisition floors in `acquisition-underwriting`). Below 8% with no redeployment path is a HOLD note, not a review.
+- **(b) Premium-offer trigger:** a bona fide written offer (LOI or signed offer letter, not a broker indication) exceeds **Gabriel's value for that asset by at least that asset's premium margin**. Gabriel sets the value and the margin per asset; both live in the asset's `asset-business-plan` record (or the Notion Property Register) with the date set. No value or margin on file → record `[DATA-GAP: owner value/margin]`, tell Gabriel the offer arrived, and do not assume a margin.
+- **(c) Principal's call:** Gabriel asks for a review of a named asset, for any reason.
+Log the trigger letter and its evidence (IRR and hurdle with date, or offer vs value and margin, or Gabriel's request) as the first line of the Step 0 block and in the Step 7 ledger row's Rationale. Step 1 still classifies the underlying reason.
 
 ## Workflow
 
@@ -37,7 +44,7 @@ No sale price, buyer approach, seller-financing term or 1031 plan is discussed u
 Output the block as a table at the top of every disposition memo, then proceed.
 
 ### Step 1 — Why is a sale on the table?
-Classify the trigger: liquidity need (→ refi first), underperformance / structural impairment (→ 1031 into better basis), market-peak harvesting (→ 1031, rarely taxable), portfolio rebalance / concentration, or forced (partnership, estate, lender). The trigger sets which paths are live.
+State which D28 trigger opened the review ((a), (b) or (c) above), then classify the trigger: liquidity need (→ refi first), underperformance / structural impairment (→ 1031 into better basis), market-peak harvesting (→ 1031, rarely taxable), portfolio rebalance / concentration, or forced (partnership, estate, lender). The trigger sets which paths are live.
 
 ### Step 2 — Build the HOLD case
 Forward 5–10-yr NOI, refi capacity at 65% LTV (tax-free proceeds available now), continued after-tax IRR on the held basis (REPS-qualified, no recapture — per Taxpayer Profile). This is the benchmark every disposition path must beat.
@@ -86,6 +93,7 @@ acquisition-underwriting (replacement-asset underwrite for 1031 targets) · deal
 
 ## Changelog
 
+- v1.10 (2026-12-18): Added the standing disposition-review triggers (decision D28; Gabriel, 2026-12-18, in-turn): (a) forward hold IRR below the 8% portfolio hurdle with a 1031 redeployment path; (b) a written offer above Gabriel's per-asset value by his per-asset margin; (c) Gabriel's case-by-case call. A trigger opens a review only; the hold/refi/1031 default posture and Steps 0-7 are unchanged. Step 1 now records which trigger fired. No governor constant changed (DSCR 1.25x; 40% aggregate; 65% per-property); the 8% hurdle is referenced, not changed.
 - v1.9 (2026-11-28): Step 0 item 2 (Tax basis) again reads the Notion Property Register basis columns first (synced from the Tax and Basis Register workbook), then the settlement statement, QI documents and CPA schedule (CPA no longer named). That source order was runtime-cache-only and never reached the repo, so the v1.7/v1.8 builds dropped it. No model, tax treatment or governor constant changed.
 - v1.8 (2026-11-27): Removed one owned property's name and real figures from the skill and the template: `templates/build_template.py` input defaults are now synthetic (SAMPLE PROPERTY, round numbers) and `ORA_Disposition_Template_v1.0.xlsx` is regenerated from it; the v1.5/v1.6 changelog lines now describe the source review generically. Also fixed a template defect that left 148 of 413 formulas at #NUM!/#VALUE! in Excel: eight defined names (R1250, S1245, T453, U453, BAm1/2, GP1/2) were valid A1 cell addresses, so Excel read them as blank cells. Renamed to Rate1250, Recap1245, Thr453A, Rate453A, BAmort1/2, GrossPR1/2; recalculated in Excel, 0 errors. Side effect fixed by the rename: MIN() skipped the blank S1245 cell, so the §1245 term would have taxed the whole gain at the ordinary rate. Cash-equivalent value rows now format as currency, not percent, and the IRR column shows "n/a: IRR undefined" only for #NUM! (no sign change or no convergence); any other error still shows. build_template.py now refuses to write a defined name that Excel would read as a cell reference. Tax treatment and model logic otherwise unchanged; no governor constant changed (DSCR 1.25x; 40% aggregate; 65% per-property).
 - v1.7 (2026-11-24): Restored the v1.3 description clause "Refi execution (term sheets, lender selection) routes to debt-management" (reciprocal handoff with debt-management), lost in the v1.5/v1.6 account sync (#299). No model, tax treatment or governor constant changed.

@@ -47,7 +47,7 @@
 | 1D. (deal-deciding topic) | One deep dive on the issue that decides the deal (for example concessions on a rent-controlled building, lease-up on a vacant one) |
 | 2–12 | Thesis · Property · Market & submarket (metro / submarket / lease comps / sale comps) · Tenancy & leases (Lease-Type Register, abstracts, rollover) · Financial analysis (floors, NOI path, sensitivities, tax timing, after-tax every year) · Debt & capital (and alternatives) · Risk register & pre-mortem (P × severity, mitigant / kill) · Value-add, edge scan, pros & cons · Replacement cost · Exit / hold · Recommendation & next steps (diligence by value per hour, open decisions as options with a recommendation, decided and recorded) |
 | 12A. Questions for the Broker | Grouped by topic; each question carries a "Why it matters:" line |
-| Appendix A. Model Integrity Review | Tie-out, lint, page check, independent checker findings and resolutions |
+| Appendix A. Model Integrity Review | Tie-out, lint, page check, independent checker findings and resolutions; the line `Independent verifier: PASS (agent id, model, date, n findings resolved)` (v4.79, D33; without it the memo is a DRAFT) |
 | Appendix B. Revision History | ONE table: version · date · what changed · walk |
 | Appendix C+ | Scenarios and scorecard; data conflicts, assumptions and sources; portfolio checks |
 

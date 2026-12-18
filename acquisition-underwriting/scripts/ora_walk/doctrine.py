@@ -62,7 +62,7 @@ LEASE_UP_DOWNTIME_MONTHS = 9      # Lease-Up Assumption Block standing downtime 
 MGMT_FEE_EGI = 0.04               # management fee, % of EGI (NOI input basis)
 CREDIT_LOSS_EGI = 0.0125          # Rollover Block (d) base credit loss, % of EGI (2.0% weak-credit case is per-deal)
 LEASE_UP_TI_PSF = 8.00            # Lease-Up Assumption Block standing TI default, [EST] until a broker quote
-REFI_SPREAD = 0.02                # refi rate = 10-yr UST + 200 bps (v4.37)
+REFI_SPREAD = 0.02                # refi rate = lender quote when one exists, else 10-yr UST + 200 bps (v4.37; quote rule v4.79, D26)
 REFI_AMORT_YEARS = 25
 REFI_FINANCING_COST = 0.01
 

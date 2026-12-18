@@ -108,6 +108,9 @@ class Deal:
     environmental_heavy_use: Optional[bool] = None  # IOS, automotive, legacy manufacturing, dry cleaner, UST
     clean_phase_ii: bool = False          # a clean Phase II in hand lifts the environmental add-on
     new_operating_competency: Optional[bool] = None  # MHC until ORA reaches management scale; never multifamily (v4.60, RE-4.60-5)
+    # Refi rate (v4.79, D26): a written lender quote for THIS deal governs when one exists; else 10-yr UST + 200 bps.
+    lender_quote_rate: Optional[float] = None     # decimal all-in fixed rate from the quote (e.g. 0.0685)
+    lender_quote_source: Optional[str] = None     # lender + document + date; required with lender_quote_rate
 
 
 @dataclass
@@ -267,6 +270,14 @@ def validate(deal: Deal) -> None:
         raise ValueError("exit_cap must be a decimal between 0.03 and 0.20")
     if not 0 <= deal.noi_growth <= 0.10:
         raise ValueError("noi_growth must be a decimal between 0 and 0.10")
+    if deal.lender_quote_rate is not None:
+        r = deal.lender_quote_rate
+        if isinstance(r, bool) or not isinstance(r, (int, float)) or not math.isfinite(r) or not 0.01 <= r <= 0.20:
+            raise ValueError("lender_quote_rate must be a decimal between 0.01 and 0.20")
+        if not isinstance(deal.lender_quote_source, str) or not deal.lender_quote_source.strip():
+            raise ValueError("lender_quote_rate needs lender_quote_source (lender, document, date)")
+    elif deal.lender_quote_source is not None:
+        raise ValueError("lender_quote_source given without lender_quote_rate")
     _validate_rollover(deal)
     this_year = date.today().year
     for f in ("effective_vintage", "renovation_year", "year_built"):
@@ -554,7 +565,10 @@ def _refi(deal: Deal, price: float, ust: float, cap: float) -> dict:
     s = deal.stabilization_year
     path = noi_path(deal)
     stab_noi = path[s - 1]
-    rate = ust + D.REFI_SPREAD
+    if deal.lender_quote_rate is not None:   # D26 (v4.79): lender quote governs when one exists
+        rate, basis = deal.lender_quote_rate, f"lender quote ({deal.lender_quote_source})"
+    else:
+        rate, basis = ust + D.REFI_SPREAD, "10-yr UST + 200 bps (no lender quote)"
     k = annual_debt_constant(rate)
     value = max(0.0, stab_noi / cap)
     loan_ltv = D.PER_PROPERTY_LTV_CEILING * value
@@ -572,6 +586,7 @@ def _refi(deal: Deal, price: float, ust: float, cap: float) -> dict:
     flows[-1] -= loan_balance(loan, rate, D.HOLD_YEARS - s)
     return {
         "refi_rate": rate,
+        "refi_rate_basis": basis,
         "debt_constant": k,
         "stabilized_value": value,
         "loan": loan,
