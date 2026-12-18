@@ -150,6 +150,25 @@ class ReferenceTests(unittest.TestCase):
             self.assertEqual(v.decision, RUN, name)
             self.assertIn(name, v.reason)
 
+    def test_v481_files_are_operative(self):
+        for name in ("intake-rules.md", "floors-and-scorecard.md", "screen-stages.md",
+                     "underwriting-conventions.md", "replacement-cost-and-submarkets.md",
+                     "modes-detail.md", "pipeline-logging-and-outputs.md"):
+            self.assertIn(name, OPERATIVE_REFERENCES)
+            p, c = self._dirs(mutate=name)
+            v = classify_refs(p, c)
+            self.assertEqual(v.decision, RUN, name)
+            self.assertIn(name, v.reason)
+        self.assertEqual(len(OPERATIVE_REFERENCES), 12)
+
+    def test_version_index_only_change_skips(self):
+        self.assertNotIn("version-index.md", OPERATIVE_REFERENCES)
+        p, c = self._dirs()
+        for side, text in ((p, "index v4.78\n"), (c, "index v4.81\n")):
+            with open(os.path.join(side, "version-index.md"), "w", encoding="utf-8", newline="") as f:
+                f.write(text)
+        self.assertEqual(classify_refs(p, c).decision, SKIP)
+
     def test_missing_current_reference_runs(self):
         p, c = self._dirs(drop=OPERATIVE_REFERENCES[0])
         self.assertEqual(classify_refs(p, c).decision, RUN)
@@ -179,6 +198,29 @@ class ReferenceTests(unittest.TestCase):
             r = subprocess.run([sys.executable, GATE, "--prior", sk, "--current", sk],
                                capture_output=True, text=True)
         self.assertEqual(r.returncode, 0, r.stderr)
+
+
+class ReferenceIndexTests(unittest.TestCase):
+    def test_every_indexed_reference_is_operative_except_version_index(self):
+        import re
+        skill = os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))),
+                             "acquisition-underwriting", "SKILL.md")
+        with open(skill, encoding="utf-8") as f:
+            text = f.read()
+        m = re.search(r"^## REFERENCE INDEX[^\n]*\n(.*?)(?=^## )", text, re.MULTILINE | re.DOTALL)
+        self.assertIsNotNone(m, "REFERENCE INDEX section not found in SKILL.md")
+        rows = [ln for ln in m.group(1).splitlines()
+                if ln.startswith("|") and "references/" in ln.split("|")[1]]
+        self.assertGreaterEqual(len(rows), 8)
+        named = []
+        for ln in rows:
+            found = re.findall(r"references/([A-Za-z0-9_.\-]+\.md)", ln.split("|")[1])
+            self.assertTrue(found, ln)
+            named.extend(found)
+        for name in named:
+            if name == "version-index.md":
+                continue
+            self.assertIn(name, OPERATIVE_REFERENCES, name + " is indexed but not in OPERATIVE_REFERENCES")
 
 
 if __name__ == "__main__":
