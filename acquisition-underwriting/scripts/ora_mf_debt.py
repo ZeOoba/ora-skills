@@ -1,4 +1,4 @@
-"""ora_mf_debt v1.3 (2026-12-13) — reusable fully-amortizing agency / HUD debt scenarios for ORA multifamily underwrites.
+"""ora_mf_debt v1.4 (2026-12-18) — reusable fully-amortizing agency / HUD debt scenarios for ORA multifamily underwrites.
 
 First used on a 2026-11-20 DC multifamily underwrite. Deal-agnostic: the caller supplies NOI, cash flow, all-in basis,
 net sale and an optional entity-tax hook; this module supplies loan terms, sizing, schedules, levered cash flows and a
@@ -9,6 +9,11 @@ constants from ora_walk.doctrine (single home for governor constants); this modu
 
 v1.3 merges the OneDrive copies into this one: taxable-income and after-tax rows (their v1.1) and the interest-only
 bridge at close (their v1.2), on top of this copy's doctrine constants and input checks. This is the only copy to edit.
+
+v1.4 (D26, acquisition-underwriting v4.79 doctrine; Gabriel, 2026-12-18, in-turn): the doctrine refi rate is the lender quote
+when one exists (terms(..., lender_quote_rate=, lender_quote_source=), validated as in ora_walk/solver.py), else
+10-yr UST + REFI_SPREAD. A bare rate= override on DOCTRINE_REFI is refused: a quote must carry its source. Every
+terms() result carries rate_basis, which write_loan_block prints in the rate-source note. No governor constant changed.
 
 Rates are UST-linked spreads [EST] calibrated to Northmarq's 11/18/2026 indications (HUD 6.30-6.80%; UST 4.9955%).
 Re-quote before relying on them; structural terms (amortization, MIP, LTV/DSCR, occupancy) are program rules.
@@ -50,7 +55,9 @@ PRESETS = {
         upfront_pct=_D.REFI_FINANCING_COST, fixed=0,
         max_ltv_purchase=_D.PER_PROPERTY_LTV_CEILING, max_ltv_cashout=_D.PER_PROPERTY_LTV_CEILING,
         min_dscr=_D.DSCR_FLOOR, prepay=[0.0] * 10,
-        eligibility="Gating levered case (acquisition-underwriting v4.37).", rate_source="Doctrine v4.37"),
+        eligibility="Gating levered case (acquisition-underwriting v4.37).",
+        rate_source="Doctrine v4.79 (D26): lender quote when one exists, else 10-yr UST + "
+                    f"{round(_D.REFI_SPREAD * 1e4)} bps"),
 }
 
 
@@ -110,10 +117,41 @@ def _irr(flows):
     return min(roots, key=abs) if roots else None
 
 
-def terms(preset_key, ust, loan, **override):
-    """Resolve a preset into concrete terms: rate = UST + spread unless rate= is given."""
+def _check_lender_quote(rate, source):
+    """Same rules as ora_walk/solver.py (D26): a decimal rate in 0.01-0.20 (6.85% is 0.0685, never 6.85), finite, not a
+    bool, and only with a non-blank source (lender, document, date); a source without a rate is refused too."""
+    if rate is not None:
+        if isinstance(rate, bool) or not isinstance(rate, (int, float)) or not math.isfinite(rate) or not 0.01 <= rate <= 0.20:
+            raise ValueError("lender_quote_rate must be a decimal between 0.01 and 0.20 (6.85% is 0.0685)")
+        if not isinstance(source, str) or not source.strip():
+            raise ValueError("lender_quote_rate needs lender_quote_source (lender, document, date)")
+    elif source is not None:
+        raise ValueError("lender_quote_source given without lender_quote_rate")
+
+
+def terms(preset_key, ust, loan, lender_quote_rate=None, lender_quote_source=None, **override):
+    """Resolve a preset into concrete terms. Rate: a lender quote (lender_quote_rate + lender_quote_source) when one
+    exists; else, for the agency presets, rate= if given; else UST + spread. DOCTRINE_REFI (D26) refuses a bare rate=:
+    give the quote with its source, or nothing for 10-yr UST + REFI_SPREAD. The result's rate_basis says which applied."""
+    _check_lender_quote(lender_quote_rate, lender_quote_source)
+    if preset_key == "DOCTRINE_REFI" and "rate" in override:
+        raise ValueError("DOCTRINE_REFI takes no bare rate=: pass lender_quote_rate with lender_quote_source "
+                         "(D26: lender quote when one exists, else 10-yr UST + 200 bps)")
     p = dict(PRESETS[preset_key]); p.update(override)
-    p["rate"] = override.get("rate", ust + p["spread"]); p["loan"] = loan
+    if lender_quote_rate is not None:
+        src = lender_quote_source.strip()
+        p["rate"], p["rate_basis"] = lender_quote_rate, f"lender quote ({src})"
+        p["rate_source"] = f"Lender quote: {src}"
+        if preset_key == "DOCTRINE_REFI":
+            p["label"] = p["label"].replace(f"10-yr UST + {round(_D.REFI_SPREAD * 1e4)} bp",
+                                            f"lender quote {lender_quote_rate:.2%}")
+    elif "rate" in override:
+        p["rate"], p["rate_basis"] = override["rate"], "rate override (caller)"
+    else:
+        p["rate"] = ust + p["spread"]
+        p["rate_basis"] = (f"10-yr UST + {round(p['spread'] * 1e4)} bps (no lender quote)" if preset_key == "DOCTRINE_REFI"
+                           else f"10-yr UST + {round(p['spread'] * 1e4)} bps [EST]")
+    p["loan"] = loan
     return p
 
 
@@ -376,6 +414,7 @@ def write_loan_block(ws, r, t, *, years, noi_ref, cfbu_ref, allin_ref, sale_expr
     for lab, f_, fmt in out:
         ws.cell(r, 1, lab).font = S["BOLD"]; c = ws.cell(r, 2, f_); c.number_format = fmt
         res[lab] = f"'{ws.title}'!$B${r}"; r += 1
-    ws.cell(r, 1, "Eligibility: " + t["eligibility"] + "  Rate source: " + t["rate_source"]).font = S["NOTE"]
+    ws.cell(r, 1, "Eligibility: " + t["eligibility"] + "  Rate source: " + t["rate_source"]
+            + (f"  Rate basis: {t['rate_basis']}" if t.get("rate_basis") else "")).font = S["NOTE"]
     res["inputs"] = {k: f"'{ws.title}'!{v}" for k, v in inp.items()}; res["rows"] = rr
     return r + 2, res

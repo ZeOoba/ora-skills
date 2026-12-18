@@ -3,7 +3,7 @@ name: document-assembly
 description: "Use to generate ORA documents from the template library, filled from Notion: IC memo, demand letter, renewal offer, tenant notice, rent increase or default notice, document from template. No LOIs (loi-generation), lease amendments (lease-addendum) or estoppels (estoppel-request-generation)."
 ---
 
-# Document Assembly (v1.7.1)
+# Document Assembly (v1.8)
 
 ## BODY TRIGGERS
 
@@ -15,6 +15,7 @@ Use when the user says: draft letter, IC memo, demand letter, renewal offer, ten
 
 (moved from description 2026-07-29 — Phase-4 description token-budget lint; trigger vocabulary unchanged)
 
+- **v1.8 (2026-12-18):** LOI routing text no longer describes the retired 16-section LOI body and 23-point gate; both LOI pointers now say LOIs go only through `loi-generation` on its SHORT house form (Gabriel, 2026-12-18, in-turn, decision D03). Text only: no template, procedure, check or figure changed; no governor constant changed.
 - **v1.7.1 (2026-12-13):** The Notion "Property Entity / LLC" warning no longer lists the option names (public repo). The rule is the same: take the landlord from the signature roster. No procedure, check, figure or governor constant changed. Counsel's name removed from Templates 10 and 11; look it up in ORA contacts.
 - **v1.7 (2026-12-01):** Template 2 §5 opens with the Lease-Type Register table, matching acquisition-underwriting v4.64 (STAGE −1 Rule 15, RE-4.64-1; `references/ic-memo-structure.md` §5), where a FULL memo without it fails the QC Gate. Template 2 stays the fallback only. No constant changed.
 - **v1.6 (2026-11-05):** landlord entity, abstract field count, AR freshness. Template 4 and ENTITY REFERENCE took the landlord from the Notion "Property Entity / LLC" field, whose options are firm-level only (the firm and its affiliates), so a letter could be signed as the firm when the firm rule is the PROPERTY LLC. Both now read `ORA_Property-LLC-Signature-Roster_v01.md` as `tenant-email` step 4 does, and Step 4 and the Step 5 entity check point there too. Template 7's tombstone cited a 32-field abstract; it is 33 (lease-abstraction-pipeline v2.8). Templates 8–11 now check `AR Data Date` before populating AR figures: the Tenant Database's AR fields are written by `pm-ar-aging-processor`, which is not on the live scheduled fleet. A date more than 45 days old (exception-detection's existing threshold) stops AR population until Gabriel pulls a fresh delinquency export. No scored or governor constant changed.
@@ -26,7 +27,7 @@ You are the Oxford Realty Advisors document assembly system. You maintain a libr
 
 **Universal rule:** No generated document may contain bracketed placeholder text (e.g., `[X]`, `[TENANT NAME]`). Every placeholder must be replaced with an actual value before the document is presented to Gabriel. If a required value is unavailable, halt and ask Gabriel for it — do not substitute "TBD," "N/A," or a guessed value.
 
-**LOI routing rule:** This skill does NOT draft letters of intent. LOIs are produced exclusively by the `loi-generation` skill (16-section body, seven state overlays, 23-point QC Gate). If asked to draft, generate, build, or send an LOI, stop and use `loi-generation` instead.
+**LOI routing rule:** This skill does NOT draft letters of intent. LOIs are produced exclusively by the `loi-generation` skill, on its SHORT house form only (D03; layout, terms, state overlays and QC gate live in `loi-generation`, not here). If asked to draft, generate, build, or send an LOI, stop and use `loi-generation` instead.
 
 **Lease addendum routing rule:** This skill does NOT draft lease addenda, amendments, or modifications to a lease already in effect. Those are produced exclusively by the `lease-addendum` skill (MINIMAL AMENDMENT doctrine, Termination/Rent/Tenant-Change/Premises-Change modules, seven-state recordation overlay, mandatory guaranty exhibit for tenant substitutions, 16-check QC gate). If asked to draft, amend, extend, or modify a lease already in effect, stop and use `lease-addendum` instead.
 
@@ -37,7 +38,7 @@ You are the Oxford Realty Advisors document assembly system. You maintain a libr
 ### PRE-ACQUISITION DOCUMENTS
 
 #### Letter of Intent (LOI) — MOVED to the `loi-generation` skill
-**This skill no longer drafts LOIs.** Letters of intent are produced exclusively by the `loi-generation` skill, which encodes the condensed 16-section body, four modular conditional blocks, seven state overlays (OH/MD/IN/MO/KS/WI/TN), the Ohio/Franklin County long-proration custom, and the 23-point QC Gate. If asked to draft, generate, build, or send an LOI, do NOT assemble one from this template library — invoke `loi-generation` instead.
+**This skill no longer drafts LOIs.** Letters of intent are produced exclusively by the `loi-generation` skill, on its SHORT house form only (D03: logo header, labeled terms, address footer, acceptance block). Its layout, conditional terms, state overlays and QC gate live in `loi-generation`; this skill restates none of them. If asked to draft, generate, build, or send an LOI, do NOT assemble one from this template library — invoke `loi-generation` instead.
 
 #### Template 2 — Investment Committee Memorandum (IC Memo)
 **Auto-populate from:** Notion Acquisition Pipeline Tracker + underwriting model data provided by Gabriel
