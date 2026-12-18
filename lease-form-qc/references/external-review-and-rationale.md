@@ -1,5 +1,5 @@
 # lease-form-qc — External review intake and rationale (moved VERBATIM from SKILL.md, v2.12.3)
-Moved VERBATIM from SKILL.md in the v2.12.3 core-first split; the governing core and the REFERENCE INDEX stay in SKILL.md. Paths such as references/x.md are relative to the skill folder.
+Moved VERBATIM from SKILL.md in the v2.12.3 core-first split; the governing core and the REFERENCE INDEX stay in SKILL.md. "Preventing recurrence" was rewritten in v2.12.4. Paths such as references/x.md are relative to the skill folder.
 
 ## External AI review intake (formalized v2.2)
 
@@ -77,11 +77,20 @@ made on. The template now cites the county parcel number in the building descrip
 
 ## Preventing recurrence
 
-Draft new leases from **`ORA_MasterLease_ShallowBayIndustrial_v2.6_TEMPLATE.docx`** (accept the
-tracked v2.5→v2.6 changes when drafting) with
-**`ORA_MasterLease_ExhibitB_RulesAndRegulations_v1.2_TEMPLATE.docx`** attached as Exhibit B
-(0 of 46; all six positions encoded; BLI page, venue, subrogation carve-out, OpEx separate-billing exclusion included; deal terms tokenized; parcel-number pattern
-included). Never copy the last executed lease. After filling tokens, run this QC
+Draft new leases from the current controlled template for the property and state. This section
+names no current version, because versions go stale:
+
+- **Which template, and how to fill it:** `lease-generation` (Hard rules; Procedure step 1).
+- **Which master is current:** `masterlease-jurisdiction-rebase`, "Canonical master — the drift
+  rule". Take the highest version in the property's own form line: the NNN line and the
+  multi-tenant modified-gross line have separate masters (see its "`--all` by line").
+- **Exhibit B (Rules and Regulations):** if the template already contains it, as the multi-tenant
+  modified-gross short form does, use that one and attach nothing more. If the template only
+  refers to it, attach the highest-version `ORA_MasterLease_ExhibitB_RulesAndRegulations` template
+  from `Claude Lease Project Outputs/` (see `masterlease-revision-cycle`, Phases). Use the exhibit
+  letter the template assigns.
+
+Never copy the last executed lease. After filling tokens, run this QC
 anyway — token fills introduce their own errors. **After inserting or removing any
 section, re-verify every numeric cross-reference** — that is exactly how the v2.2
 Section 24 defect was born.
