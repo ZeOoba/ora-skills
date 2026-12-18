@@ -18,7 +18,7 @@ scenarios.json: a list of objects
 Loan sizing (ORA defaults; override by flag): lesser of LTV x (NOI / cap) and
 NOI / DSCR / annual debt constant. Year-1 NOI = starting rent x SF - leakage
 (unrecovered landlord costs, e.g. building insurance on a lease without
-insurance recovery). Refi rate default follows the UST + 200 bps rule; pass
+insurance recovery). Refi rate follows the lender quote when one exists, else 10-yr UST + 200 bps; pass
 the current figure with --rate.
 """
 import argparse, json, sys

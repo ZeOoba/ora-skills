@@ -37,7 +37,7 @@ v4.54 lease-up timing and rollover (SKILL.md Lease-Up and Rollover Blocks), all 
     Lease-Up Block's month 12.
   A multi-tenant rent roll is outside this model: confirm against the full model's suite-level block.
 
-Reports the per-property refi governor at the walk (LESSER of 65% LTV and 1.25x DSCR, UST + 200 bps,
+Reports the per-property refi governor at the walk (LESSER of 65% LTV and 1.25x DSCR, lender quote when one exists, else 10-yr UST + 200 bps,
 25-yr amortization, 1% cost), the 65%-LTV DSCR floor test, and levered IRR (reported only).
 Amendment H portfolios: per-building walks summed, the largest premium that keeps blended YoC >= 8%
 and portfolio IRR >= its highest floor, and per-building floor flags at the allocated price.
