@@ -71,7 +71,7 @@ CROSSWALK = {
     'entity_types': ['property', 'unit', 'tenant', 'lease'],
     'match_methods': ['exact_id', 'exact_address', 'identity_key', 'manual', 'ambiguous'],
     'systems_active': ['workbook', 'lease_market'],
-    'systems_reserved': ['ora_pm', 'notion'],
+    'systems_reserved': ['ora_pm', 'notion', 'warehouse', 'yardi', 'appfolio', 'rentmanager', 'quickbooks', 'hubspot'],
     'unmapped_issue_kind': 'contract-crosswalk-unmapped',
 }
 
@@ -211,9 +211,22 @@ def _reject_constant(name: str):
     raise ValueError(f'non-finite number {name} is not valid JSON')
 
 
+def _reject_duplicate_keys(pairs):
+    seen: set[str] = set()
+    for k, _ in pairs:
+        if k in seen:
+            raise ValueError(f'duplicate object key {k!r}')
+        seen.add(k)
+    return dict(pairs)
+
+
 def loads_strict(text: str):
-    """json.loads that refuses NaN/Infinity, which JS JSON.parse rejects (parity with the consumers)."""
-    return json.loads(text, parse_constant=_reject_constant)
+    """json.loads that refuses NaN/Infinity and duplicate object keys (parity with the consumers).
+
+    A duplicate key resolves last-wins in every parser, so the bytes a person reads could differ from the value
+    a checker sees; the checkers refuse the file instead of picking one.
+    """
+    return json.loads(text, parse_constant=_reject_constant, object_pairs_hook=_reject_duplicate_keys)
 
 
 # ---------------------------------------------------------------------------

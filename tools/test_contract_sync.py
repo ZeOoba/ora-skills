@@ -182,7 +182,7 @@ class ParityAndSyncTests(_Tmp):
         other = self.tmp / 'b'
         _run(['sync-to', str(other)], self.root)
         p = other / cs.CONTRACT_REL
-        p.write_text(p.read_text(encoding='utf-8').replace('1.0.0', '1.0.1'), encoding='utf-8')
+        p.write_text(p.read_text(encoding='utf-8').replace('"contract_version": "', '"contract_version": "9.'), encoding='utf-8')
         rc, _, err = _run(['check', '--against', str(other)], self.root)
         self.assertEqual(rc, 1)
         self.assertIn('differs', err)
@@ -194,7 +194,7 @@ class ParityAndSyncTests(_Tmp):
 
     def test_sync_refuses_a_bad_source(self):
         p = self.root / cs.CONTRACT_REL
-        p.write_text(p.read_text(encoding='utf-8').replace('1.0.0', '1.0.7'), encoding='utf-8')
+        p.write_text(p.read_text(encoding='utf-8').replace('"contract_version": "', '"contract_version": "9.'), encoding='utf-8')
         rc, _, err = _run(['sync-to', str(self.tmp / 'b')], self.root)
         self.assertEqual(rc, 1)
         self.assertIn('refusing', err)
@@ -253,6 +253,11 @@ class ValidatorParityTests(unittest.TestCase):
             with self.subTest(name):
                 errs = cs.validate(cs.loads_strict(value), cs.loads_strict(schema))
                 self.assertEqual(errs == [], expected, errs)
+
+    def test_duplicate_object_keys_are_rejected(self):
+        with self.assertRaises(ValueError):
+            cs.loads_strict('{"dscr_floor": 9.0, "dscr_floor": 1.25}')
+        self.assertEqual(cs.loads_strict('{"a": {"k": 1}, "b": {"k": 2}}'), {'a': {'k': 1}, 'b': {'k': 2}})
 
     def test_bom_prefixed_contract_fails(self):
         tmp = Path(tempfile.mkdtemp())
