@@ -36,7 +36,7 @@ Producer: `Business\Claude outputs\skill-assets\rent-roll-snapshot\rentroll_snap
 3. Consumers:
    - **disposition-om**: `rr_from_snapshot.py` converts snapshot rows into the deal rent roll, base years included, and prints `1031 HOLD` for any deal asset inside its 1031 holding period (blocking a release build without CPA sign-off). It needs `snapshot_assets` and `suite_aliases` in deal.json (`base_years` only for overrides), stops on stale assets or a TBD recovery structure, and WARNs on inferred base years.
    - **rent-roll-qc / rent-roll-reconciliation**: compare against the snapshot rows, not a re-read of the workbook. The authoritative PM export still wins when the user supplies one; note any difference from the snapshot.
-   - **tenant-email, tenant-intelligence, tenant-prospect-qa, vacancy-status-gate**: take rent, SF, lease dates, escalation and occupancy from the snapshot. vacancy-status-gate still reconciles against the AR ledger and Notion before calling a unit available.
+   - **tenant-email, tenant-intelligence, tenant-prospect-qa, vacancy-status-gate**: take rent, SF, lease dates, escalation and occupancy from the snapshot. vacancy-status-gate still reconciles against the AR ledger and Notion before calling a unit available. It also adds a property-level ora-pm export block (AR, COI, occupied units and SF); the ora-pm export is property-level only and ranks above the workbook for those property figures, never for unit rows.
 4. Base year, recovery structure and security deposit come from the overlay; check `base_year_source` before relying on a value ("Lease -" = read from the lease; INFERRED = confirm against the lease; notes flag DOCX drafts, unsigned copies and OCR). Options, guaranties and other lease detail still come from lease abstracts. Occupancy "Occupied – notice to vacate" counts as leased until the lease end.
 5. Never write to `_current\` except through the producer script.
 
@@ -49,4 +49,5 @@ Per-asset fields (v1.1 producer, in `assets[]`): acquired, acquisition_price, ac
 
 ## Changelog
 
+- v1.3.2 (2026-12-18): Consumer note for the property-level ora-pm export. No producer or field change.
 - v1.3.1 (2026-12-12): First repo version, landed from the platform copy at v1.3. Property, portfolio and entity names generalised because this repo is public. No procedure step changed.
