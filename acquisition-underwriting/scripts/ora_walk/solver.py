@@ -5,7 +5,8 @@ For one building it solves, in closed form, the highest price that still clears 
                  credited land = MIN(market land value, 60% x all-in)  (v4.53, land at market)
   * Yield leg  — stabilized NOI (net of reserves) / all-in >= 8%
   * IRR leg    — 10-yr unlevered IRR >= max(10%, UST + 550 bps) + stacked risk add-ons (v4.53):
-                 +100 majority-vacant, +100 single-tenant/>50% rent, +50 tertiary market or satellite,
+                 +100 majority-vacant, +100 single-tenant/>50% rent (v4.80 path: tiered +100/+50/+0),
+                 +50 tertiary market or satellite,
                  +50 environmental-heavy use without a clean Phase II, +100 new operating competency
                  (unlevered cash flows do not depend on price, so NPV(r_floor) = 0 solves exactly)
 where all-in = price x 1.02 + CapEx + lease-up carry. The walk is the lowest leg; that leg binds.
@@ -108,6 +109,13 @@ class Deal:
     environmental_heavy_use: Optional[bool] = None  # IOS, automotive, legacy manufacturing, dry cleaner, UST
     clean_phase_ii: bool = False          # a clean Phase II in hand lifts the environmental add-on
     new_operating_competency: Optional[bool] = None  # MHC until ORA reaches management scale; never multifamily (v4.60, RE-4.60-5)
+    # Single/two-tenant path (v4.80, D23; references/single-two-tenant-path.md). True only when the deal passes the
+    # path's scope test; then add-on (b) is tiered +100/+50/+0 from the GOVERNING tenant's inputs (the tenant whose
+    # tier is highest). False/absent -> flat +100 whenever single_tenant is True (the standard path).
+    single_two_tenant_path: bool = False
+    tenant_credit_score: Optional[int] = None     # row 6 credit sub-score 0-3; None = unknown (reads as 0)
+    remaining_term_years: Optional[float] = None  # close to expiry, no unexercised options; termination right = earliest date
+    tenant_guaranty: Optional[bool] = None        # full guaranty or >= 6 months' rent security; None = unknown (reads as no)
     # Refi rate (v4.79, D26): a written lender quote for THIS deal governs when one exists; else 10-yr UST + 200 bps.
     lender_quote_rate: Optional[float] = None     # decimal all-in fixed rate from the quote (e.g. 0.0685)
     lender_quote_source: Optional[str] = None     # lender + document + date; required with lender_quote_rate
@@ -140,14 +148,35 @@ def vintage_floor(vintage: Optional[int]) -> float:
     return D.BASIS_FLOOR_OLD - frac * (D.BASIS_FLOOR_OLD - D.BASIS_FLOOR_NEW)
 
 
+def single_tenant_tier_premium(credit: Optional[int], term_years: Optional[float],
+                               guaranty: Optional[bool]) -> float:
+    """Add-on (b) on the v4.80 single/two-tenant path (references/single-two-tenant-path.md section 4).
+    First match wins, so every input combination has exactly one tier; unknowns read conservatively."""
+    if term_years is None or term_years < 4:
+        return D.SINGLE_TENANT_PREMIUM                    # row 1: term < 4 yrs or unknown, any credit
+    if credit is None or credit <= 1:
+        return D.SINGLE_TENANT_PREMIUM                    # row 2: credit 0-1 or unknown
+    if credit >= 3:
+        return D.SINGLE_TENANT_TIER_LOW                   # row 3: credit 3, term >= 4
+    if term_years >= 7 and guaranty is True:
+        return D.SINGLE_TENANT_TIER_LOW                   # row 4: credit 2, term >= 7, guaranty confirmed
+    return D.SINGLE_TENANT_TIER_MID                       # rows 5-6: credit 2, term 4-7, or >= 7 without guaranty
+
+
 def irr_addons(majority_vacant: bool = False, single_tenant: bool = False, tertiary: bool = False,
-               environmental: bool = False, new_competency: bool = False) -> list:
-    """Risk-tiered add-ons (SKILL.md STAGE 1 IRR floor, v4.53). They stack. Returns [(label, decimal)]."""
+               environmental: bool = False, new_competency: bool = False,
+               single_tenant_premium: Optional[float] = None, single_tenant_label: Optional[str] = None) -> list:
+    """Risk-tiered add-ons (SKILL.md STAGE 1 IRR floor, v4.53). They stack. Returns [(label, decimal)].
+    single_tenant_premium: the v4.80 path tier for add-on (b); None = flat SINGLE_TENANT_PREMIUM. A 0 tier is
+    still listed (with its label) so the floor line names it."""
     out = []
     if majority_vacant:
         out.append((">50% SF vacant at close", D.MAJORITY_VACANT_PREMIUM))
     if single_tenant:
-        out.append(("single tenant / tenant >50% of rent", D.SINGLE_TENANT_PREMIUM))
+        if single_tenant_premium is None:
+            out.append(("single tenant / tenant >50% of rent", D.SINGLE_TENANT_PREMIUM))
+        else:
+            out.append((single_tenant_label or "single/two-tenant tier (v4.80)", single_tenant_premium))
     if tertiary:
         out.append(("tertiary market", D.TERTIARY_MARKET_PREMIUM))
     if environmental:
@@ -255,6 +284,7 @@ def validate(deal: Deal) -> None:
         v = getattr(deal, f)
         if v is not None and not isinstance(v, bool):
             raise ValueError(f"{f} must be true, false or null")
+    _validate_tier_inputs(deal)
     if deal.sale_cost_pct >= 1:
         raise ValueError("sale_cost_pct must be a decimal < 1")
     if deal.vacant_sf_at_close is not None and not 0 <= deal.vacant_sf_at_close <= deal.sf:
@@ -626,6 +656,29 @@ def _market_land(deal: Deal, flags: list) -> float:
     return float(deal.market_land_value)
 
 
+def _validate_tier_inputs(deal) -> None:
+    """v4.80 single/two-tenant path inputs. Tier inputs without the path flag are an error, never silently ignored."""
+    path = getattr(deal, "single_two_tenant_path", False)
+    credit = getattr(deal, "tenant_credit_score", None)
+    term = getattr(deal, "remaining_term_years", None)
+    guar = getattr(deal, "tenant_guaranty", None)
+    if not isinstance(path, bool):
+        raise ValueError("single_two_tenant_path must be true or false")
+    if credit is not None and (isinstance(credit, bool) or not isinstance(credit, int) or not 0 <= credit <= 3):
+        raise ValueError("tenant_credit_score must be an integer 0-3 or null")
+    if term is not None and (isinstance(term, bool) or not isinstance(term, (int, float))
+                             or not math.isfinite(term) or term < 0):
+        raise ValueError("remaining_term_years must be a non-negative number or null")
+    if guar is not None and not isinstance(guar, bool):
+        raise ValueError("tenant_guaranty must be true, false or null")
+    if not path and (credit is not None or term is not None or guar is not None):
+        raise ValueError("tenant_credit_score / remaining_term_years / tenant_guaranty need "
+                         "single_two_tenant_path=true (the v4.80 path scope test); the standard path ignores them")
+    if path and getattr(deal, "single_tenant", None) is not True:
+        raise ValueError("single_two_tenant_path=true needs single_tenant=true: the tier only replaces add-on (b) "
+                         "where it fires (single tenant or one tenant > 50% of in-place rent)")
+
+
 def _irr_addons(deal: Deal, market: Optional[str], flags: list) -> dict:
     """v4.53 risk-tiered add-ons other than majority-vacant (that one is derived in _is_majority_vacant)."""
     # Gabriel ruling 2026-11-14: every add-on input that is not stated is flagged, never a silent "no".
@@ -643,7 +696,23 @@ def _irr_addons(deal: Deal, market: Optional[str], flags: list) -> dict:
                      "set new_operating_competency (MHC only; multifamily = false, RE-4.60-5)")
     if (market not in D.EXIT_CAPS or market in D.NON_CANONICAL_EXIT_ROWS) and not deal.satellite:
         flags.append("Off-cluster market: any IRR premium is per-deal judgment (SKILL.md STAGE 1) — state it")
+    st_prem, st_label = None, None
+    if getattr(deal, "single_two_tenant_path", False) and deal.single_tenant:
+        credit, term = deal.tenant_credit_score, deal.remaining_term_years
+        guar = deal.tenant_guaranty
+        st_prem = single_tenant_tier_premium(credit, term, guar)
+        st_label = (f"single/two-tenant tier v4.80 (credit {credit if credit is not None else 'unknown'}, "
+                    f"term {f'{term:.1f} yrs' if term is not None else 'unknown'}, "
+                    f"guaranty {'yes' if guar else ('unknown' if guar is None else 'no')})")
+        gaps = [n for n, v in (("tenant credit", credit), ("remaining term", term), ("guaranty", guar)) if v is None]
+        if gaps:
+            flags.append(f"[DATA-GAP: {', '.join(gaps)}] single/two-tenant tier read conservatively "
+                         f"(unknown credit = 0, unknown term = under 4 yrs, unknown guaranty = none)")
+        flags.append(f"Add-on (b) on the v4.80 single/two-tenant path: +{st_prem * 10000:.0f} bps — {st_label}; "
+                     "scope test (occupancy >= 50%, no tenant under notice, not a Gate 6 alt asset) is the "
+                     "caller's to confirm")
     return {"single_tenant": bool(deal.single_tenant),
+            "single_tenant_premium": st_prem, "single_tenant_label": st_label,
             "tertiary": market in D.TERTIARY_MARKETS or bool(deal.satellite),
             "environmental": bool(deal.environmental_heavy_use) and not deal.clean_phase_ii,
             "new_competency": bool(deal.new_operating_competency)}

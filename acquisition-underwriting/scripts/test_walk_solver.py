@@ -10,7 +10,7 @@ from ora_walk import doctrine as D  # noqa: E402
 from ora_walk import rct_table  # noqa: E402
 from ora_walk.solver import (  # noqa: E402
     Deal, annual_debt_constant, credited_land, irr, irr_floor, loan_balance, max_allin_basis, noi_path, npv, solve,
-    solve_portfolio, vintage_floor,
+    single_tenant_tier_premium, solve_portfolio, vintage_floor,
 )
 
 UST = 0.045
@@ -638,6 +638,61 @@ class RiskTieredIrr(unittest.TestCase):
         self.assertEqual(D.NON_CANONICAL_EXIT_ROWS, {"Milwaukee WI"})
         # every exit-cap row without a ratified RCT market must be declared non-canonical (no silent flag loss)
         self.assertEqual(set(D.EXIT_CAPS) - set(D.RCT_MARKETS), set(D.NON_CANONICAL_EXIT_ROWS))
+
+
+class SingleTwoTenantTier(unittest.TestCase):
+    """v4.80 (D23): add-on (b) tier on the single/two-tenant path, references/single-two-tenant-path.md section 4."""
+    def tier(self, c, t, g):
+        return single_tenant_tier_premium(c, t, g)
+
+    def test_table_rows_first_match_wins(self):
+        self.assertEqual(self.tier(3, 1.8, True), 0.01)     # row 1 settles the S1 overlap: credit 3 + term < 4 -> +100
+        self.assertEqual(self.tier(2, None, True), 0.01)    # row 1: unknown term -> +100 (S1 gap)
+        self.assertEqual(self.tier(1, 20, True), 0.01)      # row 2
+        self.assertEqual(self.tier(None, 20, True), 0.01)   # row 2: unknown credit reads 0
+        self.assertEqual(self.tier(3, 4.0, None), 0.0)      # row 3
+        self.assertEqual(self.tier(2, 7.0, True), 0.0)      # row 4
+        self.assertEqual(self.tier(2, 9.0, False), 0.005)   # row 5: S1 gap -> next more conservative tier
+        self.assertEqual(self.tier(2, 9.0, None), 0.005)    # row 5: unknown guaranty reads as none
+        self.assertEqual(self.tier(2, 5.0, True), 0.005)    # row 6
+
+    def test_every_combination_defined_and_never_above_flat(self):
+        for c in (None, 0, 1, 2, 3):
+            for t in (None, 0.0, 3.99, 4.0, 6.99, 7.0, 25.0):
+                for g in (None, False, True):
+                    v = self.tier(c, t, g)
+                    self.assertIn(v, (0.0, 0.005, 0.01))
+                    self.assertLessEqual(v, D.SINGLE_TENANT_PREMIUM)
+
+    def test_solve_applies_tier_only_on_path(self):
+        f = lambda **kw: solve(base(**{"single_tenant": True, **kw}), UST)  # noqa: E731
+        self.assertAlmostEqual(f().floors["irr_floor"], 0.11)                       # standard path: flat +100
+        r = f(single_two_tenant_path=True, tenant_credit_score=2, remaining_term_years=5.2, tenant_guaranty=True)
+        self.assertAlmostEqual(r.floors["irr_floor"], 0.105)
+        self.assertTrue(any("credit 2, term 5.2 yrs, guaranty yes" in k for k, _ in r.floors["irr_floor_addons"]))
+        r0 = f(single_two_tenant_path=True, tenant_credit_score=3, remaining_term_years=10, tenant_guaranty=False)
+        self.assertAlmostEqual(r0.floors["irr_floor"], 0.10)
+        self.assertIn(0.0, [v for _, v in r0.floors["irr_floor_addons"]])          # a +0 tier is still named
+        self.assertGreaterEqual(r0.legs["irr"], f().legs["irr"])                    # lower floor, higher IRR leg
+
+    def test_unknowns_flagged_and_conservative(self):
+        r = solve(base(single_tenant=True, single_two_tenant_path=True), UST)
+        self.assertAlmostEqual(r.floors["irr_floor"], 0.11)
+        self.assertTrue(any(fl.startswith("[DATA-GAP: tenant credit, remaining term, guaranty]") for fl in r.flags))
+
+    def test_validation(self):
+        bad = [dict(single_tenant=False, single_two_tenant_path=True),
+               dict(single_tenant=None, single_two_tenant_path=True),
+               dict(single_tenant=True, tenant_credit_score=2),                       # tier input without the path
+               dict(single_tenant=True, single_two_tenant_path=True, tenant_credit_score=4),
+               dict(single_tenant=True, single_two_tenant_path=True, tenant_credit_score=True),
+               dict(single_tenant=True, single_two_tenant_path=True, remaining_term_years=-1),
+               dict(single_tenant=True, single_two_tenant_path=True, remaining_term_years=float("nan")),
+               dict(single_tenant=True, single_two_tenant_path=True, tenant_guaranty="yes"),
+               dict(single_tenant=True, single_two_tenant_path="yes")]
+        for kw in bad:
+            with self.subTest(kw=kw), self.assertRaises(ValueError):
+                solve(base(**kw), UST)
 
 
 class Refi(unittest.TestCase):

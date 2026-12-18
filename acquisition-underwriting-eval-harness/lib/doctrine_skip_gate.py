@@ -10,7 +10,7 @@ current file. Any doubt resolves to RUN.
 Named residual risk: an operative rule pasted into the changelog prose above the first heading
 would be skipped. That is accepted in exchange for not replaying on version-bump edits.
 
-Since v4.76 five operative blocks live in acquisition-underwriting/references/ (OPERATIVE_REFERENCES).
+Since v4.76 operative blocks (five, plus the v4.80 single/two-tenant path) live in acquisition-underwriting/references/ (OPERATIVE_REFERENCES).
 They are doctrine, not reporting text, so a change to any of them also returns RUN. The check needs
 --prior-refs / --current-refs (directories holding those files); when only --current-refs is given
 there is nothing to diff and the answer is RUN. Other references/ files stay reporting-only.
@@ -38,6 +38,7 @@ OPERATIVE_REFERENCES = (
     "cook-county-rules.md",
     "agency-price-case-live-walk.md",
     "after-tax-step.md",
+    "single-two-tenant-path.md",  # v4.80: scorecard row 6/7 + add-on (b) path detail
 )
 
 _FIRST_SECTION = re.compile(r"^## ", re.MULTILINE)
