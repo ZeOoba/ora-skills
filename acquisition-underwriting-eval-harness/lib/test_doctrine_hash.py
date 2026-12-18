@@ -156,11 +156,15 @@ class HashTests(unittest.TestCase):
     def test_skill_dir_inside_snapshot_is_refused_sources_survive(self):
         self._assert_refused_sources_survive(self.root, os.path.dirname(self.root))
 
-    @unittest.skipUnless(os.name == "nt", "Windows path aliases")
-    def test_windows_path_alias_of_skill_dir_is_refused_sources_survive(self):
-        alias = "\\\\?\\" + os.path.abspath(self.root)
+    def test_path_alias_of_skill_dir_is_refused_sources_survive(self):
+        # Each platform gets a real alias, so this never skips: CI runs on Linux with a zero-skip baseline.
+        if os.name == "nt":
+            alias = "\\\\?\\" + os.path.abspath(self.root)
+        else:
+            alias = os.path.join(self._d.name, "alias")
+            os.symlink(os.path.abspath(self.root), alias)
         self._assert_refused_sources_survive(self.root, alias)
-        self._assert_refused_sources_survive(self.root, alias + "\\snap")
+        self._assert_refused_sources_survive(self.root, os.path.join(alias, "snap"))
 
     def test_prior_halves_from_one_snapshot_catch_a_skill_md_only_revert(self):
         # SKILL.md and an operative reference change together and are snapshotted; SKILL.md alone is then
