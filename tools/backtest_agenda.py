@@ -39,6 +39,7 @@ from pathlib import Path
 
 REPO = Path(__file__).resolve().parent.parent
 DOCTRINE = Path('acquisition-underwriting', 'SKILL.md')
+VERSION_INDEX = Path('acquisition-underwriting', 'references', 'version-index.md')
 EVIDENCE = Path('acquisition-underwriting', 'versions', 'CHANGELOG.md')
 TARGET_MARKETS = Path('target-markets.json')
 DEFAULT_LEDGER = (Path.home() / '.claude' / 'projects'
@@ -568,6 +569,21 @@ def _parse_date(value, flag):
         raise AgendaError('%s must be YYYY-MM-DD, got %r' % (flag, value))
 
 
+def read_version_index(repo, doctrine):
+    """Text whose rows above the first '## ' heading are the version index.
+
+    Since v4.81 the index lives in references/version-index.md (moved out of SKILL.md). When that
+    file is present its text is prepended to SKILL.md, so version dates and duplicate-label checks
+    see the moved rows and any rows still above SKILL.md's first '## ' heading. The H1 version is
+    still read from SKILL.md alone.
+    """
+    try:
+        moved = (repo / VERSION_INDEX).read_text(encoding='utf-8')
+    except OSError:
+        return doctrine
+    return moved + '\n' + doctrine
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument('--repo', default=str(REPO))
@@ -591,8 +607,13 @@ def main(argv=None):
     repo = Path(args.repo)
     try:
         doctrine = (repo / DOCTRINE).read_text(encoding='utf-8')
+        index_text = read_version_index(repo, doctrine)
+        version_dates = parse_version_dates(index_text)
+        if not version_dates:
+            raise AgendaError('no version-index dates found in %s (above its first "## ") or in %s; '
+                              'default sunsets cannot be computed' % (DOCTRINE, VERSION_INDEX))
         evidence = apply_default_sunsets(parse_evidence_ledger((repo / EVIDENCE).read_text(encoding='utf-8')),
-                                         parse_version_dates(doctrine))
+                                         version_dates)
     except (OSError, AgendaError) as exc:
         print('backtest_agenda: cannot build the agenda: %s' % exc, file=sys.stderr)
         return 1
@@ -626,7 +647,7 @@ def main(argv=None):
             except OSError:
                 skill_shas[skill] = set()
                 skill_versions.setdefault(skill, None)
-    text = render(session, since, version, evidence, duplicate_versions(doctrine), lessons,
+    text = render(session, since, version, evidence, duplicate_versions(index_text), lessons,
                   ledger_note, patches, patch_note, cluster_summary(repo), skill_versions, skill_shas)
     if args.out:
         Path(args.out).write_text(text + '\n', encoding='utf-8')

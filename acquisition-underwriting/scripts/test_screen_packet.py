@@ -21,7 +21,9 @@ import screen_packet as SP  # noqa: E402
 HERE = Path(__file__).resolve().parent
 FIXTURE = HERE / "fixtures" / "ScreenPacket_100SampleWay_11232026.json"
 GOOD = json.loads(FIXTURE.read_text(encoding="utf-8"))
-SKILL_MD = (HERE.parent / "SKILL.md").read_text(encoding="utf-8")
+# v4.81: the SCREEN PACKET section moved to references/pipeline-logging-and-outputs.md; read both.
+SKILL_MD = (HERE.parent / "SKILL.md").read_text(encoding="utf-8") + "\n" + (
+    HERE.parent / "references" / "pipeline-logging-and-outputs.md").read_text(encoding="utf-8")
 REFERENCE = (HERE.parent / "references" / "screen-packet.md").read_text(encoding="utf-8")
 
 

@@ -83,9 +83,7 @@ TARGET_MARKETS = 'target-markets.json'
 
 # Body-size cap (words per SKILL.md). Raise nothing here: split reference-only text into references/.
 BODY_WORD_CAP = 9000
-BODY_WORD_CAP_OVERRIDES = {
-    'acquisition-underwriting': 27500,  # 27,150 after the v4.76 split (29,088 before); lower it on the next trim, never raise it
-}
+BODY_WORD_CAP_OVERRIDES = {}  # acquisition-underwriting's override (27500) was removed at the v4.81 core-first split (4,672 words)
 
 
 def body_size_findings(repo: Path = REPO, cap: int = BODY_WORD_CAP,

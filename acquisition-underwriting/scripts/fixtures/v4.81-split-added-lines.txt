@@ -1,0 +1,47 @@
+**Version index, changelog rule and Rule Evidence admission rule:** moved VERBATIM (v4.81) to `references/version-index.md`; read it before any doctrine change.
+## REFERENCE INDEX (v4.81 — the governing core is this file through CROSS-SKILL; every other section moved VERBATIM to references/)
+| Read | When |
+| --- | --- |
+| `references/intake-rules.md` — STAGE -1 Intake Rules 1-19 | Every SCREEN, SNAPSHOT, UNDERWRITE, COMPS and FULL, before any score or figure is quoted (Rules 8, 12 and 17 also fire in COMPS) |
+| `references/floors-and-scorecard.md` — STAGE 1 Basis floor and vintage ramp, renovation R% rule, DENOMINATOR-SENSITIVE flag, Basis sensitivity line, IRR floor and add-ons, Portfolios and Amendment H, priced/unpriced/no-NOI rules, Mezzanine; STAGE 2 data-drag line, IRR reporting, batch compression, scorecard category table, clear/loading matrix, seller signals, price-watch trigger, basis vs comp discount, Environmental | Before testing any STAGE 1 floor or scoring any STAGE 2 category |
+| `references/screen-stages.md` — STAGE 2.1 bear-mode, 2.2 P(exec) and Expected Score, 2.3 Part B concentration flags, 2.5 DD-Critical items, 2.6 pre-LOI checklist, 2.7-2.9 pointer, STAGE 3 Edge Scan and Discount Decomposition, STAGE 3.5 Decision Blocks, OUTCOME FEEDBACK | STAGE 2.1 before scoring Tenancy or testing Basis; the rest after scoring and before any verdict, in every SCREEN, UNDERWRITE and FULL; SNAPSHOT reads STAGE 2.1 for its bear-mode state |
+| `references/underwriting-conventions.md` — UNDERWRITING CONVENTIONS (exit caps, after-tax block, property tax, Lease-Up, Rollover & Credit, Mixed-Use Component Lens, Multifamily), State Reassessment Matrix and Cook pointers, refi debt terms (all-cash bid + refi post-close), conventions-change consumer sweep, renewal economics, engine-mirror tie-out, bytecode-cache guard, intra-memo consistency, memo-to-model tie-out | Before computing any NOI, tax, rent, exit, debt, walk or IRR figure in any mode, and before any QC Gate pass |
+| `references/replacement-cost-and-submarkets.md` — Replacement Cost Table (RCT v03), adders, Construction-Type Multiplier Schedule, pre-v4.37 walks, vintage-ramp note, Submarket Intelligence Reference, COMP GRID DISCIPLINE, ancillary ground-lease valuation | Before any Basis test, Market & Location score, comp pull or reuse of a stored walk, or valuing any cell-tower, billboard, solar or rooftop income |
+| `references/modes-detail.md` — Agency/HUD financing and price-case pointer, HBU mode, IC MEMO STRUCTURE and memo format v3 | Before building any UNDERWRITE or FULL workbook, for any vacant or owner-user deal or financing scenario, and before drafting any IC memo |
+| `references/pipeline-logging-and-outputs.md` — PIPELINE & LOGGING, Pipeline stamping, release gate and Same-day revisions, SCREEN PACKET, CAPITAL STRUCTURE CONTEXT, OUTPUT FORMATS, POST-RUN LESSON CAPTURE | Before writing any output block, file name, Notion or log entry, or the screen packet, and at the end of every run |
+| `references/version-index.md` — version index, changelog rule, Rule Evidence and admission rule | Before any doctrine change; also read the conventions-change consumer sweep in `references/underwriting-conventions.md`, which covers the RCT and Submarket sections too |
+Other `references/` files are reached through pointers inside the core and the files above.
+## QC GATE AND STANDING RULES (moved up from UNDERWRITING CONVENTIONS, v4.81; the rest of that section: references/underwriting-conventions.md)
+- **Moved-text note (v4.81):** "the on-disk SKILL.md" in the bullet above includes the references/ files named in the REFERENCE INDEX; read the constant from whichever file now holds it.
+**Basis floor, renovation R% rule, DENOMINATOR-SENSITIVE flag, Basis sensitivity line, IRR floor, Portfolios (Amendment H), priced/unpriced/no-NOI and Mezzanine rules:** moved VERBATIM (v4.81) to `references/floors-and-scorecard.md`; read it before testing any floor.
+**Scorecard category table and mechanics, data-drag line, IRR reporting, batch compression, clear/loading matrix, seller signals, price-watch trigger, basis vs comp discount, Environmental:** moved VERBATIM (v4.81) to `references/floors-and-scorecard.md`; read it before scoring any category.
+**Part B (concentration flags):** moved VERBATIM (v4.81) to `references/screen-stages.md`; run it on every SCREEN and FULL.
+# acquisition-underwriting — STAGE 1 floors and STAGE 2 scorecard detail (moved VERBATIM from SKILL.md, v4.81)
+Moved VERBATIM from SKILL.md in the v4.81 core-first split; the governing core and the REFERENCE INDEX stay in SKILL.md. Paths such as references/x.md are relative to the skill folder.
+## STAGE 1 — FLOORS (continued from SKILL.md)
+**Moved-text note (v4.81):** in the Portfolios and Amendment H bullets below, "the floors above" means every STAGE 1 floor: the Basis and IRR floors in this file and the Yield, DSCR and Carrying-cost floors kept in SKILL.md STAGE 1.
+## STAGE 2 — SCORECARD (continued from SKILL.md)
+# acquisition-underwriting — STAGE -1 Intake Rules (moved VERBATIM from SKILL.md, v4.81)
+Moved VERBATIM from SKILL.md in the v4.81 core-first split; the governing core and the REFERENCE INDEX stay in SKILL.md. Paths such as references/x.md are relative to the skill folder.
+# acquisition-underwriting — Mode detail — agency stub, HBU, IC memo structure (moved VERBATIM from SKILL.md, v4.81)
+Moved VERBATIM from SKILL.md in the v4.81 core-first split; the governing core and the REFERENCE INDEX stay in SKILL.md. Paths such as references/x.md are relative to the skill folder.
+**Moved-text note (v4.81):** IC memo section numbers (§1-§12) "cited throughout this file" are cited throughout SKILL.md and its references/ files.
+# acquisition-underwriting — Pipeline, logging, screen packet and outputs (moved VERBATIM from SKILL.md, v4.81)
+Moved VERBATIM from SKILL.md in the v4.81 core-first split; the governing core and the REFERENCE INDEX stay in SKILL.md. Paths such as references/x.md are relative to the skill folder.
+**Moved-text note (v4.81):** "this file" in POST-RUN LESSON CAPTURE means the whole skill: SKILL.md and every references/ file. In the SCREEN PACKET steps, "this file's prose labels" means the labels in SKILL.md and its references/ files.
+  - **Moved-text note (v4.81):** SKILL.md's SHA256 no longer changes when only a references/ file changes. A patch that touches a references/ file therefore also stamps that file's own SHA256 (first 12), and the merging session checks every stamped hash before applying.
+**Moved-text note (v4.81):** "the inline restatement" and "this file" in this document mean SKILL.md together with the references/ files in the REFERENCE INDEX; their wording governs over `references/doctrine-rationale-and-incidents.md`.
+# acquisition-underwriting — Replacement cost, construction type, submarkets and comp grid (moved VERBATIM from SKILL.md, v4.81)
+Moved VERBATIM from SKILL.md in the v4.81 core-first split; the governing core and the REFERENCE INDEX stay in SKILL.md. Paths such as references/x.md are relative to the skill folder.
+**Moved-text note (v4.81):** "beside this SKILL.md" means the skill folder that holds SKILL.md (rct-table.local.json sits there, not in references/).
+# acquisition-underwriting — STAGES 2.1-3.5 and outcome feedback (moved VERBATIM from SKILL.md, v4.81)
+Moved VERBATIM from SKILL.md in the v4.81 core-first split; the governing core and the REFERENCE INDEX stay in SKILL.md. Paths such as references/x.md are relative to the skill folder.
+## STAGE 2.3 — PORTFOLIO CONCENTRATION CHECK, Part B (Part A stays in SKILL.md)
+# acquisition-underwriting — Underwriting conventions (moved VERBATIM from SKILL.md, v4.81)
+Moved VERBATIM from SKILL.md in the v4.81 core-first split; the governing core and the REFERENCE INDEX stay in SKILL.md. Paths such as references/x.md are relative to the skill folder.
+**Moved-text note (v4.81):** "Pre-v4.37 walks, below" in this file refers to the section now in references/replacement-cost-and-submarkets.md.
+### Debt, QC tooling and standing conventions (continued; formerly under the State Reassessment Matrix heading)
+# acquisition-underwriting — Version index, changelog rule and Rule Evidence (moved VERBATIM from SKILL.md, v4.81)
+Moved VERBATIM from SKILL.md in the v4.81 core-first split; the governing core and the REFERENCE INDEX stay in SKILL.md. Paths such as references/x.md are relative to the skill folder.
+**Moved-text note (v4.81):** "the archive files named above" are the versions/ files named in the SKILL.md intro paragraph.
+| v4.81 | 2026-12-18 | Gabriel, by merging this PR (in-turn yes required) | Core-first split: router, gates, governors, QC Gate lead SKILL.md; rest moved VERBATIM to 8 references/ files (7 operative plus version-index.md). One hash-stamp step added; no number changed. | none | n/a (structure only) |
