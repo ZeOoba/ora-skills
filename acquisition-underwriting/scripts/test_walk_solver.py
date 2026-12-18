@@ -667,16 +667,18 @@ class SingleTwoTenantTier(unittest.TestCase):
     def test_solve_applies_tier_only_on_path(self):
         f = lambda **kw: solve(base(**{"single_tenant": True, **kw}), UST)  # noqa: E731
         self.assertAlmostEqual(f().floors["irr_floor"], 0.11)                       # standard path: flat +100
-        r = f(single_two_tenant_path=True, tenant_credit_score=2, remaining_term_years=5.2, tenant_guaranty=True)
+        r = f(single_two_tenant_path=True, **ON_PATH, tenant_credit_score=2, remaining_term_years=5.2,
+              tenant_guaranty=True)
         self.assertAlmostEqual(r.floors["irr_floor"], 0.105)
         self.assertTrue(any("credit 2, term 5.2 yrs, guaranty yes" in k for k, _ in r.floors["irr_floor_addons"]))
-        r0 = f(single_two_tenant_path=True, tenant_credit_score=3, remaining_term_years=10, tenant_guaranty=False)
+        r0 = f(single_two_tenant_path=True, **ON_PATH, tenant_credit_score=3, remaining_term_years=10,
+               tenant_guaranty=False)
         self.assertAlmostEqual(r0.floors["irr_floor"], 0.10)
         self.assertIn(0.0, [v for _, v in r0.floors["irr_floor_addons"]])          # a +0 tier is still named
         self.assertGreaterEqual(r0.legs["irr"], f().legs["irr"])                    # lower floor, higher IRR leg
 
     def test_unknowns_flagged_and_conservative(self):
-        r = solve(base(single_tenant=True, single_two_tenant_path=True), UST)
+        r = solve(base(single_tenant=True, single_two_tenant_path=True, **ON_PATH), UST)
         self.assertAlmostEqual(r.floors["irr_floor"], 0.11)
         self.assertTrue(any(fl.startswith("[DATA-GAP: tenant credit, remaining term, guaranty]") for fl in r.flags))
 
@@ -693,6 +695,200 @@ class SingleTwoTenantTier(unittest.TestCase):
         for kw in bad:
             with self.subTest(kw=kw), self.assertRaises(ValueError):
                 solve(base(**kw), UST)
+
+
+# Path deal that passes the scope tests the solver can check (one tenant, 0 SF vacant at close).
+ON_PATH = dict(path_tenant_count=1, vacant_sf_at_close=0)
+
+
+def _oracle(credit, term, guar):
+    """Independent read of the section 4 table (references/single-two-tenant-path.md), first match wins."""
+    if term is None or term < 4:
+        return 0.01
+    if credit in (None, 0, 1):
+        return 0.01
+    if credit == 3:
+        return 0.0
+    if term >= 7:
+        return 0.0 if guar is True else 0.005
+    return 0.005
+
+
+class SingleTwoTenantReviewFixes(unittest.TestCase):
+    """Review BLOCK on 614cf9c: scope (occupancy, unknown scope), two tenants, term conflict, helper inputs,
+    and boundary tests at every tier threshold."""
+    def floor(self, **kw):
+        r = solve(base(**{"single_tenant": True, "single_two_tenant_path": True, **kw}), UST)
+        return r.floors["irr_floor"], r
+
+    # ---- defect 5: thresholds (term 4 and 7, every credit boundary, guaranty on/off) ----
+    def test_term_4yr_boundary(self):
+        for c in (2, 3):
+            self.assertEqual(single_tenant_tier_premium(c, 3.99, True), 0.01, c)
+            self.assertNotEqual(single_tenant_tier_premium(c, 4.0, True), 0.01, c)
+            self.assertNotEqual(single_tenant_tier_premium(c, 4.01, True), 0.01, c)
+        self.assertEqual(single_tenant_tier_premium(3, 4.0, False), 0.0)
+        self.assertEqual(single_tenant_tier_premium(2, 4.0, True), 0.005)
+        self.assertEqual(single_tenant_tier_premium(2, 3.999999, True), 0.01)
+
+    def test_term_7yr_boundary(self):
+        self.assertEqual(single_tenant_tier_premium(2, 6.99, True), 0.005)
+        self.assertEqual(single_tenant_tier_premium(2, 6.999999, True), 0.005)
+        self.assertEqual(single_tenant_tier_premium(2, 7.0, True), 0.0)
+        self.assertEqual(single_tenant_tier_premium(2, 7.01, True), 0.0)
+        for t in (6.99, 7.0, 7.01):                         # credit 3 ignores the 7-year line
+            self.assertEqual(single_tenant_tier_premium(3, t, False), 0.0, t)
+        for t in (6.99, 7.0, 7.01):                         # credit 1 ignores it too
+            self.assertEqual(single_tenant_tier_premium(1, t, True), 0.01, t)
+
+    def test_credit_boundaries(self):
+        for t, g, want in ((10, True, (0.01, 0.01, 0.0, 0.0)), (10, False, (0.01, 0.01, 0.005, 0.0)),
+                           (5, True, (0.01, 0.01, 0.005, 0.0)), (5, None, (0.01, 0.01, 0.005, 0.0)),
+                           (3.5, True, (0.01, 0.01, 0.01, 0.01))):
+            self.assertEqual(tuple(single_tenant_tier_premium(c, t, g) for c in (0, 1, 2, 3)), want, (t, g))
+
+    def test_guaranty_on_off(self):
+        self.assertEqual(single_tenant_tier_premium(2, 7.0, True), 0.0)
+        self.assertEqual(single_tenant_tier_premium(2, 7.0, False), 0.005)
+        self.assertEqual(single_tenant_tier_premium(2, 7.0, None), 0.005)
+        self.assertEqual(single_tenant_tier_premium(2, 5.0, True), single_tenant_tier_premium(2, 5.0, False))
+        self.assertEqual(single_tenant_tier_premium(3, 5.0, False), 0.0)
+        self.assertEqual(single_tenant_tier_premium(1, 20, True), 0.01)
+
+    def test_full_grid_matches_independent_oracle(self):
+        for c in (None, 0, 1, 2, 3):
+            for t in (None, 0, 3.99, 4, 4.01, 6.99, 7, 7.01, 30):
+                for g in (None, False, True):
+                    self.assertEqual(single_tenant_tier_premium(c, t, g), _oracle(c, t, g), (c, t, g))
+
+    def test_thresholds_reach_the_solved_floor(self):
+        cases = ((2, 3.99, True, 0.11), (2, 4.0, True, 0.105), (2, 6.99, True, 0.105), (2, 7.0, True, 0.10),
+                 (2, 7.0, False, 0.105), (1, 7.0, True, 0.11), (3, 4.0, False, 0.10), (3, 3.99, True, 0.11))
+        for c, t, g, want in cases:
+            fl, _ = self.floor(**ON_PATH, tenant_credit_score=c, remaining_term_years=t, tenant_guaranty=g)
+            self.assertAlmostEqual(fl, want, msg=(c, t, g))
+
+    # ---- defect 1: majority-vacant / fully vacant stay on the standard path ----
+    def test_occupancy_boundary_and_vacant_buildings(self):
+        strong = dict(path_tenant_count=1, tenant_credit_score=3, remaining_term_years=10, tenant_guaranty=True)
+        fl, r = self.floor(**strong, vacant_sf_at_close=15_000)          # exactly 50% vacant = 50% occupied: in
+        self.assertAlmostEqual(fl, 0.10)
+        self.assertTrue(any("Tenancy path: single/two-tenant (v4.80)" in f for f in r.flags))
+        lease_up = dict(in_place_noi=100_000, stabilization_year=2, lease_up_carry=400_000)
+        for vac in (15_001, 20_000):                                    # majority-vacant: (a) +100 and flat (b) +100
+            fl, r = self.floor(**strong, **lease_up, vacant_sf_at_close=vac)
+            self.assertAlmostEqual(fl, 0.12, msg=vac)
+            self.assertTrue(any(f.startswith("Tenancy path: standard (occupancy test failed") for f in r.flags))
+            self.assertIn(["single tenant / tenant >50% of rent", 0.01], r.floors["irr_floor_addons"])
+        fl, r = self.floor(**strong, **lease_up, vacant_sf_at_close=30_000)    # fully vacant
+        self.assertAlmostEqual(fl, 0.12)
+        self.assertTrue(any("fully vacant" in f for f in r.flags))
+        fl, r = self.floor(**strong, vacant_sf_at_close=0, majority_vacant=True)  # explicit override
+        self.assertAlmostEqual(fl, 0.12)
+
+    # ---- defect 2: unknown occupancy / unknown tenant count -> flat +100 with [DATA-GAP] ----
+    def test_unknown_scope_is_standard_path_with_data_gap(self):
+        strong = dict(tenant_credit_score=3, remaining_term_years=10, tenant_guaranty=True)
+        for kw in (dict(path_tenant_count=1), dict(vacant_sf_at_close=0), {}):
+            fl, r = self.floor(**strong, **kw)
+            self.assertAlmostEqual(fl, 0.11, msg=kw)
+            self.assertTrue(any(f.startswith("[DATA-GAP: single/two-tenant scope] Tenancy path: standard")
+                                for f in r.flags), kw)
+            self.assertIn(["single tenant / tenant >50% of rent", 0.01], r.floors["irr_floor_addons"])
+
+    # ---- defect 3: two tenants, the higher tier governs; missing second tenant -> flat +100 ----
+    def test_two_tenants_higher_tier_governs(self):
+        two = dict(path_tenant_count=2, vacant_sf_at_close=0)
+        a = dict(tenant_credit_score=3, remaining_term_years=10, tenant_guaranty=True)                # +0
+        b = dict(tenant2_credit_score=2, tenant2_remaining_term_years=5, tenant2_guaranty=True)       # +50
+        fl, r = self.floor(**two, **a, **b)
+        self.assertAlmostEqual(fl, 0.105)
+        self.assertTrue(any("governing tenant 2 of 2" in k for k, _ in r.floors["irr_floor_addons"]))
+        fl, r = self.floor(**two, tenant_credit_score=2, remaining_term_years=5, tenant_guaranty=True,
+                           tenant2_credit_score=3, tenant2_remaining_term_years=10, tenant2_guaranty=True)
+        self.assertAlmostEqual(fl, 0.105)
+        self.assertTrue(any("governing tenant 1 of 2" in k for k, _ in r.floors["irr_floor_addons"]))
+        fl, _ = self.floor(**two, **a, tenant2_credit_score=1, tenant2_remaining_term_years=10,
+                           tenant2_guaranty=True)
+        self.assertAlmostEqual(fl, 0.11)
+        fl, _ = self.floor(**two, **a, tenant2_credit_score=3, tenant2_remaining_term_years=12,
+                           tenant2_guaranty=False)
+        self.assertAlmostEqual(fl, 0.10)
+        fl, r = self.floor(**two, **a, tenant2_credit_score=3)                  # tenant 2 term unknown -> +100
+        self.assertAlmostEqual(fl, 0.11)
+        self.assertTrue(any("(tenant 2) single/two-tenant tier read conservatively" in f for f in r.flags))
+
+    def test_two_tenants_missing_second_tenant_is_flat_with_data_gap(self):
+        fl, r = self.floor(path_tenant_count=2, vacant_sf_at_close=0, tenant_credit_score=3,
+                           remaining_term_years=10, tenant_guaranty=True)
+        self.assertAlmostEqual(fl, 0.11)
+        self.assertTrue(any(f.startswith("[DATA-GAP: single/two-tenant scope]") and "second-tenant" in f
+                            for f in r.flags))
+
+    def test_reminder_names_the_100_percent_of_rent_test(self):
+        _, r = self.floor(**ON_PATH, tenant_credit_score=3, remaining_term_years=10, tenant_guaranty=True)
+        text = " ".join(r.flags)
+        self.assertIn("one tenant, or two tenants together, hold 100% of in-place rent", text)
+        self.assertIn("no in-place tenant under notice", text)
+
+    def test_two_tenant_validation(self):
+        bad = [dict(path_tenant_count=3), dict(path_tenant_count=0), dict(path_tenant_count=True),
+               dict(path_tenant_count=1.0), dict(path_tenant_count=1, tenant2_credit_score=2),
+               dict(tenant2_credit_score=2),
+               dict(path_tenant_count=2, tenant2_credit_score=4),
+               dict(path_tenant_count=2, tenant2_remaining_term_years=-1),
+               dict(path_tenant_count=2, tenant2_guaranty="no")]
+        for kw in bad:
+            with self.subTest(kw=kw), self.assertRaises(ValueError):
+                solve(base(single_tenant=True, single_two_tenant_path=True, vacant_sf_at_close=0, **kw), UST)
+        for kw in (dict(path_tenant_count=1), dict(tenant2_guaranty=True)):       # path inputs without the path
+            with self.subTest(kw=kw), self.assertRaises(ValueError):
+                solve(base(single_tenant=True, **kw), UST)
+
+    # ---- defect 4: lease expiry vs stated remaining term ----
+    def test_term_conflict_flags_and_uses_shorter(self):
+        roll = dict(gpr=400_000, **ON_PATH)
+        fl, r = self.floor(**roll, lease_expiry_month=80, tenant_credit_score=2, remaining_term_years=8,
+                           tenant_guaranty=True)                         # 6.67 yrs vs 8 -> uses 6.67 -> +50
+        self.assertAlmostEqual(fl, 0.105)
+        self.assertTrue(any(f.startswith("CHECK: remaining_term_years 8.00 conflicts") for f in r.flags))
+        fl, r = self.floor(**roll, lease_expiry_month=36, tenant_credit_score=3, remaining_term_years=10,
+                           tenant_guaranty=True)                         # 3 yrs -> row 1 -> +100
+        self.assertAlmostEqual(fl, 0.11)
+        fl, r = self.floor(**roll, lease_expiry_month=120, tenant_credit_score=2, remaining_term_years=6,
+                           tenant_guaranty=True)                         # expiry longer: stated 6 is shorter
+        self.assertAlmostEqual(fl, 0.105)
+        self.assertTrue(any("uses the shorter, 6.00 yrs" in f for f in r.flags))
+
+    def test_term_conflict_tolerance_boundary(self):
+        roll = dict(gpr=400_000, lease_expiry_month=84, tenant_credit_score=2, tenant_guaranty=True, **ON_PATH)
+        for t, flagged, want in ((7.25, False, 0.10), (6.75, False, 0.105), (7.26, True, 0.10), (6.74, True, 0.105)):
+            fl, r = self.floor(**roll, remaining_term_years=t)
+            self.assertEqual(any("conflicts with lease_expiry_month" in f for f in r.flags), flagged, t)
+            self.assertAlmostEqual(fl, want, msg=t)
+        # within tolerance the stated term is used: 7.0 stated vs 83 months (6.92 yrs) stays +0
+        fl, r = self.floor(**{**roll, "lease_expiry_month": 83}, remaining_term_years=7.0)
+        self.assertAlmostEqual(fl, 0.10)
+
+    def test_two_tenants_with_lease_expiry_flagged(self):
+        _, r = self.floor(path_tenant_count=2, vacant_sf_at_close=0, gpr=400_000, lease_expiry_month=60,
+                          tenant_credit_score=3, remaining_term_years=10, tenant_guaranty=True,
+                          tenant2_credit_score=3, tenant2_remaining_term_years=10, tenant2_guaranty=True)
+        self.assertTrue(any("not reconciled to either tenant's remaining term" in f for f in r.flags))
+
+    # ---- defect 6: the public helper rejects malformed inputs ----
+    def test_public_helper_rejects_bad_inputs(self):
+        for args in ((4, 10, True), (-1, 10, True), (True, 10, True), (2.0, 10, True), ("3", 10, True),
+                     (2, -0.1, True), (2, float("nan"), True), (2, float("inf"), True), (2, True, True),
+                     (2, "10", True), (2, 10, "yes"), (2, 10, 1)):
+            with self.subTest(args=args), self.assertRaises(ValueError):
+                single_tenant_tier_premium(*args)
+
+    def test_standard_path_unchanged_by_new_fields(self):
+        r = solve(base(single_tenant=True, vacant_sf_at_close=20_000, in_place_noi=100_000, stabilization_year=2,
+                       lease_up_carry=400_000), UST)
+        self.assertAlmostEqual(r.floors["irr_floor"], 0.12)
+        self.assertFalse(any("Tenancy path" in f for f in r.flags))
 
 
 class Refi(unittest.TestCase):
