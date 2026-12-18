@@ -3,7 +3,7 @@ name: automation-health-monitor
 description: "Use to check whether ORA's scheduled automations ran: both task fleets plus Windows Task Scheduler and GitHub Actions crons, read-only. Triggers: automation health, task health, fleet health check, did my tasks run. Posts to Notion Ops Hub; drafts a failure email to ggoldberg@oxfordra.net only."
 ---
 
-# Automation Health Monitor (v1.20)
+# Automation Health Monitor (v1.21)
 
 ## BODY TRIGGERS
 
@@ -231,6 +231,26 @@ Run `python <this skill's dir>/scripts/main_log_offset_check.py`. It reads both 
 
 Tests: `tests/test_main_log_offset_check.py` (one test is repo-only and keeps the rule identical to `reimport_correlate._log_offset`).
 
+### Step 1.9 — Cross-repo feed status (added v1.21, 2026-12-18, read-only)
+
+Importers in `oxford-command-center` write one small JSON file per cross-repo feed under `C:\Users\Owner\.ora-private\status\` (schema `ora.feed-status/1`; fields `feed`, `repo`, `contract_version`, `last_success`, `as_of`, `rows`, `stale_after_days`, `errors`). The files hold counts and short codes only. This step reads them. It never writes, edits or deletes a file, and never runs an importer.
+
+**Enumerate the directory; do not recite a roster.** Baseline feeds, for the diff only: `pm-export` (stale after 3 days) and `recorded-sales` (stale after 9 days). A baseline feed with no file is `NO-FEED` (ℹ️): no importer has run yet, which is expected until the first run. A file for a feed not in the baseline is reported like any other, never skipped. If the directory is missing, or this surface cannot read `C:\Users\Owner\.ora-private\` (Cowork sandbox), record one ℹ️ `FEEDS-NOT-READABLE (<surface>)` line and move on; never infer feed state.
+
+Judge each file from its contents, never from the file's modified time. Take `age_days` as today (ET) minus the calendar date of `last_success`:
+
+| Flag | Condition | Severity |
+|---|---|---|
+| `FEED-UNREADABLE` | not valid JSON, or `schema` is not `ora.feed-status/1` | ⚠️ |
+| `FEED-NO-SUCCESS` | `last_success` is null (the importer has only ever failed) | ⚠️ |
+| `FEED-STALE` | `age_days` is greater than the file's own `stale_after_days` | ⚠️ |
+| `FEED-ERRORS` | `errors` is non-empty (quote each code verbatim; they are counts and codes, never names) | ⚠️ |
+| `STALE-DATA` | `as_of` is more than 45 days before today (same threshold as the daily brief) | ⚠️, appended to the row |
+| fresh | none of the above | ✅ |
+
+`recorded-sales` `as_of` is the import run date, not the newest sale. The county-sales job check in Step 1.75 owns the source side: when it already reports a `JOB-*`, `COVERAGE-*` or `COUNTY-*` finding, put the `recorded-sales` row under the same incident instead of raising a second one.
+
+Report one line per feed in the off-fleet subsection, e.g. `Feeds: pm-export fresh (as of 2026-12-17, 3 rows) · recorded-sales STALE 11 days (limit 9)`. This step is report-only: ⚠️ rows go to the Notion status page and never trigger the Step 4 alert email on their own. Never call an import script or edit `~/.ora-private/`.
 ### Step 2 — Search Notion for evidence of execution
 
 For each task that was scheduled to run in the check window:
@@ -361,12 +381,13 @@ If any task shows ⚠️ or ❌ (and Step 3.5 didn't already fold it into a sing
 
 **Retention rule:** keep the 6 most recent versions as full inline entries, each capped at ~2,000 characters. Adding a 7th compresses the oldest to a one-line pointer here and moves its full text, newest first, into a `versions/CHANGELOG-vA-vB.md` file named for the range it holds (open a new range file once the latest is closed out; repo-only, excluded from packaging), in the same edit that adds the new entry.
 
+- **v1.21 (2026-12-18, Gabriel-directed, cross-repo status feed item 6):** New Step 1.9 reads the per-feed status files that the `pm-export` and `recorded-sales` importers write to `~/.ora-private/status/`, report-only: `FEED-UNREADABLE`, `FEED-NO-SUCCESS`, `FEED-STALE`, `FEED-ERRORS`, `STALE-DATA`; a baseline feed with no file is ℹ️ `NO-FEED`. Never an email trigger, never writes. Per the 6-entry rule, v1.15 compressed; full text in `versions/CHANGELOG-v1.13-v1.18.md`. No scored or governor constant changed.
 - **v1.20 (2026-12-14, Gabriel-directed):** The off-fleet county-sales check now reads the weekly GitHub job in `ZeOoba/ora-county-sales-monitor` and its two new Notion databases, instead of the Notion Worker, which stopped on 2026-11-29 when Workers became a Business-plan feature. New findings `JOB-DISABLED`, `JOB-PAUSED`, `JOB-MISSED`, `JOB-FAILED`, `JOB-STALE` (was `WORKER-STALE`), `SOURCE-UNAVAILABLE` (Polk, expected) and `COUNTY-DB-UNREADABLE` (was `WORKER-DB-UNREADABLE`); all ten working counties are judged, not three. The old databases are a frozen archive and are no longer read. v1.14 compressed under the retention rule. No threshold, scored or governor constant changed.
 - **v1.19 (2026-12-13, Gabriel-directed):** New Step 1.65 checks that enabled recurring cloud scheduled tasks actually fired (`CLOUD-RUN-MISSED`, `CLOUD-RUN-FAILED`) from the same `list_triggers` call as Step 1.6, and adds an output-evidence check for the new `ORA Portfolio Monitor weekly refresh` (newest dashboard history row within 8 days, else `CLOUD-RUN-NO-OUTPUT`). Before this, cloud tasks were audited only for connector scope, so a missed cloud run went unreported. Read-only. Landed from the runtime cache (capture #388); v1.13 compressed under the retention rule.
 - **v1.18 (2026-12-11):** New Step 1.85 reports the desktop app's `main.log` clock offset from `scripts/main_log_offset_check.py` (read-only, same calibration rule as `tools/reimport_correlate.py`): a non-zero offset is ⚠️ `LOG-OFFSET`, an idle log ℹ️ `LOG-OFFSET-UNCALIBRATED`. Never an email trigger. On 2026-12-11 the Local log read +1.0 h. Retention: v1.12 compressed to `versions/CHANGELOG-v1.9-v1.12.md`.
 - **v1.17 (2026-11-05):** New Step 1.8 judges the latest `ora-pm-daily-crons` run from `C:\Users\Owner\ora-pm-cron\cron.log`, read-only: a `RUN FAILED:` line, an endpoint `ERROR`/non-2xx line, or no result line for either endpoint in the run's window → `PM-CRONS-RUN-FAILED` (❌), with `cf_error=` and `failure-alert=` carried verbatim. It never re-runs the task or calls the endpoints. Root incident: the Supabase project auto-paused 2026-10-12; the 10-13, 10-19, 10-26 and 11-02 runs got HTTP 500 from both endpoints, `list_task_runs` read "succeeded" each time, and no email went out. The new `scripts/pm_crons_log_check.py` holds the rule (19 tests, 10/10 mutants killed). Backtested on the real log: those four runs flag and 10-05 does not. A REMEDIATION entry was added. Per the retention rule, v1.11 is compressed into `versions/CHANGELOG-v1.9-v1.12.md`. No threshold, scored or governor constant changed.
 - **v1.16 (2026-11-05):** The description said this is "the weekday 11:00 AM" check. The task was ported from LAMS to CC on 2026-10-30 with cron `5 11 * * 1` (Mondays, Gabriel's choice), so that was false. The description now names the task instead of a schedule; the live registry is the source for the cron. v1.10 compressed per the retention rule. Wording only; no step, threshold, scored or governor constant changed.
-- **v1.15 (2026-10-30, Gabriel-directed, Cowork optimization research):** New Step 1.6 enumerates the third registry, cloud scheduled tasks via `list_triggers`, and flags `SCOPE-MISSING`, `SCOPE-UNMET`, `SCOPE-OVERATTACHED` and `LOCAL-DEP-NO-DEVICE`, read-only. Root finding 2026-10-30: all three cloud tasks carried the same five connectors (HubSpot, Netlify, Claude_Code_Remote, ms365, Notion) regardless of need, and `Insurance tracker reconciliation (ORA)` needed the OneDrive folder and Outlook COM with no device or folder attached yet logged SUCCEEDED on 2026-09-14 (2m44s). No tool or UI narrows connectors per task, so over-attachment is inventory, not an alert; the `CONNECTOR SCOPE:` prompt line (register-scheduled-task v2.31) is the control this step audits. Per the 6-entry rule, v1.9 compressed; full text in new `versions/CHANGELOG-v1.9-v1.12.md`.
+- **v1.15 (2026-10-30, Gabriel-directed, Cowork optimization research):** New Step 1.6 audits cloud scheduled tasks' connector scope and local dependencies. Full text: `versions/CHANGELOG-v1.13-v1.18.md`.
 - **v1.14 (2026-10-15, Gabriel-directed):** Step 1.75 gains the Notion Workers check for `county-sales-monitor` (replaced in v1.20). Full text: `versions/CHANGELOG-v1.13-v1.18.md`.
 - **v1.13 (2026-09-28, Gabriel-directed):** Step 1.75 gains the GitHub Actions capacity paragraph. Full text: `versions/CHANGELOG-v1.13-v1.18.md`.
 - **v1.12 (2026-09-13, Fable re-review follow-up):** Step 2a flag-age line excluded from FAIL-aging tracking. Full text: `versions/CHANGELOG-v1.9-v1.12.md`.

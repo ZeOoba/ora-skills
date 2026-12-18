@@ -1,0 +1,3 @@
+# daily-brief — changelog v2.15 (full text)
+
+- **v2.15 (2026-09-22, /insights sweep item 5):** Three output rules. Run date + weekday computed once at run start and reused everywhere (a brief mixed Tuesday/Wednesday). Section 3 FRED CSVs are downloaded with curl and parsed locally, including when the FRED MCP is rate-limited — never a WebFetch summary (mis-summarized values observed); complements v2.13's staleness disclosure. Notion create-pages with no page ID in the response → title search before any retry, never a blind retry (produced a duplicate page). No section content or delivery routing changed.

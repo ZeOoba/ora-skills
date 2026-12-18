@@ -3,7 +3,7 @@ name: daily-brief
 description: "Use for ORA's daily morning intelligence brief: CRE news, industrial transactions, rates, portfolio watch, ops tip, reading list, regulatory watch, competitive intelligence. Triggers: Daily Brief, News, morning brief, CRE news, what should I know today."
 ---
 
-# Daily Brief (v2.18.1)
+# Daily Brief (v2.19)
 
 ## BODY TRIGGERS
 
@@ -219,6 +219,14 @@ Execute Notion/HubSpot checks:
 - Deals with deadline in next 7 days?
 - Deals stuck at same stage &gt;14 days with no activity? Format: \[Deal\] | \[Stage\] | \[Next Action\] | \[Deadline\]
 
+4e — Data feeds (v2.19): read every `*.json` in `C:\Users\Owner\.ora-private\status\` (schema `ora.feed-status/1`; written by the `pm-export` and `recorded-sales` importers). One line per feed, judged from the file's own fields, never its modified time:
+
+- fresh: `[feed]: fresh (as of [as_of], [rows] rows)`. Fresh means the calendar days since `last_success` do not exceed `stale_after_days`.
+- `[feed]: STALE [N] days (limit [stale_after_days])` when older, and `[feed]: no successful import yet` when `last_success` is null.
+- `[feed]: fresh, errors: [codes verbatim]` when `errors` is non-empty. The codes are counts, never names.
+- Tag `[STALE: YYYY-MM-DD]` on any feed whose `as_of` is more than 45 days old, per the data-vintage banner below.
+- If this run surface cannot read `C:\Users\Owner\.ora-private\` (Cowork sandbox), write one line `Data feeds: not readable from this surface` and move on. If the directory is missing or empty, omit 4e without comment. Never infer feed state, and never run an importer.
+- 4e reads local files, so it still runs when Notion is down and under the `[MIRROR FALLBACK]` rule. A stale feed, a feed with errors, or a feed with no success counts as a flag for the `No items requiring immediate attention` line; a fresh feed does not.
 If no flags: "✅ No items requiring immediate attention."
 
 **Data-vintage banner (v2.18, 2026-11-25).** Any Section 4 item that comes from a stored snapshot rather than a live query — `portfolio.json` (`meta.asOf`), the Command Center brief or its warehouse, the `ora-health-guard` mirror, or a Notion page with its own as-of date — carries that source's data date. If that date is more than 45 days before the run date, or is missing or unreadable, open Section 4 with one line in bold before any item: `⚠ STALE DATA — [source] is from [YYYY-MM-DD], [N] days old. Loan, lease and cash items from it may already be resolved; refresh before acting.` Tag each affected row `[STALE: YYYY-MM-DD]`. Never present a stale-sourced loan maturity, lease date or balance as current with no tag. Root incident: 2026-11-24, a June-2026 snapshot kept listing a loan as "maturing" after the Master Workbook showed it paid off. The same 45-day threshold is used by the Command Center brief's banner.
@@ -411,12 +419,13 @@ Minimum 3 items; maximum 6. Prioritize items requiring action within 72 hours. I
 
 **Per-entry length cap (same pass):** cap each full inline entry at **~2,000 characters** — the count cap alone bounds how many entries are inline, never how large each is. Measured 2026-09-11: this skill's three entries run 290–944 chars, so the cap fits with headroom. An entry that would exceed it states its finding and verdict inline and cites `versions/` for the detail. This skill was flagged (R25-7) as the #3 realized-cost skill in the environment (146,039 word-loads) with no growth-bound mechanism at all — documentation discipline only, no news-filter, transaction-screen, or workflow logic changed.
 
+- **v2.19 (2026-12-18, cross-repo status feed item 6):** Section 4 gains 4e, one line per cross-repo data feed read from the importers' status files under `~/.ora-private/status/` (fresh, STALE N days, errors, or not readable from this surface). Local files only, no source or delivery logic changed. Per the 6-entry rule, v2.15 compressed; full text in new `versions/CHANGELOG-v2.15.md`. No scored or governor constant changed.
 - **v2.18.1 (2026-12-13):** Tenant names in the incident history and changelog files replaced with Tenant A/B/C (public repo). No procedure, check, figure or governor constant changed.
 - **v2.18 (2026-11-25):** Section 4 data-vintage banner: snapshot-sourced items older than 45 days (or with no readable date) get a STALE DATA line and per-row tags. Root incident: a paid-off note still shown as maturing from months-old snapshot data. No source list, routing or delivery logic changed.
 - **v2.17.1 (2026-11-14):** Wording only: dollar figures in the body now read "USD n" with no dollar sign before a digit, because a skill invoked with arguments has every dollar-digit sequence in its body replaced by an argument token (`tools/lint_skill_dollar_args.py`). No value, rule, threshold or constant changed.
 - **v2.17 (2026-09-29):** Parity — Chicago–Greater Cook County IL added to Sections 1-2 geographic scope (target-markets.json v1.11; acquisition-underwriting v4.25). No source list, filter, screening or delivery logic changed. (Numbered v2.17 on merge: v2.16 was taken by the 2026-09-30 token pass.)
 - **v2.16 (2026-09-30, ora-setup-audit token pass, Gabriel-directed):** Doc-only. Compressed inline changelog entries v2.9–v2.13 to one-liners (full text in `versions/`), about 600 words of history no run executes. Procedure text unchanged byte for byte. The outage-only mirror fallbacks were deliberately left inline: this skill runs unattended daily and a conditional reference read is a risk the ~7% saving does not justify.
-- **v2.15 (2026-09-22, /insights sweep item 5):** Three output rules. Run date + weekday computed once at run start and reused everywhere (a brief mixed Tuesday/Wednesday). Section 3 FRED CSVs are downloaded with curl and parsed locally, including when the FRED MCP is rate-limited — never a WebFetch summary (mis-summarized values observed); complements v2.13's staleness disclosure. Notion create-pages with no page ID in the response → title search before any retry, never a blind retry (produced a duplicate page). No section content or delivery routing changed.
+- **v2.15 (2026-09-22, /insights sweep item 5):** Three output rules: run date computed once, Section 3 FRED CSVs parsed locally, Notion create-pages title search before any retry. Full text: `versions/CHANGELOG-v2.15.md`.
 - **v2.14 (2026-09-19):** Fixed, live-tested source list for Sections 1, 2, 7 and 9. Full text: `versions/CHANGELOG-v2.14.md`.
 - **v2.13 (2026-09-12):** OI-283 fix: Section 3's SOFR labeling, the 30-Day SOFR T+1 lag note, and the Rate Snapshot staleness disclosure. Full text: `versions/CHANGELOG-v2.10-v2.13.md`.
 - **v2.11 (2026-08-16):** Size fix (Automation Audit Revision 9/15). Full text: `versions/CHANGELOG-v2.10-v2.13.md`.
