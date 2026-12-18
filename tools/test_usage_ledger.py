@@ -13,22 +13,13 @@ import json
 import os
 import sys
 import tempfile
+import unittest
 from contextlib import redirect_stdout
 from datetime import datetime, timedelta, timezone
 from types import SimpleNamespace
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import usage_ledger  # noqa: E402
-
-FAILURES = []
-
-
-def check(label, cond, detail=""):
-    if cond:
-        print("  ok   %s" % label)
-    else:
-        print("  FAIL %s\n       %s" % (label, detail))
-        FAILURES.append(label)
 
 
 def iso(dt):
@@ -49,42 +40,48 @@ def run_summary(ledger, days, as_json=False):
     return rc, buf.getvalue()
 
 
-now = datetime.now(timezone.utc)
-old, older = iso(now - timedelta(days=50)), iso(now - timedelta(days=90))
-recent = iso(now - timedelta(days=2))
+NOW = datetime.now(timezone.utc)
+OLD = iso(NOW - timedelta(days=50))
+OLDER = iso(NOW - timedelta(days=90))
+RECENT = iso(NOW - timedelta(days=2))
 
-with tempfile.TemporaryDirectory() as d:
-    stale = os.path.join(d, "stale.jsonl")
-    write_ledger(stale, [older, old])
 
-    print("stale ledger (newest session 50 days old)")
-    rc, out = run_summary(stale, [30])
-    check("exit 0", rc == 0, rc)
-    check("window still reports sessions=0", "[30d] sessions=0" in out, out)
-    check("prints newest session mtime", "latest_session_mtime=" + old in out, out)
-    check("empty window explains source idle since newest session",
-          "no sessions in 30d window" in out and "source idle since " + old[:10] in out, out)
+class SummaryEmptyWindow(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
 
-    rc, out = run_summary(stale, [30], as_json=True)
-    j = json.loads(out)
-    check("json span carries latest_session_mtime", j["span"].get("latest_session_mtime") == old, j["span"])
-    check("json span keeps earliest_session_mtime", j["span"].get("earliest_session_mtime") == older, j["span"])
+    def ledger(self, name, mtimes):
+        p = os.path.join(self.tmp.name, name)
+        write_ledger(p, mtimes)
+        return p
 
-    fresh = os.path.join(d, "fresh.jsonl")
-    write_ledger(fresh, [old, recent])
-    print("fresh ledger (one session 2 days old)")
-    rc, out = run_summary(fresh, [30])
-    check("window counts the recent session", "[30d] sessions=1" in out, out)
-    check("no idle note when the window has sessions", "source idle" not in out, out)
+    def test_stale_ledger_reports_idle_source(self):
+        rc, out = run_summary(self.ledger("stale.jsonl", [OLDER, OLD]), [30])
+        self.assertEqual(rc, 0)
+        self.assertIn("[30d] sessions=0", out)
+        self.assertIn("latest_session_mtime=" + OLD, out)
+        self.assertIn("no sessions in 30d window", out)
+        self.assertIn("source idle since " + OLD[:10], out)
 
-    empty = os.path.join(d, "empty.jsonl")
-    open(empty, "w").close()
-    print("empty ledger")
-    rc, out = run_summary(empty, [30])
-    check("empty ledger exits 0", rc == 0, rc)
-    check("empty ledger says ledger has no sessions", "ledger has no session records" in out, out)
+    def test_stale_ledger_json_span(self):
+        rc, out = run_summary(self.ledger("stale.jsonl", [OLDER, OLD]), [30], as_json=True)
+        span = json.loads(out)["span"]
+        self.assertEqual(span.get("latest_session_mtime"), OLD)
+        self.assertEqual(span.get("earliest_session_mtime"), OLDER)
 
-if FAILURES:
-    print("\n%d FAILED: %s" % (len(FAILURES), ", ".join(FAILURES)))
-    sys.exit(1)
-print("\nall passed")
+    def test_fresh_ledger_counts_and_has_no_idle_note(self):
+        rc, out = run_summary(self.ledger("fresh.jsonl", [OLD, RECENT]), [30])
+        self.assertIn("[30d] sessions=1", out)
+        self.assertNotIn("source idle", out)
+
+    def test_empty_ledger(self):
+        p = os.path.join(self.tmp.name, "empty.jsonl")
+        open(p, "w").close()
+        rc, out = run_summary(p, [30])
+        self.assertEqual(rc, 0)
+        self.assertIn("ledger has no session records", out)
+
+
+if __name__ == "__main__":
+    unittest.main(verbosity=2)
