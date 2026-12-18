@@ -399,7 +399,7 @@ def _verifier_step(a, memo, lines):
     if not (need_memo or need_model):
         why = ('nothing promoted' if not (a.promote_model or a.promote_memo)
                else 'UNDERWRITE model released without a memo')
-        lines.append(f'5. independent verifier: not required ({why})')
+        lines.append(f'5. independent verifier: not required ({why}) — declared mode: {a.mode}')
         return True
     files = []
     if memo:
@@ -409,7 +409,7 @@ def _verifier_step(a, memo, lines):
     if not files:
         lines.append('5. independent verifier: FAIL — a FULL model is promoted without a memo and without '
                      '--verifier-record. Run the independent verifier (acquisition-underwriting, Independent '
-                     're-verification, D33) and pass its report, or --mode UNDERWRITE if this is not a FULL underwrite.')
+                     're-verification, D33) and pass its report. A FULL underwrite always needs the verifier (declared mode: FULL).')
         return False
     res = check_verifier_files([f for f, _ in files])
     probs = [f'{shown}: {p}' for f, shown in files for p in res[f]]
