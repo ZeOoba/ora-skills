@@ -155,12 +155,20 @@ def cmd_summary(a):
             "skills": dict(sorted(sk.items(), key=lambda x: -x[1])[:25])}
     dcs = [r for r in recs if r.get("kind") == "dc" and "toolCounts" in r]  # skip error snapshots
     if dcs: out["dc_latest"] = {k: dcs[-1].get(k) for k in ("ts", "totalToolCalls", "history_last7d", "delta_since_prev", "prev_ts")}
-    out["span"] = {"earliest_session_mtime": min((r["mtime"] for r in best.values()), default=None)}
+    latest = max((r["mtime"] for r in best.values()), default=None)
+    out["span"] = {"earliest_session_mtime": min((r["mtime"] for r in best.values()), default=None),
+                   "latest_session_mtime": latest}
     if a.json: print(json.dumps(out, indent=1))
     else:
         for w, v in out["windows"].items():
-            print(f"[{w}] sessions={v['sessions']}  " + "  ".join(f"{s}={c}" for s, c in v["servers"].items()))
-        print(f"coverage: earliest_session_mtime={out['span']['earliest_session_mtime']}  sessions_in_ledger={out['sessions_in_ledger']}")
+            line = f"[{w}] sessions={v['sessions']}  " + "  ".join(f"{s}={c}" for s, c in v["servers"].items())
+            # An empty window is ambiguous on its own (broken scan vs idle source); say which.
+            if v["sessions"] == 0:
+                line += (f"  (no sessions in {w} window; source idle since {latest[:10]} -- the newest captured session; "
+                         "run `scan` to rule out an uncaptured one)") if latest else "  (ledger has no session records)"
+            print(line)
+        print(f"coverage: earliest_session_mtime={out['span']['earliest_session_mtime']}  "
+              f"latest_session_mtime={latest}  sessions_in_ledger={out['sessions_in_ledger']}")
         if "dc_latest" in out:
             print("dc_latest: " + "  ".join(f"{k}={v}" for k, v in out["dc_latest"].items()))
     return 0
