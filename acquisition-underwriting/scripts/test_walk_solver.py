@@ -862,19 +862,81 @@ class SingleTwoTenantReviewFixes(unittest.TestCase):
 
     def test_term_conflict_tolerance_boundary(self):
         roll = dict(gpr=400_000, lease_expiry_month=84, tenant_credit_score=2, tenant_guaranty=True, **ON_PATH)
-        for t, flagged, want in ((7.25, False, 0.10), (6.75, False, 0.105), (7.26, True, 0.10), (6.74, True, 0.105)):
+        # same band (both >= 7) inside the tolerance: no flag; beyond it: flag. The shorter term always governs.
+        for t, flagged, want in ((7.25, False, 0.10), (7.26, True, 0.10), (6.74, True, 0.105)):
             fl, r = self.floor(**roll, remaining_term_years=t)
             self.assertEqual(any("conflicts with lease_expiry_month" in f for f in r.flags), flagged, t)
             self.assertAlmostEqual(fl, want, msg=t)
-        # within tolerance the stated term is used: 7.0 stated vs 83 months (6.92 yrs) stays +0
-        fl, r = self.floor(**{**roll, "lease_expiry_month": 83}, remaining_term_years=7.0)
+
+    # ---- follow-up review of cb819eb ----
+    def test_shorter_term_always_governs_across_a_tier_line(self):
+        # repro 1: credit 3, 4.1 yrs stated vs month 47 (3.92 yrs) -> row 1, +100 (was +0)
+        fl, r = self.floor(**ON_PATH, gpr=400_000, lease_expiry_month=47, tenant_credit_score=3,
+                           remaining_term_years=4.1, tenant_guaranty=True)
+        self.assertAlmostEqual(fl, 0.11)
+        self.assertTrue(any("across a tier line" in f and "uses the shorter, 3.92 yrs" in f for f in r.flags))
+        # repro 2: credit 2 + guaranty, 7.15 stated vs month 83 (6.92 yrs) -> row 6, +50 (was +0)
+        fl, r = self.floor(**ON_PATH, gpr=400_000, lease_expiry_month=83, tenant_credit_score=2,
+                           remaining_term_years=7.15, tenant_guaranty=True)
+        self.assertAlmostEqual(fl, 0.105)
+        self.assertTrue(any("across a tier line" in f for f in r.flags))
+        # the other direction: expiry longer but stated term just under the line
+        fl, r = self.floor(**ON_PATH, gpr=400_000, lease_expiry_month=84, tenant_credit_score=2,
+                           remaining_term_years=6.9, tenant_guaranty=True)
+        self.assertAlmostEqual(fl, 0.105)
+        self.assertTrue(any("across a tier line" in f for f in r.flags))
+        # same band, inside tolerance: shorter used silently (7.2 vs 84 months both >= 7 -> +0, no flag)
+        fl, r = self.floor(**ON_PATH, gpr=400_000, lease_expiry_month=84, tenant_credit_score=2,
+                           remaining_term_years=7.2, tenant_guaranty=True)
         self.assertAlmostEqual(fl, 0.10)
+        self.assertFalse(any("conflicts with lease_expiry_month" in f for f in r.flags))
+        self.assertTrue(any("term 7.0 yrs" in k for k, _ in r.floors["irr_floor_addons"]))
+
+    def test_two_tenant_terms_capped_at_lease_expiry(self):
+        two = dict(path_tenant_count=2, vacant_sf_at_close=0, gpr=400_000)
+        both = dict(tenant_credit_score=3, remaining_term_years=9, tenant_guaranty=True,
+                    tenant2_credit_score=3, tenant2_remaining_term_years=9, tenant2_guaranty=True)
+        fl, r = self.floor(**two, **both, lease_expiry_month=24)        # repro: whole building rolls at month 24
+        self.assertAlmostEqual(fl, 0.11)
+        self.assertEqual(sum("capped at lease_expiry_month 24" in f for f in r.flags), 2)
+        fl, r = self.floor(**two, tenant_credit_score=3, remaining_term_years=5, tenant_guaranty=True,
+                           tenant2_credit_score=2, tenant2_remaining_term_years=9, tenant2_guaranty=True,
+                           lease_expiry_month=78)                       # 6.5 yrs: tenant 2 -> +50, tenant 1 untouched
+        self.assertAlmostEqual(fl, 0.105)
+        self.assertTrue(any("tenant 2 remaining term 9.00 yrs capped" in f for f in r.flags))
+        self.assertFalse(any("tenant 1 remaining term" in f for f in r.flags))
+        fl, r = self.floor(**two, tenant_credit_score=3, remaining_term_years=9, tenant_guaranty=True,
+                           tenant2_credit_score=2, tenant2_remaining_term_years=7.05, tenant2_guaranty=True,
+                           lease_expiry_month=83)                       # 7.05 capped at 6.92 -> +50
+        self.assertAlmostEqual(fl, 0.105)
+        fl, r = self.floor(**two, **both, lease_expiry_month=120)       # expiry past both terms: no cap
+        self.assertAlmostEqual(fl, 0.10)
+        self.assertFalse(any("capped at lease_expiry_month" in f for f in r.flags))
+
+    def test_tenant2_inputs_validated_even_when_scope_exits_first(self):
+        for kw in (dict(tenant2_credit_score=5), dict(tenant2_remaining_term_years=float("nan")),
+                   dict(tenant2_guaranty="yes"), dict(tenant2_credit_score=True)):
+            with self.subTest(kw=kw), self.assertRaises(ValueError):
+                solve(base(single_tenant=True, single_two_tenant_path=True, path_tenant_count=2, **kw), UST)
+
+    def test_guaranty_gap_only_where_guaranty_can_move_the_tier(self):
+        def gap(**kw):
+            _, r = self.floor(**ON_PATH, **kw)
+            return any("DATA-GAP: guaranty]" in f or ("DATA-GAP:" in f and "guaranty" in f.split("]")[0])
+                       for f in r.flags)
+        self.assertFalse(gap(tenant_credit_score=3, remaining_term_years=10))    # row 3: guaranty irrelevant
+        self.assertFalse(gap(tenant_credit_score=1, remaining_term_years=10))    # row 2
+        self.assertFalse(gap(tenant_credit_score=2, remaining_term_years=5))     # row 6
+        self.assertFalse(gap(tenant_credit_score=3, remaining_term_years=2))     # row 1
+        self.assertTrue(gap(tenant_credit_score=2, remaining_term_years=7))      # rows 4/5: guaranty decides
+        self.assertTrue(gap(tenant_credit_score=2))                              # term unknown: keep flagging
+        self.assertTrue(gap(remaining_term_years=10))                            # credit unknown: keep flagging
 
     def test_two_tenants_with_lease_expiry_flagged(self):
         _, r = self.floor(path_tenant_count=2, vacant_sf_at_close=0, gpr=400_000, lease_expiry_month=60,
                           tenant_credit_score=3, remaining_term_years=10, tenant_guaranty=True,
                           tenant2_credit_score=3, tenant2_remaining_term_years=10, tenant2_guaranty=True)
-        self.assertTrue(any("not reconciled to either tenant's remaining term" in f for f in r.flags))
+        self.assertTrue(any("capped at lease_expiry_month 60" in f for f in r.flags))
 
     # ---- defect 6: the public helper rejects malformed inputs ----
     def test_public_helper_rejects_bad_inputs(self):

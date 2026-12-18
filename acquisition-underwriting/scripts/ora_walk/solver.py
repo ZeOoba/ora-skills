@@ -704,7 +704,13 @@ def _validate_tier_inputs(deal) -> None:
                          "where it fires (single tenant or one tenant > 50% of in-place rent)")
 
 
-TERM_CONFLICT_TOLERANCE_YEARS = 0.25   # remaining_term_years vs lease_expiry_month / 12; beyond this -> flag + shorter
+TERM_CONFLICT_TOLERANCE_YEARS = 0.25   # remaining_term_years vs lease_expiry_month / 12: the shorter always governs;
+                                       # CHECK flag beyond this, or when the two sit in different term bands
+
+
+def _term_band(years: float) -> int:
+    """Section 4 term bands: 0 = under 4 yrs, 1 = 4 to under 7, 2 = 7 or more."""
+    return 0 if years < 4 else (1 if years < 7 else 2)
 
 
 def _path_scope_failure(deal) -> Optional[tuple]:
@@ -753,23 +759,34 @@ def _path_tier(deal, flags: list) -> tuple:
     if count == 2:
         tenants.append([deal.tenant2_credit_score, deal.tenant2_remaining_term_years, deal.tenant2_guaranty])
     if deal.lease_expiry_month is not None:
+        le_years = deal.lease_expiry_month / 12
         if count == 1 and tenants[0][1] is not None:
-            le_years = deal.lease_expiry_month / 12
-            if abs(tenants[0][1] - le_years) > TERM_CONFLICT_TOLERANCE_YEARS:
-                shorter = min(tenants[0][1], le_years)
-                flags.append(f"CHECK: remaining_term_years {tenants[0][1]:.2f} conflicts with lease_expiry_month "
-                             f"{deal.lease_expiry_month} ({le_years:.2f} yrs) by more than "
-                             f"{TERM_CONFLICT_TOLERANCE_YEARS} yr — the tier uses the shorter, {shorter:.2f} yrs; "
-                             "reconcile against the lease")
-                tenants[0][1] = shorter
+            # Always the shorter term (review follow-up): a conflict inside the tolerance can still cross a tier line.
+            stated = tenants[0][1]
+            shorter = min(stated, le_years)
+            if abs(stated - le_years) > TERM_CONFLICT_TOLERANCE_YEARS or _term_band(stated) != _term_band(le_years):
+                why = (f"by more than {TERM_CONFLICT_TOLERANCE_YEARS} yr"
+                       if abs(stated - le_years) > TERM_CONFLICT_TOLERANCE_YEARS
+                       else "across a tier line (4 or 7 yrs)")
+                flags.append(f"CHECK: remaining_term_years {stated:.2f} conflicts with lease_expiry_month "
+                             f"{deal.lease_expiry_month} ({le_years:.2f} yrs) {why} — the tier uses the shorter, "
+                             f"{shorter:.2f} yrs; reconcile against the lease")
+            tenants[0][1] = shorter
         elif count == 2:
-            flags.append("CHECK: lease_expiry_month models one whole-building lease; with two tenants on the path "
-                         "it is not reconciled to either tenant's remaining term — confirm each from its lease")
+            # The cash flow rolls the whole building at lease_expiry_month, so no tenant's term can run past it.
+            for i, t in enumerate(tenants):
+                if t[1] is not None and t[1] > le_years:
+                    flags.append(f"CHECK: tenant {i + 1} remaining term {t[1]:.2f} yrs capped at lease_expiry_month "
+                                 f"{deal.lease_expiry_month} ({le_years:.2f} yrs), where the modeled cash flow rolls "
+                                 "the whole building — confirm each tenant's term from its lease")
+                    t[1] = le_years
     tiers = [single_tenant_tier_premium(*t) for t in tenants]
     gov = max(range(len(tiers)), key=lambda i: tiers[i])     # highest add-on governs; ties -> tenant 1
     prem = tiers[gov]
     for i, t in enumerate(tenants):
         gaps = [n for n, v in (("tenant credit", t[0]), ("remaining term", t[1]), ("guaranty", t[2])) if v is None]
+        if t[2] is None and t[0] is not None and t[1] is not None and (t[0] != 2 or t[1] < 7):
+            gaps.remove("guaranty")      # guaranty changes the tier only for credit 2 with term >= 7 yrs
         if gaps:
             who = "" if count == 1 else f" (tenant {i + 1})"
             flags.append(f"[DATA-GAP: {', '.join(gaps)}]{who} single/two-tenant tier read conservatively "
