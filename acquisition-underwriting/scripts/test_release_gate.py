@@ -453,6 +453,13 @@ class PageCheck(unittest.TestCase):
             self.assertEqual(self._cli(self.v3_pages(), '--v3-required', '--v2-required', docx=p)[0], 2)
 
 
+# D33 (v4.79 doctrine): nothing is promoted without the independent verifier's PASS. Stub memos carry the line; model-only
+# promotions pass a verifier record. Invented agent id; a past date so the line never reads as future-dated.
+PASS_LINE = 'Independent verifier: PASS (verifier-sample-01, claude-opus-5-5, 2026-01-02, 0 findings resolved)'
+STUB = 'stub\n' + PASS_LINE
+MEMO = 'memo\n' + PASS_LINE
+
+
 FAKE_RECALC = "import json,sys; print(json.dumps({'status': 'success', 'total_errors': %d}))\n"
 FAKE_TIEOUT = "import sys; print('# tie-out'); print(''); print('%s: 3 checks'); sys.exit(%d)\n"
 
@@ -462,14 +469,15 @@ class ReleaseCheck(unittest.TestCase):
         self.d = tempfile.mkdtemp(); self.addCleanup(shutil.rmtree, self.d, True)
         self.model = os.path.join(self.d, 'draft.xlsx'); v2_workbook(self.model)
         self.exp = os.path.join(self.d, 'expected.json'); _w(self.exp, '{}')
+        self.vrec = os.path.join(self.d, 'verifier_report.md'); _w(self.vrec, '# Verifier\n' + PASS_LINE + '\n')
 
-    def gate(self, recalc_errors=0, tieout_rc=0, extra=()):
+    def gate(self, recalc_errors=0, tieout_rc=0, extra=(), verifier=True):
         rc_py = os.path.join(self.d, 'recalc.py'); _w(rc_py, FAKE_RECALC % recalc_errors)
         to_py = os.path.join(self.d, 'tieout.py'); _w(to_py, FAKE_TIEOUT % ('PASS' if tieout_rc == 0 else 'FAIL', tieout_rc))
         self.release = os.path.join(self.d, '20990101_Sample_Model_v02.xlsx')
         cmd = [sys.executable, os.path.join(HERE, 'release_check.py'), '--model', self.model, '--expected', self.exp,
                '--recalc', rc_py, '--tieout', to_py, '--promote-model', self.release,
-               '--report', os.path.join(self.d, 'release_check.md')] + list(extra)
+               '--report', os.path.join(self.d, 'release_check.md')] + (['--verifier-record', self.vrec] if verifier else []) + list(extra)
         return subprocess.run(cmd, capture_output=True, text=True, encoding='utf-8', errors='replace')
 
     def test_full_pass_promotes(self):
@@ -480,8 +488,8 @@ class ReleaseCheck(unittest.TestCase):
     def _run(self, *extra):
         """the gate with its own tie-out and lint; only recalc is a stand-in."""
         rc_py = os.path.join(self.d, 'rc.py'); _w(rc_py, FAKE_RECALC % 0); rel = os.path.join(self.d, 'rel.xlsx')
-        p = subprocess.run([sys.executable, os.path.join(HERE, 'release_check.py'), '--model', self.model, '--expected', self.exp, '--recalc', rc_py]
-                           + [rel if x == 'REL' else x for x in extra], capture_output=True, text=True, encoding='utf-8', errors='replace')
+        p = subprocess.run([sys.executable, os.path.join(HERE, 'release_check.py'), '--model', self.model, '--expected', self.exp, '--recalc', rc_py,
+                            '--verifier-record', self.vrec] + [rel if x == 'REL' else x for x in extra], capture_output=True, text=True, encoding='utf-8', errors='replace')
         return p.returncode, p.stdout, os.path.exists(rel)
 
     def test_the_default_tieout_and_lint_decide(self):                        # gate round 8 (F-121)
@@ -505,13 +513,13 @@ class ReleaseCheck(unittest.TestCase):
 
     def test_a_memo_released_alone_says_released(self):                       # gate round 9 (F-132)
         _w(self.exp, '{"cells": {"Dashboard!B2": 0.081}}'); memo, pc = os.path.join(self.d, 'memo.docx'), os.path.join(self.d, 'pc.py')
-        _w(memo, 'memo'); _w(pc, ''); rel = os.path.join(self.d, 'rel.docx')
+        _w(memo, MEMO); _w(pc, ''); rel = os.path.join(self.d, 'rel.docx')
         rc, out, _ = self._run('--memo', memo, '--page-check', pc, '--promote-memo', rel)
         self.assertEqual((rc, os.path.exists(rel)), (0, True), out); self.assertIn('**RELEASED**', out); self.assertNotIn('PASSED', out)
 
     def test_the_report_says_why_a_step_failed(self):                         # gate round 9 (F-132)
         for step in ('--recalc', '--page-check'):
-            memo, pc = os.path.join(self.d, 'memo.docx'), os.path.join(self.d, 'bad.py'); _w(memo, 'memo')
+            memo, pc = os.path.join(self.d, 'memo.docx'), os.path.join(self.d, 'bad.py'); _w(memo, MEMO)
             _w(pc, "import sys; print('reason on stdout'); print('reason on stderr', file=sys.stderr); sys.exit(1)\n"); _w(self.exp, '{"cells": {"Dashboard!B2": 0.081}}')
             rc, out, _ = self._run('--memo', memo, step, pc)
             self.assertEqual(rc, 1, out); self.assertIn('reason on stdout', out); self.assertIn('reason on stderr', out)
@@ -534,7 +542,7 @@ class ReleaseCheck(unittest.TestCase):
 
     def test_read_only_drafts_leave_no_snapshot_behind(self):                 # gate round 9 (F-124)
         _w(self.exp, '{"cells": {"Dashboard!B2": 0.081}}'); memo, pc = os.path.join(self.d, 'memo.docx'), os.path.join(self.d, 'pc.py')
-        _w(memo, 'memo'); _w(pc, ''); tmp = os.path.join(self.d, 'tmp'); os.mkdir(tmp); rel = os.path.join(self.d, 'rel.docx')
+        _w(memo, MEMO); _w(pc, ''); tmp = os.path.join(self.d, 'tmp'); os.mkdir(tmp); rel = os.path.join(self.d, 'rel.docx')
         os.chmod(memo, 0o400); self.addCleanup(lambda: [os.chmod(p, 0o600) for p in (memo, rel) if os.path.exists(p)])
         env = {k: os.environ.get(k) for k in ('TMP', 'TEMP', 'TMPDIR')}
         try:
@@ -542,7 +550,7 @@ class ReleaseCheck(unittest.TestCase):
             rc, out, _ = self._run('--memo', memo, '--page-check', pc, '--promote-memo', rel)
         finally:
             for k, v in env.items(): os.environ.pop(k) if v is None else os.environ.__setitem__(k, v)
-        self.assertEqual((rc, _r(rel), _r(memo)), (0, 'memo', 'memo'), out)
+        self.assertEqual((rc, _r(rel), _r(memo)), (0, MEMO, MEMO), out)
         self.assertEqual([f for f in os.listdir(tmp) if f.startswith('release_check_')], [])
 
     def test_a_pass_without_a_release_name_does_not_say_released(self):       # gate round 8 (F-113)
@@ -611,7 +619,7 @@ class ReleaseCheck(unittest.TestCase):
 
     # ---- round-2 review: memo leg, recalc parsing, same-path promote
     def memo_gate(self, page_rc):
-        memo = os.path.join(self.d, 'draft.docx'); _w(memo, 'stub')
+        memo = os.path.join(self.d, 'draft.docx'); _w(memo, STUB)
         pc = os.path.join(self.d, 'pagecheck.py')
         self.argv_file = os.path.join(self.d, 'pc_argv.txt')
         _w(pc, "import sys\nwith open(%r, 'w') as fh: fh.write(' '.join(sys.argv[1:]))\nsys.exit(%d)\n" % (self.argv_file, page_rc))
@@ -629,7 +637,7 @@ class ReleaseCheck(unittest.TestCase):
         for default in ('RECOMMENDATION', 'DECISIONS NEEDED', 'Deal at a glance'): self.assertNotIn(default, argv)     # F-106
 
     def test_v2_memo_page_checks_with_memo_format_v2(self):
-        memo = os.path.join(self.d, 'draft.docx'); _w(memo, 'stub')
+        memo = os.path.join(self.d, 'draft.docx'); _w(memo, STUB)
         pc = os.path.join(self.d, 'pagecheck.py'); self.argv_file = os.path.join(self.d, 'pc_argv.txt')
         _w(pc, "import sys\nwith open(%r, 'w') as fh: fh.write(' '.join(sys.argv[1:]))\nsys.exit(0)\n" % self.argv_file)
         p = self.gate(extra=['--memo', memo, '--page-check', pc, '--memo-format', 'v2'])
@@ -645,7 +653,7 @@ class ReleaseCheck(unittest.TestCase):
             self.assertNotIn('--expect-p2-first', fh.read())
 
     def test_memo_format_v3_is_the_default(self):                            # gate round 12 (F-152)
-        memo = os.path.join(self.d, 'draft.docx'); _w(memo, 'stub')
+        memo = os.path.join(self.d, 'draft.docx'); _w(memo, STUB)
         pc = os.path.join(self.d, 'pagecheck.py'); self.argv_file = os.path.join(self.d, 'pc_argv.txt')
         _w(pc, "import sys\nwith open(%r, 'w') as fh: fh.write(repr(sys.argv[2:]))\nsys.exit(0)\n" % self.argv_file)
         for fmt, want in ((None, ['--v3-required']), ('v3', ['--v3-required']), ('plain', []),
@@ -672,7 +680,8 @@ class ReleaseCheck(unittest.TestCase):
         to_py = os.path.join(self.d, 'tieout.py'); _w(to_py, FAKE_TIEOUT % ('PASS', 0))
         rel = os.path.join(self.d, 'rel.xlsx')
         cmd = [sys.executable, os.path.join(HERE, 'release_check.py'), '--model', self.model, '--expected', self.exp,
-               '--recalc', rc_py, '--tieout', to_py, '--promote-model', rel, '--report', os.path.join(self.d, 'r.md')]
+               '--recalc', rc_py, '--tieout', to_py, '--promote-model', rel, '--report', os.path.join(self.d, 'r.md'),
+               '--verifier-record', self.vrec]
         return subprocess.run(cmd, capture_output=True, text=True, encoding='utf-8', errors='replace'), rel
 
     def test_recalc_output_that_is_not_a_clean_success_blocks(self):         # F-085
@@ -698,7 +707,7 @@ class ReleaseCheck(unittest.TestCase):
 
     # ---- v4.72 gate round 1: snapshot release, no overwrite, per-model report, memo same-path guard
     def test_promote_memo_to_the_memo_path_is_refused(self):
-        memo = os.path.join(self.d, 'draft.docx'); _w(memo, 'stub')
+        memo = os.path.join(self.d, 'draft.docx'); _w(memo, STUB)
         p = self.gate(extra=['--memo', memo, '--promote-memo', memo])
         self.assertEqual(p.returncode, 2, p.stdout + p.stderr); self.assertIn('--promote-memo must differ', p.stderr)
         self.assertFalse(os.path.exists(self.release))
@@ -706,7 +715,7 @@ class ReleaseCheck(unittest.TestCase):
     def test_a_draft_rewritten_during_the_run_never_reaches_the_release_name(self):
         with open(self.model, 'rb') as fh:
             checked = fh.read()
-        memo = os.path.join(self.d, 'draft.docx'); _w(memo, 'memo as checked')
+        memo = os.path.join(self.d, 'draft.docx'); _w(memo, 'memo as checked\n' + PASS_LINE)
         pc = os.path.join(self.d, 'pagecheck_rewrites.py')
         _w(pc, "import sys\nfor p, t in ((%r, b'UNCHECKED-REBUILD'), (%r, b'UNCHECKED-MEMO')):\n"
                "    open(p, 'wb').write(t)\nsys.exit(0)\n" % (self.model, memo))
@@ -716,7 +725,7 @@ class ReleaseCheck(unittest.TestCase):
         with open(self.release, 'rb') as fh:
             self.assertEqual(fh.read(), checked)
         with open(memo_rel, 'rb') as fh:
-            self.assertEqual(fh.read(), b'memo as checked')
+            self.assertEqual(fh.read(), ('memo as checked\n' + PASS_LINE).encode())
 
     def test_an_existing_release_name_is_never_overwritten(self):
         self.release = os.path.join(self.d, '20990101_Sample_Model_v02.xlsx'); _w(self.release, 'released earlier')
@@ -736,13 +745,13 @@ class ReleaseCheck(unittest.TestCase):
 
     # ---- v4.72 gate round 2: all-or-nothing release, report never overwritten, steps run on the snapshot
     def test_equal_release_names_are_refused(self):                 # F-011
-        memo = os.path.join(self.d, 'draft.docx'); _w(memo, 'stub')
+        memo = os.path.join(self.d, 'draft.docx'); _w(memo, STUB)
         p = self.gate(extra=['--memo', memo, '--promote-memo', os.path.join(self.d, '20990101_Sample_Model_v02.xlsx')])
         self.assertEqual(p.returncode, 2, p.stdout + p.stderr); self.assertIn('must be different release names', p.stderr)
         self.assertFalse(os.path.exists(self.release))
 
     def test_a_release_name_equal_to_the_other_draft_is_a_usage_error(self):   # gate round 4 (F-057)
-        memo = os.path.join(self.d, 'draft.docx'); _w(memo, 'stub')
+        memo = os.path.join(self.d, 'draft.docx'); _w(memo, STUB)
         p = self.gate(extra=['--memo', os.path.join(self.d, '20990101_Sample_Model_v02.xlsx')])
         self.assertEqual(p.returncode, 2, p.stdout + p.stderr); self.assertIn('--promote-model must differ from --memo', p.stderr)
         p = self.gate(extra=['--memo', memo, '--promote-memo', self.model])
@@ -757,7 +766,7 @@ class ReleaseCheck(unittest.TestCase):
     def test_main_blocks_when_a_draft_changes_between_the_two_copies(self):   # gate round 5 (F-060)
         import contextlib, io
         import release_check as RC
-        memo = os.path.join(self.d, 'draft.docx'); _w(memo, 'memo')
+        memo = os.path.join(self.d, 'draft.docx'); _w(memo, MEMO)
         rc_py = os.path.join(self.d, 'recalc.py'); _w(rc_py, FAKE_RECALC % 0)
         to_py = os.path.join(self.d, 'tieout.py'); _w(to_py, FAKE_TIEOUT % ('PASS', 0))
         pc = os.path.join(self.d, 'pc_ok.py'); _w(pc, 'import sys; sys.exit(0)\n')
@@ -782,7 +791,7 @@ class ReleaseCheck(unittest.TestCase):
         self.assertFalse(os.path.exists(rel)); self.assertFalse(os.path.exists(rel_memo))
 
     def test_max_pages_reaches_the_page_check(self):                         # F-086
-        memo = os.path.join(self.d, 'draft.docx'); _w(memo, 'stub')
+        memo = os.path.join(self.d, 'draft.docx'); _w(memo, STUB)
         pc = os.path.join(self.d, 'pc.py'); _w(pc, "import sys; sys.exit('--max-pages 12' not in ' '.join(sys.argv))\n")
         p = self.gate(extra=['--memo', memo, '--page-check', pc, '--max-pages', '12'])
         self.assertEqual(p.returncode, 0, p.stdout + p.stderr)
@@ -855,7 +864,7 @@ class ReleaseCheck(unittest.TestCase):
 
     def test_a_draft_rewritten_between_the_two_copies_blocks(self):        # F-035
         import release_check as RC
-        memo = os.path.join(self.d, 'draft.docx'); _w(memo, 'memo')
+        memo = os.path.join(self.d, 'draft.docx'); _w(memo, MEMO)
         s1, s2 = os.path.join(self.d, 's1.xlsx'), os.path.join(self.d, 's2.docx')
         real = shutil.copy2
 
@@ -875,7 +884,7 @@ class ReleaseCheck(unittest.TestCase):
         self.assertTrue(RC._snapshot([(memo, s2)], lines), lines)
 
     def test_a_memo_release_that_cannot_be_created_releases_nothing(self):   # F-011
-        memo = os.path.join(self.d, 'draft.docx'); _w(memo, 'stub')
+        memo = os.path.join(self.d, 'draft.docx'); _w(memo, STUB)
         pc = os.path.join(self.d, 'pc_ok.py'); _w(pc, 'import sys; sys.exit(0)\n')
         memo_rel = os.path.join(self.d, 'no_such_dir', 'IC-Memo_Sample_01012099.docx')
         p = self.gate(extra=['--memo', memo, '--page-check', pc, '--promote-memo', memo_rel])
@@ -884,7 +893,7 @@ class ReleaseCheck(unittest.TestCase):
         self.assertFalse(os.path.exists(self.release)); self.assertFalse(os.path.exists(memo_rel))
 
     def test_a_release_name_created_during_the_run_is_kept_and_nothing_is_released(self):   # F-012, F-018
-        memo = os.path.join(self.d, 'draft.docx'); _w(memo, 'stub')
+        memo = os.path.join(self.d, 'draft.docx'); _w(memo, STUB)
         memo_rel = os.path.join(self.d, 'IC-Memo_Sample_01012099.docx')
         pc = os.path.join(self.d, 'pc_race.py')
         _w(pc, "import sys\nopen(%r, 'w').write('OTHER SESSION RELEASE')\nsys.exit(0)\n" % memo_rel)
@@ -916,7 +925,8 @@ class ReleaseCheck(unittest.TestCase):
         rel = os.path.join(self.d, 'rel.xlsx')
         p = subprocess.run([sys.executable, os.path.join(HERE, 'release_check.py'), '--model', self.model, '--expected',
                             self.exp, '--recalc', rc_py, '--tieout', to_py, '--promote-model', rel,
-                            '--report', os.path.join(self.d, 'r.md')], capture_output=True, text=True, encoding='utf-8',
+                            '--report', os.path.join(self.d, 'r.md'), '--verifier-record', self.vrec],
+                           capture_output=True, text=True, encoding='utf-8',
                            errors='replace')
         self.assertEqual(p.returncode, 0, p.stdout + p.stderr)
         self.assertEqual(openpyxl.load_workbook(rel).worksheets[0]['Z1'].value, 'RECALCED')
@@ -1649,6 +1659,121 @@ class PageCheckRound2(unittest.TestCase):
         pages = [self.page(1, [f'alpha {c}' for c in 'abcdef']), [], self.page(3, [f'charlie {c}' for c in 'abcdef'])]
         self.assertEqual(PC.findings(pages, {2: 1}, []), [])
         self.assertEqual(PC.findings(pages, {}, []), ['BLANK    page 2'])
+
+
+class IndependentVerifierGate(unittest.TestCase):
+    """step 5 (D33, v4.79 doctrine): no model or memo is promoted without a valid `Independent verifier: PASS (...)` line.
+    Agent ids and memo text are INVENTED."""
+    import datetime as _dt
+    TODAY = _dt.date(2026, 12, 18)
+
+    def ok(self, line):
+        return RC.verifier_problems(line, today=self.TODAY)
+
+    def test_a_valid_pass_line_passes(self):
+        for model in ('claude-opus-5-5', 'Opus 5.5', 'opus-5.5', 'claude-opus-6-0', 'Claude Opus 5.7'):
+            self.assertEqual(self.ok(f'Independent verifier: PASS (agent-7, {model}, 2026-12-18, 3 findings resolved)'), [], model)
+        self.assertEqual(self.ok('independent verifier : pass (a1, claude-opus-5-5, 2026-12-17, 1 finding resolved).'), [])
+
+    def test_missing_line_blocks(self):
+        probs = self.ok('Appendix A. Model Integrity Review\nTie-out PASS.')
+        self.assertEqual(len(probs), 1); self.assertIn('no `Independent verifier', probs[0])
+
+    def test_the_template_placeholder_blocks(self):
+        self.assertTrue(self.ok('Independent verifier: PASS (agent id, model, date, n findings resolved)'))
+
+    def test_non_pass_lines_block(self):
+        for body in ('FAIL (a1, claude-opus-5-5, 2026-12-18, 2 findings open)', 'DRAFT', 'PENDING', 'PASS'):
+            self.assertTrue(self.ok(f'Independent verifier: {body}'), body)
+
+    def test_any_non_pass_line_blocks_even_beside_a_pass(self):
+        good = 'Independent verifier: PASS (a1, claude-opus-5-5, 2026-12-18, 0 findings resolved)'
+        self.assertTrue(self.ok(good + '\nIndependent verifier: FAIL (a2, claude-opus-5-5, 2026-12-18, 1 open)'))
+
+    def test_model_floor(self):
+        for model in ('claude-fable-5-2', 'Fable 5.2', 'claude-sonnet-5-5', 'Sonnet 5.5', 'claude-opus-4-1', 'Opus 5.4',
+                      'opus', 'claude-haiku-5-5'):
+            self.assertTrue(self.ok(f'Independent verifier: PASS (a1, {model}, 2026-12-18, 0 findings resolved)'), model)
+        self.assertIn('Fable', ' '.join(self.ok('Independent verifier: PASS (a1, claude-fable-5-2, 2026-12-18, 0 findings resolved)')))
+
+    def test_fields(self):
+        for body in ('(a1, claude-opus-5-5, 2026-12-18)', '(a1, claude-opus-5-5, 18/12/2026, 0 findings resolved)',
+                     '(a1, claude-opus-5-5, 2027-01-30, 0 findings resolved)', '(a1, claude-opus-5-5, 2026-12-18, none)',
+                     '(, claude-opus-5-5, 2026-12-18, 0 findings resolved)'):
+            self.assertTrue(self.ok(f'Independent verifier: PASS {body}'), body)
+
+    def test_a_word_memo_is_read_including_tables(self):
+        import docx
+        d = tempfile.mkdtemp(); self.addCleanup(shutil.rmtree, d, True)
+        path = os.path.join(d, 'memo.docx'); doc = docx.Document(); doc.add_paragraph('Appendix A. Model Integrity Review')
+        doc.add_table(rows=1, cols=1).rows[0].cells[0].text = PASS_LINE; doc.save(path)
+        self.assertEqual(RC.check_verifier_files([path]), {path: []})
+        doc = docx.Document(); doc.add_paragraph('Appendix A. Model Integrity Review'); doc.save(path)
+        self.assertTrue(RC.check_verifier_files([path])[path])
+
+    def test_check_verifier_cli(self):
+        d = tempfile.mkdtemp(); self.addCleanup(shutil.rmtree, d, True)
+        good, bad = os.path.join(d, 'good.md'), os.path.join(d, 'bad.md'); _w(good, PASS_LINE); _w(bad, 'Independent verifier: DRAFT')
+        run = lambda *a: subprocess.run([sys.executable, os.path.join(HERE, 'release_check.py'), '--check-verifier', *a],
+                                        capture_output=True, text=True, encoding='utf-8', errors='replace')
+        self.assertEqual(run(good).returncode, 0)
+        p = run(good, bad); self.assertEqual(p.returncode, 1); self.assertIn('BLOCKED', p.stdout)
+        self.assertEqual(run().returncode, 2); self.assertEqual(run(os.path.join(d, 'missing.md')).returncode, 2)
+
+
+class IndependentVerifierRelease(unittest.TestCase):          # reuses ReleaseCheck.setUp, not its tests
+    def setUp(self):
+        ReleaseCheck.setUp(self)
+        _w(self.exp, '{"cells": {"Dashboard!B2": 0.081}}')
+        self.rc_py = os.path.join(self.d, 'rc.py'); _w(self.rc_py, FAKE_RECALC % 0)
+        self.pc = os.path.join(self.d, 'pc.py'); _w(self.pc, '')
+        self.rel, self.memo_rel = os.path.join(self.d, 'rel.xlsx'), os.path.join(self.d, 'rel.docx')
+
+    def run_gate(self, *extra):
+        p = subprocess.run([sys.executable, os.path.join(HERE, 'release_check.py'), '--model', self.model, '--expected', self.exp,
+                            '--recalc', self.rc_py, '--report', os.path.join(self.d, 'r.md')] + list(extra),
+                           capture_output=True, text=True, encoding='utf-8', errors='replace')
+        return p.returncode, p.stdout + p.stderr
+
+    def test_a_full_model_without_any_verifier_evidence_is_never_promoted(self):
+        rc, out = self.run_gate('--promote-model', self.rel)
+        self.assertEqual(rc, 1, out); self.assertIn('5. independent verifier: FAIL', out); self.assertIn('--verifier-record', out)
+        self.assertFalse(os.path.exists(self.rel))
+
+    def test_a_full_model_with_a_valid_record_is_promoted(self):
+        rc, out = self.run_gate('--promote-model', self.rel, '--verifier-record', self.vrec)
+        self.assertEqual(rc, 0, out); self.assertIn('5. independent verifier: PASS', out); self.assertTrue(os.path.exists(self.rel))
+
+    def test_a_bad_record_blocks(self):
+        _w(self.vrec, 'Independent verifier: PASS (a1, claude-fable-5-2, 2026-01-02, 0 findings resolved)')
+        rc, out = self.run_gate('--promote-model', self.rel, '--verifier-record', self.vrec)
+        self.assertEqual(rc, 1, out); self.assertIn('Fable', out); self.assertFalse(os.path.exists(self.rel))
+
+    def test_underwrite_mode_releases_a_model_alone(self):
+        rc, out = self.run_gate('--promote-model', self.rel, '--mode', 'UNDERWRITE')
+        self.assertEqual(rc, 0, out); self.assertIn('5. independent verifier: not required (UNDERWRITE', out)
+        self.assertTrue(os.path.exists(self.rel))
+
+    def test_a_memo_always_needs_its_own_pass_line(self):
+        memo = os.path.join(self.d, 'memo.docx'); _w(memo, 'memo without the line')
+        for mode in ('FULL', 'UNDERWRITE'):
+            rc, out = self.run_gate('--memo', memo, '--page-check', self.pc, '--promote-memo', self.memo_rel,
+                                    '--promote-model', self.rel, '--verifier-record', self.vrec, '--mode', mode)
+            self.assertEqual(rc, 1, out); self.assertIn('5. independent verifier: FAIL', out)
+            self.assertFalse(os.path.exists(self.rel)); self.assertFalse(os.path.exists(self.memo_rel))
+
+    def test_the_memo_line_alone_covers_the_model(self):
+        memo = os.path.join(self.d, 'memo.docx'); _w(memo, MEMO)
+        rc, out = self.run_gate('--memo', memo, '--page-check', self.pc, '--promote-memo', self.memo_rel, '--promote-model', self.rel)
+        self.assertEqual(rc, 0, out); self.assertTrue(os.path.exists(self.rel)); self.assertTrue(os.path.exists(self.memo_rel))
+
+    def test_a_check_without_a_release_name_does_not_need_it(self):
+        rc, out = self.run_gate()
+        self.assertEqual(rc, 0, out); self.assertIn('not required (nothing promoted)', out)
+
+    def test_a_missing_record_is_a_usage_error(self):
+        rc, out = self.run_gate('--promote-model', self.rel, '--verifier-record', os.path.join(self.d, 'nope.md'))
+        self.assertEqual(rc, 2, out); self.assertFalse(os.path.exists(self.rel))
 
 
 if __name__ == '__main__':

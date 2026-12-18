@@ -728,5 +728,87 @@ class TestWriter(unittest.TestCase):
                                allin_ref="A1", sale_expr="0", exit_year=1, fund_year=1)
 
 
+class TestLenderQuoteRefi(unittest.TestCase):
+    """D26 (acquisition-underwriting v4.79 doctrine): doctrine refi = lender quote when one exists, else 10-yr UST + REFI_SPREAD.
+    Validation mirrors ora_walk/solver.py. Quote text here is INVENTED."""
+    SRC = "Sample Bank term sheet 2099-01-01"
+
+    def test_no_quote_is_ust_plus_spread(self):
+        t = M.terms("DOCTRINE_REFI", UST, 1e6)
+        self.assertAlmostEqual(t["rate"], UST + D.REFI_SPREAD, places=12)
+        self.assertEqual(t["rate_basis"], f"10-yr UST + {round(D.REFI_SPREAD * 1e4)} bps (no lender quote)")
+
+    def test_quote_overrides_and_is_labelled(self):
+        t = M.terms("DOCTRINE_REFI", UST, 1e6, lender_quote_rate=0.0685, lender_quote_source=self.SRC)
+        self.assertEqual(t["rate"], 0.0685)
+        self.assertEqual(t["rate_basis"], f"lender quote ({self.SRC})")
+        self.assertIn(self.SRC, t["rate_source"])
+        self.assertIn("lender quote 6.85%", t["label"])
+        self.assertNotIn("UST +", t["label"])
+
+    def test_quote_leaves_governor_terms_alone(self):
+        base = M.terms("DOCTRINE_REFI", UST, 1e6)
+        q = M.terms("DOCTRINE_REFI", UST, 1e6, lender_quote_rate=0.0685, lender_quote_source=self.SRC)
+        for k in ("max_ltv_cashout", "max_ltv_purchase", "min_dscr", "amort", "upfront_pct", "spread", "mip"):
+            self.assertEqual(q[k], base[k], k)
+        self.assertEqual((q["max_ltv_cashout"], q["min_dscr"]), (D.PER_PROPERTY_LTV_CEILING, D.DSCR_FLOOR))
+        self.assertEqual(M.PRESETS["DOCTRINE_REFI"]["label"], M.terms("DOCTRINE_REFI", UST, 1)["label"])
+
+    def test_quote_moves_sizing(self):
+        noi, value = 500_000.0, 10e6
+        lo = M.size_loan(noi, value, M.terms("DOCTRINE_REFI", UST, 0, lender_quote_rate=0.06, lender_quote_source=self.SRC))
+        hi = M.size_loan(noi, value, M.terms("DOCTRINE_REFI", UST, 0, lender_quote_rate=0.09, lender_quote_source=self.SRC))
+        self.assertGreater(lo["dscr_loan"], hi["dscr_loan"])
+        t = M.terms("DOCTRINE_REFI", UST, 0, lender_quote_rate=0.09, lender_quote_source=self.SRC)
+        self.assertAlmostEqual(hi["dscr_loan"], noi / (D.DSCR_FLOOR * M.constant(0.09, t["amort"])), places=6)
+
+    def test_rejects_bad_quotes(self):
+        bad = [dict(lender_quote_rate=6.85, lender_quote_source=self.SRC),        # whole percent
+               dict(lender_quote_rate=float("nan"), lender_quote_source=self.SRC),
+               dict(lender_quote_rate=float("inf"), lender_quote_source=self.SRC),
+               dict(lender_quote_rate=True, lender_quote_source=self.SRC),
+               dict(lender_quote_rate="0.0685", lender_quote_source=self.SRC),
+               dict(lender_quote_rate=0.005, lender_quote_source=self.SRC),
+               dict(lender_quote_rate=0.25, lender_quote_source=self.SRC),
+               dict(lender_quote_rate=0.0685),                                      # rate without source
+               dict(lender_quote_rate=0.0685, lender_quote_source="   "),
+               dict(lender_quote_rate=0.0685, lender_quote_source=None),
+               dict(lender_quote_source=self.SRC)]                                  # source without rate
+        for kw in bad:
+            for preset in ("DOCTRINE_REFI", "HUD_223F"):
+                with self.subTest(preset=preset, kw=kw), self.assertRaises(ValueError):
+                    M.terms(preset, UST, 1e6, **kw)
+
+    def test_bounds_inclusive(self):
+        for r in (0.01, 0.20):
+            self.assertEqual(M.terms("DOCTRINE_REFI", UST, 1, lender_quote_rate=r, lender_quote_source=self.SRC)["rate"], r)
+
+    def test_doctrine_refuses_bare_rate_override(self):
+        with self.assertRaises(ValueError):
+            M.terms("DOCTRINE_REFI", UST, 1e6, rate=0.065)
+
+    def test_agency_presets_keep_rate_override_and_accept_quotes(self):
+        self.assertEqual(M.terms("HUD_223F", UST, 1, rate=0.0612)["rate_basis"], "rate override (caller)")
+        t = M.terms("FNMA_SML_30", UST, 1, lender_quote_rate=0.0701, lender_quote_source=self.SRC)
+        self.assertEqual((t["rate"], t["rate_basis"]), (0.0701, f"lender quote ({self.SRC})"))
+
+    def test_quote_reaches_the_workbook_note_and_rate_cell(self):
+        from openpyxl import Workbook
+        ws = Workbook().active
+        t = M.terms("DOCTRINE_REFI", UST, 4_000_000, lender_quote_rate=0.0685, lender_quote_source=self.SRC)
+        nr, res = M.write_loan_block(ws, 1, t, years=10, noi_ref=lambda y: f"A{y}", cfbu_ref=lambda y: f"A{y}",
+                                     allin_ref="B1", sale_expr="0", exit_year=10, fund_year=1)
+        self.assertEqual(ws[res["inputs"]["rate"].split("!")[1]].value, 0.0685)
+        notes = [ws.cell(r, 1).value for r in range(1, nr) if str(ws.cell(r, 1).value or "").startswith("Eligibility:")]
+        self.assertEqual(len(notes), 1)
+        self.assertIn(f"Rate basis: lender quote ({self.SRC})", notes[0])
+        ws2 = Workbook().active
+        nr2, _ = M.write_loan_block(ws2, 1, M.terms("DOCTRINE_REFI", UST, 4_000_000), years=10,
+                                    noi_ref=lambda y: f"A{y}", cfbu_ref=lambda y: f"A{y}", allin_ref="B1",
+                                    sale_expr="0", exit_year=10, fund_year=1)
+        notes2 = [ws2.cell(r, 1).value for r in range(1, nr2) if str(ws2.cell(r, 1).value or "").startswith("Eligibility:")]
+        self.assertIn("(no lender quote)", notes2[0])
+
+
 if __name__ == "__main__":
     unittest.main()

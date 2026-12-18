@@ -11,6 +11,15 @@ Runs, in order, and stops at the first failure:
                        --expect-p2-first "Deal at a glance" and --v2-required; plain passes none of them. In any
                        format, --expect-p1 replaces the v2 page-1 pair and --expect-p2-first "" turns the page-2
                        check off (v4.72).
+  5. independent verifier (D33, acquisition-underwriting v4.79 doctrine; Gabriel, 2026-12-18, in-turn): before anything is promoted, a valid line
+                       `Independent verifier: PASS (<agent id>, <model>, <YYYY-MM-DD>, <n> findings resolved)` is
+                       required in the memo (every promoted memo: its Appendix A) and, for a FULL model promoted
+                       without a memo, in --verifier-record (the verifier's report). The model must be Opus 5.5 or
+                       later (Fable never passes); the date may not be in the future; every `Independent verifier:`
+                       line in a checked file must be such a PASS (a FAIL, DRAFT or placeholder line blocks). --mode
+                       UNDERWRITE releases a non-FULL model alone without it; a memo always needs it. Fails closed.
+                       `python release_check.py --check-verifier FILE [FILE ...]` runs this step alone (exit 0 = every
+                       file passes, 1 = blocked, 2 = usage); the multifamily pipeline runs it before its kit gate.
 Only when every step passes is the draft promoted to its release name (--promote-model / --promote-memo),
 so a file with the final deal name always carries a passing tie-out, lint and page check. A memo is never
 promoted without --memo, and a release name may not equal its draft.
@@ -31,10 +40,10 @@ Usage:
   python release_check.py --model draft.xlsx --expected expected.json --recalc /path/to/recalc.py \
       [--promote-model ORA_Model_<Property>_<MMDDYYYY>.xlsx] \
       [--memo draft.docx --promote-memo IC-Memo_<Property>_<MMDDYYYY>.docx] \
-      [--report <model stem>_release_check.md]
+      [--report <model stem>_release_check.md] [--verifier-record verifier_report.md] [--mode FULL|UNDERWRITE]
 Exit 0 = released (or, without a --promote-* name, every check passed and nothing was released); 1 = blocked (report names the failing step); 2 = usage error.
 """
-import argparse, filecmp, json, os, shutil, subprocess, sys, tempfile, time
+import argparse, datetime, filecmp, json, os, re, shutil, subprocess, sys, tempfile, time, zipfile
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 MEMO_P1 = ['RECOMMENDATION', 'DECISIONS NEEDED']           # format v2 only (--memo-format v2)
@@ -59,11 +68,96 @@ def recalc_ok(stdout):
     return j.get('status') == 'success' and j.get('total_errors') == 0
 
 
+VERIFIER_LINE = re.compile(r'Independent\s+verifier\s*:\s*([^\n]*)', re.I)
+VERIFIER_PASS = re.compile(r'PASS\s*\(([^()]*)\)\s*\.?\s*$', re.I)
+OPUS = re.compile(r'opus[\s_-]*(\d+)(?:[.\-_](\d+))?', re.I)
+MIN_OPUS = (5, 5)                       # D33: Opus 5.5 floor for financial models (acquisition-underwriting v4.79)
+
+
+def verifier_problems(text, today=None):
+    """[] when `text` carries at least one `Independent verifier:` line and every such line is a valid PASS;
+    otherwise the reasons it fails. A valid PASS: four comma-separated fields — agent id, model (Opus 5.5 or later;
+    never Fable), date (YYYY-MM-DD, not in the future), '<n> findings resolved'."""
+    today = today or datetime.date.today()
+    found = [m.group(1).strip() for m in VERIFIER_LINE.finditer(text or '')]
+    if not found:
+        return ['no `Independent verifier: PASS (agent id, model, date, n findings resolved)` line (D33): '
+                'run the independent verifier (acquisition-underwriting, Independent re-verification) and record its PASS']
+    out = []
+    for body in found:
+        m = VERIFIER_PASS.match(body)
+        if not m:
+            out.append(f'verifier line is not a PASS: "Independent verifier: {body[:120]}"'); continue
+        f = [x.strip() for x in m.group(1).split(',')]
+        if len(f) != 4 or not all(f):
+            out.append(f'verifier PASS needs 4 fields (agent id, model, date, n findings resolved): "{m.group(1)[:120]}"'); continue
+        agent, model, date, n = f
+        if 'fable' in model.lower():
+            out.append(f'verifier model "{model}" is Fable: never allowed (D33)')
+        else:
+            v = OPUS.search(model)
+            if not v or (int(v.group(1)), int(v.group(2) or 0)) < MIN_OPUS:
+                out.append(f'verifier model "{model}" is not Opus 5.5 or later (financial models, D33)')
+        try:
+            d = datetime.date.fromisoformat(date)
+            if d > today + datetime.timedelta(days=1):
+                out.append(f'verifier date {date} is in the future')
+        except ValueError:
+            out.append(f'verifier date "{date}" is not YYYY-MM-DD')
+        if not re.fullmatch(r'\d+\s+findings?\s+resolved', n, re.I):
+            out.append(f'verifier field "{n}" must read "<n> findings resolved"')
+        if agent.lower() in ('agent id', 'agent', 'id'):
+            out.append('verifier agent id is the template placeholder')
+    return out
+
+
+def read_text(path):
+    """the text of a Word file (paragraphs and table cells) or of a plain-text / Markdown record. A file that is not a
+    zip package is read as text whatever its name (the page check rejects a non-Word memo before this step runs);
+    either way only a valid PASS line passes."""
+    if path.lower().endswith(('.docx', '.docm')) and zipfile.is_zipfile(path):
+        import docx
+        doc = docx.Document(path)
+        parts = [p.text for p in doc.paragraphs]
+        for t in doc.tables:
+            for row in t.rows:
+                parts.append(' '.join(c.text for c in row.cells))
+        return '\n'.join(parts)
+    with open(path, encoding='utf-8', errors='replace') as fh:
+        return fh.read()
+
+
+def check_verifier_files(paths, today=None):
+    """{path: [problems]} for each file; a file that cannot be read is a problem, never a pass."""
+    res = {}
+    for p in paths:
+        try:
+            res[p] = verifier_problems(read_text(p), today)
+        except Exception as e:                                # noqa: BLE001 — unreadable is a block, whatever the cause
+            res[p] = [f'cannot read {p}: {type(e).__name__}: {e}']
+    return res
+
+
+def _check_verifier_cli(paths):
+    if not paths:
+        print('usage: release_check.py --check-verifier FILE [FILE ...]', file=sys.stderr); return 2
+    missing = [p for p in paths if not os.path.isfile(p)]
+    if missing:
+        print(f'no such file: {", ".join(missing)}', file=sys.stderr); return 2
+    bad = False
+    for p, probs in check_verifier_files(paths).items():
+        print(f'{p}: ' + ('PASS' if not probs else 'BLOCKED — ' + '; '.join(probs)))
+        bad |= bool(probs)
+    return 1 if bad else 0
+
+
 def _same(a, b):
     return os.path.normcase(os.path.abspath(a)) == os.path.normcase(os.path.abspath(b))
 
 
 def main():
+    if len(sys.argv) > 1 and sys.argv[1] == '--check-verifier':
+        sys.exit(_check_verifier_cli(sys.argv[2:]))
     ap = argparse.ArgumentParser()
     ap.add_argument('--model', required=True); ap.add_argument('--expected', required=True); ap.add_argument('--recalc', required=True)
     ap.add_argument('--tieout', default=os.path.join(HERE, 'uw_tieout.py')); ap.add_argument('--promote-model')
@@ -72,6 +166,10 @@ def main():
     ap.add_argument('--promote-memo'); ap.add_argument('--report', default=None)
     ap.add_argument('--memo-format', choices=('v3', 'v2', 'plain'), default='v3',
                     help='memo checks: v3 (default, Gabriel 12/07/2026), v2 (a memo already released in format v2), plain')
+    ap.add_argument('--verifier-record', help='the independent verifier report carrying its PASS line (D33)')
+    ap.add_argument('--mode', choices=('FULL', 'UNDERWRITE'), default='FULL',
+                    help='FULL (default) needs the verifier PASS to promote a model; UNDERWRITE releases a model alone '
+                         'without it. A promoted memo always needs it.')
     a = ap.parse_args()
     if hasattr(sys.stdout, 'reconfigure'): sys.stdout.reconfigure(encoding='utf-8', errors='replace')
     if a.promote_memo and not a.memo:
@@ -86,7 +184,8 @@ def main():
         ap.error('--promote-model must differ from --memo')
     if a.promote_memo and _same(a.promote_memo, a.model):
         ap.error('--promote-memo must differ from --model')
-    for flag, path in (('--model', a.model), ('--memo', a.memo), ('--expected', a.expected), ('--recalc', a.recalc)):
+    for flag, path in (('--model', a.model), ('--memo', a.memo), ('--expected', a.expected), ('--recalc', a.recalc),
+                       ('--verifier-record', a.verifier_record)):
         if path and not os.path.isfile(path):
             ap.error(f'{flag} {path}: no such file')
     if a.report is not None and not os.path.isdir(os.path.dirname(os.path.abspath(a.report))):
@@ -288,7 +387,38 @@ def _steps(a, model, memo, lines):
         cmd += {'v3': ['--v3-required'], 'v2': ['--v2-required'], 'plain': []}[a.memo_format]
         rc, out, err = run(cmd)
         lines.append(f"4. memo page check: {'PASS' if rc == 0 else 'FAIL'}" + ('' if rc == 0 else f'\n```\n{(out + chr(10) + err)[:1500]}\n```')); ok &= rc == 0
+    if ok:
+        ok = _verifier_step(a, memo, lines)
     return ok
+
+
+def _verifier_step(a, memo, lines):
+    """step 5 (D33, v4.79 doctrine): no promotion without the independent verifier's PASS. Fails closed."""
+    need_memo = bool(memo and a.promote_memo)
+    need_model = bool(a.promote_model and a.mode == 'FULL')
+    if not (need_memo or need_model):
+        why = ('nothing promoted' if not (a.promote_model or a.promote_memo)
+               else 'UNDERWRITE model released without a memo')
+        lines.append(f'5. independent verifier: not required ({why})')
+        return True
+    files = []
+    if memo:
+        files.append((memo, a.memo))                 # the snapshot is read; the report names the draft
+    if a.verifier_record:
+        files.append((a.verifier_record, a.verifier_record))
+    if not files:
+        lines.append('5. independent verifier: FAIL — a FULL model is promoted without a memo and without '
+                     '--verifier-record. Run the independent verifier (acquisition-underwriting, Independent '
+                     're-verification, D33) and pass its report, or --mode UNDERWRITE if this is not a FULL underwrite.')
+        return False
+    res = check_verifier_files([f for f, _ in files])
+    probs = [f'{shown}: {p}' for f, shown in files for p in res[f]]
+    if probs:
+        lines.append('5. independent verifier: FAIL — ' + '; '.join(probs) +
+                     '. Nothing is promoted without the verifier PASS (D33).')
+        return False
+    lines.append('5. independent verifier: PASS — ' + ', '.join(os.path.basename(s) for _, s in files))
+    return True
 
 
 if __name__ == '__main__':
