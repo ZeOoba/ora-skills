@@ -33,7 +33,7 @@ git tooling that keeps the library itself honest.
 
 | | |
 |---|---|
-| Live skills | 115 top-level folders with a `SKILL.md` (recount: `ls */SKILL.md \| wc -l`) |
+| Live skills | 114 top-level folders with a `SKILL.md` (recount: `ls */SKILL.md \| wc -l`) |
 | Shared data | [`target-markets.json`](target-markets.json), the canonical buy-box market list, injected into 8 skills at package time |
 | Shared code | [`tools/ora_doc_qc.py`](tools/ora_doc_qc.py), the document-QC harness, injected into 5 QC skills as `scripts/ora_doc_qc.py` |
 | Tooling | [`tools/`](tools): packaging, CI gates, drift and mirror sync, hooks, 26 `tools/test_*.py` suites |
@@ -81,7 +81,7 @@ derived copies; Cowork only picks up a change when a packaged `.skill` is import
 
 ## Skill catalog
 
-115 skills, grouped by domain. One more, `personal-portfolio`, is kept local-only and gitignored because it holds personal (non-firm) financial data. Purposes are condensed from each skill's frontmatter `description`;
+114 skills, grouped by domain. One more, `personal-portfolio`, is kept local-only and gitignored because it holds personal (non-firm) financial data. Purposes are condensed from each skill's frontmatter `description`;
 the `SKILL.md` is authoritative. Expand a group to browse it.
 
 <details open>
@@ -213,7 +213,7 @@ the `SKILL.md` is authoritative. Expand a group to browse it.
 </details>
 
 <details>
-<summary><strong>Communications and documents</strong> (9)</summary>
+<summary><strong>Communications and documents</strong> (8)</summary>
 
 | Skill | Purpose |
 |---|---|
@@ -223,7 +223,6 @@ the `SKILL.md` is authoritative. Expand a group to browse it.
 | `artifact-to-docx-report` | Turns a published Claude artifact into an ORA-styled Word report with charts and KPI tiles |
 | `evidence-dossier-drafting` | Multi-agent drafting with a cited facts dossier and an adversarial refuter pass |
 | `daily-brief` | Daily CRE news, markets, portfolio watch and competitive intelligence brief |
-| `outlook-calendar-sync` | Adds or refreshes dated items on the Outlook calendar via desktop Outlook COM |
 | `ora-brand-fonts` | Installs the ORA brand fonts before any PDF render and verifies the embedded faces |
 | `ora-business-search` | Searches the OneDrive Business folder's full-text index first, then Microsoft 365 search |
 
@@ -286,7 +285,7 @@ the Claude platform at runtime and are deliberately not vendored here.
 
 ```text
 ora-skills/
-├── <skill>/                 one folder per skill (115)
+├── <skill>/                 one folder per skill (114)
 │   ├── SKILL.md             required: frontmatter + procedure
 │   ├── references/          optional lookup data and doctrine
 │   ├── scripts/             optional helpers (and their test_*.py suites)
@@ -468,7 +467,7 @@ Retired so far include `deal-screen`, `cap-rate-snapshot`, `market-comp-analyzer
 (absorbed into `acquisition-underwriting` modes), `rent-comp` (absorbed into COMPS mode), `land` (absorbed into `merge-ready`), and
 `census-acs-extract`, `re-operations`, `maintenance-analytics`, `conversation-archival`,
 `code-debugging-optimizations`, `oxford-cc-strategic-audit`, `build-with-gate-reviews` and
-`investor-relations`.
+`investor-relations`, and `outlook-calendar-sync` (calendar writes go through the Microsoft 365 connector's `outlook_create_event` tool).
 
 ## Further reading
 
