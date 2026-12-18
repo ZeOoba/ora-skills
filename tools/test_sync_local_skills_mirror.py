@@ -153,6 +153,62 @@ class SweepAll(FixtureTestCase):
         self.assertEqual(self._sweep(check=True), [])
 
 
+class DataOnlyDirIsNotAMirror(FixtureTestCase):
+    """2026-12-18 (Automation Audit R41): a local dir holding only private data
+    (no SKILL.md) is not a mirror; neither entry point may recreate SKILL.md."""
+
+    def setUp(self):
+        super().setUp()
+        self.backup = self.tmp / 'backup'
+        _write(self.repo / 'data-skill' / 'SKILL.md', 'data-skill v1\n')
+        _write(self.repo / 'data-skill' / 'references' / 'r.md', 'ref\n')
+        _write(self.mirror / 'data-skill' / 'data' / 'x.local.json', '{}\n')
+
+    def _assert_untouched(self):
+        self.assertFalse((self.mirror / 'data-skill' / 'SKILL.md').exists())
+        self.assertFalse((self.mirror / 'data-skill' / 'references').exists())
+        self.assertEqual(sorted(p.name for p in (self.mirror / 'data-skill').iterdir()), ['data'])
+
+    def test_sweep_all_write_mode_skips_and_reports_no_drift(self):
+        drifted = slm.sweep_all(repo_root=self.repo, mirror_root=self.mirror,
+                                backup_root=self.backup, check=False)
+        self.assertEqual(drifted, [])
+        self._assert_untouched()
+
+    def test_sweep_all_check_mode_reports_no_drift(self):
+        drifted = slm.sweep_all(repo_root=self.repo, mirror_root=self.mirror,
+                                backup_root=self.backup, check=True)
+        self.assertEqual(drifted, [])
+        self._assert_untouched()
+
+    def test_sweep_all_skips_archive_and_synced_dirs(self):
+        _write(self.repo / '_archive-x' / 'SKILL.md', 'x\n')
+        _write(self.mirror / '_archive-x' / 'SKILL.md', 'old\n')
+        _write(self.repo / 'synced' / 'SKILL.md', 's\n')
+        _write(self.mirror / 'synced' / 'SKILL.md', 'old\n')
+        drifted = slm.sweep_all(repo_root=self.repo, mirror_root=self.mirror,
+                                backup_root=self.backup, check=False)
+        self.assertEqual(drifted, [])
+        self.assertEqual((self.mirror / '_archive-x' / 'SKILL.md').read_text(encoding='utf-8'), 'old\n')
+        self.assertEqual((self.mirror / 'synced' / 'SKILL.md').read_text(encoding='utf-8'), 'old\n')
+
+    def test_sync_skill_returns_skipped_status_and_copies_nothing(self):
+        result = slm.sync_skill('data-skill', repo_root=self.repo, mirror_root=self.mirror)
+        self.assertEqual(result, 'data-skill: no SKILL.md in local dir (data-only, not a mirror), skipped')
+        self._assert_untouched()
+
+    def test_normal_mirror_still_syncs_alongside_data_only_dir(self):
+        _write(self.repo / 'ok-skill' / 'SKILL.md', 'ok v2\n')
+        _write(self.mirror / 'ok-skill' / 'SKILL.md', 'ok v1\n')
+        drifted = slm.sweep_all(repo_root=self.repo, mirror_root=self.mirror,
+                                backup_root=self.backup, check=False)
+        self.assertEqual(drifted, ['ok-skill'])
+        self.assertEqual((self.mirror / 'ok-skill' / 'SKILL.md').read_text(encoding='utf-8'), 'ok v2\n')
+        self._assert_untouched()
+        _write(self.repo / 'ok-skill' / 'SKILL.md', 'ok v3\n')
+        self.assertIn('synced 1 file', slm.sync_skill('ok-skill', repo_root=self.repo, mirror_root=self.mirror))
+
+
 class SweepSafety(FixtureTestCase):
     def test_mirror_dirs_without_repo_counterpart_are_untouched(self):
         # ~/.claude/skills holds synced/ and _archive_* trees that are not skills.

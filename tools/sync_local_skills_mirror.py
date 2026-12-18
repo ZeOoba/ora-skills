@@ -21,6 +21,14 @@ and for every skill that ALREADY has a local mirror under ~/.claude/skills/,
 re-copies the current bundled content over it. It deliberately does NOT create
 new mirrors for skills that were never locally mirrored -- update-in-place only.
 
+2026-12-18 (Automation Audit R41, duplicate-listing dedupe): Claude Code listed
+county-parcel-screen twice (the store copy and this local mirror). The fix moves the
+mirror's SKILL.md out of ~/.claude/skills while its private, untracked data/ folder
+stays in place for scripts that read it by absolute path. A skill whose local dir
+keeps only private data must not get SKILL.md recreated, so a directory counts as a
+mirror ONLY if it contains SKILL.md; sync_skill and sweep_all skip anything else
+(and _archive* and synced dirs), and never run retire_stale_private on it.
+
 Usage:
   python tools/sync_local_skills_mirror.py [<commit>]   # default HEAD (post-commit)
   python tools/sync_local_skills_mirror.py --all        # sweep every mirror (post-merge,
@@ -51,6 +59,8 @@ def sync_skill(skill: str, repo_root: Path = REPO, mirror_root: Path = LOCAL_SKI
     mirror_dir = mirror_root / skill
     if not mirror_dir.is_dir():
         return f'{skill}: no local mirror, skipped'
+    if not (mirror_dir / 'SKILL.md').is_file():
+        return f'{skill}: no SKILL.md in local dir (data-only, not a mirror), skipped'
     try:
         src_files = skill_source_files(skill, repo_root=repo_root)
     except Exception as exc:  # noqa: BLE001 - never block the commit
@@ -104,6 +114,8 @@ def sweep_all(repo_root: Path = REPO, mirror_root: Path = LOCAL_SKILLS_DIR,
     dirty = dirty_skills(repo_root)
     for mirror_dir in sorted(p for p in mirror_root.iterdir() if p.is_dir()):
         skill = mirror_dir.name
+        if skill.startswith('_archive') or skill == 'synced' or not (mirror_dir / 'SKILL.md').is_file():
+            continue  # data-only / archive dirs are not mirrors (R41)
         if not (repo_root / skill / 'SKILL.md').is_file():
             continue
         if not check:

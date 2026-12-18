@@ -41,7 +41,7 @@ export const meta = {
 //   deliverable without that QC gate.
 // -------------------------------------------------------------------------
 
-const SKILL = 'C:/Users/Owner/.claude/skills/county-parcel-screen/SKILL.md'
+const SKILL = 'C:/Users/Owner/ora-skills/county-parcel-screen/SKILL.md'
 const PY = 'C:/Users/Owner/AppData/Local/Programs/Python/Python313/python.exe'
 const PIPELINE_DB = '46c8a5c68b374c53a10d0f55c97613e5' // Acquisition Pipeline Tracker (data source bcfe4a03-7e61-4ac1-a0bb-c44174fa138b)
 
