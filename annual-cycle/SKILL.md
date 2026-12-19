@@ -4,7 +4,7 @@ description: "Use for ORA's year-end and annual planning cycle: annual close, an
 license: ORA Internal
 ---
 
-# Annual Cycle (v1.3)
+# Annual Cycle (v1.4)
 
 ## BODY TRIGGERS
 
@@ -65,6 +65,7 @@ Runs after the fiscal year closes, never in December: a December run reviews an 
 6. Output: Year-In-Review (DOCX, ORA Style) for LP communication and internal archive.
 
 ### Acquisition Doctrine Back-Test (December, after the 15th)
+**Prune review input (v1.4, D56; Gabriel ratified 2026-12-19, in-turn):** the cloud scheduled task "ORA yearly prune review" runs on December 16 and leaves a Notion page "Prune Review <date>" (every owned asset HOLD / WATCH / REVIEW against the ORA Constants sell triggers and each asset business plan) plus an Outlook draft to Gabriel. Read it at this session; each REVIEW asset goes to `disposition-analysis`. The review is a screen; no sale follows from it without Gabriel's decision.
 `acquisition-underwriting` names this skill as its back-test home. Scorecard weights move only at this session; floors and standing defaults Gabriel ratified in-turn during the year are re-confirmed here, and every single-incident Rule Evidence entry sunsets here (its RULE EVIDENCE admission rule). No scheduled task convenes it: `ora-year-end-review` runs in February and does not cover it. Gabriel convenes it after the December run of `ora-passed-deal-tracker` (the 15th), whose clearing-price tabulation is one of its inputs. The method is `acquisition-underwriting/references/outcome-feedback-and-backtest.md`; read it before convening.
 1. **Agenda (by December 10).** From the ora-skills repo run `python tools/backtest_agenda.py --session-date <YYYY-MM-DD> --patches <staged patch folder>`. It is read-only and lists the Rule Evidence entries at their sunset, evidence-ledger integrity problems (duplicate IDs, single-incident rules with no sunset), the REFINED and VALIDATED lessons in `memory/deal-decision-ledger.md`, and each staged patch's base status. A 2026 package was staged on 2026-10-17 at `OneDrive…\Business\Investment Candidates -- 2026\Claude outputs\2026-12_Backtest-Package\`; its doctrine patches were built on v4.29 and v4.32 and must be re-based before the session.
 2. **Dataset (by December 10).** Work the Pre-December checklist in the reference: refresh realized marks from the live Master Workbook, enter the construction-cost deflator, score each closed deal from its at-acquisition documents, fill Variance_Review for deals past 12, 24 or 36 months, and add deals closed since. A missing input is a stated gap, never an estimate.
@@ -135,6 +136,7 @@ Tools live in `OneDrive…\Business\Taxes Estimated + Returns\_ora-tax-tools\` (
 - acquisition-underwriting (back-test method and Rule Evidence ledger), acquisition-underwriting-eval-harness (post-ratification replay), market-monitor (drift sweep), `tools/backtest_agenda.py` (agenda)
 
 ## Changelog
+- **v1.4 (2026-12-19):** D56. The December back-test reads the yearly prune review (cloud scheduled task, Dec 16) and sends each REVIEW asset to disposition-analysis. No constant or governor changed.
 - **v1.3 (2026-11-05):** Added the Acquisition Doctrine Back-Test workflow and its two calendar rows. `acquisition-underwriting` and `ora-passed-deal-tracker` both named this skill as the back-test's home, but it had no row, no section and no trigger, so the only session where scorecard weights can move had nothing to convene it, and 14 Rule Evidence entries sunset at it (13 explicit, 1 by the single-incident default). The workflow is manual (Gabriel convenes) and is fed by the new read-only `tools/backtest_agenda.py`. Also: Annual Budget Assembly step 1 names its P&L source and a 60-day staleness label; Outputs naming now matches what both tasks write; the SharePoint mirror is marked manual, since neither task does it. No scored or governor constant changed.
 - **v1.2 (2026-10-30):** Year-in-review moved from December 15 to the last business day on or before February 28, matching the 2026-04-28 correction recorded in the archived task spec: a December run cannot review a complete fiscal year. Budget kickoff is now the first business day of November. Both tasks were re-registered on the CC/MCP fleet the same day (they had been registered on neither fleet). No governor constant changed.
 - **v1.1 (2026-10-15):** Added the Personal 1040 Review workflow, using the K-1 tie-out script and a five-point lint built from the TY2025 findings. Also added the depreciation schedule roll-forward, the quarterly estimate and monthly REP checks in the calendar, and the effective-rate rule for tax planning.
