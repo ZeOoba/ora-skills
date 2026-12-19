@@ -3,7 +3,7 @@ name: add-target-market
 description: "Use when Gabriel ratifies a new ORA acquisition target market or cluster (or promotes entry to established): runs the full parity sweep across target-markets.json, acquisition-underwriting, deal-comparison, market-monitor, daily-brief, scan tasks, Notion selects and memory."
 ---
 
-# Add Target Market (parity sweep) (v1.0)
+# Add Target Market (parity sweep) (v1.1)
 
 A market is ratified in one sentence and implemented in a dozen places. Louisville (2026-08-05) was reported at full parity while three consumer skills stayed stale for 10 days (`target-markets.json` changelog_1_10). Chicago–Greater Cook County (2026-09-29) touched two skill cards, two Notion selects and a multi-block Code patch. This skill makes the sweep one procedure with a closing proof.
 
@@ -24,7 +24,7 @@ A market is ratified in one sentence and implemented in a dozen places. Louisvil
 
 | # | Target | Change |
 |---|---|---|
-| 1 | `ora-skills/target-markets.json` (repo root, the ONLY source) | cluster record, `acceptable_states` if a new state, version + `updated`, `changelog_1_N` |
+| 1 | `ora-skills/target-markets.json` (repo root, the ONLY source) | cluster record (including a `replacement_cost_moat` block seeded `UNTESTED`, D53), `acceptable_states` if a new state, version + `updated`, `changelog_1_N` |
 | 2 | Consumer packages (acquisition-underwriting, deal-comparison, market-monitor, daily-brief) | **Do NOT copy the JSON into skill dirs.** `tools/package_skills.py` injects the repo-root file at package time (SHARED_ROOT_DEPS); a copy in the skill dir creates a duplicate zip entry. Repackage all four via `package-and-stage-skill`; Gabriel clicks Save |
 | 3 | `Investment Candidates -- 2026/target-markets.json` mirror | byte copy of #1 (OneDrive Business write — ask once) |
 | 4 | acquisition-underwriting SKILL.md | Gate 3 cluster list + Nth-cluster sentence; exit-cap line; RCT row (+ DENOMINATOR list if proxy); reassessment row if new state; drift-sweep market count; changelog entry within the 2,000-char cap |
@@ -50,3 +50,8 @@ A market is ratified in one sentence and implemented in a dozen places. Louisvil
 ## Out of scope
 
 Scorecard weights, Stage 1 floors and governor constants never change in this procedure. Promoting a cluster from entry to established also changes Ruling 3 satellite eligibility and deal-comparison's score (4 → 6); run the same touch list with that change.
+
+## Changelog
+
+- v1.1 (2026-12-19): D53. Touch-list row 1 seeds the new cluster's `replacement_cost_moat` block as `UNTESTED`; market-monitor's MARKET SELECTION TESTS fills it. No other step changed.
+- v1.0: initial parity sweep.

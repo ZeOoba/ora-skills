@@ -3,7 +3,7 @@ name: market-monitor
 description: "Use for industrial market intelligence across ORA target markets: market updates, vacancy, rent growth, supply pipeline, absorption, cap rate trends, market or submarket comparison, market block refresh."
 ---
 
-# Market Monitor (v1.10.1)
+# Market Monitor (v1.11)
 
 ## BODY TRIGGERS
 
@@ -128,7 +128,9 @@ When comparing markets for acquisition allocation, evaluate:
 | Net Absorption (SF, trailing 12mo) | CBRE/JLL/Cushman quarterly reports | "[Market] industrial absorption [Year]" |
 | Supply Under Construction | CoStar, CBRE | New development pipeline |
 | Cap Rate Range (sub-50K SF deals) | CoStar comps, Crexi, broker packages | Recent sales under USD 10M |
-| Replacement Cost (Class B/C) | Local contractors, RS Means | Estimate USD 75-120/SF depending on market |
+| Replacement Cost (Class B/C) | acquisition-underwriting RCT v03 (private table, run time only) | Never estimate here; the moat test below compares it with recorded sale prices |
+| Replacement-cost moat (D53) | MARKET SELECTION TESTS below | PASS / FAIL / INSUFFICIENT-DATA |
+| ORA density | Live Master Workbook property list | ORA buildings per submarket, read at run time |
 | Population/Job Growth | BLS, Census | 5-year trend |
 
 ---
@@ -163,7 +165,8 @@ Track these macro signals that affect ORA's target tenant base:
 ### Market Comparison (triggered by "compare markets" or deal evaluation)
 1. Pull current vacancy, rent, cap rate data for 2+ markets
 2. Score each market on the comparison matrix
-3. Recommend optimal market for next acquisition
+3. Run MARKET SELECTION TESTS (below) for each market compared and add the moat and density columns
+4. Recommend optimal market for next acquisition, preferring moat PASS and existing ORA density when other metrics are close (D53; reporting and prioritization only, never a gate)
 
 ### Market Block Refresh (triggered by "refresh the market block", by disposition-om when a city's block is missing or past `refresh_after_days`, or after any full market run for a city that has a block)
 Keeps one shared, dated market block per city that every OM and memo pulls from, instead of hand-entering figures per deal.
@@ -232,6 +235,17 @@ ORA Deployment Priority: [rank all active markets]
 ```
 The `|` separates established clusters (live metrics expected) from entry-phase clusters (cite a metric only once independently sourced; never fabricate).
 
+## MARKET SELECTION TESTS (v1.11 — D53, Gabriel ratified 2026-12-19, in-turn)
+
+ORA concentrates in submarkets where new shallow-bay construction costs more than existing buildings trade for, and builds density there. Doctrine: `target-markets.json` → `market_selection_doctrine_d53`. Reporting and prioritization only: never a gate, score or floor, and never a reason to add a cluster (the cluster freeze still governs).
+
+Triggered by "market selection test", "replacement-cost moat", any Market Comparison run, and every Market Block Refresh.
+
+1. **Moat test, per cluster:** median recorded sale price per SF of shallow-bay industrial/flex buildings under 50,000 SF, trailing 24 months (`county-sales-monitor` feed and the Notion comps database; dedupe portfolio and non-arm's-length sales). At least 5 sales, else `INSUFFICIENT-DATA`. Compare with the cluster's RCT v03 LOW (all-in) from acquisition-underwriting's private RCT table, read at run time. Median below LOW → `PASS`; at or above → `FAIL`.
+2. **Never commit a figure.** The RCT value and the gap appear in the run output only. A status change is written to the cluster's `replacement_cost_moat` block in the repo-root `target-markets.json` (status, sales count, window, as_of, source; bump `version` and `updated`) through a normal PR, never by copying the JSON into a skill folder.
+3. **Density, per submarket:** count ORA-owned buildings by submarket from the live Master Workbook property list. Never store the counts; report them with the read date. A mirror more than 7 days old is STALE and is labelled so.
+4. **Output:** one row per cluster: moat status (with sales count and window), density by submarket, and a one-line read ("moat + density", "moat, no density yet", "no moat"). Unknowns are reported as unknown, never estimated.
+
 ## DOCTRINE-DRIFT REPORT (v1.5)
 
 On every full market run, diff the live print against the corresponding standing constants in `acquisition-underwriting` and report — **never auto-update** — any divergence beyond threshold:
@@ -251,6 +265,7 @@ On every full market run, diff the live print against the corresponding standing
 
 ## Changelog
 
+- v1.11 (2026-12-19): D53 (Gabriel ratified 2026-12-19, in-turn). Added MARKET SELECTION TESTS: per-cluster replacement-cost moat test (median sub-50K SF sale price vs RCT v03 LOW, figures at run time only) and ORA density per submarket from the live Master Workbook. Market Comparison runs both; the matrix's stale "USD 75-120/SF" replacement-cost estimate is replaced by the RCT v03 pointer. Reporting only; no score, gate, floor or governor constant changed.
 - v1.10.1 (2026-12-13): A landlord entity name removed from the exposure list; the property label stays (public repo). No procedure, check, figure or governor constant changed.
 - v1.10 (2026-12-01): Added Market Block Refresh. One shared, dated JSON market block per city in `Data Accumulated\market-blocks\` that disposition-om (v1.1) merges into every OM, replacing per-deal hand entry. First block: `columbus-oh.json`, seeded from published broker market reports. No target-market data, scoring, constant or governor changed.
 - v1.9.1 (2026-11-14): Wording only: dollar figures in the body now read "USD n" with no dollar sign before a digit, because a skill invoked with arguments has every dollar-digit sequence in its body replaced by an argument token (`tools/lint_skill_dollar_args.py`). No value, rule, threshold or constant changed.

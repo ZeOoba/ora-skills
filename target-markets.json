@@ -1,8 +1,9 @@
 {
   "$schema_note": "Canonical single source of truth for Oxford Realty Advisors acquisition target markets. Skills, scheduled tasks, and the Notion Acquisition Pipeline 'Market' field must stay in parity with this file. If any skill body diverges from this list, THIS FILE WINS. Enforced monthly by the ora-skill-text-audit scheduled task (target-market parity pattern class).",
   "known_provisional_addition_2026_07_16": "acquisition-underwriting (v3.4, 2026-06-22) added Louisville KY as a 10th entry-phase cluster within its own governance, with sourced rationale (UPS Worldport anchor, GE Appliances $490M reshoring, Riverport pricing) and its own 7.75% exit cap — but it was never ratified into THIS file. Gabriel's 2026-07-16 ruling (ora-skill-text-audit F3/F4): keep it PROVISIONAL, not fully ratified — do not add Louisville KY as a 10th canonical cluster here until Gabriel formally ratifies it. acquisition-underwriting now carries an explicit provisional caveat at Gate 3 and its exit-cap table. This note exists so future audit runs don't re-flag the Louisville reference as unexplained drift — it's known, and intentionally not yet resolved either way. **[RATIFIED 2026-08-05 — superseded, see changelog_1_7.]** Gabriel formally ratified Louisville KY as a 10th canonical entry-phase cluster 2026-08-05, in-turn, during a review that found the PROVISIONAL split had gone six weeks unresolved. Retained here verbatim for audit trail per this file's own convention (see changelog_1_4).",
-  "version": "1.16",
-  "updated": "2026-11-27",
+  "version": "1.17",
+  "updated": "2026-12-19",
+  "changelog_1_17": "D53 (Gabriel ratified 2026-12-19, in-turn; Rexford lessons memo): added top-level market_selection_doctrine_d53 and a replacement_cost_moat block on every cluster (status UNTESTED until market-monitor's MARKET SELECTION TESTS run fills it; status, sales count, window and date only, never an RCT figure). ORA density per submarket is read live from the Master Workbook at run time and never stored here. No cluster added or removed; no exit cap, RCT figure, score, gate or governor changed.",
   "changelog_1_16": "Provenance-only confidentiality scrub (Gabriel 2026-11-27): pursuit addresses and their per-SF figures removed from the 2026-07-14 Baltimore basis-flip notes (now two Baltimore candidates, P-17 and P-18) and from the Louisville source note; the Cook County changelog_1_11 note now names the 2026-09-29 portfolio as Pursuit P-33, and the Cook property_tax_regime drops the parcel-derived effective-rate range taken from that deal; the Des Moines proxy note names its candidate as Pursuit P-39. No market, benchmark, floor, rate or governor value changed.",
   "changelog_1_15": "RCT v03 LOW mirror block emptied (public repo; Gabriel 2026-11-13 decision to move the RCT table to runtime config). The figures live only in the private rct-table.local.json that tools/package_skills.py ships inside each consuming skill. The Chicago caveat no longer quotes the re-derived POINT, and the RCT build parameters (size premium, soft-cost multiplier, escalation) are no longer quoted (Gabriel 2026-11-13: scrub the derivation inputs too). No market, score or governor changed.",
   "changelog_1_6": "Documentary-only change (ora-skill-text-audit F3/F4 close-out) — no market data, scores, or governors changed. Added known_provisional_addition_2026_07_16 recording Gabriel's ruling that Louisville KY stays provisional (not a 10th canonical cluster) pending formal ratification; see acquisition-underwriting v3.4 for the original rationale and its now-added caveat.",
@@ -22,6 +23,14 @@
     "entry_phase_cluster": 4,
     "isolated_non_target": 1,
     "note": "Entry-phase clusters score 4 ('new target market'), NOT 1 ('isolated'); they graduate to 6 once a beachhead property closes. No prior new-market penalty applies to any listed cluster."
+  },
+  "market_selection_doctrine_d53": {
+    "status": "RATIFIED 2026-12-19 (D53, ORA Decision Log). Reporting and prioritization only: never a gate, score or floor; never overrides Gate 3 or the cluster freeze.",
+    "principle": "Concentrate capital in submarkets where building new shallow-bay space costs more than existing buildings trade for (a replacement-cost moat), and build ORA density there.",
+    "moat_test": "PASS when the median recorded sale price per SF of shallow-bay industrial/flex buildings under 50,000 SF in the cluster (trailing 24 months; county-sales-monitor feed and the Notion comps database; at least 5 sales) is below the cluster's RCT v03 LOW (all-in) from acquisition-underwriting's private RCT table. FAIL when at or above. INSUFFICIENT-DATA under 5 sales. The RCT figure and the gap are computed at run time and reported in the run output only; this file stores status, sales count, window and date, never a figure.",
+    "density_metric": "Number of ORA-owned buildings per submarket, read live from the Master Workbook property list at run time (never hard-coded or stored here, per the portfolio-figures rule).",
+    "owner": "market-monitor MARKET SELECTION TESTS section; add-target-market seeds the block as UNTESTED for any new cluster",
+    "consumers": "market-monitor (Market Comparison table columns); acquisition-underwriting STAGE 2.4 DENSITY line (v4.83); deal-comparison (portfolio fit narrative, reporting only)"
   },
   "replacement_cost_doctrine": {
     "status": "SUPERSEDED 2026-07-14 (SAME DAY). This file no longer carries an operative basis benchmark. THE SINGLE DENOMINATOR IS **RCT v03**, in the acquisition-underwriting skill (per-metro LOW/POINT/HIGH; basis divides by LOW; floor = linear vintage ramp 65% at <=1995 -> 60% at >=2005). This block is retained ONLY as the audit trail of how RCT v03 was sourced. DO NOT SCREEN OFF ANYTHING IN THIS FILE.",
@@ -107,6 +116,7 @@
   "clusters": [
     {
       "market": "Columbus OH",
+      "replacement_cost_moat": {"status": "UNTESTED", "sales_count": null, "window": null, "as_of": null, "source": null},
       "state": "OH",
       "status": "established",
       "tier": "primary",
@@ -132,6 +142,7 @@
     },
     {
       "market": "Kansas City MO/KS",
+      "replacement_cost_moat": {"status": "UNTESTED", "sales_count": null, "window": null, "as_of": null, "source": null},
       "state": "MO",
       "status": "established",
       "tier": "primary",
@@ -158,6 +169,7 @@
     },
     {
       "market": "Indianapolis IN",
+      "replacement_cost_moat": {"status": "UNTESTED", "sales_count": null, "window": null, "as_of": null, "source": null},
       "state": "IN",
       "status": "established",
       "tier": "primary",
@@ -184,6 +196,7 @@
     },
     {
       "market": "Maryland (Baltimore/DC)",
+      "replacement_cost_moat": {"status": "UNTESTED", "sales_count": null, "window": null, "as_of": null, "source": null},
       "state": "MD",
       "status": "established",
       "tier": "primary",
@@ -211,6 +224,7 @@
     },
     {
       "market": "Cincinnati OH",
+      "replacement_cost_moat": {"status": "UNTESTED", "sales_count": null, "window": null, "as_of": null, "source": null},
       "state": "OH",
       "status": "established",
       "tier": "primary",
@@ -238,6 +252,7 @@
     },
     {
       "market": "Madison WI",
+      "replacement_cost_moat": {"status": "UNTESTED", "sales_count": null, "window": null, "as_of": null, "source": null},
       "state": "WI",
       "status": "established",
       "tier": "primary",
@@ -260,6 +275,7 @@
     },
     {
       "market": "Grand Rapids MI",
+      "replacement_cost_moat": {"status": "UNTESTED", "sales_count": null, "window": null, "as_of": null, "source": null},
       "state": "MI",
       "status": "entry_phase",
       "tier": "primary",
@@ -302,6 +318,7 @@
     },
     {
       "market": "Richmond VA",
+      "replacement_cost_moat": {"status": "UNTESTED", "sales_count": null, "window": null, "as_of": null, "source": null},
       "state": "VA",
       "status": "entry_phase",
       "tier": "primary",
@@ -349,6 +366,7 @@
     },
     {
       "market": "Des Moines IA",
+      "replacement_cost_moat": {"status": "UNTESTED", "sales_count": null, "window": null, "as_of": null, "source": null},
       "state": "IA",
       "status": "entry_phase",
       "tier": "primary",
@@ -391,6 +409,7 @@
     },
     {
       "market": "Louisville KY",
+      "replacement_cost_moat": {"status": "UNTESTED", "sales_count": null, "window": null, "as_of": null, "source": null},
       "state": "KY",
       "status": "entry_phase",
       "tier": "primary",
@@ -440,6 +459,7 @@
     },
     {
       "market": "Chicago–Greater Cook County IL",
+      "replacement_cost_moat": {"status": "UNTESTED", "sales_count": null, "window": null, "as_of": null, "source": null},
       "state": "IL",
       "status": "entry_phase",
       "tier": "primary",
