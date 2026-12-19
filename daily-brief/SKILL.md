@@ -221,7 +221,7 @@ Execute Notion/HubSpot checks:
 
 4e — Data feeds (v2.19): read every `*.json` in `C:\Users\Owner\.ora-private\status\` (schema `ora.feed-status/1`; written by the `pm-export` and `recorded-sales` importers). One line per feed, judged from the file's own fields, never its modified time:
 
-- fresh: `[feed]: fresh (as of [as_of], [rows] rows)`. Fresh means the calendar days since `last_success` do not exceed `stale_after_days`.
+- fresh: `[feed]: fresh (as of [as_of], [rows] rows)`. Fresh means the calendar days since `last_success` do not exceed `stale_after_days`. For `recorded-sales`, `as_of` is the county-sales monitor's last Coverage run date, so an old `as_of` there means the monitor stopped, not the importer.
 - `[feed]: STALE [N] days (limit [stale_after_days])` when older, and `[feed]: no successful import yet` when `last_success` is null.
 - `[feed]: fresh, errors: [codes verbatim]` when `errors` is non-empty. The codes are counts, never names.
 - Tag `[STALE: YYYY-MM-DD]` on any feed whose `as_of` is more than 45 days old, per the data-vintage banner below.

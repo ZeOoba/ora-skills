@@ -245,10 +245,10 @@ Judge each file from its contents, never from the file's modified time. Take `ag
 | `FEED-NO-SUCCESS` | `last_success` is null (the importer has only ever failed) | ⚠️ |
 | `FEED-STALE` | `age_days` is greater than the file's own `stale_after_days` | ⚠️ |
 | `FEED-ERRORS` | `errors` is non-empty (quote each code verbatim; they are counts and codes, never names) | ⚠️ |
-| `STALE-DATA` | `as_of` is more than 45 days before today (same threshold as the daily brief) | ⚠️, appended to the row |
+| `STALE-DATA` | `as_of` is more than 45 days before today (same threshold as the daily brief; for `recorded-sales` it means the monitor itself has not run) | ⚠️, appended to the row |
 | fresh | none of the above | ✅ |
 
-`recorded-sales` `as_of` is the import run date, not the newest sale. The county-sales job check in Step 1.75 owns the source side: when it already reports a `JOB-*`, `COVERAGE-*` or `COUNTY-*` finding, put the `recorded-sales` row under the same incident instead of raising a second one.
+`recorded-sales` `as_of` is the county-sales monitor's newest Coverage Run Date (the import run date only when the pull carried no Coverage row), not the newest sale. The county-sales job check in Step 1.75 owns the source side: when it already reports a `JOB-*`, `COVERAGE-*` or `COUNTY-*` finding, put the `recorded-sales` row under the same incident instead of raising a second one.
 
 Report one line per feed in the off-fleet subsection, e.g. `Feeds: pm-export fresh (as of 2026-12-17, 3 rows) · recorded-sales STALE 11 days (limit 9)`. This step is report-only: ⚠️ rows go to the Notion status page and never trigger the Step 4 alert email on their own. Never call an import script or edit `~/.ora-private/`.
 ### Step 2 — Search Notion for evidence of execution
