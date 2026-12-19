@@ -3,7 +3,7 @@ name: "lease-generation"
 description: "Use to turn an LOI, term sheet or typed deal terms into an execution-ready new lease on ORA paper, with a redline and LOI conformance memo. Triggers: generate the lease, draft the lease from this LOI, new lease for a suite. Not amendments (lease-addendum) or grading (lease-form-qc). Draft only."
 ---
 
-# lease-generation — LOI/term sheet → execution-ready ORA lease (v1.5)
+# lease-generation — LOI/term sheet → execution-ready ORA lease (v1.6)
 
 ## BODY TRIGGERS
 
@@ -80,7 +80,7 @@ never in an execution copy; B = Rules and Regulations; C = Landlord Work spec, o
 2. `python3 scripts/xref_audit.py <clean.docx>` → section map + findings. Zero HIGH; every "Exhibit referenced but not
    attached" resolved or listed as an open item; unfilled tokens = BLOCK.
 3. `lease-form-qc` scanner on the clean file. Target **0/52** on a master-derived lease. Acceptable residuals must be
-   named and justified in the memo: F5 (Ohio seal check — inapplicable in MD/other seal states), T1 blanks deliberately
+   named and justified in the memo: F5 (Ohio seal check — inapplicable in MD/other seal states), F21 on v3.x with M-02 (see M-02), T1 blanks deliberately
    left for the tenant (or convert to underscores), B7 only if Gabriel chose Premises-only notice.
 4. **LOI conformance matrix**: one row per register field → lease section → CONFORMS / CONFORMS+ / PARTIAL /
    MISSING / CONFLICT. Nothing ships with PARTIAL/MISSING/CONFLICT unless Gabriel resolved it as a gate.
@@ -130,6 +130,15 @@ notice-to-quit waiver, state-specific items).
 - `package-and-stage-skill`: package into ora-skills via tools/package_skills.py.
 
 ## Changelog
+- v1.6 (2026-12-19) — **lease wording changed (Gabriel in-turn 2026-12-19):** M-02 no longer leaves a fixed Commencement
+  Date on the front page, which on the v3.x form controls over the body and would override the delivery formula.
+  Adds front-page lines for both forms, a v3.x Term paragraph that keeps the form's payment, insurance and early-entry
+  terms, and two delay-clause edits: Tenant Delay cannot move the start before the Target Commencement Date, and v3.x
+  omits rent for early entry. Five more approved edits: signing and early-entry sums are excepted from the delay
+  clause; the v2.x expiry no longer adds a month on a first-of-month start; the v2.x body drops its fixed base year and
+  takes effect on full execution; v3.x makes rent for a partial first month due at the start, not at signing. Used only with Landlord Work; it drops the v3.x late-signing clause. Corrects the
+  placement instruction, which would have overwritten the v2.x Lease Year definition. Explains what F21 should and
+  should not report. No engine or gate change.
 - v1.5 (2026-12-19) — **lease wording changed (Gabriel in-turn 2026-12-19):** M-01's as-is carve-out is now written out
   in full for each form, used only with Landlord Work. On the v3.x form it also reaches "no obligation to make any
   alterations or improvements", which the old shorthand left unclear. It now excepts Landlord's obligation to perform
