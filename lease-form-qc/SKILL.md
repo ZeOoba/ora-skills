@@ -3,7 +3,7 @@ name: "lease-form-qc"
 description: "Pre-execution QC gate (PASS/FAIL) for leases on ORA's own landlord form, NNN or MG, before any lease goes to a tenant or broker. Also the sole path for grading an existing lease against its LOI (LOI-Lease Audit). Triggers: QC this lease, check before signing, does the lease match the LOI."
 ---
 
-# Lease Form QC — Oxford Realty Advisors own paper (v2.12.3; v2.12.1: A1/F21/F25 hardened, fixed Commencement Date passes F21; v2.12: A1/F21/F25 rescoped, L1 prepaid-rent and R1 readability on v3.x; v2.11: mutation suite — every check must be able to fail; v2.10: v3.0 short-form mode + `--form` + power-rights standard FP1–FP8; v2.9 F19–F21; v2.8 LOI-Lease Audit + --loi-audit)
+# Lease Form QC — Oxford Realty Advisors own paper (v2.12.4; v2.12.1: A1/F21/F25 hardened, fixed Commencement Date passes F21; v2.12: A1/F21/F25 rescoped, L1 prepaid-rent and R1 readability on v3.x; v2.11: mutation suite — every check must be able to fail; v2.10: v3.0 short-form mode + `--form` + power-rights standard FP1–FP8; v2.9 F19–F21; v2.8 LOI-Lease Audit + --loi-audit)
 
 ## BODY TRIGGERS
 
@@ -22,7 +22,7 @@ v2.7; scripted v2.8) further down — `--loi-audit` runs the scan and the matrix
 the intake and reverse pass are the work the scanner cannot do. If there is no drafted lease yet, the request is
 `lease-generation`, not this skill.
 
-## REFERENCE INDEX (v2.12.3 — the governing core is this file; the sections below moved VERBATIM to references/)
+## REFERENCE INDEX (v2.12.3 — the governing core is this file; the sections below moved VERBATIM to references/; "Preventing recurrence" rewritten in v2.12.4)
 
 | Read | When |
 |---|---|
