@@ -1199,9 +1199,9 @@ class CodeOnlySkillSet(unittest.TestCase):
 
     def test_deliberately_unpublished_is_unchanged(self):
         # annual-cycle left the set 2026-11-30 (Gabriel's re-publish decision).
+        # capex-budgeting, cash-position-monitor and deal-retirement left 2026-12-19 (same).
         self.assertEqual(set(package_skills.DELIBERATELY_UNPUBLISHED),
-                         {'capex-budgeting', 'cash-position-monitor',
-                          'deal-retirement', 'investor-relations'})
+                         {'investor-relations'})
 
 
 def _git(repo: Path, *args: str) -> str:

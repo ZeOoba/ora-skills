@@ -71,10 +71,11 @@ DESC_HISTORY_RE = re.compile(
 # v1.3 (skill_drift_report --publish-status, checked_at 2026-11-30T17:35:37Z), that
 # ora-annual-budget-kickoff and ora-year-end-review run it, and that its bundled
 # target-markets.json was REPO-AHEAD (the cache copy was stale) while this set hid it.
+# capex-budgeting, cash-position-monitor and deal-retirement removed 2026-12-19:
+# Gabriel's explicit decision to keep them published, given in-turn after being shown
+# that all three were INSTALLED and IN-SYNC while this set still listed them, so
+# candidates() would have hidden their next drift.
 DELIBERATELY_UNPUBLISHED: frozenset[str] = frozenset({
-    'capex-budgeting',
-    'cash-position-monitor',
-    'deal-retirement',
     'investor-relations',
 })
 

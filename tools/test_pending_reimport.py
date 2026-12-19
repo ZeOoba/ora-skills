@@ -881,12 +881,13 @@ class DeliberatelyUnpublished(FixtureTestCase):
         # 2026-11-30: annual-cycle left on Gabriel's explicit in-turn re-publish
         # decision (it was already installed and run by two scheduled tasks, while
         # this set hid its stale target-markets.json). Four remain.
+        #
+        # 2026-12-19: capex-budgeting, cash-position-monitor and deal-retirement left on
+        # Gabriel's explicit in-turn decision to keep them published (all three were
+        # already installed and in sync). One remains.
         self.assertEqual(
             pr.DELIBERATELY_UNPUBLISHED,
-            frozenset({
-                'capex-budgeting', 'cash-position-monitor',
-                'deal-retirement', 'investor-relations',
-            }),
+            frozenset({'investor-relations'}),
         )
 
     def test_cmd_candidates_reports_suppressed_skills(self):
