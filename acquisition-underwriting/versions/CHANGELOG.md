@@ -5,6 +5,7 @@ Created 2026-10-23 (v4.35). The body of SKILL.md is authoritative; this file is 
 ## Version index
 | Version | Date | Ratifier | Summary (200 chars max) | Constants changed | Evidence ID |
 |---|---|---|---|---|---|
+| v4.84 | 2026-12-19 | Gabriel, by merging this PR (in-turn yes required) | Screen packet carries the 12 IRR add-on inputs of engine ruleset 2.1.0 (tenancy path, credit, term, guaranty, environmental, competency); unknown = omitted. Tooling only. | none | n/a (tooling; RE-4.59-1) |
 | v4.83 | 2026-12-19 | Gabriel, 2026-12-19, in-turn (D54, D55 ratified); merge on his yes | STAGE 2.4 next-best-use test (debt paydown, density add, owned-asset capex) flags before LOI; Gate 6 adds ground-up development. No constant or governor change. | none | RE-4.83-1, RE-4.83-2 |
 | v4.82 | 2026-12-18 | Gabriel, by merging this PR (in-turn yes required; his 2026-12-18 in-turn decision: "Draft PR for review"; D23) | Single/two-tenant path: row 6 scores credit, term, guaranty, rent-to-market; row 7 credits demising at expiry; add-on (b) tiered +100/+50/+0. Weights, DSCR, LTV unchanged. | scorecard row 6 and row 7 cells and IRR add-on (b), on the path only; category weights unchanged | RE-4.82-1, RE-4.82-2 |
 | v4.81 | 2026-12-18 | Gabriel, by merging this PR (in-turn yes required) | Core-first split: router, gates, governors, QC Gate lead SKILL.md; rest moved VERBATIM to 8 references/ files (7 operative plus version-index.md). One hash-stamp step added; no number changed. | none | n/a (structure only) |
@@ -149,6 +150,14 @@ Fields per the RULE EVIDENCE section of SKILL.md. Values not in the original ent
 | RE-4.30-1 | Ancillary-income abstraction (Rule 9) | 1: Pursuit P-07 (Kansas City), 2026-10-17 (telecom ground lease with many renewal terms; model stopped years short of the outside date) | [UNQUANTIFIED] | ORA-OBSERVED, EVIDENCE: SINGLE-INCIDENT | Next ancillary-income deal |
 
 ## Full entries (v4.36 onward)
+
+**v4.84 (2026-12-19):** **Screen packet: the twelve IRR floor add-on inputs.** Ratifier: Gabriel, by merging this PR (in-turn yes required). Output and tooling only; pairs with oxford-command-center PR #661 (acquisition ruleset 2.1.0, merged 2026-12-19 as `debc68e1`); an importer without that commit rejects the new keys.
+1. `scripts/screen_packet.py` accepts, with the contract's types and ranges: `singleTenant`, `singleTwoTenantPath`, `pathTenantCount`, `tenantCreditScore`, `remainingTermYears`, `tenantGuaranty`, `tenant2CreditScore`, `tenant2RemainingTermYears`, `tenant2Guaranty`, `environmentalHeavyUse`, `cleanPhaseTwo`, `newOperatingCompetency`. All nullable; packets without them stay valid.
+2. `references/screen-packet.md`: field map rows and an add-on section. An unknown fact is omitted and named in `left-null`, never written as `false`; an unknown credit is omitted, not scored 0; walk-solver defaults are not findings.
+3. The synthetic fixture is now a two-tenant deal that states all twelve; new test class `IrrAddOnInputs`.
+- Constants changed: none. No floor, add-on value, scorecard weight or governor moved: DSCR 1.25x, LTV 40% aggregate and 65% per-property are unchanged.
+- Rule Evidence: n/a (tooling; RE-4.59-1).
+- Open follow-ups: re-import the skill after this PR merges. SCREEN PACKET rule 6 in `references/pipeline-logging-and-outputs.md` still cites "IRR-floor add-ons the contract has no input for" as its example; that file is operative (an edit triggers the eval-harness replay), so reword it with the next doctrine change.
 
 **v4.83 (2026-12-19):** **Next-best-use test and no-ground-up-development gate (D54, D55).** Ratifier: Gabriel, 2026-12-19, in-turn (ratified D51-D57 from the Rexford lessons memo, "do all follow on work"); merge on his yes. Source: ORA Decision Log D54, D55; memo `2026-12-19_Rexford-Lessons_StrategyMemo_v01.docx`.
 1. New STAGE 2.4 in SKILL.md: the deal's 10-yr unlevered IRR at the walk is compared with A debt paydown (live Master Workbook debt, net of prepayment cost), B density add (best logged T1/T2 candidate in a submarket where ORA owns) and C owned-asset capex (best unfunded rent-raising project). NEXT-BEST-USE-FLAGGED when a sourced alternative returns at least as much; flag, not kill, but Gabriel sign-off before LOI. Unsourced alternatives are reported, never estimated. SCREEN runs line A only; UNDERWRITE and FULL run A, B, C. DENSITY line reported for the deal (supports D53).

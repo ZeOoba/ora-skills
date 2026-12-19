@@ -166,6 +166,54 @@ class ImporterFormatRejects(unittest.TestCase):
         self.assertRejects(mutate(lambda p: p["input"].__setitem__("ddKnown", None)), r"ddKnown")
 
 
+class IrrAddOnInputs(unittest.TestCase):
+    """v4.84: the twelve IRR floor add-on inputs (engine ruleset 2.1.0). Unknown = omitted or null, never false."""
+
+    BOOLS = ("singleTenant", "singleTwoTenantPath", "tenantGuaranty", "tenant2Guaranty",
+             "environmentalHeavyUse", "cleanPhaseTwo", "newOperatingCompetency")
+    CREDITS = ("tenantCreditScore", "tenant2CreditScore")
+    TERMS = ("remainingTermYears", "tenant2RemainingTermYears")
+    ALL = BOOLS + CREDITS + TERMS + ("pathTenantCount",)
+
+    def errs(self, field, value):
+        return SP.validate_packet(mutate(lambda p: p["input"].__setitem__(field, value)))
+
+    def test_fixture_states_all_twelve(self):
+        self.assertEqual(len(set(self.ALL)), 12)
+        for field in self.ALL:
+            self.assertIsNotNone(GOOD["input"].get(field), field)
+
+    def test_unknown_may_be_null_or_omitted(self):
+        for field in self.ALL:
+            self.assertEqual(self.errs(field, None), [], field)
+            self.assertEqual(SP.validate_packet(mutate(lambda p, f=field: p["input"].pop(f))), [], field)
+
+    def test_packet_without_any_of_the_twelve_stays_valid(self):
+        self.assertEqual(SP.validate_packet(mutate(lambda p: [p["input"].pop(f) for f in self.ALL])), [])
+
+    def test_accepted_values(self):
+        for field in self.BOOLS:
+            for v in (True, False):
+                self.assertEqual(self.errs(field, v), [], (field, v))
+        for field in self.CREDITS:
+            for v in (0, 1, 2, 3):
+                self.assertEqual(self.errs(field, v), [], (field, v))
+        for field in self.TERMS:
+            for v in (0, 4, 6.99, 25):
+                self.assertEqual(self.errs(field, v), [], (field, v))
+        for v in (1, 2):
+            self.assertEqual(self.errs("pathTenantCount", v), [], v)
+
+    def test_rejected_values(self):
+        cases = [(f, v) for f in self.BOOLS for v in (0, 1, "false", "unknown")]
+        cases += [(f, v) for f in self.CREDITS for v in (-1, 4, 2.5, True, False, "3")]
+        cases += [(f, v) for f in self.TERMS for v in (-0.1, float("inf"), float("nan"), True, "5")]
+        cases += [("pathTenantCount", v) for v in (0, 3, 1.5, True, "2")]
+        for field, v in cases:
+            errs = self.errs(field, v)
+            self.assertTrue(any(f"input.{field}:" in e for e in errs), (field, v, errs))
+
+
 class SkillProvenanceRules(unittest.TestCase):
     def test_left_null_is_required(self):
         p = mutate(lambda p: p["notes"].pop("left-null"))
@@ -206,7 +254,11 @@ class DecisionBlockNotes(unittest.TestCase):
             self.assertTrue(any(f"notes.{key}" in e for e in SP.skill_rules(p)), key)
 
     def test_pre_v469_packets_are_not_required_to_carry_them(self):
-        self.assertEqual(SP.skill_rules(GOOD), [])
+        p = mutate(v469)
+        p["skillVersion"] = "acquisition-underwriting v4.59 UNDERWRITE"
+        for key in ("completion", "dataDrag"):
+            p["notes"].pop(key)
+        self.assertEqual(SP.skill_rules(p), [])
 
     def test_malformed_completion_is_rejected(self):
         p = mutate(v469)
@@ -253,6 +305,7 @@ class DecisionBlockNotes(unittest.TestCase):
     def test_version_boundaries(self):
         for version, required in (("v4.66", False), ("v4.67", False), ("v4.68", False), ("v4.69", True), ("v4.7", False), ("v4.100", True), ("v10.1", True)):
             p = mutate(lambda p: p.__setitem__("skillVersion", f"acquisition-underwriting {version} SCREEN"))
+            p["notes"].pop("completion")
             self.assertEqual(any("notes.completion" in e for e in SP.skill_rules(p)), required, version)
 
     def test_parse_helpers_return_the_numbers(self):

@@ -8,7 +8,9 @@ file mirrors their FORMAT rejects so a skill run can check the packet it just wr
 operator imports it. It does not resolve the candidate crosswalk (that needs the warehouse) and it
 never fixes a value: a percent-form rate is a reject, not divided by 100.
 
-Contract snapshot: oxford-command-center main 0748f1e0 (2026-11-24; PR #591 merged, plus #604). When the contract
+Contract snapshot: oxford-command-center main 0748f1e0 (2026-11-24; PR #591 merged, plus #604), plus the twelve
+IRR floor add-on inputs of ruleset 2.1.0 (PR #661, main debc68e1, 2026-12-19). An importer without that commit
+rejects those twelve keys. When the contract
 gains, renames or rebounds a field, update INPUT_FIELDS and the bands here in the same change as
 SKILL.md; the importer stays authoritative if the two disagree. Stdlib only.
 """
@@ -35,6 +37,7 @@ CONSTRUCTION_TYPES = {"tilt-precast", "cmu", "brick", "hybrid", "pemb", "mixed",
 RCT_ADDERS = {"heavy-office", "climate-controlled", "cranes", "esfr", "excess-site-work", "paving-lighting"}
 CLUSTER_TIERS = {"owned-submarket", "established", "entry", "satellite", "none"}
 CONFIDENCE = {"confirmed", "estimated", "derived"}
+CREDIT_SCORES = {0, 1, 2, 3}
 DD_KEYS = {"flood", "zoning", "roof", "deferred-maintenance-capex"}
 USE_KEYS = {"automotive", "childRelated", "childSafetyReviewed"}
 
@@ -76,6 +79,19 @@ INPUT_FIELDS = {
     "ust10yr": ("range", UST10YR_MIN, UST10YR_MAX),
     "ustAsOf": "str",
     "vacantSfShareAtClose": ("range", 0.0, 1.0),
+    # IRR floor add-on inputs (v4.84; engine ruleset 2.1.0). Unknown = omitted or null, never false.
+    "singleTenant": "bool",
+    "singleTwoTenantPath": "bool",
+    "pathTenantCount": ("enum", {1, 2}),
+    "tenantCreditScore": ("enum", CREDIT_SCORES),
+    "remainingTermYears": "nonneg",
+    "tenantGuaranty": "bool",
+    "tenant2CreditScore": ("enum", CREDIT_SCORES),
+    "tenant2RemainingTermYears": "nonneg",
+    "tenant2Guaranty": "bool",
+    "environmentalHeavyUse": "bool",
+    "cleanPhaseTwo": "bool",
+    "newOperatingCompetency": "bool",
     "exitCapPct": ("open_low", 0.0, EXIT_CAP_MAX),
     "leveredIrr": ("open_low", -1.0, 1.0),
     "underwriteHorizonYrs": ("enum", {5, 10}),
@@ -129,6 +145,8 @@ def _check_field(name: str, v, kind) -> str | None:
         return None if _is_num(v) and float(v).is_integer() and v >= 0 else f"input.{name}: must be a non-negative integer"
     if kind == "num":
         return None if _is_num(v) else f"input.{name}: must be a finite number"
+    if kind == "nonneg":
+        return None if _is_num(v) and v >= 0 else f"input.{name}: must be a finite non-negative number"
     if kind == "money":
         return None if _is_num(v) and v >= 0 else f"input.{name}: must be a finite non-negative amount"
     if kind == "sf":
