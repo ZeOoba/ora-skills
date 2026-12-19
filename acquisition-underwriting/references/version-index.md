@@ -8,6 +8,7 @@ Moved VERBATIM from SKILL.md in the v4.81 core-first split; the governing core a
 
 | Version | Date | Ratifier | Summary (200 chars max) | Constants changed | Evidence ID |
 |---|---|---|---|---|---|
+| v4.83 | 2026-12-19 | Gabriel, 2026-12-19, in-turn (D54, D55 ratified); merge on his yes | STAGE 2.4 next-best-use test (debt paydown, density add, owned-asset capex) flags before LOI; Gate 6 adds ground-up development. No constant or governor change. | none | RE-4.83-1, RE-4.83-2 |
 | v4.82 | 2026-12-18 | Gabriel, by merging this PR (D23; 10 defaults confirmed 2026-12-19) | Single/two-tenant path: row 6 credit/term/guaranty/rent; row 7 demising; add-on (b) tiered. Weights, DSCR, LTV unchanged. | scorecard row 6 and row 7 cells (path only); IRR add-on (b) (path only) | RE-4.82-1, RE-4.82-2 |
 | v4.81 | 2026-12-18 | Gabriel, by merging this PR (in-turn yes required) | Core-first split: router, gates, governors, QC Gate lead SKILL.md; rest moved VERBATIM to 8 references/ files (7 operative plus version-index.md). One hash-stamp step added; no number changed. | none | n/a (structure only) |
 | v4.79 | 2026-12-18 | Gabriel, 2026-12-18, in-turn (Setup v4 decisions D23-D27, D33) | Refi = lender quote, else UST + 200; opportunistic non-industrial uses the core IRR floor; out-of-market may run FULL (flag); independent verifier mandatory; 2027 target band. No governor change. | refi rate source; DC MF IRR floor tier retired for new deals | RE-4.79-1..5 |
