@@ -251,6 +251,7 @@ Judge each file from its contents, never from the file's modified time. Take `ag
 `recorded-sales` `as_of` is the county-sales monitor's newest Coverage Run Date (the import run date only when the pull carried no Coverage row), not the newest sale. The county-sales job check in Step 1.75 owns the source side: when it already reports a `JOB-*`, `COVERAGE-*` or `COUNTY-*` finding, put the `recorded-sales` row under the same incident instead of raising a second one.
 
 Report one line per feed in the off-fleet subsection, e.g. `Feeds: pm-export fresh (as of 2026-12-17, 3 rows) · recorded-sales STALE 11 days (limit 9)`. This step is report-only: ⚠️ rows go to the Notion status page and never trigger the Step 4 alert email on their own. Never call an import script or edit `~/.ora-private/`.
+
 ### Step 2 — Search Notion for evidence of execution
 
 For each task that was scheduled to run in the check window:
