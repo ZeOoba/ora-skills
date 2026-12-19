@@ -30,7 +30,7 @@ v2.x long form:
 ## M-02 Term by formula + Delay in Delivery  (the Term paragraph, plus a Delay in Delivery sub-paragraph)
 Use whenever Landlord Work precedes delivery. Cures A10 (circular delay clause); preserves the full term for the tenant; Tenant Delay and force majeure protect the landlord; termination is the tenant's sole remedy.
 
-**Placement.** Replace the Term paragraph. Replace an existing delay clause if the form has one; otherwise insert Delay in Delivery after the Term paragraph as a lettered sub-paragraph of the same section. **Keep the Lease Year definition**: on the v2.6 to v2.8 masters it is §2(b), and the rent escalation depends on it.
+**Placement.** Replace the Term paragraph. Replace an existing delay clause if the form has one; otherwise insert Delay in Delivery after the Term paragraph as a lettered sub-paragraph of the same section. **Keep the Lease Year paragraph**: on the v2.6 to v2.8 masters it is §2(b), and the rent escalation depends on it. Use the v2.x version shown below; on v3.x leave the form's definition alone.
 
 **Before signing.** If signing slips, reset {TARGET_DATE} and the anticipated dates first. The outside date runs from the target, so a late signature uses up Landlord's time to finish the work. This module drops the v3.x late-signing clause. A floating 36-month term can run past three years on a mid-month start: on an Ohio lease, treat it as over three years for the acknowledgment.
 
@@ -46,10 +46,26 @@ On v3.x also replace the "Due at Signing" line, because a partial month cannot b
 
 > Due at Signing: the first full month’s Monthly Rent and the Security Deposit (Rent for any initial partial month is due on the Commencement Date)
 
-**Two body edits, v2.x only.** The body controls on that form, so make both:
+**Four body edits, v2.x only.** The body controls on that form, so make every one that applies:
 
 - Operating-cost section, when the lease has a base year: delete “, being the [BASE YEAR] calendar year”, so the sentence reads “Base year shall be defined as the calendar year in which the Commencement Date occurs.”
 - Opening paragraph: replace “to be effective as of the Commencement Date (hereinafter defined)” with “to be effective as of the date on which it has been fully executed and delivered by Landlord and Tenant”. Otherwise Tenant could argue that the deposit and early-entry terms do not bind it before the start.
+- Lease Year paragraph: replace it with the version below. The form's own proviso leaves the last month of a mid-month lease outside the final scheduled Lease Year.
+- Rent section, first Annual Base Rent sentence: delete “ (defined as the consecutive twelve-month period beginning on the Commencement Date)”, with its leading space, because it would contradict that version. Where M-04 replaces the paragraph there is nothing to delete; confirm the phrase is gone.
+
+> **Lease Year.**  “Lease Year” shall mean a period of twelve (12) consecutive months commencing on the Commencement Date, and each successive twelve (12) month period thereafter; provided, however, that if the Commencement Date is not the first day of a month, the first Lease Year shall also include the initial partial month and shall end on the last day of the twelfth (12th) full calendar month beginning on or after the Commencement Date, and each later Lease Year shall begin on the day after the prior Lease Year ends.
+
+**Rent schedule dates, v2.x only.** Printed dates assume the target start, and the v2.x sentence that shifted them is removed with the old Term paragraph. Which text restores that depends on the expense structure:
+
+- **NNN lease:** keep the form's rent paragraph, with the deletion above, and add only M-04's sentence that begins “The Lease Year dates set forth above assume a Commencement Date of”, placed after the schedule table. Never use the rest of M-04 on an NNN lease: it calls the rent gross, which Tenant could use to dispute every pass-through.
+- **Base-year lease:** use M-04, choose “modified gross”, leave out its optional words that begin “and includes”, and end the sentence with a period after “rent”.
+- **Gross lease (M-05):** use M-04 as written.
+
+On v3.x keep the form's Rent Schedule paragraph. Its Term paragraph above already shifts the schedule, and the front page depends on that defined term.
+
+**Partial first month, both forms.** Lease Year 1 includes the partial month, so add this directly after the rent section's sentence that prorates Monthly Rent for it. Otherwise Tenant could argue that the annual figure already covers it:
+
+> The Annual Base Rent stated for the first Lease Year does not include the prorated Monthly Rent for any initial partial month.
 
 **Term, v2.x long form:**
 

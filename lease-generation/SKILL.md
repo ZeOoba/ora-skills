@@ -3,7 +3,7 @@ name: "lease-generation"
 description: "Use to turn an LOI, term sheet or typed deal terms into an execution-ready new lease on ORA paper, with a redline and LOI conformance memo. Triggers: generate the lease, draft the lease from this LOI, new lease for a suite. Not amendments (lease-addendum) or grading (lease-form-qc). Draft only."
 ---
 
-# lease-generation — LOI/term sheet → execution-ready ORA lease (v1.6)
+# lease-generation — LOI/term sheet → execution-ready ORA lease (v1.7)
 
 ## BODY TRIGGERS
 
@@ -130,6 +130,12 @@ notice-to-quit waiver, state-specific items).
 - `package-and-stage-skill`: package into ora-skills via tools/package_skills.py.
 
 ## Changelog
+- v1.7 (2026-12-19) — **lease wording changed (Gabriel in-turn 2026-12-19):** on v2.x with M-02, the Lease Year proviso
+  now matches the v3.x rule, so a mid-month start no longer leaves the final month outside the last scheduled Lease
+  Year. The second definition in the rent section is deleted. Both forms state that the first year's Annual Base Rent
+  excludes the prorated partial month. On a mid-month start each escalation falls up to a month
+  later than under the old proviso. Says how to keep v2.x schedule dates tied to
+  the actual start on NNN, base-year and gross leases. No engine or gate change.
 - v1.6 (2026-12-19) — **lease wording changed (Gabriel in-turn 2026-12-19):** M-02 no longer leaves a fixed Commencement
   Date on the front page, which on the v3.x form controls over the body and would override the delivery formula.
   Adds front-page lines for both forms, a v3.x Term paragraph that keeps the form's payment, insurance and early-entry
