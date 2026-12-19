@@ -71,10 +71,11 @@ DESC_HISTORY_RE = re.compile(
 # v1.3 (skill_drift_report --publish-status, checked_at 2026-11-30T17:35:37Z), that
 # ora-annual-budget-kickoff and ora-year-end-review run it, and that its bundled
 # target-markets.json was REPO-AHEAD (the cache copy was stale) while this set hid it.
+# capex-budgeting, cash-position-monitor and deal-retirement removed 2026-12-19:
+# Gabriel's explicit decision to keep them published, given in-turn after being shown
+# that all three were INSTALLED and IN-SYNC while this set still listed them, so
+# candidates() would have hidden their next drift.
 DELIBERATELY_UNPUBLISHED: frozenset[str] = frozenset({
-    'capex-budgeting',
-    'cash-position-monitor',
-    'deal-retirement',
     'investor-relations',
 })
 
@@ -91,11 +92,31 @@ DELIBERATELY_UNPUBLISHED: frozenset[str] = frozenset({
 # DELIBERATELY_UNPUBLISHED: that set means "retired by Gabriel's ruling" and also hides the
 # skill from reimport candidates. Adding a name here is a decision, not a tidy-up: do not add
 # entries speculatively.
+# 17 engineering skills added 2026-12-19: Gabriel turned off their store copies on
+# 2026-12-18 (Automation Audit R41, they were listed twice in Code) and Code keeps the
+# local copies. Until then each commit to one recorded a reimport no click should satisfy.
 CODE_ONLY_SKILLS: frozenset[str] = frozenset({
+    'acquisition-underwriting-eval-harness',
     'adversarial-merge-gate',
     'branch-catchup',
+    'deploy-site',
+    'dirty-tree-triage',
     'evidence-dossier-drafting',
     'external-artifact-intake',
+    'fleet-advisory-remediation',
+    'git-history-purge',
+    'graph-app-registration',
+    'isolated-commit',
+    'merge-ready',
+    'ora-ci-status',
+    'ora-setup-audit',
+    'orphaned-task-forensics',
+    'package-and-stage-skill',
+    'repo-architecture',
+    'repo-architecture-review',
+    'security-and-hardening',
+    'website-perfection',
+    'xlsx-warehouse-importer',
 })
 
 
