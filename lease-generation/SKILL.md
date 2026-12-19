@@ -3,7 +3,7 @@ name: "lease-generation"
 description: "Use to turn an LOI, term sheet or typed deal terms into an execution-ready new lease on ORA paper, with a redline and LOI conformance memo. Triggers: generate the lease, draft the lease from this LOI, new lease for a suite. Not amendments (lease-addendum) or grading (lease-form-qc). Draft only."
 ---
 
-# lease-generation — LOI/term sheet → execution-ready ORA lease (v1.4)
+# lease-generation — LOI/term sheet → execution-ready ORA lease (v1.5)
 
 ## BODY TRIGGERS
 
@@ -130,6 +130,10 @@ notice-to-quit waiver, state-specific items).
 - `package-and-stage-skill`: package into ora-skills via tools/package_skills.py.
 
 ## Changelog
+- v1.5 (2026-12-19) — **lease wording changed (Gabriel in-turn 2026-12-19):** M-01's as-is carve-out is now written out
+  in full for each form, used only with Landlord Work. On the v3.x form it also reaches "no obligation to make any
+  alterations or improvements", which the old shorthand left unclear. It now excepts Landlord's obligation to perform
+  the work instead of the work itself, so the finished work is accepted under M-09. No engine or gate change.
 - v1.4 (2026-12-19) — exhibit letters corrected to match the masters: B = Rules and Regulations, C = Landlord Work
   spec (was B = Landlord Work, C = Rules v1.2). Following the old text on a master would have produced two Exhibit Bs
   or a reference to the wrong one. Names no rules version, so it cannot go stale. Removed the claim that the module
