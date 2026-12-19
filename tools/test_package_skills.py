@@ -1187,8 +1187,30 @@ class CodeOnlySkillSet(unittest.TestCase):
     FOUR = {'adversarial-merge-gate', 'branch-catchup',
             'evidence-dossier-drafting', 'external-artifact-intake'}
 
-    def test_contains_the_four_code_surface_skills(self):
-        self.assertEqual(set(package_skills.CODE_ONLY_SKILLS), self.FOUR)
+    # Store copies turned off by Gabriel 2026-12-18 (Automation Audit R41).
+    STORE_OFF = {
+        'acquisition-underwriting-eval-harness',
+        'deploy-site',
+        'dirty-tree-triage',
+        'fleet-advisory-remediation',
+        'git-history-purge',
+        'graph-app-registration',
+        'isolated-commit',
+        'merge-ready',
+        'ora-ci-status',
+        'ora-setup-audit',
+        'orphaned-task-forensics',
+        'package-and-stage-skill',
+        'repo-architecture',
+        'repo-architecture-review',
+        'security-and-hardening',
+        'website-perfection',
+        'xlsx-warehouse-importer',
+    }
+
+    def test_contains_exactly_the_code_surface_skills(self):
+        self.assertEqual(len(self.STORE_OFF), 17)
+        self.assertEqual(set(package_skills.CODE_ONLY_SKILLS), self.FOUR | self.STORE_OFF)
 
     def test_is_disjoint_from_deliberately_unpublished(self):
         self.assertEqual(package_skills.CODE_ONLY_SKILLS & package_skills.DELIBERATELY_UNPUBLISHED, frozenset())
