@@ -56,6 +56,16 @@ Rates and shares are decimals (`0.0743` = 7.43%). Money in whole USD. SF in squa
 | `unleveredIrr10yr` | decimal | the 10-yr unlevered IRR at `price` (exit at the market exit cap), the figure the IRR floor tested |
 | `ust10yr`, `ustAsOf` | decimal / ISO date | the UST basis the IRR floor and refi used (FRED DGS10 30-day average) and its as-of date |
 | `vacantSfShareAtClose` | 0..1 | vacant SF share at close |
+| `singleTenant` | bool | IRR add-on (b): `true` for one tenant, or any one tenant over 50% of in-place rent; `false` only when the rent roll shows neither. Vacant building: the expected lease-up tenancy, only if the run underwrote one |
+| `singleTwoTenantPath` | bool | `true` only when all four scope tests of `single-two-tenant-path.md` section 1 are confirmed; `false` only when one is confirmed failed. Any test unknown = omit (the run itself still uses the standard path) |
+| `pathTenantCount` | 1 or 2 | tenants that together hold 100% of in-place rent; omit for any other count |
+| `tenantCreditScore` | 0, 1, 2, 3 | tenant 1's row 6 credit read of the signer or guarantor: 3 investment grade, 2 strong private with audited financials, 1 small business with 3+ years, 0 **documented** under 3 years. Unknown credit scores 0 in row 6 but is omitted here |
+| `remainingTermYears` | years, >= 0 | tenant 1: close date to lease expiry, no unexercised options; a termination right ends the term at its earliest date. `waltYears` must use the same term basis: equal to this term for one tenant (the engine uses the shorter), between the two terms for two tenants (outside them the engine drops the tier and keeps the flat +100 bps) |
+| `tenantGuaranty` | bool | tenant 1: `true` for a full corporate or personal guaranty, or a deposit / letter of credit of at least 6 months' rent; `false` only when the lease was read and has neither |
+| `tenant2CreditScore`, `tenant2RemainingTermYears`, `tenant2Guaranty` | as tenant 1 | the second tenant, only when `pathTenantCount` is 2 (with a count of 1 the engine reads them as a conflict and keeps the flat add-on) |
+| `environmentalHeavyUse` | bool | IRR add-on (d): `true` for IOS, automotive, legacy manufacturing, dry cleaner or UST use; `false` only when the run checked the use and found none |
+| `cleanPhaseTwo` | bool | `true` only with a clean Phase II in hand (a clean Phase I is not one); `false` when the run confirmed there is none or it is not clean. It does not lift the add-on while `envRemediationPctOfPrice` is above 0 |
+| `newOperatingCompetency` | bool | IRR add-on (e): `true` for MHC until ORA reaches management scale; `false` for every other confirmed asset type, multifamily included (v4.60) |
 | `exitCapPct` | decimal | the market exit cap from UNDERWRITING CONVENTIONS |
 | `leveredIrr` | decimal | reported-only levered IRR at `price` |
 | `underwriteHorizonYrs` | 5 or 10 | the hold the IRR used |
@@ -69,13 +79,24 @@ Rates and shares are decimals (`0.0743` = 7.43%). Money in whole USD. SF in squa
 | `ddKnown` | object | STAGE 2.5 keys `flood`, `zoning`, `roof`, `deferred-maintenance-capex`: `true` only when that item is RESOLVED with a source; unresolved = `false` |
 | `asAtUtc` | ISO | omit (engine default) |
 
+### IRR floor add-on inputs (v4.84)
+
+The twelve fields from `singleTenant` to `newOperatingCompetency` feed the engine's risk-tiered IRR floor (ruleset 2.1.0, oxford-command-center PR #661, merged 2026-12-19 as `debc68e1`). An importer without that commit rejects a packet that carries any of them.
+
+- **Unknown is never `false`.** Omit the field (the engine reads it as null) and name it in `left-null`. `false` is a finding and needs a source note.
+- **What an unknown does.** `singleTenant`, `environmentalHeavyUse`, and `newOperatingCompetency` when `productType` is blank or `other`: the engine flags it, and the floor is indeterminate (T2 cap) when the add-on would decide it; a guessed `false` here lowers the floor with no warning. The path, count, credit, term and guaranty fields, and `cleanPhaseTwo` on a heavy use: the engine applies the stricter add-on as a firm floor, so the deal can come back FLOOR-FLAGGED, not WATCH.
+- **Do not copy walk-solver defaults.** `scripts/ora_walk` defaults `single_two_tenant_path` and `clean_phase_ii` to false when nobody set them. A default is not a finding.
+- **The tier needs its scope facts.** The engine applies the single/two-tenant tier only when `isPortfolio`, `totalSf`, `maxBuildingSf`, `vacantSfShareAtClose`, `productType` and `use` are stated too; otherwise the flat +100 bps stays.
+- **Portfolio (Amendment H):** state the facts of the building with the highest floor. The engine never applies the tier to a portfolio (flat +100 bps stays), and it reads one `vacantSfShareAtClose` for the whole packet: where either makes its floor differ from the run's highest building floor, say so in `notes.tieOutCaveat`.
+- The tertiary add-on (c) has no field: the engine derives it from `clusterTier` and `market`, so `market` must be the exact RCT row name (e.g. `Grand Rapids MI`).
+
 Fields the packet must not invent: anything the engine derives itself (floors, verdict, composite score, P(exec)). The run's own verdict and floor results go in `notes.sourceVerdict` / `notes.sourceFloors` as text for the reviewer; the engine re-scores from `input`.
 
 ## `notes`
 
 - One key per populated `input` field (a combined key such as `hasDock / dockCount` is fine). Value: the source cell or section, e.g. `Returns!B57 stabilized YoC at ask`, `IC memo §6 floor table`, `FEMA FIRM 39049C0310K (2008-06-17)`.
 - `left-null`: one string naming every omitted field the engine reads, each with the reason (`clearHeightFt: aerial estimate only [EST]; constructionType: not classified ...`).
-- Optional context keys used on the 2026-11-23 packets: `governingSource` (which workbook/memo version governs and what it supersedes), `sourceVerdict`, `sourceFloors`, `tieOutCaveat` (where the engine's result will differ from the run's, e.g. IRR-floor add-ons the contract has no input for).
+- Optional context keys used on the 2026-11-23 packets: `governingSource` (which workbook/memo version governs and what it supersedes), `sourceVerdict`, `sourceFloors`, `tieOutCaveat` (where the engine's result will differ from the run's, e.g. per-building portfolio floors or the Basis-floor land credit, which the contract has no input for).
 - Required from v4.69 (STAGE 3.5 block C): `completion` = the data-completeness line exactly as printed (`Inputs: 7 confirmed · 3 calculated · 4 estimated · 1 unknown — 47% confirmed`), and `dataDrag` = the data-drag line (`Combined as scored: 48 · if unverified inputs came in at mid-range: 55 · data drag: 7 pts`). Keep the wording exactly as shown. The check also accepts `|` for `·`, a hyphen or en dash for `—`, and a U+2212 minus or hyphen on a negative drag; digits are ASCII; the percent rounds half up (1 of 8 = 13%); all-zero counts are rejected. The command-center deal card does not read these yet (a planned importer change); until then they are for the reader and the check.
 - `notes` values are strings only.
 
