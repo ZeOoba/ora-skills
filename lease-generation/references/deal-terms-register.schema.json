@@ -51,7 +51,7 @@
       "reserved_spaces": {"type": ["integer", "null"]}}},
     "landlord_work": {"type": "object", "properties": {
       "items": {"type": "array", "items": {"type": "string"}},
-      "exhibit_b_spec": {"type": ["string", "null"]}, "substantial_completion_standard": {"type": "string", "default": "ORA standard"},
+      "exhibit_b_spec": {"type": ["string", "null"], "description": "Landlord Work spec. Legacy key name: the exhibit is C on an ORA master (B is the Rules and Regulations), otherwise the next free letter"}, "substantial_completion_standard": {"type": "string", "default": "ORA standard"},
       "punch_list_days": {"type": "integer", "default": 5}, "latent_defect_days": {"type": "integer", "default": 60}}},
     "maintenance": {"type": "object", "required": ["allocation"], "properties": {
       "allocation": {"enum": ["ORA_form_default_tenant_hvac", "LOI_landlord_hvac_and_major_mechanicals", "custom"]},
