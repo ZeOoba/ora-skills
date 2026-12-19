@@ -3,7 +3,7 @@ name: "lease-generation"
 description: "Use to turn an LOI, term sheet or typed deal terms into an execution-ready new lease on ORA paper, with a redline and LOI conformance memo. Triggers: generate the lease, draft the lease from this LOI, new lease for a suite. Not amendments (lease-addendum) or grading (lease-form-qc). Draft only."
 ---
 
-# lease-generation — LOI/term sheet → execution-ready ORA lease (v1.3)
+# lease-generation — LOI/term sheet → execution-ready ORA lease (v1.4)
 
 ## BODY TRIGGERS
 
@@ -63,8 +63,17 @@ python3 scripts/docx_edit_engine.py apply <base.docx> ops.json <clean.docx>
 python3 scripts/docx_edit_engine.py apply <base.docx> ops.json <redline.docx> --redline --author "Oxford Realty Advisors"
 ```
 Exhibits: A = suite plan (+ office location + Overnight Parking Area) — "TO BE ATTACHED" is acceptable in a draft,
-never in an execution copy; B = Landlord Work spec; C = ORA Rules & Regulations v1.2 exhibit (use the canonical
-file when available; the module library carries a fallback set).
+never in an execution copy; B = Rules and Regulations; C = Landlord Work spec, only when the deal has one.
+- **Letters follow the base document.** Every ORA master assigns A and B as above. On a legacy executed form, keep the
+  letters it already uses and give the Landlord Work spec the next free one. Never use one letter twice.
+- **Exhibit B:** if the template already contains the rules, as the multi-tenant modified-gross short form does, use
+  those and attach nothing more. If it only refers to them, attach the highest-version
+  `ORA_MasterLease_ExhibitB_RulesAndRegulations` template from the root of `Business/Leases All properties/`, the same
+  folder as the masters, never from its `archive/`. If that file is not available, list it as an open item; never
+  write rules from memory.
+- **Adding Exhibit C:** on every master, add it to the "Exhibits:" line of the Basic Lease Information. On the v2.x
+  masters, also add it to the list in §1 ("The exhibits to this Lease are: …"). Include the "Landlord Work Exhibit"
+  paragraph of module M-09, which makes the spec part of the lease; the gate scripts do not catch it if it is missing.
 
 ### 3. Gates (all four, in this order; fix and rebuild until clean)
 1. `validate.py <clean> --original <base>` and `validate.py <redline> --original <base> --author "…"` → **All validations PASSED**.
@@ -113,7 +122,7 @@ notice-to-quit waiver, state-specific items).
 
 ## Handoffs (Code surface)
 - `masterlease-revision-cycle`: tokenize M-03 (option), M-05 (gross §4 variant), M-04 (schedule block), M-08
-  (overnight parking), M-09 (landlord work + Exhibit B), M-01 defs into the master (v2.7) so this skill becomes a pure
+  (overnight parking), M-09 (landlord work + its exhibit), M-01 defs into the master (v2.7) so this skill becomes a pure
   token fill + module toggle; rebase Northwood/MD and re-paper that building's 31 suites over time.
 - `lease-form-qc`: ~~FILENAME/DOCPROPERTY check, "LOI conformance" mode, and the v2.7 Code-surface list (T3 blanks,
   T4 exhibit stubs, BLI diff, schedule recompute, `open_items` carry-through, composed `--loi-audit`)~~ — shipped
@@ -121,6 +130,13 @@ notice-to-quit waiver, state-specific items).
 - `package-and-stage-skill`: package into ora-skills via tools/package_skills.py.
 
 ## Changelog
+- v1.4 (2026-12-19) — exhibit letters corrected to match the masters: B = Rules and Regulations, C = Landlord Work
+  spec (was B = Landlord Work, C = Rules v1.2). Following the old text on a master would have produced two Exhibit Bs
+  or a reference to the wrong one. Names no rules version, so it cannot go stale. Removed the claim that the module
+  library carries a fallback rules set; it does not. M-09, the register schema description and the example register
+  follow. The register key `exhibit_b_spec` keeps its name so existing registers still load.
+  **Lease wording added (Gabriel in-turn 2026-12-19):** M-09 gains a "Landlord Work Exhibit" paragraph, used only
+  when a spec is attached. It incorporates the exhibit and makes the Section control over it. No engine or gate change.
 - v1.3 (2026-11-08) — the filled example register is now fully synthetic: `references/example-register-synthetic.json`
   (fictional parties marked "Example"/"fictional", Example addresses, round-number rent). The former example
   was built from a real deal and carried tenant data (audit row `tenant-pii-in-shipped-example-register`); it is
