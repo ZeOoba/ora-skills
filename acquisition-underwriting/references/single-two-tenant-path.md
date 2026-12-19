@@ -1,8 +1,8 @@
-# Single-/Two-Tenant Path — scorecard row 6, row 7 and IRR add-on (b) (v4.80)
+# Single-/Two-Tenant Path — scorecard row 6, row 7 and IRR add-on (b) (v4.82)
 
-**Operative doctrine, not reporting text.** STAGE 1 add-on (b), STAGE 2 rows 6 and 7 and the Rollover Block in `SKILL.md` point here; this file governs the path's detail. A change to it is a doctrine change (the eval harness's skip gate lists it in `OPERATIVE_REFERENCES`).
+**Operative doctrine, not reporting text.** STAGE 1 add-on (b) and STAGE 2 rows 6 and 7 (`floors-and-scorecard.md`) and the Rollover Block (`underwriting-conventions.md`) point here; this file governs the path's detail. A change to it is a doctrine change (the eval harness's skip gate lists it in `OPERATIVE_REFERENCES`).
 
-- Applied in acquisition-underwriting v4.80 (2026-12-18). Ratifier: Gabriel, 2026-12-18, in-turn ("Draft PR for review", merging is ratification), for decision D23 (2027 pace: about USD 10M over about 5 deals, preferring small single- or two-tenant industrial/flex) and D24 (USD 1–5M per deal).
+- Applied in acquisition-underwriting v4.82 (2026-12-18). Ratifier: Gabriel, 2026-12-18, in-turn ("Draft PR for review", merging is ratification), for decision D23 (2027 pace: about USD 10M over about 5 deals, preferring small single- or two-tenant industrial/flex) and D24 (USD 1–5M per deal).
 - Origin: `references/proposed-single-tenant-scorecard-2026-12.md` (the proposal, kept as provenance) and the S1 back-test of 2026-12-18 (no multi-tenant golden moved).
 - Items marked **[PROPOSED DEFAULT — confirm on merge]** close gaps the proposal left open. Each is the most conservative reading that still lets the path work. Merging ratifies them as written.
 
@@ -13,7 +13,7 @@
 3. **No tenant under notice:** no in-place tenant has given notice of termination or non-renewal, has announced it is vacating, is marketed as leaving, or holds a lease that expires on or before the close date. Any one such tenant takes the whole deal off the path; its space is Lease-Up Block space (Rollover Block precedence, v4.33). **[PROPOSED DEFAULT — confirm on merge]**
 4. **Not an alternative asset class:** the deal does not trigger STAGE 0 Gate 6 as an automotive, retail-only or office-only asset (the STAGE 2.9 Alternative Asset Class Track). Those assets keep the standard row 6 and the flat +100 bps add-on (b) and follow their own lens (STAGE 2.9, `retail-underwrite-lens`). The land-share (LOS-1) trigger of STAGE 2.9 does not take an industrial quasi-IOS deal off the path. **[PROPOSED DEFAULT — confirm on merge]**
 
-Any of 1–4 unknown → standard path, tagged `[DATA-GAP: single/two-tenant scope]`; never assume the path. A portfolio (Amendment H) tests each building on its own. Print the result on the scorecard: `Tenancy path: single/two-tenant (v4.80)` or `Tenancy path: standard (<which test failed or is unknown>)`.
+Any of 1–4 unknown → standard path, tagged `[DATA-GAP: single/two-tenant scope]`; never assume the path. A portfolio (Amendment H) tests each building on its own. Print the result on the scorecard: `Tenancy path: single/two-tenant (v4.82)` or `Tenancy path: standard (<which test failed or is unknown>)`.
 
 The standard path is today's doctrine unchanged: row 6 scores below-market / short-WALT upside, row 7 as written, and add-on (b) is a flat +100 bps for a single tenant or any one tenant over 50% of in-place rent.
 
@@ -65,5 +65,5 @@ Category weights (Quality 55 = Product 20 + Market 12 + Seller 10 + Tenancy 7 + 
 
 ## 6. Evidence and review
 
-- Rule Evidence: RE-4.80-1 (rows 6 and 7) and RE-4.80-2 (add-on (b) tier) in `versions/CHANGELOG.md`. Class RATIFIED-JUDGMENT. Sunset review at the December 2027 back-test: realized renewal and credit loss, and realized unlevered IRR against the floor, of single-/two-tenant acquisitions by credit tier.
+- Rule Evidence: RE-4.82-1 (rows 6 and 7) and RE-4.82-2 (add-on (b) tier) in `versions/CHANGELOG.md`. Class RATIFIED-JUDGMENT. Sunset review at the December 2027 back-test: realized renewal and credit loss, and realized unlevered IRR against the floor, of single-/two-tenant acquisitions by credit tier.
 - Harness: the S1 deterministic proxy (2026-12-18) moved no multi-tenant golden. The supervised replay run (eval harness Steps 0–5, 18 Opus replays) against this text is required before merge.

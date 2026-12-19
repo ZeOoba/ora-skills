@@ -641,7 +641,7 @@ class RiskTieredIrr(unittest.TestCase):
 
 
 class SingleTwoTenantTier(unittest.TestCase):
-    """v4.80 (D23): add-on (b) tier on the single/two-tenant path, references/single-two-tenant-path.md section 4."""
+    """v4.82 (D23): add-on (b) tier on the single/two-tenant path, references/single-two-tenant-path.md section 4."""
     def tier(self, c, t, g):
         return single_tenant_tier_premium(c, t, g)
 
@@ -773,7 +773,7 @@ class SingleTwoTenantReviewFixes(unittest.TestCase):
         strong = dict(path_tenant_count=1, tenant_credit_score=3, remaining_term_years=10, tenant_guaranty=True)
         fl, r = self.floor(**strong, vacant_sf_at_close=15_000)          # exactly 50% vacant = 50% occupied: in
         self.assertAlmostEqual(fl, 0.10)
-        self.assertTrue(any("Tenancy path: single/two-tenant (v4.80)" in f for f in r.flags))
+        self.assertTrue(any("Tenancy path: single/two-tenant (v4.82)" in f for f in r.flags))
         lease_up = dict(in_place_noi=100_000, stabilization_year=2, lease_up_carry=400_000)
         for vac in (15_001, 20_000):                                    # majority-vacant: (a) +100 and flat (b) +100
             fl, r = self.floor(**strong, **lease_up, vacant_sf_at_close=vac)

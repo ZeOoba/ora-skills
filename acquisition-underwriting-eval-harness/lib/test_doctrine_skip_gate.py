@@ -153,13 +153,20 @@ class ReferenceTests(unittest.TestCase):
     def test_v481_files_are_operative(self):
         for name in ("intake-rules.md", "floors-and-scorecard.md", "screen-stages.md",
                      "underwriting-conventions.md", "replacement-cost-and-submarkets.md",
-                     "modes-detail.md", "pipeline-logging-and-outputs.md",
-                     "single-two-tenant-path.md"):
+                     "modes-detail.md", "pipeline-logging-and-outputs.md"):
             self.assertIn(name, OPERATIVE_REFERENCES)
             p, c = self._dirs(mutate=name)
             v = classify_refs(p, c)
             self.assertEqual(v.decision, RUN, name)
             self.assertIn(name, v.reason)
+
+    def test_v482_single_two_tenant_path_is_operative(self):
+        name = "single-two-tenant-path.md"
+        self.assertIn(name, OPERATIVE_REFERENCES)
+        p, c = self._dirs(mutate=name)
+        v = classify_refs(p, c)
+        self.assertEqual(v.decision, RUN, name)
+        self.assertIn(name, v.reason)
         self.assertEqual(len(OPERATIVE_REFERENCES), 13)
 
     def test_version_index_only_change_skips(self):

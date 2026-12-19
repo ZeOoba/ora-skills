@@ -5,7 +5,7 @@ For one building it solves, in closed form, the highest price that still clears 
                  credited land = MIN(market land value, 60% x all-in)  (v4.53, land at market)
   * Yield leg  — stabilized NOI (net of reserves) / all-in >= 8%
   * IRR leg    — 10-yr unlevered IRR >= max(10%, UST + 550 bps) + stacked risk add-ons (v4.53):
-                 +100 majority-vacant, +100 single-tenant/>50% rent (v4.80 path: tiered +100/+50/+0),
+                 +100 majority-vacant, +100 single-tenant/>50% rent (v4.82 path: tiered +100/+50/+0),
                  +50 tertiary market or satellite,
                  +50 environmental-heavy use without a clean Phase II, +100 new operating competency
                  (unlevered cash flows do not depend on price, so NPV(r_floor) = 0 solves exactly)
@@ -109,14 +109,14 @@ class Deal:
     environmental_heavy_use: Optional[bool] = None  # IOS, automotive, legacy manufacturing, dry cleaner, UST
     clean_phase_ii: bool = False          # a clean Phase II in hand lifts the environmental add-on
     new_operating_competency: Optional[bool] = None  # MHC until ORA reaches management scale; never multifamily (v4.60, RE-4.60-5)
-    # Single/two-tenant path (v4.80, D23; references/single-two-tenant-path.md). True only when the deal passes the
+    # Single/two-tenant path (v4.82, D23; references/single-two-tenant-path.md). True only when the deal passes the
     # path's scope test; then add-on (b) is tiered +100/+50/+0 from the GOVERNING tenant's inputs (the tenant whose
     # tier is highest). False/absent -> flat +100 whenever single_tenant is True (the standard path).
     single_two_tenant_path: bool = False
     tenant_credit_score: Optional[int] = None     # row 6 credit sub-score 0-3; None = unknown (reads as 0)
     remaining_term_years: Optional[float] = None  # close to expiry, no unexercised options; termination right = earliest date
     tenant_guaranty: Optional[bool] = None        # full guaranty or >= 6 months' rent security; None = unknown (reads as no)
-    # Review BLOCK fixes (v4.80): the scope inputs the solver can check, and the second tenant's tier inputs.
+    # Review BLOCK fixes (v4.82): the scope inputs the solver can check, and the second tenant's tier inputs.
     path_tenant_count: Optional[int] = None       # 1 or 2 tenants holding 100% of in-place rent; None = unknown ->
                                                   # standard path (flat +100) with [DATA-GAP: single/two-tenant scope]
     tenant2_credit_score: Optional[int] = None    # second tenant (path_tenant_count=2 only); the higher tier governs
@@ -168,7 +168,7 @@ def _check_tier_inputs(credit, term_years, guaranty, prefix: str = "tenant_") ->
 
 def single_tenant_tier_premium(credit: Optional[int], term_years: Optional[float],
                                guaranty: Optional[bool]) -> float:
-    """Add-on (b) on the v4.80 single/two-tenant path (references/single-two-tenant-path.md section 4).
+    """Add-on (b) on the v4.82 single/two-tenant path (references/single-two-tenant-path.md section 4).
     First match wins, so every input combination has exactly one tier; unknowns (None) read conservatively.
     Malformed inputs (credit outside 0-3 or a bool, negative/non-finite term, non-bool guaranty) raise ValueError."""
     _check_tier_inputs(credit, term_years, guaranty)
@@ -187,7 +187,7 @@ def irr_addons(majority_vacant: bool = False, single_tenant: bool = False, terti
                environmental: bool = False, new_competency: bool = False,
                single_tenant_premium: Optional[float] = None, single_tenant_label: Optional[str] = None) -> list:
     """Risk-tiered add-ons (SKILL.md STAGE 1 IRR floor, v4.53). They stack. Returns [(label, decimal)].
-    single_tenant_premium: the v4.80 path tier for add-on (b); None = flat SINGLE_TENANT_PREMIUM. A 0 tier is
+    single_tenant_premium: the v4.82 path tier for add-on (b); None = flat SINGLE_TENANT_PREMIUM. A 0 tier is
     still listed (with its label) so the floor line names it."""
     out = []
     if majority_vacant:
@@ -196,7 +196,7 @@ def irr_addons(majority_vacant: bool = False, single_tenant: bool = False, terti
         if single_tenant_premium is None:
             out.append(("single tenant / tenant >50% of rent", D.SINGLE_TENANT_PREMIUM))
         else:
-            out.append((single_tenant_label or "single/two-tenant tier (v4.80)", single_tenant_premium))
+            out.append((single_tenant_label or "single/two-tenant tier (v4.82)", single_tenant_premium))
     if tertiary:
         out.append(("tertiary market", D.TERTIARY_MARKET_PREMIUM))
     if environmental:
@@ -677,7 +677,7 @@ def _market_land(deal: Deal, flags: list) -> float:
 
 
 def _validate_tier_inputs(deal) -> None:
-    """v4.80 single/two-tenant path inputs. Tier inputs without the path flag are an error, never silently ignored."""
+    """v4.82 single/two-tenant path inputs. Tier inputs without the path flag are an error, never silently ignored."""
     path = getattr(deal, "single_two_tenant_path", False)
     credit = getattr(deal, "tenant_credit_score", None)
     term = getattr(deal, "remaining_term_years", None)
@@ -693,9 +693,9 @@ def _validate_tier_inputs(deal) -> None:
         raise ValueError("path_tenant_count must be 1 or 2 (tenants holding 100% of in-place rent) or null")
     if not path and (credit is not None or term is not None or guar is not None):
         raise ValueError("tenant_credit_score / remaining_term_years / tenant_guaranty need "
-                         "single_two_tenant_path=true (the v4.80 path scope test); the standard path ignores them")
+                         "single_two_tenant_path=true (the v4.82 path scope test); the standard path ignores them")
     if not path and (count is not None or any(v is not None for v in t2)):
-        raise ValueError("path_tenant_count / tenant2_* need single_two_tenant_path=true (the v4.80 path scope "
+        raise ValueError("path_tenant_count / tenant2_* need single_two_tenant_path=true (the v4.82 path scope "
                          "test); the standard path ignores them")
     if any(v is not None for v in t2) and count != 2:
         raise ValueError("tenant2_* inputs need path_tenant_count=2")
@@ -746,13 +746,13 @@ def _fmt_tier_inputs(credit, term, guar) -> str:
 
 
 def _path_tier(deal, flags: list) -> tuple:
-    """(premium, label) for add-on (b) on the v4.80 path; (None, None) = standard path, flat +100."""
+    """(premium, label) for add-on (b) on the v4.82 path; (None, None) = standard path, flat +100."""
     fail = _path_scope_failure(deal)
     if fail is not None:
         reason, gap = fail
         head = "[DATA-GAP: single/two-tenant scope] " if gap else ""
         flags.append(f"{head}Tenancy path: standard ({reason}) — add-on (b) stays the flat "
-                     f"+{D.SINGLE_TENANT_PREMIUM * 10000:.0f} bps, the v4.80 tier is not applied")
+                     f"+{D.SINGLE_TENANT_PREMIUM * 10000:.0f} bps, the v4.82 tier is not applied")
         return None, None
     count = deal.path_tenant_count
     tenants = [[deal.tenant_credit_score, deal.remaining_term_years, deal.tenant_guaranty]]
@@ -792,13 +792,13 @@ def _path_tier(deal, flags: list) -> tuple:
             flags.append(f"[DATA-GAP: {', '.join(gaps)}]{who} single/two-tenant tier read conservatively "
                          f"(unknown credit = 0, unknown term = under 4 yrs, unknown guaranty = none)")
     if count == 1:
-        label = f"single/two-tenant tier v4.80 ({_fmt_tier_inputs(*tenants[0])})"
+        label = f"single/two-tenant tier v4.82 ({_fmt_tier_inputs(*tenants[0])})"
     else:
         other = 1 - gov
-        label = (f"single/two-tenant tier v4.80 (governing tenant {gov + 1} of 2: {_fmt_tier_inputs(*tenants[gov])}; "
+        label = (f"single/two-tenant tier v4.82 (governing tenant {gov + 1} of 2: {_fmt_tier_inputs(*tenants[gov])}; "
                  f"tenant {other + 1}: +{tiers[other] * 10000:.0f} bps)")
-    flags.append(f"Add-on (b) on the v4.80 single/two-tenant path: +{prem * 10000:.0f} bps — {label}; "
-                 "Tenancy path: single/two-tenant (v4.80). Occupancy (at least 50% of SF leased and occupied at "
+    flags.append(f"Add-on (b) on the v4.82 single/two-tenant path: +{prem * 10000:.0f} bps — {label}; "
+                 "Tenancy path: single/two-tenant (v4.82). Occupancy (at least 50% of SF leased and occupied at "
                  "close) checked from vacant_sf_at_close; the caller confirms the rest of the scope test: one "
                  "tenant, or two tenants together, hold 100% of in-place rent; no in-place tenant under notice; "
                  "not a Gate 6 automotive, retail-only or office-only asset")
