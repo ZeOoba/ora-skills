@@ -37,6 +37,25 @@
 
 cd "$(dirname "$0")/.." || exit 2
 
+# One heavy run at a time on Gabriel's PC (2026-12-19): the full tools sweep (no args) and any
+# run of 6+ patterns wait their turn on the machine-wide lock in ~/.claude, then re-run this
+# script under it. The lock only delays: at its wait limit, or if it breaks, the suite runs
+# anyway. Short runs, CI, and machines without the lock file go straight through.
+heavy_lock="$HOME/.claude/hooks/lib/heavy_lock.py"
+if { [ "$#" -eq 0 ] || [ "$#" -ge 6 ]; } && [ -z "${ORA_SUITE_QUEUED:-}" ] && [ -z "${CI:-}" ] \
+    && [ -f "$heavy_lock" ] && python "$heavy_lock" status >/dev/null 2>&1; then
+  # Patterns travel in the environment, one per line: Git Bash re-expands wildcards and braces
+  # in arguments it gets from a Windows program. "$BASH", not `bash`, which can resolve to WSL.
+  export ORA_SUITE_QUEUED=1 ORA_SUITE_PATTERNS=''
+  [ "$#" -gt 0 ] && ORA_SUITE_PATTERNS=$(printf '%s\n' "$@")
+  exec python "$heavy_lock" run --label "ora-skills suite ($# patterns)" -- "$BASH" tools/run_suite.sh
+fi
+if [ -n "${ORA_SUITE_QUEUED:-}" ] && [ -n "${ORA_SUITE_PATTERNS:-}" ]; then
+  mapfile -t queued_patterns <<< "$ORA_SUITE_PATTERNS"
+  set -- "${queued_patterns[@]}"
+fi
+unset ORA_SUITE_QUEUED ORA_SUITE_PATTERNS  # a suite started by one of these tests decides for itself
+
 # The RCT leak test's value scan needs the private table (tools/RCT_TABLE.md), which CI never has; it
 # skips exactly one test there and says why. With the table present it runs and the count is zero.
 ALLOWED_SKIPS='tools/test_rct_public_leak.py=1'

@@ -705,6 +705,54 @@ class RunSuiteGlobArgs(unittest.TestCase):
         self.assertIn('files: 1  failed: 0', r.stdout)
 
 
+class RunSuiteHeavyLock(unittest.TestCase):
+    """tools/run_suite.sh queues big runs on ~/.claude/hooks/lib/heavy_lock.py (2026-12-19).
+    A stand-in lock under a fake HOME records the call, then runs the command."""
+
+    STUB = ("import subprocess, sys\n"
+            "if sys.argv[1] == 'status': sys.exit(0)\n"
+            "print('QUEUED', *sys.argv[1:], flush=True)\n"
+            "sys.exit(subprocess.call(sys.argv[sys.argv.index('--') + 1:]))\n")
+
+    def run_suite(self, count, lock=True, stub=STUB, **extra):
+        bash = shutil.which('bash') or _git_bash()
+        if bash is None:
+            self.fail('bash not on PATH')
+        with tempfile.TemporaryDirectory() as home:
+            if lock:
+                lib = Path(home) / '.claude' / 'hooks' / 'lib'
+                lib.mkdir(parents=True)
+                (lib / 'heavy_lock.py').write_text(stub, encoding='utf-8')
+            env = {k: v for k, v in os.environ.items()
+                   if k not in ('CI', 'GITHUB_ACTIONS', 'GITHUB_STEP_SUMMARY', 'ORA_SUITE_QUEUED')}
+            env.update(HOME=Path(home).as_posix(), **extra)
+            # The caller is itself a bash script: arguments passed from Python would already be expanded.
+            pats = ["'no-such-%d/{a,b}*.py'" % i for i in range(count - 1)]
+            pats.append("'tools/test_description_b*.py'")
+            caller = Path(home) / 'caller.sh'
+            caller.write_text('"$BASH" "%s" %s\n' % ((REPO / 'tools' / 'run_suite.sh').as_posix(),
+                                                     ' '.join(pats)), encoding='utf-8', newline='\n')
+            return subprocess.run([bash, caller.as_posix()],
+                                  capture_output=True, text=True, encoding='utf-8', env=env)
+
+    def test_big_run_queues_once_then_runs_every_pattern(self):
+        r = self.run_suite(6)
+        self.assertEqual(r.stdout.count('QUEUED run'), 1, r.stdout + r.stderr)
+        self.assertIn('(6 patterns)', r.stdout)
+        self.assertIn('NOMATCH no-such-0/{a,b}*.py', r.stdout)
+        self.assertIn('files: 1  ', r.stdout)
+        self.assertIn('unmatched globs: 5', r.stdout)
+        self.assertNotEqual(r.returncode, 0)  # the suite's own verdict comes back through the lock
+
+    def test_short_run_ci_and_unusable_lock_go_straight_through(self):
+        for label, r in (('short', self.run_suite(5)),
+                         ('ci', self.run_suite(6, CI='true')),
+                         ('no lock file', self.run_suite(6, lock=False)),
+                         ('broken lock file', self.run_suite(6, stub='def ('))):
+            self.assertNotIn('QUEUED', r.stdout, label)
+            self.assertIn('NOMATCH', r.stdout, label + r.stderr)
+
+
 class MemoryFiles(TempRepo):
     """2026-11-08 audit finding eventlog-memory-committed-to-repo: full copies of the private
     ORA event_log memory file were git-tracked under _archive/. No tracked file may look like a
