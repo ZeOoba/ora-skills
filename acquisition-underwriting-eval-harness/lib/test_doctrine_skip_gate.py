@@ -159,7 +159,15 @@ class ReferenceTests(unittest.TestCase):
             v = classify_refs(p, c)
             self.assertEqual(v.decision, RUN, name)
             self.assertIn(name, v.reason)
-        self.assertEqual(len(OPERATIVE_REFERENCES), 12)
+
+    def test_v482_single_two_tenant_path_is_operative(self):
+        name = "single-two-tenant-path.md"
+        self.assertIn(name, OPERATIVE_REFERENCES)
+        p, c = self._dirs(mutate=name)
+        v = classify_refs(p, c)
+        self.assertEqual(v.decision, RUN, name)
+        self.assertIn(name, v.reason)
+        self.assertEqual(len(OPERATIVE_REFERENCES), 13)
 
     def test_version_index_only_change_skips(self):
         self.assertNotIn("version-index.md", OPERATIVE_REFERENCES)

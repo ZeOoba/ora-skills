@@ -23,6 +23,8 @@ IRR_FLOOR_UST_SPREAD = 0.055
 MAJORITY_VACANT_PREMIUM = 0.01    # +100 bps when >50% of SF vacant at close (v4.40)
 # Risk-tiered IRR add-ons (v4.53, RE-4.53-2). They stack on MAX(10%, UST + 550 bps).
 SINGLE_TENANT_PREMIUM = 0.01      # single tenant, or any tenant > 50% of in-place rent
+SINGLE_TENANT_TIER_MID = 0.005    # v4.82 single/two-tenant path: credit 2 with term 4-7 yrs, or >= 7 yrs without guaranty
+SINGLE_TENANT_TIER_LOW = 0.0      # v4.82 path: credit 3 (term >= 4 yrs), or credit 2 + term >= 7 yrs + guaranty
 TERTIARY_MARKET_PREMIUM = 0.005   # entry clusters in TERTIARY_MARKETS, and any satellite
 ENVIRONMENTAL_PREMIUM = 0.005     # IOS / automotive / legacy mfg / dry cleaner / UST use until a clean Phase II
 NEW_COMPETENCY_PREMIUM = 0.01     # new operating competency (MHC only; multifamily carries no add-on since v4.60, RE-4.60-5) until management scale

@@ -11,7 +11,8 @@ Named residual risk: an operative rule pasted into the changelog prose above the
 would be skipped. That is accepted in exchange for not replaying on version-bump edits.
 
 Since v4.76 five operative blocks live in acquisition-underwriting/references/ (OPERATIVE_REFERENCES);
-v4.81 moved the rest of the operative body there too (seven more files, twelve in all). They are
+v4.81 moved the rest of the operative body there too (seven more files), and v4.82 added
+single-two-tenant-path.md (thirteen in all). They are
 doctrine, not reporting text, so a change to any of them also returns RUN. references/version-index.md
 (the version index, changelog rule and Rule Evidence, moved in v4.81) is deliberately NOT operative: it
 was above the first `## ` heading, so it was already skip-eligible. The check needs
@@ -48,6 +49,7 @@ OPERATIVE_REFERENCES = (
     "replacement-cost-and-submarkets.md",
     "modes-detail.md",
     "pipeline-logging-and-outputs.md",
+    "single-two-tenant-path.md",  # v4.82: scorecard row 6/7 + add-on (b) path detail
 )
 
 _FIRST_SECTION = re.compile(r"^## ", re.MULTILINE)
