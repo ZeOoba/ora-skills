@@ -5,7 +5,6 @@ earlier claim (PR #260 review finding 1); loggers refuse another session's claim
 Most tests use a fake claim library. RealClaimWork runs the real ~/.claude/hooks/lib/
 claim_work.py against a TEMPORARY claims dir (ORA_ACTIVE_WORK_DIR), and is skipped where that
 file does not exist (CI). No test touches the real claims directory."""
-import importlib.util
 import io
 import os
 import sys
@@ -144,6 +143,35 @@ class ReleaseAndFailOpen(unittest.TestCase):
             claims.load_lib()
         self.assertNotIn(str(claims.CLAIM_LIB), sys.path)
 
+    def _load_stand_in(self, tail=''):
+        """load_lib() on a stand-in claim_work.py that, like the real one, appends its own
+        folder to sys.path to import a sibling. Runs on CI, where the real file is absent."""
+        tmp = tempfile.TemporaryDirectory(prefix='reimport_claims_test_')
+        self.addCleanup(tmp.cleanup)
+        self.addCleanup(sys.modules.pop, '_ora_claims_test_sibling', None)
+        lib_dir = Path(tmp.name)
+        (lib_dir / '_ora_claims_test_sibling.py').write_text('VALUE = 7\n', encoding='utf-8')
+        (lib_dir / 'claim_work.py').write_text(
+            'import os, sys\n'
+            'sys.path.append(os.path.dirname(os.path.abspath(__file__)))\n'
+            'from _ora_claims_test_sibling import VALUE\n' + tail, encoding='utf-8')
+        path_obj, before = sys.path, list(sys.path)
+        with mock.patch.object(claims, 'CLAIM_LIB', lib_dir), \
+                mock.patch.object(claims, '_lib_cache', claims._UNLOADED):
+            lib = claims.load_lib()
+        self.assertIs(sys.path, path_obj)
+        self.assertEqual(sys.path, before)
+        return lib
+
+    def test_loader_undoes_a_sys_path_append_made_by_the_library(self):
+        # 2026-12-19: claim_work began appending its folder to sys.path to import seam_gate.
+        lib = self._load_stand_in()
+        self.assertIsNotNone(lib, 'the sibling import must still work during the load')
+        self.assertEqual(lib.VALUE, 7)
+
+    def test_loader_restores_sys_path_when_the_library_fails_to_load(self):
+        self.assertIsNone(self._load_stand_in(tail='raise RuntimeError("broken library")\n'))
+
 
 REAL = claims.CLAIM_LIB / 'claim_work.py'
 
@@ -158,9 +186,11 @@ class RealClaimWork(unittest.TestCase):
                                            'CLAUDE_CODE_SESSION_ID': 'test-session-A'})
         env.start()
         self.addCleanup(env.stop)
-        spec = importlib.util.spec_from_file_location('_claim_work_under_test', REAL)
-        self.lib = importlib.util.module_from_spec(spec)
-        spec.loader.exec_module(self.lib)           # CLAIMS_DIR is read now: the temp dir
+        # A fresh copy through the real loader, so sys.path is restored here too. CLAIMS_DIR is
+        # read during the load: the temp dir.
+        with mock.patch.object(claims, '_lib_cache', claims._UNLOADED):
+            self.lib = claims.load_lib()
+        self.assertIsNotNone(self.lib, f'{REAL} failed to load')
         self.assertEqual(os.path.normcase(self.lib.CLAIMS_DIR), os.path.normcase(self.tmp))
 
     def tearDown(self):
