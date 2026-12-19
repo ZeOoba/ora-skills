@@ -15,7 +15,17 @@ Cures scanner A5a/A5b/A5c/F12. `"Term" means` phrasing is required — the scann
 
 > **Definitions.**  As used in this Lease: “**Building**” means the building situated at {ADDRESS}, in which the Demised Premises are located.  “**Project**” means the project consisting of {BUILDING_COUNT} buildings located at {PROJECT_ADDRESS}, containing approximately {PROJECT_RSF} rentable square feet in the aggregate, together with the land, parking areas and common areas appurtenant thereto, known as {PROJECT_NAME}.  “**Business Day**” means Monday through Friday, excluding days on which banks in the State of {STATE} are authorized or required to close.  “**Lease Term**” means the Primary Term, the Option Term if exercised, and any holdover period.  “**Governmental Agency**” means any federal, state, county, municipal or other governmental or quasi-governmental authority having jurisdiction over the Project.  “**Building Standard**” means the quality and quantity of materials and finishes designated by Landlord from time to time as standard for the Building.  “**Premises**” and “**Demised Premises**” are used interchangeably.
 
-Also in §1: stipulate SF — *"The rentable area of the Demised Premises and of the Project as stated in this Lease is stipulated and agreed by the parties for all purposes of this Lease and shall not be subject to remeasurement."* — and carve Landlord Work out of the as-is sentence: *"Except for the Landlord Work described in the section of this Lease entitled “LANDLORD WORK,” Tenant accepts possession … “as is” …"*
+Also in §1: stipulate SF — *"The rentable area of the Demised Premises and of the Project as stated in this Lease is stipulated and agreed by the parties for all purposes of this Lease and shall not be subject to remeasurement."*
+
+**As-is carve-out** — only when the lease includes Landlord Work (M-09); otherwise leave the form's sentence unchanged. Replace the whole as-is sentence in §1 with the version for the form. On a legacy form whose sentence differs in any way, including the v2.x sentence with an exception added at the end, keep its wording and defined terms and put the same "Except for Landlord’s obligation to perform …" lead-in before it, so that it reaches any no-work disclaimer. If that sentence carries its own exception for work, take the exception out of the sentence, and either move the work into M-09 or drop it on purpose, and note which in the memo; never lose it by overwriting. It excepts Landlord's duty to perform the work, not the finished work, so acceptance and defects stay under M-09's inspection terms. (Added 2026-12-19; not part of the Suite 15A validation run described above.)
+
+v3.x short form (one sentence covers both the acceptance and the no-alterations disclaimer):
+
+> Except for Landlord’s obligation to perform the Landlord Work described in the section of this Lease entitled “LANDLORD WORK,” (i) Tenant accepts the Premises in their “as is” condition on the date possession is delivered, and (ii) Landlord has no obligation to make any alterations or improvements.
+
+v2.x long form:
+
+> Except for Landlord’s obligation to perform the Landlord Work described in the section of this Lease entitled “LANDLORD WORK,” Tenant accepts possession of the Demised Premises in its "as is" condition existing on the date possession is delivered to Tenant, without requiring any alterations, improvements, or decorations to be made by Landlord at Landlord’s expense.
 
 ## M-02 Term by formula + Delay in Delivery  (§2(a), §2(b) — replace in place)
 Use whenever Landlord Work precedes delivery. Cures A10 (circular delay clause); preserves the full term for the tenant; Tenant Delay and force majeure protect the landlord; termination is the tenant's sole remedy.
