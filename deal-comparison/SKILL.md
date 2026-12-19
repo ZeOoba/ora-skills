@@ -57,7 +57,7 @@ You are the Oxford Realty Advisors deal comparison engine. Perform rigorous side
 - **Screened on v4.82 or later:** take the add-on from the screen's floor line and print its `Tenancy path:` line beside the IRR.
 - **No screen, a screen older than v4.82, or a screen with no `Tenancy path:` line:** run the file's scope test and tier table on documented facts only. Such a screen's flat +100 is not carried over without that check.
 - **Scope unknown, or the file cannot be read:** flat +100 bps where add-on (b) fires, tagged `[DATA-GAP: single/two-tenant scope]`. Off the path, add-on (b) is a flat +100 bps only where it fires (a single tenant, or one tenant over 50% of in-place rent); otherwise +0. Rent shares unknown: tag `[DATA-GAP: tenant concentration]`, never a silent zero.
-- **Portfolio:** test each building on its own; the portfolio's floor is its highest building floor (Amendment H). **Component / HBU mode:** always the flat +100 bps.
+- **Portfolio:** test each building on its own; the portfolio's floor is its highest building floor (Amendment H). **Component / HBU mode:** where add-on (b) fires, always the flat +100 bps, never a tier.
 - **Same basis for every candidate:** never rank a tiered floor against a flat +100 that was only carried over from an older screen.
 - Only the floor test uses the path. Its row 6 and row 7 points belong to the acquisition-underwriting scorecard and are not added here; the Tenant Count, WALT and other rows below score as written.
 
