@@ -585,8 +585,13 @@ class PostclickTests(FixtureTestCase):
             p.start()
             self.addCleanup(p.stop)
 
-    def _confirmable(self):
+    def _confirmable(self, install=None):
+        """`install` writes the skill's files. It runs BEFORE the timestamp is read: on Linux each
+        write into the folder moves its st_ctime, and the log line is cut to whole seconds, so a
+        later write that crosses a second boundary lands just past TOLERANCE (a rare CI failure)."""
         (self.cache / 'demo-skill').mkdir()
+        if install:
+            install()
         ct = rc._creation_time('demo-skill')
         _write(rc._baseline_path('demo-skill'),
                json.dumps({'skill': 'demo-skill', 'creation_time': '2020-01-01T00:00:00'}))
@@ -695,8 +700,7 @@ class AlreadyRecorded(PostclickTests):
         self.assertIn('NO-BASELINE', out)
 
     def test_successful_postclick_append_marks_the_install(self):
-        self._confirmable()
-        _write(self.cache / 'demo-skill' / 'SKILL.md', '# Demo (v4.23)\n')
+        self._confirmable(install=lambda: _write(self.cache / 'demo-skill' / 'SKILL.md', '# Demo (v4.23)\n'))
         # the fake append records the entry elsewhere; put its header where mark_logged looks
         _write(pr.EVENT_LOG, f'## {datetime.now():%Y-%m-%d} -- demo-skill v4.23 reimport confirmed\n\nx\n')
         code, out = self._run(rc.cmd_postclick, 'demo-skill', '4.23', False, False)
@@ -1497,8 +1501,7 @@ class PostclickVersionGuard(PostclickTests):
                f'---\nname: demo-skill\ndescription: d\n{fm}---\n\n{h1}\n')
 
     def _confirmable_with(self, **kw):
-        self._confirmable()
-        self._skill_md(**kw)
+        self._confirmable(install=lambda: self._skill_md(**kw))
 
     def test_h1_mismatch_refuses_and_appends_nothing(self):
         self._confirmable_with()
@@ -1627,9 +1630,8 @@ class PostclickNoExpectedVersionWarns(PostclickTests):
     guard had nothing to compare and skipped SILENTLY. It must say so."""
 
     def test_confirmed_with_no_expected_version_warns(self):
-        self._confirmable()
-        (self.cache / 'demo-skill' / 'SKILL.md').write_text(
-            '---\nname: demo-skill\ndescription: d\n---\n\n# Demo with no version\n', encoding='utf-8')
+        self._confirmable(install=lambda: (self.cache / 'demo-skill' / 'SKILL.md').write_text(
+            '---\nname: demo-skill\ndescription: d\n---\n\n# Demo with no version\n', encoding='utf-8'))
         code, out = self._run(rc.cmd_postclick, 'demo-skill', None, True, False)
         self.assertEqual(code, 0, out)
         self.assertIn('version not verified', out)
@@ -1710,8 +1712,8 @@ class PostclickPackageVersion(PostclickTests):
         self.assertEqual(code, 0, out)
 
     def test_baseline_without_expected_version_still_falls_back_to_the_repo(self):
-        self._confirmable()                      # legacy baseline: no expected_version key
-        self._cache_md('4.31')
+        # legacy baseline: no expected_version key
+        self._confirmable(install=lambda: self._cache_md('4.31'))
         self._repo_md('4.32')
         code, out = self._run(rc.cmd_postclick, 'demo-skill', None, True, False)
         self.assertEqual(code, 1, out)
@@ -2339,9 +2341,10 @@ class PostclickContentCheck(PostclickTests):
         return {k: rc._normalized_hash_bytes(v) for k, v in self.PKG.items()}
 
     def _install(self, cached, manifest, version=None):
-        self._confirmable()
-        for rel, text in cached.items():
-            _write(self.cache / 'demo-skill' / rel, text)
+        def install():
+            for rel, text in cached.items():
+                _write(self.cache / 'demo-skill' / rel, text)
+        self._confirmable(install=install)
         data = {'skill': 'demo-skill', 'creation_time': '2020-01-01T00:00:00',
                 'expected_files': manifest}
         if version:
