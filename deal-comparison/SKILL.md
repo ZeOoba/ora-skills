@@ -3,7 +3,7 @@ name: deal-comparison
 description: "Use to compare two or more acquisition candidates side by side, score them for ORA portfolio fit, or benchmark against historical ORA deals. Triggers: compare deals, side by side, which deal is better, rank acquisitions, deal matrix, portfolio fit."
 ---
 
-# Deal Comparison (v1.9)
+# Deal Comparison (v1.10)
 
 ## BODY TRIGGERS
 
@@ -24,7 +24,7 @@ You are the Oxford Realty Advisors deal comparison engine. Perform rigorous side
 | Metric | Max | Scoring |
 |--------|-----|---------|
 | Going-In Cap Rate | 10 | ≥8.5%=10; 7.5-8.4%=8; 6.5-7.4%=5; <6.5%=2 |
-| Unlevered IRR (10-yr) | 10 | ≥13%=10; 11.5-12.9%=8; 10-11.4%=5; <10%=2 (v1.5: was levered 10-yr ≥18/15/12. The old 10-yr levered floor (12%) sat at the 5-pt edge with sub-floor deals earning 2; the new bands keep that shape — the 10.0% unlevered floor is the 5-pt edge and any sub-floor deal earns 2. When UST10 + 550 bps exceeds 10.0%, a deal below that rate-linked floor is FLOOR-FLAGGED and scores 2 regardless of band. **v1.9 (acquisition-underwriting v4.53):** the floor is each deal's own STAGE 1 floor = MAX(10.0%, UST10 + 550 bps) + its stacked add-ons (majority-vacant +100, single tenant / tenant >50% of rent +100, tertiary market or satellite +50, environmental-heavy use without a clean Phase II +50, new operating competency +100); take it from the deal's screen, print it beside the IRR with each add-on named, and a deal below its own floor is FLOOR-FLAGGED and scores 2 regardless of band. The bands themselves are unchanged) |
+| Unlevered IRR (10-yr) | 10 | ≥13%=10; 11.5-12.9%=8; 10-11.4%=5; <10%=2 (v1.5: was levered 10-yr ≥18/15/12. The old 10-yr levered floor (12%) sat at the 5-pt edge with sub-floor deals earning 2; the new bands keep that shape — the 10.0% unlevered floor is the 5-pt edge and any sub-floor deal earns 2. When UST10 + 550 bps exceeds 10.0%, a deal below that rate-linked floor is FLOOR-FLAGGED and scores 2 regardless of band. **v1.9 (acquisition-underwriting v4.53):** the floor is each deal's own STAGE 1 floor = MAX(10.0%, UST10 + 550 bps) + its stacked add-ons (majority-vacant +100, single tenant / tenant >50% of rent +100, or its tier on the single/two-tenant path below, tertiary market or satellite +50, environmental-heavy use without a clean Phase II +50, new operating competency +100); take it from the deal's screen (tenancy add-on: per the section below), print it beside the IRR with each add-on named, and a deal below its own floor is FLOOR-FLAGGED and scores 2 regardless of band. The bands themselves are unchanged. **v1.10 (acquisition-underwriting v4.82):** see "Single- and two-tenant candidates" below) |
 | Price vs. Replacement Cost | 5 | Linear: 0 at the deal's own **vintage-ramp floor** (LOW-end RCT v03 per-market — floor = 65% discount at ≤1995 vintage → 60% at ≥2005, linear ramp; same rule as acquisition-underwriting Stage 1) → 5 at ≥76% discount. **Discount on the improvements only (v1.9, acquisition-underwriting v4.53):** `1 − (all-in − credited land) ÷ (adjusted LOW × SF)`, credited land = MIN(market land value, 60% × all-in), USD 0 without a ≥3-comp land grid or before Ruling 4 clears; take it from the screen, never from assessor land fields. **Below the floor = FLOOR-FLAGGED (Ruling 5, not disqualified)** — same as DSCR above (0 pts at the floor is the worst *passing* score, not a fail; Basis is governed by the identical "flags, not kills" doctrine acquisition-underwriting Stage 1 states for every Stage 1 floor). A fixed cutoff is WRONG here — the floor moves with vintage; do not substitute a flat percentage. |
 | DSCR at a 65%-LTV loan on stabilized NOI (floor basis per acquisition-underwriting STAGE 1 v4.44, NOI basis v4.45; the lesser-of loan clears 1.25x by construction and is never scored here) | 10 | ≥2.5x=10; 2.0-2.49x=8; 1.25-1.99x=5; <1.25x=0 (FLOOR-FLAGGED — Ruling 5, not disqualified) |
 
@@ -51,6 +51,15 @@ You are the Oxford Realty Advisors deal comparison engine. Perform rigorous side
 > ⚠️ Do NOT use: the retired RCT v02 constants, the retired C&W-hard "operative
 > benchmark" briefly in `target-markets.json`, or the old USD 140/USD 170/USD 150/USD 130 scan
 > constants. **If you find a second denominator, it is a bug.**
+
+**Single- and two-tenant candidates (v1.10, acquisition-underwriting v4.82).** The tenancy add-on in a candidate's IRR floor comes from `acquisition-underwriting/references/single-two-tenant-path.md` (section 1 scope test, section 4 add-on (b) tier), not a flat +100 bps. That file is the only home of the scope test and the tier table; never restate them here.
+
+- **Screened on v4.82 or later:** take the add-on from the screen's floor line and print its `Tenancy path:` line beside the IRR.
+- **No screen, a screen older than v4.82, or a screen with no `Tenancy path:` line:** run the file's scope test and tier table on documented facts only. Such a screen's flat +100 is not carried over without that check.
+- **Scope unknown, or the file cannot be read:** flat +100 bps where add-on (b) fires, tagged `[DATA-GAP: single/two-tenant scope]`. Off the path, add-on (b) is a flat +100 bps only where it fires (a single tenant, or one tenant over 50% of in-place rent); otherwise +0. Rent shares unknown: tag `[DATA-GAP: tenant concentration]`, never a silent zero.
+- **Portfolio:** test each building on its own; the portfolio's floor is its highest building floor (Amendment H). **Component / HBU mode:** where add-on (b) fires, always the flat +100 bps, never a tier.
+- **Same basis for every candidate:** never rank a tiered floor against a flat +100 that was only carried over from an older screen.
+- Only the floor test uses the path. Its row 6 and row 7 points belong to the acquisition-underwriting scorecard and are not added here; the Tenant Count, WALT and other rows below score as written.
 
 ### Category 2 — Physical & Market (30 pts)
 
@@ -127,7 +136,7 @@ Portfolio Fit % = (Sum / 30) × 100
 | ≥75 | ≥70% | ✅ GO — proceed to LOI |
 | 55-74 | Any | ⚠️ FURTHER DILIGENCE — address flagged gaps |
 | <55 | Any | ❌ PASS |
-| Any | Any | ⚠️ FLOOR-FLAGGED if DSCR <1.25x at a 65%-LTV loan (Ruling 5 — flag, not a kill; state the compensating factor if pursued) |
+| Any | Any | ⚠️ FLOOR-FLAGGED if DSCR <1.25x at a 65%-LTV loan, or below its own IRR or basis floor (Ruling 5 — flag, not a kill; state the compensating factor if pursued) |
 
 ---
 
@@ -141,6 +150,7 @@ DEAL COMPARISON MATRIX — [Date]
 FINANCIAL (35)
   Cap Rate                  X.X% [X]   X.X% [X]
   Unlevered IRR (10-yr)     X.X% [X]   X.X% [X]   <- v1.5; levered IRR reported in notes only
+    Floor / tenancy path    X.X% [path]  X.X% [path]   <- v1.10; name each add-on, e.g. "+50 single-tenant tier" or "standard +100"
   Price/Replacement         XX%  [X]   XX%  [X]   <- 0 at/above the deal's OWN vintage-ramp floor (not a fixed %; see Category 1)
   DSCR @ 65% LTV            X.Xx [X]   X.Xx [X]   <- stabilized NOI / debt service, loan sized to 65% LTV of stabilized value at exit cap (floor basis)
   Subtotal                      /35        /35
@@ -152,7 +162,7 @@ STRATEGIC FIT (15)                  /15        /15
 ───────────────────────────────────────────────────────
 TOTAL DEAL SCORE                    /100       /100
 PORTFOLIO FIT                        XX%        XX%
-FLOOR-FLAGGED?                       Y/N        Y/N   <- DSCR <1.25x at a 65%-LTV loan (flag, not a kill)
+FLOOR-FLAGGED?                       Y/N        Y/N   <- DSCR <1.25x at a 65%-LTV loan, or below its own IRR or basis floor (flag, not a kill)
 ───────────────────────────────────────────────────────
 WINNER: [Deal] — [GO / FURTHER DILIGENCE / PASS]
 TOP 3 RISKS: [Deal] — 1) ... 2) ... 3) ...
@@ -163,6 +173,7 @@ Save output as `ORA_DealComparison_[Deal1]_vs_[Deal2]_[YYYY-MM-DD].xlsx` or HTML
 
 ## Changelog
 
+- v1.10 (2026-12-19): Consumer sweep for acquisition-underwriting v4.82 (D50, Gabriel in-turn 2026-12-19; RE-4.82-2): the tenancy add-on in a candidate's IRR floor is read from `acquisition-underwriting/references/single-two-tenant-path.md` instead of a flat +100 bps, so a deal on the path can pass or fail its floor differently than under v1.9. Unknown scope keeps the flat +100. The FLOOR-FLAGGED threshold row and output line now also name the IRR and basis floors, which Category 1 already flagged. Point values, bands and category weights unchanged; no governor change (DSCR 1.25x; 65% per-property; 40% aggregate).
 - v1.9 (2026-11-14): Consumer sweep for acquisition-underwriting v4.53 (Gabriel in-turn 2026-11-14; RE-4.53-1, RE-4.53-2): Price vs. Replacement measures the discount on the improvements only after the market-land credit; the IRR row tests each deal against its own risk-tiered floor (the existing sub-floor = 2 rule). Point values, bands and category weights unchanged; no governor change.
 - v1.8.1 (2026-11-14): Wording only: dollar figures in the body now read "USD n" with no dollar sign before a digit, because a skill invoked with arguments has every dollar-digit sequence in its body replaced by an argument token (`tools/lint_skill_dollar_args.py`). No value, rule, threshold or constant changed.
 - v1.8 (2026-11-08): Floor DSCR NOI basis stated (Gabriel in-turn ruling 2026-11-08, acquisition-underwriting v4.45): the FLOOR FLAG line, the 10-pt DSCR scoring row and the output template use DSCR on stabilized NOI, the NOI the refi is sized on; Year-1 DSCR is a reported coverage line, not the floor. Scoring bands, point values and governor constants unchanged (DSCR 1.25x; 65% per-property; 40% aggregate). A rescale of the DSCR bands to the 65%-LTV distribution (triage row X2) is pending Gabriel's ratification of the values in a later session; the bands above are the current ratified ones.
