@@ -716,6 +716,8 @@ class ReleaseCheck(unittest.TestCase):
         with open(self.model, 'rb') as fh:
             checked = fh.read()
         memo = os.path.join(self.d, 'draft.docx'); _w(memo, 'memo as checked\n' + PASS_LINE)
+        with open(memo, 'rb') as fh:
+            memo_checked = fh.read()            # bytes on disk: CRLF on Windows, LF on Linux
         pc = os.path.join(self.d, 'pagecheck_rewrites.py')
         _w(pc, "import sys\nfor p, t in ((%r, b'UNCHECKED-REBUILD'), (%r, b'UNCHECKED-MEMO')):\n"
                "    open(p, 'wb').write(t)\nsys.exit(0)\n" % (self.model, memo))
@@ -725,7 +727,7 @@ class ReleaseCheck(unittest.TestCase):
         with open(self.release, 'rb') as fh:
             self.assertEqual(fh.read(), checked)
         with open(memo_rel, 'rb') as fh:
-            self.assertEqual(fh.read(), ('memo as checked\n' + PASS_LINE).encode())
+            self.assertEqual(fh.read(), memo_checked)
 
     def test_an_existing_release_name_is_never_overwritten(self):
         self.release = os.path.join(self.d, '20990101_Sample_Model_v02.xlsx'); _w(self.release, 'released earlier')
