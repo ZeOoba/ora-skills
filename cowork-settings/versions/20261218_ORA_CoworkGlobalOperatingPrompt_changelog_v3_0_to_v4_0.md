@@ -30,7 +30,7 @@ Rules stated in only one of the two texts (not contradictions):
 - v4.0 only: the Opus/Sonnet split by type of work, "Never Fable", production-system changes as an always-pause item, and the redline and LOI posture rules.
 - CLAUDE.md only: the Engineering OS section and Code file pointers, as v4.0's preamble says.
 
-The v4.0 text was not edited. Each mismatch is for Gabriel to rule on.
+The v4.0 text was not edited. Gabriel ruled on both mismatches on 2026-12-19: v4.1 adds the brain repo to invariant 5, and the exception-scan difference stays, because the agent runs only in Code.
 
 ---
 
