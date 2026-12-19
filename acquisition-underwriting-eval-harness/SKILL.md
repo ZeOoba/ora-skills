@@ -3,7 +3,7 @@ name: acquisition-underwriting-eval-harness
 description: "Use to regression-check a doctrine edit to acquisition-underwriting (scorecard weights, QC-gate rule, ruling, RCT table) against the frozen SCREEN golden set. Triggers: eval harness, golden set, rebaseline the goldens, did the doctrine change move scores. Never for a live deal screen."
 ---
 
-# Acquisition-Underwriting Eval Harness (v1.8 — pilot)
+# Acquisition-Underwriting Eval Harness (v1.9 — pilot)
 
 ## BODY TRIGGERS
 
@@ -70,11 +70,11 @@ irreducible rather than a research gap (finding 4 — GS-C's Tenancy & Lease):
 
 ## Procedure
 
-**Step -1 — patch-time skip gate (added 2026-10-23, v4.35 session).** Every session that edits `acquisition-underwriting/SKILL.md` runs the gate BEFORE reporting done, against the pre-edit backup it took when it checked the base hash (v4.8 stamp rule):
+**Step -1 — patch-time skip gate (added 2026-10-23, v4.35 session).** Every session that edits `acquisition-underwriting/SKILL.md` or any file in the gate's `OPERATIVE_REFERENCES` runs the gate BEFORE reporting done, against the pre-edit backup it took when it checked the base hash (v4.8 stamp rule):
 ```
 python lib/doctrine_skip_gate.py --prior <pre-edit backup> --current <acquisition-underwriting>/SKILL.md --prior-refs <pre-edit backup of references/> --current-refs <acquisition-underwriting>/references
 ```
-Five operative blocks moved to `references/` in acquisition-underwriting v4.76, and v4.80 added a sixth, `single-two-tenant-path.md` (`OPERATIVE_REFERENCES` in the gate); a change to any of them returns RUN, so back up `references/` with the SKILL.md and pass both `--*-refs` directories. Without them the gate sees only SKILL.md.
+Thirteen operative files live in `references/` (`OPERATIVE_REFERENCES` in the gate): five moved in acquisition-underwriting v4.76 and seven more in v4.81 (the core-first split), plus `single-two-tenant-path.md` from v4.80 (harness v1.9); `references/version-index.md` is deliberately not operative. A change to any of them returns RUN, so back up `references/` with the SKILL.md and pass both `--*-refs` directories. Without them the gate sees only SKILL.md. `python lib/doctrine_hash.py --skill-dir <acquisition-underwriting>` prints one sha256 over SKILL.md plus the thirteen operative files (CRLF-normalized; `version-index.md` and other references never enter it), and adding `--snapshot <dir>` also writes `<dir>/SKILL.md` and `<dir>/references/` for use as the `--prior` / `--prior-refs` pair; use that hash, not the SKILL.md commit hash alone, to attribute a doctrine revision when operative references changed.
 Exit 0 = SKIP: state "harness skipped: change confined to the changelog/intro" in the hand-off. Exit 10 = RUN: either run Steps 0-5 now or record "harness RUN pending" in the hand-off so the scheduled poll's hash check picks it up. A reporting-only line placed in the body still returns RUN (v4.35 did); the gate is never overridden by judgment. Put reporting-only additions in a `references/` file where possible, not under a `## ` heading of SKILL.md.
 
 **Step 0 — provenance.** Capture the current `acquisition-underwriting/SKILL.md` git commit hash
@@ -83,6 +83,9 @@ snapshot can be attributed to an exact doctrine revision:
 ```
 git -C <ora-skills repo root> log -1 --format=%H -- acquisition-underwriting/SKILL.md
 ```
+The commit hash alone does not identify the doctrine when a `references/` file changed, so also run
+`python lib/doctrine_hash.py --skill-dir <acquisition-underwriting>` and append
+`-doctrine-<first 12>` to the `--run-label` value.
 
 **Step 1 — for each `golden_set/*.json` file**, spawn **3 independent subagents** (Agent tool,
 `model: "opus"` (Opus 5.5) — this replays scored/financial logic and must never run below the
@@ -103,7 +106,7 @@ You are running a FROZEN REPLAY of the acquisition-underwriting skill's SCREEN m
 regression-test harness — NOT a real deal evaluation.
 
 Read the skill's scoring mechanics from: <path to acquisition-underwriting/SKILL.md>
-(STAGE -1 through STAGE 2.2 govern SCREEN mode; VERDICT BANDS defines tier labels;
+(and the references/ files its REFERENCE INDEX names: STAGE -1 through STAGE 2.2 govern SCREEN mode; VERDICT BANDS defines tier labels;
 UNDERWRITING CONVENTIONS + the Replacement Cost Table supply RCT v03 figures.)
 
 Apply SCREEN mode's Stage -1 through Stage 2.2 mechanics to ONLY the frozen facts below.
@@ -121,7 +124,7 @@ unavailable: record bear-mode state as UNKNOWN, proceed with bear-mode OFF for s
 screen at T2 WATCH") and state which fallback you used in `notes`. Do not invent a value a live
 check would have supplied.
 
-If the SKILL.md text you just read discusses THIS EXACT property (by street address) anywhere
+If the skill text you just read (SKILL.md or its references/ files) discusses THIS EXACT property (by street address) anywhere
 outside the frozen facts below — e.g. as a worked example, a validation case for a rule, or a
 price-watch/re-engage citation — you MUST disregard that discussion entirely for scoring
 purposes. Score using ONLY the frozen facts below; do not award points, assumptions, or
@@ -287,7 +290,8 @@ Standing limitations, each in force today. **Read `references/findings-and-limit
 
 ## Changelog
 
-- **v1.8 (2026-12-18):** Skip gate: `single-two-tenant-path.md` (acquisition-underwriting v4.80 single/two-tenant scorecard path) added to `OPERATIVE_REFERENCES`, so a change to it returns RUN. No replay prompt, tolerance, golden value or scored constant changed. Existing skip-gate tests iterate the tuple and pass unchanged.
+- **v1.9 (2026-12-19):** Skip gate: `single-two-tenant-path.md` (acquisition-underwriting v4.80 single/two-tenant scorecard path, merged after v4.81) added to `OPERATIVE_REFERENCES`, which grows to thirteen, so a change to it returns RUN and `doctrine_hash.py` hashes it. No replay prompt, tolerance, golden value or scored constant changed.
+- **v1.8 (2026-12-18):** `OPERATIVE_REFERENCES` grows from five to twelve files: the seven that acquisition-underwriting v4.81 created by moving the rest of the operative body out of SKILL.md (`intake-rules.md`, `floors-and-scorecard.md`, `screen-stages.md`, `underwriting-conventions.md`, `replacement-cost-and-submarkets.md`, `modes-detail.md`, `pipeline-logging-and-outputs.md`). `version-index.md` is deliberately not operative (it was above the first `## ` heading). Scored constants (DSCR, LTV, scorecard weights, tolerances): none changed. Tests: 3 added in `lib/test_doctrine_skip_gate.py`. Replay prompt template now tells the replayer to read the `references/` files the REFERENCE INDEX names and to disregard same-address discussion in SKILL.md or those files; Step -1 now triggers on an edit to any operative reference; new `lib/doctrine_hash.py` (one sha256 over SKILL.md plus the twelve operative files, optional `--snapshot` of them) with 15 tests in `lib/test_doctrine_hash.py` (the CLI refuses `--snapshot` onto the skill dir, inside it, or containing it, exit 2 with nothing deleted).
 - **v1.7 (2026-12-17):** Skip gate also diffs the five operative blocks that acquisition-underwriting v4.76 moved into `references/` (`OPERATIVE_REFERENCES` in `lib/doctrine_skip_gate.py`; new optional `--prior-refs` and `--current-refs`). A change to any of them, or a missing file, returns RUN; other `references/` files stay reporting-only. Without the new flags behavior is unchanged. Scored constants (DSCR, LTV, scorecard weights, tolerances): none changed. Tests: 6 added in `lib/test_doctrine_skip_gate.py`.
 - **v1.6.1 (2026-11-14):** Wording only: dollar figures in the body now read "USD n" with no dollar sign before a digit, because a skill invoked with arguments has every dollar-digit sequence in its body replaced by an argument token (`tools/lint_skill_dollar_args.py`). No value, rule, threshold or constant changed.
 - **v1.6 (2026-11-12):** Golden-set identifiers pseudonymized (egress audit, finding `eval-golden-set-real-pipeline-public`; the repo is public). Deals are now GS-A to GS-F: `deal_id`, file names, `deal_name`, `inputs.address`, street numbers, ZIPs, parcel IDs, a zoning case number, a litigation caption, tenant, broker and neighbor names were replaced with synthetic aliases or role descriptions across `golden_set/`, `fixtures/`, `lib/` docstrings and test names, `references/` and this file. Market, submarket, asset type and every number are unchanged: a numeric fingerprint of every golden and fixture JSON value matched before and after, and the lib suite and self-test pass unchanged. The alias-to-deal key is kept off-repo. Caveat: the replay prompt's "disregard SKILL.md discussion of THIS EXACT property (by street address)" clause can no longer match by address, because the frozen inputs no longer carry one; `acquisition-underwriting` doctrine files still cite the original addresses (open item for Gabriel). No tolerance, golden value, floor constant or governor changed.

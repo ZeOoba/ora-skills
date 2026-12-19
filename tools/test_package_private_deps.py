@@ -393,9 +393,12 @@ class Declared(unittest.TestCase):
     def test_every_rct_reading_skill_is_declared(self):
         # A SKILL.md that tells the agent to read the private table must ship it, or it fails closed forever.
         repo = TOOLS.parent
+        # Since the acquisition-underwriting core-first split (v4.81) the mention can sit in references/, not SKILL.md.
+        def reads_table(d):
+            docs = [d / 'SKILL.md'] + sorted((d / 'references').rglob('*.md'))
+            return any(f.is_file() and package_skills.RCT_TABLE_FILE in f.read_text(encoding='utf-8') for f in docs)
         readers = {d.name for d in repo.iterdir()
-                   if (d / 'SKILL.md').is_file()
-                   and package_skills.RCT_TABLE_FILE in (d / 'SKILL.md').read_text(encoding='utf-8')}
+                   if (d / 'SKILL.md').is_file() and reads_table(d)}
         self.assertEqual(readers - set(package_skills.PRIVATE_LOCAL_DEPS), set(),
                          'a SKILL.md reads the table but its package would not carry it')
         self.assertEqual(set(package_skills.PRIVATE_LOCAL_DEPS) - readers, set(),

@@ -94,6 +94,7 @@ def write(dirpath, rel, text):
 def make_repo(tmp):
     write(tmp, 'acquisition-underwriting/versions/CHANGELOG.md', CHANGELOG)
     write(tmp, 'acquisition-underwriting/SKILL.md', SKILL_H1)
+    write(tmp, 'acquisition-underwriting/references/version-index.md', INDEX)
     write(tmp, 'target-markets.json', TARGET_MARKETS)
     return Path(tmp)
 
@@ -249,6 +250,32 @@ class DoctrineVersionTests(unittest.TestCase):
         self.assertEqual(ba.duplicate_versions(text), ['v4.40'])
 
 
+class VersionIndexFileTests(unittest.TestCase):
+    """v4.81: the version index moved to references/version-index.md; main() reads it too."""
+
+    def test_moved_index_rows_are_read_and_prepended(self):
+        with tempfile.TemporaryDirectory() as d:
+            repo = Path(d)
+            (repo / 'acquisition-underwriting' / 'references').mkdir(parents=True)
+            (repo / 'acquisition-underwriting' / 'references' / 'version-index.md').write_text(
+                '# T\n\n| Version | Date |\n|---|---|\n| v4.81 | 2026-12-18 |\n| v4.78 | 2026-12-17 |\n'
+                '| v4.78 | 2026-12-16 |\n', encoding='utf-8')
+            doctrine = '# T (v4.81)\n\n## ROUTING\n| v4.50 | 2026-01-01 |\n'
+            text = ba.read_version_index(repo, doctrine)
+            self.assertEqual(ba.parse_version_dates(text)['4.81'], dt.date(2026, 12, 18))
+            self.assertEqual(ba.parse_version_dates(text)['4.78'], dt.date(2026, 12, 16))
+            self.assertNotIn('4.50', ba.parse_version_dates(text))
+            self.assertEqual(ba.duplicate_versions(text), ['v4.78'])
+            self.assertEqual(ba.parse_doctrine_version(doctrine), '4.81')
+
+    def test_missing_index_file_falls_back_to_skill_md(self):
+        with tempfile.TemporaryDirectory() as d:
+            doctrine = '# T (v4.41)\n\n| v4.41 | 2026-10-30 |\n\n## BODY\n'
+            self.assertEqual(ba.read_version_index(Path(d), doctrine), doctrine)
+            self.assertEqual(ba.parse_version_dates(ba.read_version_index(Path(d), doctrine))['4.41'],
+                             dt.date(2026, 10, 30))
+
+
 class DecisionLedgerTests(unittest.TestCase):
     def test_window_and_classification(self):
         rows = ba.parse_decision_ledger(LEDGER, since=dt.date(2025, 12, 16))
@@ -377,6 +404,18 @@ class RenderAndCliTests(unittest.TestCase):
             code, _ = self.run_main(['--repo', tmp, '--session-date', '2026-12-16', '--no-ledger'])
         self.assertEqual(code, 1)
 
+    def test_no_version_index_dates_exits_nonzero_with_error(self):
+        import contextlib
+        with tempfile.TemporaryDirectory() as tmp:
+            write(tmp, 'acquisition-underwriting/versions/CHANGELOG.md', CHANGELOG)
+            write(tmp, 'acquisition-underwriting/SKILL.md', SKILL_H1)
+            write(tmp, 'target-markets.json', TARGET_MARKETS)
+            err = io.StringIO()
+            with contextlib.redirect_stderr(err):
+                code, _ = self.run_main(['--repo', tmp, '--session-date', '2026-12-16', '--no-ledger'])
+        self.assertNotEqual(code, 0)
+        self.assertIn('no version-index dates', err.getvalue())
+
     def test_bad_date_exits_2(self):
         code, _ = self.run_main(['--session-date', '2026-13-40', '--no-ledger'])
         self.assertEqual(code, 2)
@@ -410,7 +449,8 @@ class LiveRepoSmokeTest(unittest.TestCase):
         import re
         text = (REPO / 'acquisition-underwriting/versions/CHANGELOG.md').read_text(encoding='utf-8')
         doctrine = (REPO / 'acquisition-underwriting/SKILL.md').read_text(encoding='utf-8')
-        rows = ba.apply_default_sunsets(ba.parse_evidence_ledger(text), ba.parse_version_dates(doctrine))
+        rows = ba.apply_default_sunsets(ba.parse_evidence_ledger(text),
+                                      ba.parse_version_dates(ba.read_version_index(REPO, doctrine)))
         years = [int(y) for y in re.findall(r'December (\d{4}) back-test', text)]
         if not years:
             return  # nothing cites a December sunset, so there is nothing to lose (run_suite fails on skips)
