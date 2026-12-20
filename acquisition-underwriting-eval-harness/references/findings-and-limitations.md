@@ -327,7 +327,7 @@ fixed same-day, plus a full rebaseline:**
 
    SKILL.md-citation leakage below, just a different file. It returned the sample's low outlier
 
-   (18.4 vs. 23.4/21.0 for the two clean replays). **Fixed:** the prompt template (see "Prompt
+   (scores withheld). **Fixed:** the prompt template (see "Prompt
 
    template" above) now explicitly bars reading `memory/` or any session-context/memory store,
 
@@ -587,7 +587,7 @@ latent defects surfaced on the first real diff:**
 
   with nonzero Economics. **Residual gap:** this closes the blind spot for edits that move the
 
-  Basis scale/RCT floor near GS-C's 90%+ discount (still comfortably clear of the ≥76%
+  Basis scale/RCT floor near GS-C's discount (still comfortably clear of the ≥76%
 
   top-of-scale threshold, so a moderate recalibration might not move it either) — a broader edit
 

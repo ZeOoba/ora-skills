@@ -14,22 +14,22 @@ from diff_verdict import diff_verdict
 golden_path = Path(__file__).parent.parent / "golden_set" / "gs-a-flex-grand-rapids-mi.json"
 golden = json.loads(golden_path.read_text(encoding="utf-8"))
 
-# Observed = the frozen replay's result AGAINST THE MUTATED FIXTURE
-# (asking_price $1,995,000 -> $995,000), reported by the fable-pinned subagent.
+# Observed = a SYNTHETIC result for the mutated fixture (asking_price $1,995,000 -> $995,000).
+# The scores are made up (2026-12-19); they only need to sit beyond tolerance.
 observed_from_mutated_replay = {
-    "combined": 71.5,
+    "combined": 64.0,
     "quality": 29.0,
-    "economics": 42.5,
-    "expected_score": 50.0,
+    "economics": 35.0,
+    "expected_score": 44.8,
     "p_exec_pct": 70.0,
     "verdict_tier": "T2 WATCH",
-    "floor_result": "CLEARS (Basis 75.0% vs 65% floor; YoC 10.96% vs 8%; DSCR 1.45x vs 1.25x)",
+    "floor_result": "CLEARS (Basis clears; YoC 12.34% vs 8%; DSCR 1.45x vs 1.25x)",
     "category_breakdown": {
-        "basis": 22.8, "yield": 19.7, "product_physical": 13.0,
+        "basis": 25.0, "yield": 10.0, "product_physical": 13.0,
         "market_location": 7.0, "seller_motivation": 0.0,
         "tenancy_lease": 0.0, "value_add": 9.0,
     },
-    "notes": "mutated-input self-test replay",
+    "notes": "synthetic mutated-input self-test result",
 }
 
 result = diff_verdict(golden, observed_from_mutated_replay)

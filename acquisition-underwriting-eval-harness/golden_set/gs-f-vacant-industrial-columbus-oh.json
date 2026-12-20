@@ -77,7 +77,7 @@
     "expected_score_note": "Mean of the 6 runs' expected_score (5.0/4.6/5.0/5.0/5.0/5.0); also Combined x P(exec) = 24.67 x 0.2 = 4.93.",
     "p_exec_pct": 20.0,
     "verdict_tier": "PASS-band / FLOOR-FLAGGED (T2 WATCH ceilings from bear-mode UNKNOWN + DD-Critical unknowns are non-binding on a sub-60 score)",
-    "floor_result": "FLOOR-FLAGGED in all 6 runs -- Basis floor breached at the $700K scoring price vs the 65% vintage-ramp floor (YB 1975) at RCT v03 Columbus LOW with the strict unknown-type multiplier x0.88; DENOMINATOR-SENSITIVE. Yield, IRR, DSCR and carrying-cost floors not testable (no NOI or OpEx)",
+    "floor_result": "FLOOR-FLAGGED in all 6 runs -- Basis floor breached at the $700K scoring price vs the 65% vintage-ramp floor (YB 1975) at RCT v03 Columbus LOW with the strict unknown-type multiplier x0.88. Yield, IRR, DSCR and carrying-cost floors not testable (no NOI or OpEx)",
     "replay_notes": "2026-12-19 Opus runs: all 7 categories resolved in all 6. Product & Physical 7 (product fit 5; unknown construction scores as PEMB, 2 of 4; clear height, loading and site function 0 as data gaps) and Market & Location 9 in all 6. Value-Add is the only category that varied: 9 in five runs, 7 in one (7 points reallocated from Tenancy on a vacant building, plus 2 or 0 for lease-up). Yield 0 is the priced/no-NOI convention, not a derived yield. Bear-mode UNKNOWN, scored OFF. Fully vacant, so the v4.82 single/two-tenant path does not apply. P(exec) 20% in all 6. RCT figures are private and deliberately not recorded here."
   },
   "archived_pre_v03_reference": {

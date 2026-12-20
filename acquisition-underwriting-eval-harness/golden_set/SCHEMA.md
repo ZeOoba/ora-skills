@@ -51,6 +51,9 @@ One file per frozen deal in `golden_set/*.json`. Fields:
     Notion-archived score from before the 2026-07-14 RCT v03 recalibration, kept for historical
     context only. Its own tier field is named `archived_verdict_tier` and is never read by
     `diff_verdict.py`.
+- Private replacement cost: this repo is public and the RCT rows are not. State only whether the
+  Basis floor breached or cleared. Never record the discount, a floor walk price or how close
+  the result was (gate: `lib/test_no_private_cost_clues.py`).
 - `diff_policy` — `primary_signal` (always `combined_score` — see README rationale),
   `tolerance_combined_pts`, and `tier_check` (`informational_only` for every deal in this pilot,
   for the same reason).

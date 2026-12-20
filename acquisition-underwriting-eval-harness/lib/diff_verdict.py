@@ -76,9 +76,9 @@ _POSITIONAL_PCT_RE = re.compile(r"(\d+(?:\.\d+)?)%\s*(?:\bYo?C\b\s*)?(?:vs\.?|ag
 # "and" joins two metrics' prose within a single semicolon-delimited segment (e.g.
 # GS-E's "...vs 65% vintage-ramp floor (...) and YoC ~6.5% vs 8.0% floor..."). A
 # FIXED CHARACTER WINDOW around a label mention (the prior approach) can still reach past
-# that semicolon into an unrelated clause -- on "Basis 75.0% vs 65% floor; YoC 10.96% vs
+# that semicolon into an unrelated clause -- on "Basis 99.0% vs 65% floor; YoC 12.34% vs
 # 8%", a window centered on "YoC" easily spans back into the Basis clause, and
-# _POSITIONAL_PCT_RE (whose label group is optional) then matches the Basis pair (75.0,
+# _POSITIONAL_PCT_RE (whose label group is optional) then matches the Basis pair (99.0,
 # 65.0) instead of the YoC pair -- a silent false negative on exactly the drift class this
 # module exists to catch. Scoping the search to the label's own clause (bounded by the
 # nearest ';' on each side, or the string's start/end) makes that CROSS-SEMICOLON capture
@@ -91,10 +91,10 @@ _POSITIONAL_PCT_RE = re.compile(r"(\d+(?:\.\d+)?)%\s*(?:\bYo?C\b\s*)?(?:vs\.?|ag
 # floor (...) and YoC ~6.5% vs 8.0% floor...") parse correctly today only because their
 # Basis text has a word (e.g. "discount", "vintage-ramp") sitting between a number and the
 # vs/floor keyword, which breaks _POSITIONAL_PCT_RE's adjacency requirement. A future
-# golden/observed row that phrases an "and"-joined Basis clause as compactly as "Basis 54%
+# golden/observed row that phrases an "and"-joined Basis clause as compactly as "Basis 98%
 # vs 65% floor and YoC 6.9% vs 8.0%" (no intervening qualifier word, no ';') would still
-# let the YoC search capture the Basis pair -- confirmed by direct execution against that
-# string during the 2026-08-22 re-review. Not fixed here to keep this a narrow, Gabriel-
+# let the YoC search capture the Basis pair -- confirmed by direct execution against a
+# string of that shape during the 2026-08-22 re-review. Not fixed here to keep this a narrow, Gabriel-
 # approved change (see finding M18 above); if a real golden/observed row is ever found in
 # this compact "and"-joined shape, the fix is to require _POSITIONAL_PCT_RE's/_POSITIONAL_X_RE's
 # optional label group when the clause contains more than one recognized metric label.
