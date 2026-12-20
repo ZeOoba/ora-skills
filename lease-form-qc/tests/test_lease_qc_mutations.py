@@ -87,6 +87,7 @@ def M(check, forms, ops, expect=None, why=""):
 #   ("footer_append", text)    append a line to the footer text
 #   ("name", basename)         scan under another file name (template vs execution copy)
 #   ("fill_tokens",)           replace every [TOKEN] in body + footer with "Filled"
+#   ("drop_notes",)            delete the [OPTIONAL ...] / [... DELETE ...] drafting notes
 # ---------------------------------------------------------------------------
 class MutationDrift(AssertionError):
     pass
@@ -138,9 +139,13 @@ def apply_ops(doc, ops):
             # execution copy; bracketed drafting notes ([COUNSEL REVIEW ...]) are not
             # tokens to fill and are kept (FP8 requires the counsel note).
             fill = lambda m: m.group(0) if _NOTE_RE.search(m.group(0)) else "Filled"  # noqa: E731
-            raw = q.TOKEN_RE.sub(fill, raw)
-            footer = q.TOKEN_RE.sub(fill, footer)
+            for rx in (q.TOKEN_RE, q.LONG_TOKEN_RE):
+                raw = rx.sub(fill, raw)
+                footer = rx.sub(fill, footer)
             raw = re.sub(r"this _{3,} day of", "this 1st day of", raw)
+        elif kind == "drop_notes":
+            # delete the bracketed drafting notes a finished lease must not carry
+            raw = q.LONG_TOKEN_RE.sub(lambda m: "" if re.search(r"OPTIONAL|DELETE", m.group(0)) else m.group(0), raw)
         else:
             raise ValueError(f"unknown op {kind}")
     return {"raw": raw, "footer": footer, "name": name, "meta": doc["meta"]}
@@ -171,7 +176,7 @@ def scan_doc(doc, registry=None):
 
 
 EXEC = "ORA_Lease_ExecutionCopy_Acme.docx"        # a non-template file name (T1/T3/T4/F26 gates)
-EXEC_COLLATERAL = {"v2.7": set(), "v2.8": set(), "v3.0": {"F26"}, "v3.1": {"F26"}}
+EXEC_COLLATERAL = {"v2.7": set(), "v2.8": {"T1", "FP8"}, "v3.0": {"F26", "T1"}, "v3.1": {"F26", "T1", "FP8"}}
 
 # ---------------------------------------------------------------------------
 # The mutation table. Grouped by check family; per-form variants where the two
@@ -318,12 +323,18 @@ MUTATIONS = [
     M("F4", ALL, [("append", "Tenant shall replace bulbs and Interior lighting fixtures.")], why="'Interior lighting'"),
     M("F9", ALL, [("append", "Tenant\xa0shall comply.")], why="non-breaking-space artifact"),
     # ---- Class 5c/5d tokens, footer fields, execution readiness ----------
-    M("T1", V2, [("name", EXEC)], expect={"T1", "T3", "F21"},
+] + [
+    M("T1", (form,), [("name", EXEC)], expect={"T1", "T3", "F21"} | ({"FP8"} if form in PWR else set()),
       why="the raw master used as an execution copy: [TOKENS] remain (T3: its signing-date blank too; "
-          "F21: its [COMMENCEMENT ...] placeholder, v2.11.3)"),
-    M("T1", V3, [("name", EXEC)], expect={"T1", "T4", "F26", "F21"},
+          "F21: its [COMMENCEMENT ...] placeholder, v2.11.3; FP8: its backup-power instruction, v2.12.5)")
+    for form in V2
+] + [
+    M("T1", (form,), [("name", EXEC)], expect={"T1", "T4", "F26", "F21"} | ({"FP8"} if form in PWR else set()),
       why="the raw master used as an execution copy: [TOKENS] remain (T4: its [ATTACH ...] exhibit stub; "
-          "F26: its optional-module instruction; F21: its [COMMENCEMENT DATE] placeholder, v2.11.3)"),
+          "F26: its optional-module instruction; F21: its [COMMENCEMENT DATE] placeholder, v2.11.3; "
+          "FP8: its backup-power instruction, v2.12.5)")
+    for form in V3
+] + [
     M("T2", ALL, [("sub", "[TENANT ENTITY]", "Acme Widgets LLC"),
                   ("footer_append", "FILENAME Lease Zenith Corp 10-2026 v01.docx")],
       why="footer FILENAME field resolves to a different tenant"),
@@ -333,14 +344,21 @@ MUTATIONS = [
     # v3.x keeps the Specialized Equipment [OPTIONAL MODULE ...] instruction (F26), and
     # v2.8/v3.1 keep the backup-power module's [COUNSEL REVIEW REQUIRED BEFORE FIRST USE]
     # note, which FP8 requires; T1 exempts that exact note (T1_EXEMPT_TOKENS, v2.11.1).
+    # T1 also blocks the [OPTIONAL MODULE ...] notes on v2.8 and v3.x, and FP8 fails on the
+    # backup-power one (v2.12.5).
     M(cid, (form,), [("name", EXEC), ("fill_tokens",)] + list(extra), expect={cid} | EXEC_COLLATERAL[form] | set(more),
       why=why)
     for form in ALL
     for cid, extra, more, why in (
-        ("T1", [("append", "Permitted Use: [PERMITTED USE]")], (), "one token left unfilled in an execution copy"),
         ("T3", [("append", "ATTN: ______________")], (), "underscore blank in an execution copy"),
         ("T4", [("append", "EXHIBIT C TO BE ATTACHED PRIOR TO EXECUTION")], (), "exhibit stub in an execution copy"),
     )
+] + [
+    # T1 alone: notes removed, so nothing else in the copy can trip it.
+    M("T1", (form,), [("name", EXEC), ("fill_tokens",), ("drop_notes",), ("append", blank)],
+      expect={"T1"} | (EXEC_COLLATERAL[form] - {"T1", "F26", "FP8"}), why="one blank left in a finished copy: " + blank)
+    for form in ALL
+    for blank in ("Permitted Use: [PERMITTED USE]", "At [UNIT ADDRESS \u2014 384 to 420].", "Starts {TARGET_DATE}.")
 ] + [
     M("F26", (form,), [("name", EXEC), ("fill_tokens",)], expect={"F26"} | (EXEC_COLLATERAL[form] - {"F26"}),
       why="Specialized Equipment module instruction left in an execution copy")

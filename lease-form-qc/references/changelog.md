@@ -5,6 +5,13 @@ Moved VERBATIM from SKILL.md in the v2.12.3 core-first split; the governing core
 
 **Retention rule:** keep the 6 most recent versions as full inline entries, each capped at ~2,000 characters. Adding a 7th compresses the oldest to a one-line pointer here and moves its full text, newest first, into a `versions/CHANGELOG-vA-vB.md` file named for the range it holds (open a new range file once the latest is closed out; repo-only, excluded from packaging), in the same edit that adds the new entry.
 
+### v2.12.5 (2026-12-19) — T1 sees every blank on the masters; rules-file folder corrected
+- **T1** missed two kinds of blank. Long square ones (`[UNIT ADDRESS — 384 to 420]`, `[RENT SCHEDULE TABLE — …]`, the `[OPTIONAL MODULE …]` notes), because `TOKEN_RE` stops at a dash, middle dot, semicolon, underscore or lower-case letter; `LONG_TOKEN_RE` adds them. And `lease-generation` module blanks (`{TARGET_DATE}`, `{a|b}`); `PARAM_RE` adds those. On a PDF only a plain `{PARAMETER_NAME}` counts as a brace blank, because OCR reads "(x)" as "{x}". `TOKEN_RE`, both gates (`_TEMPLATE`, `--allow-tokens`), the counsel-note exemption and the check count are unchanged.
+- **FP8** requires the backup-power clause's "include only if" note on a template or working draft only. A finished lease must not carry it: FP8 now fails one that still has the words, with or without the brackets, where requiring them would have made that clause impossible to pass alongside T1. The pending report says "present" when an older form carries a complete clause.
+- Mutation suite: its finished copies now have the long blanks filled, and T1 is proven alone on each form for all three kinds of blank.
+- LOI conformance matrix: the landlord-work row reads "LANDLORD WORK". It named Exhibit B, which is the Rules and Regulations on every ORA master. Label only; grading unchanged.
+- "Preventing recurrence" sent the reader to `Claude Lease Project Outputs/` for the Exhibit B template. It is in the root of `Business/Leases All properties/`, next to the masters.
+
 ### v2.12.4 (2026-12-18) — stale template section refreshed
 - "Preventing recurrence" (`references/external-review-and-rationale.md`) named a superseded master and Exhibit B by version. It now points to `lease-generation` (which template), `masterlease-jurisdiction-rebase` (which master is current, per form line), and says when a separate Exhibit B is attached and when the template already contains it. It names no current version. The rules stay: never copy the last executed lease, run this QC after filling tokens, re-verify numeric cross-references. No check, class, position or threshold changed. v2.11 moved to `versions/` under the retention rule.
 
@@ -47,8 +54,7 @@ or more than 10 sentences over 80 words. Ratified position 3 re-ratified as 1×�
 credit. Mutation entries added for L1 and R1; all three lease-form-qc suites pass.
 
 ### v2.11.2 (2026-11-14) — wording only (v2.11.1 is the 2026-10-17 FP8 resolution recorded in the body)
-
-Wording only: dollar figures in the body now read "USD n" with no dollar sign before a digit, because a skill invoked with arguments has every dollar-digit sequence in its body replaced by an argument token (`tools/lint_skill_dollar_args.py`). No value, rule, threshold or constant changed.
+Full text: `versions/CHANGELOG-v2.11.md`.
 
 ### v2.11 (2026-10-15) — mutation suite; FP7 single-tenant branch
 Full text: `versions/CHANGELOG-v2.11.md`.

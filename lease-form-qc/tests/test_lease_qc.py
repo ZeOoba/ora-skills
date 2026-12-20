@@ -682,6 +682,106 @@ class TestTokenGate(TempDirCase):
                       ["LEASE AGREEMENT between [LANDLORD_ENTITY] and Tenant."],
                       footer_text="ORA Master Lease v2.6")
         rc, out = run_cli(p)
+        # 2026-12-19: T1 also reads LONG_TOKEN_RE, so an underscored blank DOES block now.
+        self.assertIn("] T1 ", out, out)
+
+    LONG_BLANKS = ("[UNIT ADDRESS — 384 to 420]", "[RENT SCHEDULE TABLE — LEASE YEAR · PERIOD — REQUIRED]",
+                   "[OPTIONAL MODULE — INCLUDE ONLY IF TENANT WILL INSTALL MACHINERY; OTHERWISE DELETE THIS SECTION.]",
+                   "[TENANT’S ADDRESS]", "[2203 Marvel Road / 2205 Northwood Drive]")
+
+    def _t1_detail(self, raw, fmt="docx"):
+        return lease_qc._t1({"raw": raw, "t": raw, "name": "lease." + fmt, "allow_tokens": False,
+                             "is_template": False, "meta": {"format": fmt, "footer": ""}})
+
+    def test_long_square_blanks_block(self):
+        for b in self.LONG_BLANKS:
+            for fmt in ("docx", "pdf"):
+                with self.subTest(blank=b, fmt=fmt):
+                    self.assertIn(b[:30], self._t1_detail("At " + b + " herein.", fmt) or "")
+                    self.assertIsNotNone(self._t1_detail("At " + b.replace(" ", "\n") + " herein.", fmt))
+        self.assertIsNone(self._t1_detail("x [COUNSEL REVIEW\nREQUIRED BEFORE  FIRST USE] y"))
+        self.assertIsNone(self._t1_detail("X [Signature page follows] [see Exhibit A] [sic] [a] [12] "
+                                          "[COUNSEL REVIEW REQUIRED BEFORE FIRST USE]"))
+
+    def test_every_blank_in_the_clause_modules_is_seen(self):
+        mod = (Path(__file__).resolve().parents[2] / "lease-generation" / "references" / "clause-modules.md").read_text(encoding="utf-8")
+        quoted = "\n".join(l for l in mod.splitlines() if l.startswith(">"))
+        blanks = set(re.findall(r"\{[^{}]*\}", quoted))
+        self.assertGreater(len(blanks), 20)
+        for b in blanks:
+            with self.subTest(blank=b):
+                self.assertIsNotNone(self._t1_detail("x " + b + " y"))
+                self.assertIsNotNone(self._t1_detail("x " + b.replace(" ", "\n", 1) + " y"))
+
+    def test_backup_power_clause_can_pass_t1_and_fp8_in_a_finished_lease(self):
+        note = "[OPTIONAL MODULE — INCLUDE ONLY IF TENANT WILL INSTALL A STANDBY GENERATOR; OTHERWISE DELETE THIS SECTION.]"
+        body = ("\nTENANT BACKUP POWER AND ENERGY STORAGE.  {}  [COUNSEL REVIEW REQUIRED BEFORE FIRST USE]  Equipment shall "
+                "comply with UL 9540, UL 9540A, NFPA 855, NFPA 37 and NFPA 110, with a transfer switch, and shall not back-feed.\n")
+        def ctx(raw, template):
+            return {"raw": raw, "t": lease_qc.norm(raw), "name": "x.docx", "allow_tokens": False, "is_template": template,
+                    "meta": {"format": "docx", "footer": ""}}
+        done, draft = body.format(""), body.format(note)
+        self.assertIsNone(lease_qc._fp8(ctx(done, False)))
+        self.assertIsNone(lease_qc._t1(ctx(done, False)))
+        self.assertIsNotNone(lease_qc._t1(ctx(draft, False)))           # the note must go before signing
+        self.assertIsNone(lease_qc._fp8(ctx(draft, True)))
+        self.assertIn("include-only-if", lease_qc._fp8(ctx(done, True)))  # and must stay in the template
+        self.assertIn("UL 9540A", lease_qc._fp8(ctx(done.replace("UL 9540A, ", ""), False)))
+        self.assertIn("counsel", lease_qc._fp8(ctx(done.replace("[COUNSEL REVIEW REQUIRED BEFORE FIRST USE]", ""), False)))
+        # a leftover instruction fails a finished lease whole, without its brackets, or with one lost
+        for left in (note, note.strip("[]"), note[:-1], note[1:]):
+            for fmt in ("docx", "pdf"):
+                with self.subTest(left=left[:12], fmt=fmt):
+                    c = ctx(body.format(left), False)
+                    c["meta"]["format"] = fmt
+                    self.assertIn("drafting instruction", lease_qc._fp8(c) or "")
+        c = ctx(draft, False)
+        c["allow_tokens"] = True
+        self.assertIsNone(lease_qc._fp8(c))                               # a working draft may carry it
+
+    def test_pending_report_says_the_backup_power_clause_is_there(self):
+        body = ("\nTENANT BACKUP POWER AND ENERGY STORAGE.  [COUNSEL REVIEW REQUIRED BEFORE FIRST USE]  UL 9540, UL 9540A, "
+                "NFPA 855, NFPA 37 and NFPA 110, with a transfer switch, and shall not back-feed.\n")
+        for raw, want in ((body, "present"), ("\nRENT.  Tenant shall pay rent.\n", "not included (optional)"),
+                          (body.replace("transfer switch", "switch"), "absent")):
+            plan = {"power_active": False, "body": raw, "meta": {"format": "docx", "footer": ""}, "family": "v2"}
+            got = {p["id"]: p["status"] for p in lease_qc.pending_power(plan, "lease.docx")}
+            self.assertEqual(got["FP8"], want)
+
+    def test_blank_pattern_matches_the_cross_reference_audit(self):
+        import importlib.util
+        p = Path(__file__).resolve().parents[2] / "lease-generation" / "scripts" / "xref_audit.py"
+        spec = importlib.util.spec_from_file_location("xref_audit", p)
+        x = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(x)
+        self.assertEqual((x.SQUARE.pattern, x.SQUARE.flags), (lease_qc.LONG_TOKEN_RE.pattern, lease_qc.LONG_TOKEN_RE.flags))
+        self.assertEqual(frozenset(x.COUNSEL_NOTES), lease_qc.T1_EXEMPT_TOKENS)
+
+    def test_scanned_lease_misreads_do_not_block_but_plain_parameters_do(self):
+        for raw in ("Landlord {x) shall {a} repair {the roof} and {A} pay", "{SEAL}", "{Tenant shall pay rent}"):
+            with self.subTest(raw=raw):
+                self.assertIsNone(self._t1_detail(raw, "pdf"))
+        self.assertIn("{TARGET_DATE}", self._t1_detail("later of {TARGET_DATE} and", "pdf"))
+        self.assertIn("[TENANT ENTITY]", self._t1_detail("between [TENANT ENTITY] and", "pdf"))
+
+    def test_unfilled_module_parameters_block(self):
+        """lease-generation's clause modules use {PARAM} and {a|b}, which T1 never saw."""
+        for n, text in enumerate(("The later of {TARGET_DATE} and the Delivery Date.",
+                                  "Monthly Rent is a {gross|modified gross} rent.",
+                                  "Rent {and includes Tenant's share of Taxes, subject to this Lease.}")):
+            with self.subTest(text=text):
+                rc, out = run_cli(make_docx(self.tmp / f"param{n}.docx", ["LEASE AGREEMENT", text]))
+                self.assertIn("] T1 ", out, out)
+        rc, out = run_cli(make_docx(self.tmp / "pfoot.docx", ["LEASE AGREEMENT"], footer_text="{ADDRESS} lease"))
+        self.assertIn("] T1 ", out, out)
+
+    def test_module_parameters_honor_both_gates_and_spare_finished_text(self):
+        body = ["LEASE AGREEMENT", "The later of {TARGET_DATE} and the Delivery Date."]
+        rc, out = run_cli(make_docx(self.tmp / "p.docx", body), "--allow-tokens")
+        self.assertNotIn("] T1 ", out, out)
+        rc, out = run_cli(make_docx(self.tmp / "ORA_P_TEMPLATE.docx", body))
+        self.assertNotIn("] T1 ", out, out)
+        rc, out = run_cli(make_docx(self.tmp / "ok.docx", ["LEASE AGREEMENT", "See (a) and 1} of the plan, [see Exhibit A]."]))
         self.assertNotIn("] T1 ", out, out)
 
     def test_t1_no_longer_fires_on_the_scanners_own_footer_marker(self):
@@ -1174,6 +1274,11 @@ class TestT2FooterTenantMismatch(TempDirCase):
 # --------------------------------------------------------------------------
 
 class TestLoiConformanceMode(TempDirCase):
+
+    def test_landlord_work_row_names_no_exhibit_letter(self):
+        """Exhibit B is the Rules and Regulations on every ORA master."""
+        self.assertEqual(lease_qc._SECTION_HINTS["landlord_work"], "LANDLORD WORK")
+
     """Builds a register with at least one field deliberately PARTIAL, one
     MISSING, one CONFLICT, and the rest CONFORMS/CONFORMS+, and asserts
     build_conformance_matrix()/the CLI mode reports exactly that."""

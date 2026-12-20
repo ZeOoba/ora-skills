@@ -87,8 +87,8 @@ names no current version, because versions go stale:
 - **Exhibit B (Rules and Regulations):** if the template already contains it, as the multi-tenant
   modified-gross short form does, use that one and attach nothing more. If the template only
   refers to it, attach the highest-version `ORA_MasterLease_ExhibitB_RulesAndRegulations` template
-  from `Claude Lease Project Outputs/` (see `masterlease-revision-cycle`, Phases). Use the exhibit
-  letter the template assigns.
+  from the root of `Business/Leases All properties/`, next to the masters, never from its
+  `archive/`. Use the exhibit letter the template assigns.
 
 Never copy the last executed lease. After filling tokens, run this QC
 anyway — token fills introduce their own errors. **After inserting or removing any
