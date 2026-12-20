@@ -123,6 +123,7 @@ See the FORM MODES section below CHECKS and SKILL.md Classes 5f/5g.
 """
 
 import argparse
+import collections
 import functools
 import json
 import os
@@ -196,7 +197,7 @@ def _a2(ctx):
     t = _linewise(ctx)
     if 'RIGHTS RESERVED BY LANDLORD' not in re.sub(r'\s+', ' ', t).upper():    # a PDF can split it over two lines
         return None
-    if re.search(r'^\s*(?:\d{1,2}\.\s*)?RIGHTS\s+RESERVED\s+BY\s+LANDLORD\.', t, re.M | re.I):
+    if re.search(r'^\s*(?:\d{1,2}\.\s*)?RIGHTS\s+RESERVED\s+BY\s+LANDLORD\.', t, re.M):
         return None
     return True
 
@@ -594,9 +595,38 @@ def _premises_address_sources(raw):
     return out
 
 
+# A line that starts something new, so the line above it did not wrap onto it: a label, a rule or a
+# bullet always; a numbered or lettered item only after the end of a sentence or clause, because
+# "(ii)" can also open a wrapped line.
+_NEW_LABEL_RE = re.compile(r"\s*(?:[A-Z][A-Za-z'’ /&-]{2,40}:|By:|[-\u2022_]{2,}|\u2022)")
+_NEW_ITEM_RE = re.compile(r"\s*\(?(?:\d{1,2}|[a-z]|[ivx]{1,4})[.)]\s")
+
+
+def _unwrap(raw):
+    """PDF text with each full line joined to the line it wraps onto. Short lines (labels, notice and
+    signature blocks), blank lines and page ends stay as they are."""
+    out, width, text = [], 0, raw.replace("\r", "").split("\n")
+    # a wrapped line ends within a word or so of the right margin; narrow pages have a nearer one
+    sizes = sorted(len(ln.rstrip()) for ln in text if ln.strip())
+    full = max(45, min(70, sizes[len(sizes) * 9 // 10] - 15)) if sizes else 70
+    for ln in text:
+        new = _NEW_LABEL_RE.match(ln) or (_NEW_ITEM_RE.match(ln) and out and re.search(r"[.;:]\s*$", out[-1]))
+        if out and width >= full and ln.strip() and "\f" not in ln and not new:
+            out[-1] = out[-1].rstrip() + " " + ln.strip()
+        else:
+            out.append(ln)
+        width = len(ln.rstrip())
+    return "\n".join(out)
+
+
 def _a1(ctx):
     found = {}
-    for where, z in _premises_address_sources(ctx["raw"]):
+    sources = _premises_address_sources(ctx["raw"])
+    if ctx["meta"].get("format") == "pdf":
+        # The address wraps, and its ZIP lands on the next line. Read as printed too, because joining
+        # can hide a premises heading behind the line above it.
+        sources += _premises_address_sources(_unwrap(ctx["raw"]))
+    for where, z in sources:
         found.setdefault(z, set()).add(where)
     if len(found) <= 1:
         return None
@@ -1709,7 +1739,9 @@ def power_active(ver):
 
 
 def _paras(ctx):
-    return _paras_of(ctx["raw"])
+    # a PDF breaks a paragraph into lines; join them, or a provision is cut off at the line end
+    pdf = ctx["meta"].get("format") == "pdf"
+    return _paras_of(_unwrap(ctx["raw"]) if pdf else ctx["raw"])
 
 
 @functools.lru_cache(maxsize=16)
@@ -1916,6 +1948,43 @@ def build_registry(family, f0_detail=None, include_f0=False, power=False):
     return checks, na
 
 
+_PAGE_FOOT_RE = re.compile(r"\bPage\s+\d+\s+of\s+\d+\b|ORA Master Lease v\d|^\s*-?\s*\d{1,3}\s*-?\s*$")
+
+
+def _split_pages(raw):
+    """(body, footers) of a PDF's text. extract() leaves the printed page footers in the body, where
+    they cut sentences in half, and gives no footer, so the form version was unknown. Lease text must
+    never be lifted with them: a footer starts in the last three lines of a page, and EVERY line of it,
+    digits aside, must also stand in another page's. A page that stops mid-sentence, or inside the
+    Basic Lease Information, is joined to the next without a paragraph break."""
+    pages = [p.split("\n") for p in raw.replace("\r", "").split("\f")]
+    shape = lambda ln: re.sub(r"\d+", "#", " ".join(ln.split()))
+    tails = [[k for k, ln in enumerate(p) if ln.strip()][-3:] for p in pages]
+    common = collections.Counter(s for p, tail in zip(pages, tails) for s in {shape(p[k]) for k in tail})
+    out, feet, gap = "", [], False
+    for lines, tail in zip(pages, tails):
+        cut = next((k for k in tail if _PAGE_FOOT_RE.search(lines[k])
+                    and all(common[shape(lines[j])] >= 2 for j in tail if j >= k)), None)
+        if cut is not None:
+            feet.append(" ".join(" ".join(lines[cut:]).split()))
+            lines = lines[:cut]
+        page = "\n".join(lines)
+        if not page.strip():
+            continue
+        if out:
+            runs_on = not re.search(r"[.;:!?\"”’)\]_]\s*$", out) or _NEW_LABEL_RE.match(page.lstrip("\n"))
+            out += "\n" if runs_on or not (gap or page.startswith("\n")) else "\n\n"
+        out += page.strip("\n")
+        gap = cut is not None or page.endswith("\n\n")
+    return out, feet
+
+
+def _footer_tags(feet):
+    """The form tags that at least two pages print, most frequent first."""
+    seen = collections.Counter(m.group(0) for m in map(_FOOTER_VER_RE.search, feet) if m)
+    return [tag for tag, n in seen.most_common() if n >= 2]
+
+
 _HYPHEN_WRAP_RE = re.compile(r"(?<=[A-Za-z])-[ \t]*\r?\n[ \t]*(?=[A-Za-z])")
 
 
@@ -1926,13 +1995,17 @@ def _rejoin(raw):
 
 
 def _on_pdf(checks):
-    """The same checks, each reading the rejoined text. ora_doc_qc.scan() builds ctx itself."""
+    """The same checks, each reading the cleaned text. ora_doc_qc.scan() builds ctx itself. The
+    printed footers move to meta["footer"], where T1 reads them."""
     out = []
     for cid, sev, title, pos, fn in checks:
         def wrapped(ctx, _fn=fn):
-            if _HYPHEN_WRAP_RE.search(ctx["raw"]):
-                ctx["raw"] = _rejoin(ctx["raw"])
+            if not ctx.get("_pdf_clean"):
+                body, feet = _split_pages(ctx["raw"])
+                ctx["raw"], ctx["_pdf_clean"] = _rejoin(body), True
                 ctx["t"] = norm(ctx["raw"])
+                if feet and not ctx["meta"].get("footer"):
+                    ctx["meta"] = dict(ctx["meta"], footer="\n".join(dict.fromkeys(feet)))
             return _fn(ctx)
         out.append((cid, sev, title, pos, wrapped))
     return out
@@ -1954,11 +2027,18 @@ def plan_from_text(body, meta, declared=None, force_power=False):
     (tests/test_lease_qc_mutations.py) plans every in-memory mutant through
     this exact function, so a mutant is scanned with the registry the CLI
     would use on the same document."""
-    pdf = meta.get("format") == "pdf"
+    pdf, tags = meta.get("format") == "pdf", []
+    footer = meta.get("footer", "")
     if pdf and body:
+        body, feet = _split_pages(body)
         body = _rejoin(body)
-    det = detect_form(body or "", meta.get("footer", ""))
+        tags = [] if footer else _footer_tags(feet)
+        footer = footer or " ".join(tags)
+    det = detect_form(body or "", footer)
     family, f0_detail, include_f0 = resolve_form(det, declared)
+    if pdf and len(tags) > 1:
+        f0_detail, include_f0 = (f0_detail or "pages carry different form footers: " + ", ".join(tags)
+                                 + " -- pages of two forms were combined."), True
     ver = det["version_tuple"]
     if declared and det["footer_family"] != declared:
         ver = None                      # a contradicted version tag cannot switch power on

@@ -35,6 +35,7 @@ Run:  python3 -I -B lease-form-qc/tests/test_lease_qc_mutations.py
 import os
 import pathlib
 import re
+import textwrap
 import sys
 import unittest
 from collections import namedtuple
@@ -450,6 +451,20 @@ def _numbered(raw):
     return "\n".join(out)
 
 
+def _as_pdf(raw, tag, width=104, per_page=46):
+    """`raw` laid out as pdftotext gives a lease PDF: numbered headings, wrapped lines with a blank line
+    between paragraphs, pages of fixed length with a printed footer, and a form feed between pages."""
+    lines = []
+    for para in _numbered(raw).replace("\f", "").split("\n"):
+        if para.strip():
+            lines += textwrap.wrap(" ".join(para.split()), width, initial_indent=" " * 10, subsequent_indent=" " * 5)
+            if not re.match(r"\s*(?:BASIC LEASE INFORMATION|[A-Z][A-Za-z\u2019 /]{2,30}(?:\([^)]*\))?:)", para):     # front-page lines sit together
+                lines.append("")
+    pages = [lines[i:i + per_page] for i in range(0, len(lines), per_page)]
+    foot = "\n\n    10 Sample Road, Columbus, Ohio 43004 \u00b7 TENANT LLC \u00b7 Page {} of {} \u00b7 {} -- October 2026\n"
+    return "\f".join("\r\n".join(p) + foot.format(i + 1, len(pages), tag) for i, p in enumerate(pages)) + "\f"
+
+
 class MutationSuite(unittest.TestCase):
 
     def test_unmutated_fixtures_pass_with_expected_registry(self):
@@ -505,6 +520,9 @@ class MutationSuite(unittest.TestCase):
         ref = 'subject to the section of this Lease entitled "RIGHTS RESERVED\n     BY LANDLORD".\n'
         self.assertTrue(q._a2({"raw": ref}))
         self.assertIsNone(q._a2({"raw": ref + "   31.   RIGHTS RESERVED BY LANDLORD.  Landlord reserves"}))
+        for dead in ('entitled "RIGHTS RESERVED\n BY LANDLORD."', 'subject to the\nrights reserved\nby Landlord. Tenant'):
+            with self.subTest(dead=dead):
+                self.assertTrue(q._a2({"raw": ref + dead}))
         for head in ("31. RIGHTS RESERVED BY\n     LANDLORD.  X", "\f31. RIGHTS RESERVED BY LANDLORD.  X", "RIGHTS RESERVED\xa0BY LANDLORD.  X"):
             with self.subTest(head=head):
                 self.assertIsNone(q._a2({"raw": ref + head}))
@@ -527,6 +545,153 @@ class MutationSuite(unittest.TestCase):
         self.assertEqual(word["body"], raw)
         self.assertIn("preventive-maintenance", pdf["body"])
         self.assertEqual([c[:4] for c in pdf["checks"]], [c[:4] for c in q.CHECKS])
+
+    @staticmethod
+    def _pages(raw, tag, n=4, foot="\n\n   10 Sample Road, Columbus, Ohio 43004 \u00b7 TENANT LLC \u00b7 Page {i} of 4 \u00b7 {tag} -- October 2026\n"):
+        """`raw` cut into n pages with a printed footer, as pdftotext gives it."""
+        lines = raw.split("\n")
+        k = len(lines) // n + 1
+        return "\f".join("\n".join(lines[i * k:(i + 1) * k]) + foot.format(i=i + 1, tag=tag) for i in range(n)) + "\f"
+
+    def test_form_version_is_read_from_the_printed_footer_of_a_pdf(self):
+        meta = {"format": "pdf", "footer": ""}
+        for form in FIXTURES:
+            with self.subTest(form=form):
+                raw = self._pages(_numbered(load(form)["raw"]), "ORA Master Lease " + form)
+                plan = q.plan_from_text(raw, dict(meta))
+                want = q.plan_from_text(load(form)["raw"], {"format": "docx", "footer": "ORA Master Lease " + form})
+                self.assertEqual(plan["form"], want["form"])
+                self.assertEqual([c[0] for c in plan["checks"]], [c[0] for c in want["checks"]])
+        # an old footer on a new form blocks, as it does on the .docx
+        raw = self._pages(_numbered(load("v3.1")["raw"]), "ORA Master Lease v2.7")
+        self.assertIsNotNone(q.plan_from_text(raw, dict(meta))["form"]["mismatch"])
+
+    def test_a_form_name_in_the_body_is_not_a_footer(self):
+        meta = {"format": "pdf", "footer": ""}
+        body = "\n".join(["This replaces ORA Master Lease v3.1 in full."] + ["text line %d" % i for i in range(60)])
+        self.assertIsNone(q.plan_from_text(self._pages(body, "Page"), dict(meta))["form"]["version"])
+        one = "\n".join(["line %d" % i for i in range(60)]) + "\nsee ORA Master Lease v3.1\f" + "\n".join(["more %d" % i for i in range(60)]) + "\f"
+        self.assertIsNone(q.plan_from_text(one, dict(meta))["form"]["version"])
+        self.assertIsNone(q.plan_from_text(self._pages(body, "ORA Master Lease v3.1"), {"format": "docx", "footer": ""})["form"]["version"])
+
+    def test_premises_zip_conflict_is_seen_when_a_pdf_wraps_the_address(self):
+        a1 = lambda raw, fmt: q._a1({"raw": raw, "meta": {"format": fmt}})
+        wrap = ("1. DEMISED PREMISES. Landlord leases to Tenant about 2,400 square feet in the building situated at 10 Main Street,\n"
+                "     Columbus, Ohio 43004 (the \u201cPremises\u201d).\n\n"
+                "4. The Building and the land on which it stands are referred to here as the Project, located at 10 Main Street, Columbus,\n"
+                "     Ohio 43017, with its parking areas.\n")
+        self.assertIn("43017", a1(wrap, "pdf") or "")
+        self.assertIsNone(a1(wrap.replace("43017", "43004"), "pdf"))
+        bli = ("BASIC LEASE INFORMATION\nLandlord: Sample LLC\nTenant: Other LLC\nDemised Premises: approximately 2,400 rentable square feet in the building at 20 Main Street,\n"
+               "     Columbus, Ohio 43017\nMonthly Rent: USD 2,000\n\n")
+        self.assertIn("43017", a1(bli + wrap.replace("43017", "43004"), "pdf") or "")
+        # another party's address on its own short lines is not the premises
+        notice = ("\nIf to Landlord:  Sample LLC\n   the Building\n   99 Office Park Drive\n   Dublin, Ohio 43016\n"
+                  "By: ______________\n   Property Manager, the Project\n   5 Other Road, Hilliard, Ohio 43026\n")
+        self.assertIsNone(a1(wrap.replace("43017", "43004") + notice, "pdf"))
+
+    def test_whole_lease_laid_out_as_a_pdf_gives_the_same_result(self):
+        for m in MUTATIONS:
+            for form in m.forms:
+                with self.subTest(check=m.check, form=form, why=m.why):
+                    d = apply_ops(load(form), m.ops)
+                    tag = re.search(r"ORA Master Lease v\d\.\d|Lease form \d\.\d", d["footer"]).group(0)
+                    got, _plan = scan_doc(dict(d, raw=_as_pdf(d["raw"], tag), footer="", meta=dict(d["meta"], format="pdf")))
+                    # F18 and T2 read Word fields; F9 is a non-breaking space, which the layout drops.
+                    want = set(m.expect) - {"F18", "T2", "F9"}
+                    self.assertEqual(want - got, set(), "missed on the PDF layout")
+                    # A page that ends exactly at a sentence end inside the paragraph splits it, so FP1
+                    # can fail a lease that has the provision. Known, and on the safe side.
+                    self.assertLessEqual(got - want, {"FP1"} if "easements removed" in m.why else set())
+
+    @staticmethod
+    def _run_pdf(raw):
+        meta = {"format": "pdf", "footer": ""}
+        ctx = {"t": norm(raw), "raw": raw, "meta": meta, "name": "x.pdf", "allow_tokens": False, "is_template": False}
+        plan = q.plan_from_text(raw, meta)
+        return {f["id"]: f["detail"] for f in run_checks(ctx, plan["checks"])}, ctx, plan
+
+    def test_premises_line_after_a_full_line_is_still_read(self):
+        full = "This Lease is made by the parties named in the Basic Lease Information, on the date stated there"
+        other = "\n\nThe Building is situated at 10 Main Street, Columbus, Ohio 43004.\n"
+        bli = ("BASIC LEASE INFORMATION\nLandlord: Sample LLC\nTenant: Other Company LLC, a limited liability company organized under the laws of this State\n"
+               "Premises (Unit 4): 20 Main Street, Columbus, Ohio 43017\nMonthly Rent: USD 2,000\n")
+        self.assertIn("43017", q._a1({"raw": bli + other, "meta": {"format": "pdf"}}) or "")
+        for head in ("1. PREMISES. 20 Main Street, Columbus, Ohio 43017",
+                     "PREMISES. 20 Main Street, Columbus, Ohio 43017", "Section 1. Premises. 20 Main Street, Columbus, Ohio 43017"):
+            for end in ("", "."):
+                with self.subTest(head=head[:18], end=end):
+                    self.assertIn("43017", q._a1({"raw": full + end + "\n" + head + other, "meta": {"format": "pdf"}}) or "")
+
+    def test_page_bottom_text_is_never_taken_for_a_footer(self):
+        filler = ["filler line %d of the lease." % i for i in range(40)]
+        page = lambda i, tail, foot: "\n".join(filler + tail + (["", "Sample Lease - Page %d of 3" % i] if foot else []))
+        for tail in (["as shown on Page 1 of 3 of the plan, Landlord has no obligation to relet", "and this Lease is executed under seal."],
+                     ["12", "This Lease is executed under seal."],
+                     ["This form replaces ORA Master Lease v3.1 and is", "executed under seal."]):
+            for foot in (True, False):
+                with self.subTest(tail=tail[0][:12], foot=foot):
+                    raw = "\f".join([page(1, tail, foot), page(2, ["7", "other words here"], foot), page(3, ["9", "last words here"], foot)])
+                    got, ctx, plan = self._run_pdf(raw)
+                    self.assertIn("under seal", ctx["raw"])
+                    self.assertIn("F5", got)
+                    self.assertIsNone(plan["form"]["version"])
+                    self.assertEqual("Sample Lease" in ctx["raw"], False)
+
+    def test_footer_is_lifted_only_from_the_last_lines_of_repeating_pages(self):
+        line = "Sample Lease - Page 1 of 9"
+        body = [line] + ["text %d goes on" % i for i in range(5)]
+        self.assertIn(line, q._split_pages("\f".join("\n".join(body) for _ in range(3)))[0])      # six lines up
+        self.assertIn("Page 1 of 9", q._split_pages("a b c\n" + line + "\fd e f\ng h i")[0])       # one page only
+        self.assertEqual(q._footer_tags(["x ORA Master Lease v3.1"]), [])
+        self.assertEqual(q._footer_tags(["a ORA Master Lease v3.1"] * 3 + ["b ORA Master Lease v2.7"]), ["ORA Master Lease v3.1"])
+
+    def test_two_different_printed_form_versions_fail(self):
+        raw = _as_pdf(load("v3.1")["raw"], "ORA Master Lease v3.1")
+        pages = raw.split("\f")
+        for k in (1, 2, 3):
+            pages[k] = pages[k].replace("ORA Master Lease v3.1", "ORA Master Lease v2.7")
+        got, _ctx, plan = self._run_pdf("\f".join(pages))
+        self.assertIn("v2.7", got["F0"])
+        self.assertIn("v3.1", got["F0"])
+
+    def test_blank_commencement_date_on_the_next_page_is_seen(self):
+        lines = ["BASIC LEASE INFORMATION", "Landlord: Sample LLC.", "Tenant: Other LLC.", "Monthly Rent: USD 2,000.",
+                 "Security Deposit: USD 2,000."]
+        rest = ["Commencement Date:", "Broker: none", "", "THIS LEASE is made by Landlord and Tenant.", "If this Lease has not been fully executed and delivered by Landlord and Tenant on or before that day, the Commencement Date moves."]
+        pad = ["Rent is due on the first day of each month of the term."] * 40
+        for foot in ("", "\n\nSample - Page %d of 3"):
+            with self.subTest(foot=foot):
+                raw = "\f".join("\n".join(p) + (foot % (i + 1) if foot else "") for i, p in enumerate((lines, rest + pad, pad)))
+                self.assertIn("F21", self._run_pdf(raw)[0])
+
+    def test_pages_and_lines_join_only_where_the_text_runs_on(self):
+        body, _ = q._split_pages("Landlord shall repair the roof\fand the walls of the Building.\fTenant shall pay rent.")
+        self.assertEqual(" ".join(q._unwrap(body).split("\n")[0].split()), "Landlord shall repair the roof")
+        self.assertIn("the roof and the walls of the Building.", norm(body))
+        self.assertNotIn("\n\n", body.split("walls")[0])
+        long = "x" * 5 + " Landlord shall keep in good order and repair the roof, the structure and the exterior"
+        self.assertIn("exterior walls", q._unwrap((long + "\n   walls of it.\n\n") * 3))
+        self.assertIn("Dublin\n", q._unwrap((long + "\n   walls.\n\n") * 3 + "Dublin\nOhio 43016\n"))
+
+    def test_narrow_and_wide_pdf_pages_miss_nothing(self):
+        for width, per_page in ((66, 54), (90, 46), (120, 40)):
+            for form in FIXTURES:
+                with self.subTest(width=width, form=form):
+                    d = load(form)
+                    raw = _as_pdf(d["raw"], "ORA Master Lease " + form, width, per_page)
+                    got, _plan = scan_doc(dict(d, raw=raw, footer="", meta=dict(d["meta"], format="pdf")))
+                    self.assertLessEqual(got, {"FP1", "FP4"})          # page layout can split these; safe side
+
+    def test_blanks_in_a_printed_footer_are_still_reported(self):
+        raw = _as_pdf(load("v3.1")["raw"], "ORA Master Lease v3.1").replace("TENANT LLC", "[FOOTER TENANT]")
+        meta = {"format": "pdf", "footer": ""}
+        ctx = {"t": norm(raw), "raw": raw, "meta": meta, "name": "x.pdf", "allow_tokens": False, "is_template": False}
+        t1 = [f for f in run_checks(ctx, q.plan_from_text(raw, meta)["checks"]) if f["id"] == "T1"]
+        self.assertTrue(t1)
+        self.assertIn("[FOOTER TENANT]", ctx["meta"]["footer"])
+        self.assertNotIn("[FOOTER TENANT]", ctx["raw"])
+        self.assertEqual(meta["footer"], "")
 
     def test_only_heading_numbers_are_dropped(self):
         self.assertEqual(q._linewise_of("4. RENT.\n 3. TERM. The"), "RENT.\nTERM. The")
