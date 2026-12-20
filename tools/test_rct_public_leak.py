@@ -1,8 +1,7 @@
 """Public-surface leak test for the RCT replacement-cost table. Run: python tools/test_rct_public_leak.py
 
 ora-skills is PUBLIC. The ratified RCT table (governor-level, Hard Invariant 4) lives only in the gitignored
-rct-table.local.json (tools/RCT_TABLE.md). Its figures are still in git history from before 2026-11-13 (no
-rewrite approved); this test stops them coming BACK into the tree.
+rct-table.local.json (tools/RCT_TABLE.md). This test keeps its figures out of the tree.
 
 Two layers:
   1. Structural checks that always run (CI included): the real file is gitignored and untracked, no tracked
@@ -14,7 +13,7 @@ Two layers:
      statute, a published fee) is exempted by its exact phrase in leak-scan-allow.local.json beside the real
      table, never in the repo.
 
-Never commit hashes of individual values: a plain hash confirms a guess and the history already holds the values.
+Never commit hashes of individual values: a plain hash confirms a guess.
 """
 import json
 import math
@@ -190,6 +189,26 @@ def unexempted_hits(patterns, text: str, phrases) -> tuple:
     return hits, problems
 
 
+FLOOR_SHARES = (0.24, 0.35, 0.40, 0.70, 0.75)  # price share left after each public floor or cap, in force or retired
+
+
+PRICE_PER_SF = re.compile(r'(?:\$|USD\s?)(\d{2,3}\.\d{2})\s?/\s?SF')  # money per SF only: bare C&W costs collide
+
+
+def derived_floor_figures(figures) -> set:
+    """Each figure times each share, to the cent, with a cent either way for rounding."""
+    return {round(f * s + d, 2) for f in figures for s in FLOOR_SHARES for d in (-0.01, 0, 0.01)}
+
+
+class DerivedFloors(unittest.TestCase):
+    """Runs without the private table: invented figure only."""
+    def test_floor_price_is_covered(self):
+        derived = derived_floor_figures([777.5])
+        for x in (544.25, 544.24, 544.26, 272.12):
+            self.assertIn(x, derived)
+        self.assertEqual(PRICE_PER_SF.findall('at $544.25/SF or USD 544.25 / SF, not 544.25'), ['544.25'] * 2)
+
+
 class MoneyPatterns(unittest.TestCase):
     """Runs without the private table: synthetic whole-dollar figures only."""
     def test_both_money_styles_and_ranges_match(self):
@@ -276,6 +295,7 @@ class ValueScan(unittest.TestCase):
         ref_sf = int(float(table['derivation']['referenceSf']))
         ref_forms = '|'.join({str(ref_sf), f'{ref_sf:,}'})
         patterns += [rf'(?:109,?200|premium|referenceSf)[^\n]{{0,40}}?(?<![\d.,])(?:{ref_forms})(?![\d,])']
+        derived = derived_floor_figures(figures)
         compiled = [re.compile(p) for p in patterns]
         combined = re.compile('|'.join(f'({p})' for p in patterns))  # fast pre-filter for files with no phrase
         allowed = load_allowed(source)
@@ -292,6 +312,9 @@ class ValueScan(unittest.TestCase):
             else:
                 hit, problems = {m.lastindex for m in combined.finditer(text)}, []
             findings += [f'{rel}: {p}' for p in problems]
+            # A floor price computed from a figure gives the figure away just as well (2026-12-19).
+            if any(round(float(x), 2) in derived for x in PRICE_PER_SF.findall(text)):
+                findings.append(f'{rel}: a floor price computed from an RCT figure')
             if hit:
                 findings.append(f'{rel}: {len(hit)} RCT figure pattern(s)')
         self.maxDiff = None

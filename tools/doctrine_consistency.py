@@ -92,12 +92,12 @@ SUFFIXES = {'.md', '.js', '.py'}
 # (path, check, normalized matched phrase, line_key(line)) -> (exact count, reason)
 ALLOWED = {
     ('acquisition-underwriting/references/outcome-feedback-and-backtest.md', 'cluster-count',
-     'all ten canonical markets', '49ebebbfbd'):
+     'all ten canonical markets', '18728296b3'):
         (1, 'Omits Chicago. The fix rides the next acquisition-underwriting version, so it does '
             'not collide with the rulings recorded as "staged as v4.42" '
             '(docs/plans/2026-11-05_skill-dataflow-calibration-review.md L5, S7).'),
     ('acquisition-underwriting/references/market-and-cost-calibration-data.md', 'cluster-count',
-     'other nine clusters', '56c4e70e52'):
+     'other nine clusters', 'fb949b2485'):
         (1, 'A dated 2026-08-11 correction note; nine was right when ten clusters existed. '
             'Rewording rides the next acquisition-underwriting version, as above.'),
     ('owner-outreach/SKILL.md', 'cluster-count', "ora's 9 target clusters", 'b3c4356aa1'):

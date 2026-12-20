@@ -1,9 +1,7 @@
 # RCT replacement-cost table: private runtime file
 
 The ratified RCT v03 table (Market · LOW · POINT · HIGH · C&W hard, per market) is governor-level data
-(Hard Invariant 4). This repository is public, so the table is **not in source**. Before 2026-11-13 it sat in
-`acquisition-underwriting/SKILL.md`, `parcel-data-recovery/SKILL.md`, `target-markets.json`, the walk solver
-and several `_archive/` copies; those values remain in git history (no history rewrite was approved).
+(Hard Invariant 4). This repository is public, so the table is **not in source**.
 
 ## Where it lives
 
