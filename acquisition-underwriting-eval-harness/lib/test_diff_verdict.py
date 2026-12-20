@@ -297,11 +297,11 @@ class TestFloorConstantDrift(unittest.TestCase):
     def test_matching_floor_constants_do_not_flag(self):
         golden = make_golden(
             combined=65.0,
-            floor_result="CLEARS (Basis 75.0% vs 65% floor; YoC 10.96% vs 8%; DSCR 1.45x vs 1.25x)",
+            floor_result="CLEARS (Basis 99.0% vs 65% floor; YoC 12.34% vs 8%; DSCR 1.45x vs 1.25x)",
         )
         observed = make_observed(
             combined=65.0,
-            floor_result="CLEARS (Basis 74.0% vs 65% floor; YoC 11.20% vs 8%; DSCR 1.50x vs 1.25x)",
+            floor_result="CLEARS (Basis 98.0% vs 65% floor; YoC 12.60% vs 8%; DSCR 1.50x vs 1.25x)",
         )
         result = diff_verdict(golden, observed)
         self.assertEqual(result["status"], "PASS")
@@ -311,16 +311,16 @@ class TestFloorConstantDrift(unittest.TestCase):
         """Bug caught by independent review (2026-08-22): on this exact combined
         'CLEARS (Basis ...%; YoC ...%; DSCR ...x)' string -- the module's OWN canonical
         healthy fixture, reused above -- `_parse_floor_pair` used to return the BASIS
-        clause's numbers (75.0, 65.0) for a YoC search, because the old ±100-char window
+        clause's numbers (99.0, 65.0) for a YoC search, because the old ±100-char window
         around the 'YoC' label reached past the ';' back into the Basis clause and
         _POSITIONAL_PCT_RE's optional label group let it match the leftmost '<num>% vs
         <num>%' pair in that whole window rather than the YoC-specific one. Assert the
         actually-parsed pair directly (not just status/floor_drift), on the healthy
         string where the prior test passed for the WRONG reason."""
-        s = "CLEARS (Basis 75.0% vs 65% floor; YoC 10.96% vs 8%; DSCR 1.45x vs 1.25x)"
+        s = "CLEARS (Basis 99.0% vs 65% floor; YoC 12.34% vs 8%; DSCR 1.45x vs 1.25x)"
         self.assertEqual(
             _parse_floor_pair(s, _YOC_LABEL_RE, _EXPLICIT_FLOOR_PCT_RE, _POSITIONAL_PCT_RE),
-            (10.96, 8.0),
+            (12.34, 8.0),
         )
         self.assertEqual(
             _parse_floor_pair(s, _DSCR_LABEL_RE, _EXPLICIT_FLOOR_X_RE, _POSITIONAL_X_RE),
@@ -334,11 +334,11 @@ class TestFloorConstantDrift(unittest.TestCase):
         caught, not silently swallowed by a false match on the adjacent Basis clause."""
         golden = make_golden(
             combined=65.0,
-            floor_result="CLEARS (Basis 75.0% vs 65% floor; YoC 10.96% vs 8%; DSCR 1.45x vs 1.25x)",
+            floor_result="CLEARS (Basis 99.0% vs 65% floor; YoC 12.34% vs 8%; DSCR 1.45x vs 1.25x)",
         )
         observed = make_observed(
             combined=65.0,  # identical Combined -- would PASS under the old gate alone
-            floor_result="CLEARS (Basis 75.0% vs 65% floor; YoC 10.96% vs 7.5%; DSCR 1.45x vs 1.25x)",
+            floor_result="CLEARS (Basis 99.0% vs 65% floor; YoC 12.34% vs 7.5%; DSCR 1.45x vs 1.25x)",
         )
         result = diff_verdict(golden, observed)
         self.assertEqual(result["status"], "FLAG")
@@ -354,10 +354,10 @@ class TestFloorConstantDrift(unittest.TestCase):
         -- pins that clause-scoping doesn't reintroduce the reversal bug the trailing-label
         tests above already cover standalone."""
         golden = make_golden(
-            floor_result="CLEARS (Basis 75.0% vs 65% floor; YoC 10.96% vs 8%; DSCR 1.25x floor vs 1.45x actual)",
+            floor_result="CLEARS (Basis 99.0% vs 65% floor; YoC 12.34% vs 8%; DSCR 1.25x floor vs 1.45x actual)",
         )
         observed = make_observed(
-            floor_result="CLEARS (Basis 75.0% vs 65% floor; YoC 10.96% vs 8%; DSCR 1.10x floor vs 1.45x actual)",
+            floor_result="CLEARS (Basis 99.0% vs 65% floor; YoC 12.34% vs 8%; DSCR 1.10x floor vs 1.45x actual)",
         )
         result = diff_verdict(golden, observed)
         self.assertEqual(result["status"], "FLAG")
@@ -372,11 +372,11 @@ class TestFloorConstantDrift(unittest.TestCase):
         change here must flag through floor_drift, not through combined_delta."""
         golden = make_golden(
             combined=65.0,
-            floor_result="CLEARS (Basis 75.0% vs 65% floor; YoC 10.96% vs 8%; DSCR 1.45x vs 1.25x)",
+            floor_result="CLEARS (Basis 99.0% vs 65% floor; YoC 12.34% vs 8%; DSCR 1.45x vs 1.25x)",
         )
         observed = make_observed(
             combined=65.0,  # identical Combined -- would PASS under the old gate alone
-            floor_result="CLEARS (Basis 75.0% vs 65% floor; YoC 10.96% vs 8%; DSCR 1.45x vs 1.10x)",
+            floor_result="CLEARS (Basis 99.0% vs 65% floor; YoC 12.34% vs 8%; DSCR 1.45x vs 1.10x)",
         )
         result = diff_verdict(golden, observed)
         self.assertEqual(result["status"], "FLAG")
@@ -387,8 +387,8 @@ class TestFloorConstantDrift(unittest.TestCase):
         )
 
     def test_yoc_floor_drift_flags(self):
-        golden = make_golden(floor_result="YoC 10.96% vs 8% floor")
-        observed = make_observed(floor_result="YoC 10.96% vs 7.5% floor")
+        golden = make_golden(floor_result="YoC 12.34% vs 8% floor")
+        observed = make_observed(floor_result="YoC 12.34% vs 7.5% floor")
         result = diff_verdict(golden, observed)
         self.assertEqual(result["status"], "FLAG")
         self.assertTrue(result["floor_drift"])

@@ -53,8 +53,8 @@
     "expected_score": 8.0,
     "p_exec_pct": 25.0,
     "verdict_tier": "PASS-band (FLOOR-FLAGGED; price-watch re-engage, not a cold pass)",
-    "floor_result": "FLOOR-FLAGGED -- Basis breached (54.4% discount to RCT v03 GR LOW vs 65% floor at 1987 vintage) + Yield breached (6.0% YoC vs 8.0% floor); DSCR clears (1.45x, LTV-bound refi); DENOMINATOR-SENSITIVE + INVERTED-SPREAD (6.87% in vs 8.00% exit)",
-    "replay_notes": "Bear-mode UNKNOWN (market-monitor unavailable) -> scored OFF, T2 ceiling, non-binding (moot -- Tenancy already 0). Walk price to floors ~$1.44-1.48M independently reproduces the skill's own documented $1.45-1.50M re-engage band -- a strong internal-consistency signal. Price-watch trigger applies per the skill's named validation example for this exact deal."
+    "floor_result": "FLOOR-FLAGGED -- Basis breached (below the 65% floor for 1987 at RCT v03 GR LOW; discount withheld) + Yield breached (6.0% YoC vs 8.0% floor); DSCR clears (1.45x, LTV-bound refi); DENOMINATOR-SENSITIVE + INVERTED-SPREAD (6.87% in vs 8.00% exit)",
+    "replay_notes": "Bear-mode UNKNOWN (market-monitor unavailable) -> scored OFF, T2 ceiling, non-binding (moot -- Tenancy already 0). Price-watch trigger applies per the skill's named validation example for this exact deal."
   },
   "archived_pre_v03_reference": {
     "note": "Historical only -- screened 2026-06-20, before the 2026-07-14 RCT v03 recalibration. The pre-v03 Basis score cleared comfortably at the old (lower) floor/denominator; under RCT v03 the same price/SF now breaches. This is the expected, ratified effect of the recalibration, not a regression. NOT the diff target.",
@@ -69,7 +69,7 @@
     "primary_signal": "combined_score",
     "tolerance_combined_pts": 5.0,
     "tier_check": "informational_only",
-    "reason": "HIGH confidence: the 2026-08-14 baseline replay is fully resolved (zero null categories), internally consistent (category sum matches Combined exactly), and cross-validates against an independent skill-documented figure (the price-watch re-engage band). The strongest row in the re-baselined golden set -- the one most worth watching for future doctrine-edit deltas."
+    "reason": "HIGH confidence: the 2026-08-14 baseline replay is fully resolved (zero null categories), internally consistent (category sum matches Combined exactly). The strongest row in the re-baselined golden set -- the one most worth watching for future doctrine-edit deltas."
   },
   "_mutation_note": "SELF-TEST FIXTURE: asking_price mutated 1995000 -> 995000 (~50% cut) to prove the harness flags a beyond-tolerance delta. Never a real golden file."
 }
