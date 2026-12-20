@@ -254,6 +254,17 @@ should gate at all is an open decision. The same run explained the unreviewed 20
 429 spend limit, and two of its three GS-A draws left Market & Location and Value-Add
 null.
 
+**2026-12-19 Opus rebaseline of GS-F (Gabriel-approved in-turn).** GS-F 16.5 → 24.67, the mean of
+6 `claude-opus-5-5` replays at doctrine hash `b0f091a4960c` (v4.82): the 2026-12-19 pre-merge run
+(25/23/25) plus 3 fresh replays (25/25/25). Product & Physical accounts for +5.33 of the +8.17
+(null, so 0 points, in 2 of the 3 old samples; 7 in all 6 new ones), Value-Add +2.17 and Market &
+Location +0.67. This updates the paragraph above for GS-F only; GS-D is still Fable-era. Runs on
+other doctrine text were not pooled; one of them (2026-12-18, v4.79 split draft: 7/0/20.3) still
+left categories null, so read `category_null_counts` before treating a low GS-F reading as drift.
+Procedure used, since none was written down: at one doctrine hash, pool the latest recorded run
+with at least 3 fresh Opus replays, check the transcripts for answer-key exposure, tag superseded
+runs `excluded_from_golden`, and change `golden` and `repeatability` together.
+
 ---
 
 ## Self-test (regression-detection proof)
