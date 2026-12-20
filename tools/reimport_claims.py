@@ -35,6 +35,7 @@ from __future__ import annotations
 
 import importlib.util
 import os
+import sys
 from pathlib import Path
 
 CLAIM_LIB = Path.home() / '.claude' / 'hooks' / 'lib'
@@ -46,9 +47,12 @@ _lib_cache = _UNLOADED
 def load_lib():
     """claim_work, or None when it is not available. Loaded from its FILE, never by putting
     ~/.claude/hooks/lib on sys.path, so it cannot shadow a same-named module anywhere else in
-    the process (PR #260 review finding 8). Cached per process."""
+    the process (PR #260 review finding 8). claim_work appends that folder to sys.path itself
+    to import its sibling seam_gate, so sys.path is put back after the load; claim_work's only
+    later import is stdlib (argparse). Cached per process."""
     global _lib_cache
     if _lib_cache is _UNLOADED:
+        saved_path = list(sys.path)
         try:
             path = CLAIM_LIB / 'claim_work.py'
             spec = importlib.util.spec_from_file_location('_ora_claim_work', path)
@@ -57,6 +61,8 @@ def load_lib():
             _lib_cache = mod
         except Exception:
             _lib_cache = None
+        finally:
+            sys.path[:] = saved_path
     return _lib_cache
 
 
