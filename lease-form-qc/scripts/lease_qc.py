@@ -169,14 +169,24 @@ def _linewise(ctx):
     This is exactly the normalization the pre-retrofit text_of() applied
     (`re.sub(r'[ \\t]+', ' ', tag_stripped_text)`), and it is what a check
     using re.MULTILINE needs. ctx["t"] cannot serve: ora_doc_qc.norm()
-    collapses \\s+, newlines included. Only A2 uses this.
+    collapses \\s+, newlines included. Every check that looks for a section
+    HEADING reads this, and form detection uses the same text.
     """
     return _linewise_of(ctx["raw"])
 
 
+# A PDF prints the numbers Word generates ("35.   TENANT BACKUP POWER ...", "(a) Definitions.  In");
+# a .docx does not carry them in its text. Every heading check anchors at the line start, so the
+# number hid the heading and the check passed, or skipped, without looking (v2.12.6). Dropped only
+# (with the form feed a PDF puts at a page top) in front of a heading: a line in capitals ending in a period, or a short run-in title and period.
+_PRINTED_NO_RE = re.compile(
+    r"^[ \t\f]*(?:\d{1,2}\.|\([a-z]{1,2}\))[ \t]+"
+    r"(?=[A-Z][A-Z0-9 ;,&'’-]{2,}\.(?:\s|$)|[A-Z][a-z'’]+(?:[ ;,]+[A-Za-z'’]+){0,6}\.\s{1,3}\S)", re.M)
+
+
 @functools.lru_cache(maxsize=16)
 def _linewise_of(raw):
-    return re.sub(r'[ \t]+', ' ', raw)
+    return re.sub(r'[ \t]+', ' ', _PRINTED_NO_RE.sub("", raw))
 
 
 def _a2(ctx):
@@ -184,9 +194,9 @@ def _a2(ctx):
     LANDLORD' section that does not exist as a heading. Body identical to the
     pre-retrofit lambda; only the text channel differs (see _linewise)."""
     t = _linewise(ctx)
-    if 'RIGHTS RESERVED BY LANDLORD' not in t.upper():
+    if 'RIGHTS RESERVED BY LANDLORD' not in re.sub(r'\s+', ' ', t).upper():    # a PDF can split it over two lines
         return None
-    if re.search(r'^\s*RIGHTS RESERVED BY LANDLORD\.', t, re.M | re.I):
+    if re.search(r'^\s*(?:\d{1,2}\.\s*)?RIGHTS\s+RESERVED\s+BY\s+LANDLORD\.', t, re.M | re.I):
         return None
     return True
 
@@ -1141,7 +1151,7 @@ def _d1(ctx):
         bli_set = {v for k, v in _UTIL_WORDS.items()
                    if re.search(r"\b" + k + r"\b", util, re.I)}
         sec = re.search(r"^\s*SERVICES AND UTILITIES\.?\s*$(.*?)(?=^\s*[A-Z][A-Z ,&'-]{6,}\.?\s*$|\Z)",
-                        rest.replace("\xa0", " "), re.M | re.S)
+                        _linewise_of(rest.replace("\xa0", " ")), re.M | re.S)
         if bli_set and sec:
             sents = [s for s in re.split(r"(?<=[.;])\s+", sec.group(1))
                      if re.search(r"\b(pay|paid|bill|billed|charge|charged|cost|responsible)\b", s, re.I)]
@@ -1324,7 +1334,7 @@ def detect_form(raw, footer):
     evidence does not support (None = not determinable)."""
     m = _FOOTER_VER_RE.search(footer or "")
     ver = (int(m.group(1)), int(m.group(2))) if m else None
-    lw = re.sub(r"[ \t]+", " ", raw or "")
+    lw = _linewise_of(raw or "")
     hits = {fam: sum(1 for p in pats if re.search(p, lw, re.M))
             for fam, pats in _STRUCT_MARKERS.items()}
     struct = None
@@ -1906,6 +1916,28 @@ def build_registry(family, f0_detail=None, include_f0=False, power=False):
     return checks, na
 
 
+_HYPHEN_WRAP_RE = re.compile(r"(?<=[A-Za-z])-[ \t]*\r?\n[ \t]*(?=[A-Za-z])")
+
+
+def _rejoin(raw):
+    """A PDF breaks lines after a hyphen ("preventive-" / "maintenance"), which splits the phrase a
+    check looks for and fails a lease that has it. Join the two halves again."""
+    return _HYPHEN_WRAP_RE.sub("-", raw)
+
+
+def _on_pdf(checks):
+    """The same checks, each reading the rejoined text. ora_doc_qc.scan() builds ctx itself."""
+    out = []
+    for cid, sev, title, pos, fn in checks:
+        def wrapped(ctx, _fn=fn):
+            if _HYPHEN_WRAP_RE.search(ctx["raw"]):
+                ctx["raw"] = _rejoin(ctx["raw"])
+                ctx["t"] = norm(ctx["raw"])
+            return _fn(ctx)
+        out.append((cid, sev, title, pos, wrapped))
+    return out
+
+
 def plan_scan(path, declared=None, force_power=False, allow_ocr=True):
     """Resolve form + registry for one file before scanning it. Extraction
     errors fall back to the legacy registry so scan() reports them itself."""
@@ -1922,6 +1954,9 @@ def plan_from_text(body, meta, declared=None, force_power=False):
     (tests/test_lease_qc_mutations.py) plans every in-memory mutant through
     this exact function, so a mutant is scanned with the registry the CLI
     would use on the same document."""
+    pdf = meta.get("format") == "pdf"
+    if pdf and body:
+        body = _rejoin(body)
     det = detect_form(body or "", meta.get("footer", ""))
     family, f0_detail, include_f0 = resolve_form(det, declared)
     ver = det["version_tuple"]
@@ -1929,6 +1964,8 @@ def plan_from_text(body, meta, declared=None, force_power=False):
         ver = None                      # a contradicted version tag cannot switch power on
     active = force_power or power_active(ver)
     checks, na = build_registry(family, f0_detail, include_f0, power=active)
+    if pdf:
+        checks = _on_pdf(checks)
     return {"form": {"declared": declared, "resolved": family, "version": det["version"],
                      "footer_family": det["footer_family"],
                      "structure_family": det["structure_family"],
