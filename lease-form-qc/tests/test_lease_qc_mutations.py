@@ -435,6 +435,21 @@ def active_ids(form):
     return _ACTIVE[form]
 
 
+def _numbered(raw):
+    """`raw` as a PDF prints it: a number before each caps heading, a letter before each run-in one."""
+    out, n, k = [], 0, 0
+    for line in raw.split("\n"):
+        if re.match(r"\s*[A-Z][A-Z0-9 ;,&'\u2019-]{2,}\.(?:\s|$)", line):
+            n, k = n + 1, 0
+            # every third one opens a page: pdftotext puts a form feed in front of it
+            line = ("\f" if n % 3 == 0 else "") + f"        {n}.   " + line.lstrip()
+        elif re.match(r"\s*[A-Z][a-z'\u2019]+(?:[ ;,]+[A-Za-z'\u2019]+){0,6}\.\s{1,3}\S", line) and k < 26:
+            k += 1
+            line = f"    ({chr(96 + k)}) " + line.lstrip()
+        out.append(line)
+    return "\n".join(out)
+
+
 class MutationSuite(unittest.TestCase):
 
     def test_unmutated_fixtures_pass_with_expected_registry(self):
@@ -457,6 +472,69 @@ class MutationSuite(unittest.TestCase):
                     self.assertEqual(got, set(m.expect),
                                      f"{form} mutation for {m.check} ({m.why}) failed {sorted(got)}, "
                                      f"declared {sorted(m.expect)}")
+
+    def test_printed_section_numbers_change_no_result(self):
+        """A PDF prints Word's automatic numbers ("35.   TENANT BACKUP POWER ...", "(a) Definitions.").
+        Every check must find the same headings, so every mutation must fail the same checks."""
+        for form in FIXTURES:
+            base = load(form)
+            num = dict(base, raw=_numbered(base["raw"]))
+            self.assertGreater(num["raw"].count("\n") and len(re.findall(r"(?m)^ *\d+\. {3}[A-Z]{3}", num["raw"])), 15)
+            with self.subTest(form=form):
+                self.assertEqual(q.detect_form(num["raw"], ""), q.detect_form(base["raw"], ""))
+                self.assertIsNotNone(q.detect_form(num["raw"], "")["structure_family"])
+        for m in MUTATIONS:
+            for form in m.forms:
+                with self.subTest(check=m.check, form=form, why=m.why):
+                    mutant = apply_ops(load(form), m.ops)
+                    got, _plan = scan_doc(dict(mutant, raw=_numbered(mutant["raw"])))
+                    self.assertEqual(got, set(m.expect))
+
+    def test_pdf_line_breaks_after_a_hyphen_change_no_result(self):
+        """With printed numbers too, so this is the text a real PDF gives."""
+        for m in MUTATIONS:
+            for form in m.forms:
+                with self.subTest(check=m.check, form=form, why=m.why):
+                    d = apply_ops(load(form), m.ops)
+                    raw = re.sub(r"(?<=[A-Za-z])-(?=[A-Za-z])", "-\r\n      ", _numbered(d["raw"]))
+                    got, _plan = scan_doc(dict(d, raw=raw, meta=dict(d["meta"], format="pdf")))
+                    # F18 and T2 read Word footer fields, so they do not run on a PDF
+                    self.assertEqual(got, set(m.expect) - {"F18", "T2"})
+
+    def test_dead_cross_reference_split_over_two_lines_is_seen(self):
+        ref = 'subject to the section of this Lease entitled "RIGHTS RESERVED\n     BY LANDLORD".\n'
+        self.assertTrue(q._a2({"raw": ref}))
+        self.assertIsNone(q._a2({"raw": ref + "   31.   RIGHTS RESERVED BY LANDLORD.  Landlord reserves"}))
+        for head in ("31. RIGHTS RESERVED BY\n     LANDLORD.  X", "\f31. RIGHTS RESERVED BY LANDLORD.  X", "RIGHTS RESERVED\xa0BY LANDLORD.  X"):
+            with self.subTest(head=head):
+                self.assertIsNone(q._a2({"raw": ref + head}))
+
+    def test_headings_as_real_pdfs_print_them(self):
+        """Written by hand from real pdftotext output, not from the pattern under test."""
+        name = "TENANT BACKUP POWER AND ENERGY STORAGE."
+        for lead in ("1.  ", "                4. ", "           10. ", "\f35.   ", "\f                 35. ", " \f 35. ", "\f", "(a) ", "35.\t"):
+            with self.subTest(lead=lead):
+                lw = q._linewise_of("end of the page\n" + lead + name + "  Landlord consents")
+                self.assertRegex(lw, r"(?m)^\s*TENANT BACKUP POWER")
+                ctx = {"raw": "x\n" + lead + name + "  Landlord consents.\n", "t": "", "meta": {}, "name": "x.pdf"}
+                self.assertIn("UL 9540A", q._fp8(ctx) or "")
+
+    def test_only_a_pdf_gets_the_pdf_reading(self):
+        raw = "\n".join(["1. RIGHTS RESERVED BY LANDLORD.  X", "2. FINANCIAL STATEMENTS.  Y", "a preventive-", "maintenance contract"])
+        word = q.plan_from_text(raw, {"format": "docx", "footer": ""})
+        pdf = q.plan_from_text(raw, {"format": "pdf", "footer": ""})
+        self.assertIs(word["checks"], q.CHECKS)
+        self.assertEqual(word["body"], raw)
+        self.assertIn("preventive-maintenance", pdf["body"])
+        self.assertEqual([c[:4] for c in pdf["checks"]], [c[:4] for c in q.CHECKS])
+
+    def test_only_heading_numbers_are_dropped(self):
+        self.assertEqual(q._linewise_of("4. RENT.\n 3. TERM. The"), "RENT.\nTERM. The")
+        for line in ("12. OHIO STREET", "12. Main Street", "5. the premises", "(a) tenant shall pay", "10.5 ACRES.", "123. LONG NUMBER.", "2023 CLEAN."):
+            with self.subTest(line=line):
+                self.assertEqual(q._linewise_of("x\n" + line), "x\n" + line)
+        self.assertEqual(q._linewise_of("  35. \t TENANT BACKUP POWER AND ENERGY STORAGE.  Text").strip(),
+                         "TENANT BACKUP POWER AND ENERGY STORAGE. Text")
 
     def test_every_active_check_has_a_mutation(self):
         """Coverage gate: a check active on a fixture with no mutation entry that

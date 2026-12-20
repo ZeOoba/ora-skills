@@ -1825,6 +1825,13 @@ class TestD1BliBodyDrift(TempDirCase):
         self.assertIn("Utilities", f["D1"]["detail"])
         self.assertIn("sewer", f["D1"]["detail"])
 
+    def test_utility_drift_is_seen_under_a_numbered_heading(self):
+        self.assertEqual(sum(b.startswith("SERVICES AND UTILITIES") for b in BODY_OK), 1)
+        body = [("10. " + b if b.startswith("SERVICES AND UTILITIES") else b)
+                .replace("electric and water service", "electric, water and sewer service") for b in BODY_OK]
+        f = _ids(_scan(make_docx(self.tmp / "exec_lease.docx", BLI + body)))
+        self.assertIn("sewer", f["D1"]["detail"])
+
     def test_fires_on_deposit_cents_and_names_both_values(self):
         body = [b.replace("$2,500.00", "$2,500.50") for b in BODY_OK]
         p = make_docx(self.tmp / "exec_lease.docx", BLI + body)
