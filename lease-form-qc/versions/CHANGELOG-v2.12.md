@@ -1,5 +1,19 @@
 # lease-form-qc changelog — v2.12
 
+### v2.12.1 (2026-12-11) — A1, F21, F25 hardened on top of v2.12
+
+v2.12 still flagged A1 on both executed-quality v3.0 leases and F21 on one (28 of the 63 new cases failed on v2.12). No other check changed; L1/R1 untouched.
+
+| Check | Before | Now |
+|---|---|---|
+| **A1** | v2.12: line-based, ORA states only; inline notice/party ZIPs on a Premises line still tripped it | Premises address only: BLI premises/building/project/property lines, the Sec.1 premises ZIP, and the first ZIP after each body locator ("building situated at", "with addresses of", "premises at", "the Premises, 202 ..."), scanned overlapping. ZIP must follow a state name, USPS code or ", Oh." abbreviation; BLI lines also take a bare ZIP after the city, never a street number. Other parties' addresses ignored |
+| **F21** | v2.12: a bare fixed date failed (reversed per Gabriel, Prompt 7) | Also passes when the value IS a fixed date, "the later of [date] and the Effective Date / full execution", or "the Effective Date". A date merely mentioned in the value, or one made conditional ("or such later date", "whichever is later", "unless"), does not count. Fails a blank or placeholder date. A BLI cross-reference ("see the Term section") reads the body |
+| **F25** | v2.12: two citation patterns | Any letter; fails when a reference (any case, "&", "in/is/are Exhibit", BLI list line) names a different letter than the one attached; generic "laws, rules and regulations" is not a reference |
+
+Tests: new `tests/test_lease_qc_fp_fixes.py` (66 cases; two sanitized v3.0 executed-lease fixtures; negatives per check). v2.12's suites still pass: TestV212Rescopes' bare-date assertion is reversed, the F25 relabel test also relabels the BLI exhibit line. Eight adversarial reviews; all blockers fixed.
+
+Sweep, 290 real lease DOCX vs v2.12: no new flags; A1 cleared 4, still fails all 28 real premises conflicts; F21 cleared 131.
+
 ### v2.12 (2026-12-10) — A1/F21/F25 false positives fixed; L1 and R1 added (v3.x)
 
 Requested by the Leases project review. No governor or scored constant changed.

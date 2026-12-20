@@ -5,6 +5,13 @@ Moved VERBATIM from SKILL.md in the v2.12.3 core-first split; the governing core
 
 **Retention rule:** keep the 6 most recent versions as full inline entries, each capped at ~2,000 characters. Adding a 7th compresses the oldest to a one-line pointer here and moves its full text, newest first, into a `versions/CHANGELOG-vA-vB.md` file named for the range it holds (open a new range file once the latest is closed out; repo-only, excluded from packaging), in the same edit that adds the new entry.
 
+### v2.12.7 (2026-12-19) — footer form version and wrapped premises ZIP read on a PDF
+- The shared extractor gives no footer for a PDF, so the form version was unknown there: an old footer on a new form (F0, BLOCK) passed, and on v2.8 / v3.1 the power-rights checks were only PENDING. The tag is now read from the last lines of the pages, and must be on at least two; two different tags also fail F0. The printed footers are lifted out of the text, where they cut sentences in half, and T1 still reads them. A footer is lifted only when every line of it repeats on another page.
+- **A1** (BLOCK) read only to the end of the line, so a premises address that wraps lost its ZIP and a conflict passed. On a PDF, a full line is joined to the one it wraps onto; labels, notice and signature blocks are left alone. The power-rights checks, now enforced on a PDF, read joined paragraphs too. How a page breaks can still make FP1 or FP4 fail a lease that has the provision; check those two on the `.docx`.
+- A2 no longer takes wrapped prose ("rights reserved / by Landlord.") for the section heading.
+- Mutation suite: every mutation also runs laid out as a whole PDF (wrapped lines, pages, footers, numbers). None is missed.
+- On real lease PDFs, A1 now agrees with the `.docx` copy on all 63 that have one: 13 newly fail, none wrongly. F0 newly fails 4. `.docx` scans are unchanged.
+
 ### v2.12.6 (2026-12-19) — section headings found on a PDF that prints their numbers
 - A PDF prints the numbers Word generates ("35.   TENANT BACKUP POWER …", "(a) Definitions."), and every heading check anchors at the line start. On such a PDF the form line could not be read from the structure, FP8 skipped the backup-power clause, and F0, F22 and F26 misread which sections exist. The printed number is now dropped before a heading, in the one text all of these read. This includes a heading at the top of a page, where the PDF text has a form feed first. No `.docx` result changed on 255 real files.
 - On a PDF, a phrase split at a line-end hyphen ("preventive-" / "maintenance") is joined again before the checks read it. F17, FP1, FP2, FP7 and FP8 could fail a lease that had the provision.
@@ -31,18 +38,7 @@ Tenant and landlord names removed from this file, code comments, tests, the Exhi
 L1 finding text. No check, regex, severity or `checks_run` changed.
 
 ### v2.12.1 (2026-12-11) — A1, F21, F25 hardened on top of v2.12
-
-v2.12 still flagged A1 on both executed-quality v3.0 leases and F21 on one (28 of the 63 new cases failed on v2.12). No other check changed; L1/R1 untouched.
-
-| Check | Before | Now |
-|---|---|---|
-| **A1** | v2.12: line-based, ORA states only; inline notice/party ZIPs on a Premises line still tripped it | Premises address only: BLI premises/building/project/property lines, the Sec.1 premises ZIP, and the first ZIP after each body locator ("building situated at", "with addresses of", "premises at", "the Premises, 202 ..."), scanned overlapping. ZIP must follow a state name, USPS code or ", Oh." abbreviation; BLI lines also take a bare ZIP after the city, never a street number. Other parties' addresses ignored |
-| **F21** | v2.12: a bare fixed date failed (reversed per Gabriel, Prompt 7) | Also passes when the value IS a fixed date, "the later of [date] and the Effective Date / full execution", or "the Effective Date". A date merely mentioned in the value, or one made conditional ("or such later date", "whichever is later", "unless"), does not count. Fails a blank or placeholder date. A BLI cross-reference ("see the Term section") reads the body |
-| **F25** | v2.12: two citation patterns | Any letter; fails when a reference (any case, "&", "in/is/are Exhibit", BLI list line) names a different letter than the one attached; generic "laws, rules and regulations" is not a reference |
-
-Tests: new `tests/test_lease_qc_fp_fixes.py` (66 cases; two sanitized v3.0 executed-lease fixtures; negatives per check). v2.12's suites still pass: TestV212Rescopes' bare-date assertion is reversed, the F25 relabel test also relabels the BLI exhibit line. Eight adversarial reviews; all blockers fixed.
-
-Sweep, 290 real lease DOCX vs v2.12: no new flags; A1 cleared 4, still fails all 28 real premises conflicts; F21 cleared 131.
+Full text: `versions/CHANGELOG-v2.12.md`.
 
 ### v2.12 (2026-12-10) — A1/F21/F25 false positives fixed; L1 and R1 added (v3.x)
 Full text: `versions/CHANGELOG-v2.12.md`.
