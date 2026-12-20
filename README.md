@@ -33,7 +33,7 @@ git tooling that keeps the library itself honest.
 
 | | |
 |---|---|
-| Live skills | 115 top-level folders with a `SKILL.md` (recount: `ls */SKILL.md \| wc -l`) |
+| Live skills | 116 top-level folders with a `SKILL.md` (recount: `ls */SKILL.md \| wc -l`) |
 | Shared data | [`target-markets.json`](target-markets.json), the canonical buy-box market list, injected into 8 skills at package time |
 | Shared code | [`tools/ora_doc_qc.py`](tools/ora_doc_qc.py), the document-QC harness, injected into 5 QC skills as `scripts/ora_doc_qc.py` |
 | Tooling | [`tools/`](tools): packaging, CI gates, drift and mirror sync, hooks, 26 `tools/test_*.py` suites |
@@ -81,7 +81,7 @@ derived copies; Cowork only picks up a change when a packaged `.skill` is import
 
 ## Skill catalog
 
-115 skills, grouped by domain. One more, `personal-portfolio`, is kept local-only and gitignored because it holds personal (non-firm) financial data. Purposes are condensed from each skill's frontmatter `description`;
+116 skills, grouped by domain. One more, `personal-portfolio`, is kept local-only and gitignored because it holds personal (non-firm) financial data. Purposes are condensed from each skill's frontmatter `description`;
 the `SKILL.md` is authoritative. Expand a group to browse it.
 
 <details open>
@@ -213,12 +213,13 @@ the `SKILL.md` is authoritative. Expand a group to browse it.
 </details>
 
 <details>
-<summary><strong>Communications and documents</strong> (9)</summary>
+<summary><strong>Communications and documents</strong> (10)</summary>
 
 | Skill | Purpose |
 |---|---|
 | `communication-intelligence` | Context-enriched drafting for broker, lender, vendor and attorney correspondence |
 | `tenant-email` | Tenant-facing email drafting: renewals, notices, maintenance, rent |
+| `ora-writing-voice` | Voice rules for external email Gabriel sends as himself: concise, human, plain (voice only; facts and legal text stay with the source skills) |
 | `document-assembly` | Template-driven letters and memos populated from Notion (not LOIs, addenda or estoppels) |
 | `artifact-to-docx-report` | Turns a published Claude artifact into an ORA-styled Word report with charts and KPI tiles |
 | `evidence-dossier-drafting` | Multi-agent drafting with a cited facts dossier and an adversarial refuter pass |
@@ -286,7 +287,7 @@ the Claude platform at runtime and are deliberately not vendored here.
 
 ```text
 ora-skills/
-├── <skill>/                 one folder per skill (115)
+├── <skill>/                 one folder per skill (116)
 │   ├── SKILL.md             required: frontmatter + procedure
 │   ├── references/          optional lookup data and doctrine
 │   ├── scripts/             optional helpers (and their test_*.py suites)
