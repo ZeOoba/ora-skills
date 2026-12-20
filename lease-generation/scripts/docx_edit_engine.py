@@ -38,7 +38,7 @@ PARA specs (for insert_after):
 Text markup: **…** → bold run (defined terms). Tabs inside text: use "tabs" on SIG only.
 
 STYLE TEMPLATES are cloned from the document itself: the first Heading1/Heading2/Heading3/BodyText/Signature
-paragraph found, so the output matches the form's own numbering and fonts. Override with "templates" in the
+paragraph numbered by its style, else the first with its own live numbering (as on the ORA masters), so the output matches the form's own numbering and fonts. Override with "templates" in the
 ops file: {"templates":{"H1":REF,"H2":REF,"H3":REF,"BODY":REF,"SIG":REF,"TITLE":REF,"BOLD_RUN":[REF,run_idx]}}.
 
 REDLINE MODE emits real <w:ins>/<w:del>/<w:pPrChange> under the given author. Validate with the docx skill:
@@ -89,17 +89,46 @@ class Engine:
         s = pp.find('w:pStyle', NS)
         return s.get(q('val')) if s is not None else None
 
+    @staticmethod
+    def _numbering(p):
+        """(numId, ilvl) set directly on the paragraph; (None, None) when it has none."""
+        n = p.find('w:pPr/w:numPr', NS)
+        if n is None: return None, None
+        i, l = n.find('w:numId', NS), n.find('w:ilvl', NS)
+        return (i.get(q('val')) if i is not None else None, l.get(q('val')) if l is not None else '0')
+
     def _auto_templates(self):
         want = {'H1': 'Heading1', 'H2': 'Heading2', 'H3': 'Heading3', 'BODY': 'BodyText', 'SIG': 'Signature'}
+        level = {'H1': '0', 'H2': '1', 'H3': '2'}
         for key, style in want.items():
-            for p in self.P:
-                if self.style_of(p) == style and p.find('w:pPr', NS).find('w:numPr', NS) is None:
-                    self.templates[key] = copy.deepcopy(p.find('w:pPr', NS)); break
+            # First choice: a paragraph numbered by its style alone. Second: one that carries
+            # its own live numbering at this level -- every heading on the ORA masters does.
+            # Never numId 0, which switches numbering off ("Signature Page to Follow").
+            styled = [p for p in self.P if self.style_of(p) == style]
+            plain = [p for p in styled if p.find('w:pPr/w:numPr', NS) is None]
+            direct = [p for p in styled if key in level and self._numbering(p)[1] == level[key]
+                      and self._numbering(p)[0] not in (None, '0')]
+            if plain:
+                # A section break, page break or tracked mark belongs to that paragraph, not the style.
+                pp = copy.deepcopy(plain[0].find('w:pPr', NS))
+                for path in ('sectPr', 'pPrChange', 'pageBreakBefore', 'rPr/w:ins', 'rPr/w:del',
+                             'rPr/w:moveFrom', 'rPr/w:moveTo', 'rPr/w:rPrChange'):
+                    for c in pp.findall('w:' + path, NS): c.getparent().remove(c)
+                self.templates[key] = pp
+            elif direct:
+                # Copy the style and the number, nothing else: the rest is that one heading's own.
+                pp = etree.Element(q('pPr'))
+                etree.SubElement(pp, q('pStyle')).set(q('val'), style)
+                n = etree.SubElement(pp, q('numPr')); num_id, lvl = self._numbering(direct[0])
+                etree.SubElement(n, q('ilvl')).set(q('val'), lvl)
+                etree.SubElement(n, q('numId')).set(q('val'), num_id)
+                self.templates[key] = pp
         for key in ('H1', 'H2', 'H3', 'BODY', 'SIG'):
             self.templates.setdefault(key, etree.Element(q('pPr')))
         # title paragraph: centered, no style (e.g. "LEASE")
         t = etree.Element(q('pPr')); jc = etree.SubElement(t, q('jc')); jc.set(q('val'), 'center')
         self.templates['TITLE'] = t
+        self.templates['PAGEBREAK'] = etree.Element(q('pPr'))
         # run properties
         def first_run_rpr(style):
             for p in self.P:
@@ -185,10 +214,27 @@ class Engine:
         rpr.insert(0, self._mark(tag))
 
     # ---------- paragraph builders ----------
-    def new_para(self, kind, spec):
+    # <w:pPr> children the schema puts after <w:ind>; Word can reject a file that breaks the order
+    _AFTER_IND = tuple(q(x) for x in ('contextualSpacing', 'mirrorIndents', 'suppressOverlap', 'jc', 'textDirection',
+                                      'textAlignment', 'textboxTightWrap', 'outlineLvl', 'divId', 'cnfStyle', 'rPr',
+                                      'sectPr', 'pPrChange'))
+
+    def _ppr_for(self, kind, indent=1440):
+        """A fresh <w:pPr> for a paragraph kind; warns when the form has no heading to copy."""
+        if kind != 'IND' and kind not in self.templates: raise SystemExit('unknown para kind %r' % kind)
         pPr = copy.deepcopy(self.templates['BODY' if kind == 'IND' else kind])
         if kind == 'IND':
-            ind = etree.SubElement(pPr, q('ind')); ind.set(q('left'), str(spec.get('indent', 1440)))
+            for c in pPr.findall('w:ind', NS): pPr.remove(c)
+            ind = etree.Element(q('ind')); ind.set(q('left'), str(indent))
+            at = next((i for i, c in enumerate(pPr) if c.tag in self._AFTER_IND), len(pPr))
+            pPr.insert(at, ind)
+        if kind in ('H1', 'H2', 'H3') and not len(pPr):
+            sys.stderr.write('WARNING: this form has no numbered Heading%s paragraph to copy, so the %s paragraph is '
+                             'unstyled and unnumbered. Set "templates" in the ops file.\n' % (kind[1], kind))
+        return pPr
+
+    def new_para(self, kind, spec):
+        pPr = self._ppr_for(kind, spec.get('indent', 1440))
         p = etree.Element(q('p')); p.append(pPr)
         runs = []
         if kind == 'H1':
@@ -419,9 +465,9 @@ class Engine:
 
     def restyle(self, ref, style):
         p = self.resolve(ref); old = p.find('w:pPr', NS)
-        npp = copy.deepcopy(self.templates['BODY' if style == 'IND' else style])
-        if style == 'IND':
-            ind = etree.SubElement(npp, q('ind')); ind.set(q('left'), '1440')
+        npp = self._ppr_for(style)
+        if old is not None and old.find('w:sectPr', NS) is not None and npp.find('w:sectPr', NS) is None:
+            npp.append(copy.deepcopy(old.find('w:sectPr', NS)))     # never drop a section break
         if self.track and old is not None:
             chg = etree.SubElement(npp, q('pPrChange')); chg.set(q('id'), self.nid()); chg.set(q('author'), self.author); chg.set(q('date'), self.date)
             inner = copy.deepcopy(old)

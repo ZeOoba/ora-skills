@@ -817,6 +817,16 @@ CHECKS = [
 # the local regex stays in force. Pinned by
 # tests/test_lease_qc.py::test_local_token_regex_is_preserved_not_the_shared_default.
 TOKEN_RE = re.compile(r"\[[A-Z][A-Z0-9 /,.'&-]{2,}\]")
+# TOKEN_RE stops at a dash, a middle dot, a semicolon, an underscore, a curly apostrophe or a lower-case
+# letter, so "[UNIT ADDRESS -- 384 to 420]" and the masters' "[OPTIONAL MODULE ...]" notes got through.
+# This one opens with a word in capitals, or is a numbered choice ("[2203 A Road / 2205 B Drive]").
+# lease-generation's xref_audit.SQUARE is the same pattern; keep them in step.
+LONG_TOKEN_RE = re.compile(r"\[\s*(?:[A-Z][A-Z0-9 /,.'&-]{2,}|[A-Z][A-Z][^\[\]]{0,600}|\d[^\[\]]{0,300}\s/\s[^\[\]]{0,300})\]")
+# lease-generation's clause modules mark blanks {PARAM}, and choices {a|b} or {optional words}.
+# No finished ORA .docx has braces. A scanned PDF does, because OCR misreads "(x)" as "{x}" and
+# "(SEAL)" as "{SEAL}", so there only a plain {PARAMETER_NAME} counts.
+PARAM_RE = re.compile(r"\{[^{}]{1,600}\}")
+PARAM_PDF_RE = re.compile(r"\{(?!SEAL\})[A-Z][A-Z0-9_]+\}")
 
 
 # The one bracketed drafting note that is REQUIRED to survive into an execution copy:
@@ -854,7 +864,10 @@ def _t1(ctx):
     if ctx.get("is_template") or ctx.get("allow_tokens"):
         return None
     hay = ctx["raw"] + "\n" + ctx["meta"].get("footer", "")
-    toks = sorted(set(TOKEN_RE.findall(hay)) - T1_EXEMPT_TOKENS)
+    braces = PARAM_PDF_RE if ctx["meta"].get("format") == "pdf" else PARAM_RE
+    found = set(TOKEN_RE.findall(hay)) | set(LONG_TOKEN_RE.findall(hay)) | set(braces.findall(hay))
+    toks = sorted({" ".join(t.split()) for t in found} - T1_EXEMPT_TOKENS)
+    toks = [t if len(t) <= 60 else t[:57] + "..." for t in toks]
     if not toks:
         return None
     shown = ", ".join(toks[:6]) + ("..." if len(toks) > 6 else "")
@@ -1819,6 +1832,9 @@ def _fp8(ctx):
     rest = lw[m.start():]
     nxt = re.search(r"\n\s*[A-Z][A-Z ;,&'’-]{5,}\.(?:\s|$)", rest[len(m.group(0)):])
     mod = norm(rest[:len(m.group(0)) + (nxt.start() if nxt else len(rest))])
+    # The "include only if" instruction is for the drafter: a template or working draft must carry
+    # it, a finished lease must not (T1 blocks it there), so it is required only on the former.
+    draft = ctx.get("is_template") or ctx.get("allow_tokens")
     miss = [label for label, pat in (
         ("bracketed include-only-if instruction", r"\[[^\]]*INCLUDE ONLY IF"),
         ("counsel-review note", r"counsel[^.\]]{0,80}review|review[^.\]]{0,80}counsel"),
@@ -1829,7 +1845,11 @@ def _fp8(ctx):
         ("NFPA 110", r"NFPA (?:37\s*(?:/|and|,)\s*)?110\b"),
         ("transfer switch", r"transfer switch"),
         ("no back-feed", r"(?:no|not|never|prevent\w*|without|prohibit\w*)[^.]{0,80}back-?feed"),
-    ) if not re.search(pat, mod, re.I)]
+    ) if not re.search(pat, mod, re.I) and (draft or not label.startswith("bracketed"))]
+    if not draft and re.search(r"INCLUDE ONLY IF", mod, re.I):
+        # Checked here as well as in T1, which cannot see the note once a bracket is lost.
+        return ("TENANT BACKUP POWER AND ENERGY STORAGE module still carries its drafting instruction "
+                "(include only if ...)" + ("; lacks: " + ", ".join(miss) if miss else ""))
     return ("TENANT BACKUP POWER AND ENERGY STORAGE module lacks: " + ", ".join(miss)) if miss else None
 
 
@@ -1927,8 +1947,9 @@ def pending_power(plan, path, allow_tokens=False):
     ctx = {"t": norm(plan["body"]), "raw": plan["body"], "meta": plan["meta"], "name": name,
            "allow_tokens": allow_tokens, "is_template": "_TEMPLATE" in name.upper()}
     fails = {f["id"]: f["detail"] for f in run_checks(ctx, _with_family(POWER_CHECKS, plan["family"]))}
+    has_module = bool(re.search(r"^\s*TENANT BACKUP POWER AND ENERGY STORAGE\b", _linewise(ctx), re.M | re.I))
     return [{"id": cid, "title": title,
-             "status": "absent" if cid in fails else ("not included (optional)" if cid == "FP8" else "present"),
+             "status": "absent" if cid in fails else ("not included (optional)" if cid == "FP8" and not has_module else "present"),
              "detail": fails.get(cid)} for cid, _sev, title, _pos, _fn in POWER_CHECKS]
 
 
@@ -2078,7 +2099,7 @@ _SECTION_HINTS = {
     "utilities": "UTILITIES",
     "security_deposit": "SECURITY DEPOSIT",
     "parking": "PARKING",
-    "landlord_work": "LANDLORD'S WORK / EXHIBIT B",
+    "landlord_work": "LANDLORD WORK",
     "maintenance": "MAINTENANCE AND REPAIRS",
     "insurance": "INSURANCE",
     "broker": "BROKER",

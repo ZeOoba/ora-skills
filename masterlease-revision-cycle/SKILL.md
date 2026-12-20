@@ -3,7 +3,7 @@ name: "masterlease-revision-cycle"
 description: "Use to run ORA's end-to-end master lease revision: adjudicate external LLM reviews of the master, implement them, rebase the property templates and close out the ledger. Triggers: run the revision cycle, rev the master, adjudicate and build, implement lease review feedback."
 ---
 
-# Master Lease Revision Cycle — Oxford Realty Advisors (v1.1)
+# Master Lease Revision Cycle — Oxford Realty Advisors (v1.2)
 
 ## BODY TRIGGERS
 
@@ -59,7 +59,7 @@ tracked-change count it reports must equal `tracked_change_count()`). Run `lease
 TEMPLATE — must be 0 failures, in the form line the footer tag declares. Verify the six ratified
 positions, all gate adoptions, and every numeric cross-reference (F7) intact. Rebuild Exhibit B if
 the cycle accepted exhibit micro-adds (version bump). Park finals in `Business/Leases All properties/`
-(master at root; Exhibit B in `Claude Lease Project Outputs/`); working artifacts stay in session
+(master and Exhibit B at its root; redlines in `Claude Lease Project Outputs/`); working artifacts stay in session
 scratch (workspace-hygiene rules).
 
 **Phase 2 — Rebase** property templates:
@@ -67,8 +67,8 @@ scratch (workspace-hygiene rules).
 Anchor-drift failures are the system working: rekey per the never-loosen rule,
 note in the rebase skill changelog. Re-verify each output independently
 (lease_qc 0-failures + presence of every new edit marker; NNN structure intact
-on MD-COL). Move finals to `Claude Lease Project Outputs/`; sweep displaced
-prior-version templates to `/archive/` (never delete); write the run memo.
+on MD-COL). Move final property templates to the root of `Business/Leases All properties/`; sweep displaced
+prior-version templates to `/archive/` (never delete); write the run memo to `Claude Lease Project Outputs/`.
 
 **Phase 3 — Systematize**:
 extend `lease_qc.py` with a check per new standard provision (new F-class,
@@ -105,6 +105,9 @@ deals draft from the new master only.
 
 ## Changelog
 
+- **v1.2 (2026-12-19):** Filing locations corrected to match the folder and its pointer file: Exhibit B and the
+  property templates live at the root of `Business/Leases All properties/`, with the masters. Redlines, memos and run
+  memos go to `Claude Lease Project Outputs/`. No phase, gate or rule changed.
 - **v1.1 (2026-10-15):** Phase 3 rule — every new check ships with a mutation-suite entry
   and the suite must be green before a master is parked. Phase 1 builds from a committed spec with `ora_docx_redline.py` v2's
   built-in ops (styled/numbered paragraph insertion, tracked delete, footer-part edits) and

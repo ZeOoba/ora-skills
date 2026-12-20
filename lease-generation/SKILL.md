@@ -3,7 +3,7 @@ name: "lease-generation"
 description: "Use to turn an LOI, term sheet or typed deal terms into an execution-ready new lease on ORA paper, with a redline and LOI conformance memo. Triggers: generate the lease, draft the lease from this LOI, new lease for a suite. Not amendments (lease-addendum) or grading (lease-form-qc). Draft only."
 ---
 
-# lease-generation — LOI/term sheet → execution-ready ORA lease (v1.7)
+# lease-generation — LOI/term sheet → execution-ready ORA lease (v1.8)
 
 ## BODY TRIGGERS
 
@@ -78,7 +78,7 @@ never in an execution copy; B = Rules and Regulations; C = Landlord Work spec, o
 ### 3. Gates (all four, in this order; fix and rebuild until clean)
 1. `validate.py <clean> --original <base>` and `validate.py <redline> --original <base> --author "…"` → **All validations PASSED**.
 2. `python3 scripts/xref_audit.py <clean.docx>` → section map + findings. Zero HIGH; every "Exhibit referenced but not
-   attached" resolved or listed as an open item; unfilled tokens = BLOCK.
+   attached" resolved or listed as an open item; any unfilled `[TOKEN]` or module `{PARAM}` = BLOCK.
 3. `lease-form-qc` scanner on the clean file. Target **0/52** on a master-derived lease. Acceptable residuals must be
    named and justified in the memo: F5 (Ohio seal check — inapplicable in MD/other seal states), F21 on v3.x with M-02 (see M-02), T1 blanks deliberately
    left for the tenant (or convert to underscores), B7 only if Gabriel chose Premises-only notice.
@@ -116,7 +116,7 @@ notice-to-quit waiver, state-specific items).
   delete / restyle / fill_tokens / footer ops; clean or tracked-change output; `dump` lists paragraphs.
   Requires `lxml` (non-stdlib): `pip install lxml`.
 - `scripts/xref_audit.py` — reconstructs auto-numbering; flags missing numeric/title targets, fragile
-  "this Section N", unattached exhibits, undefined quoted terms, unfilled tokens. Also requires `lxml`.
+  "this Section N", unattached exhibits, undefined quoted terms, unfilled `[TOKEN]`s and `{PARAM}`s (tables, headers and footers too). Also requires `lxml`.
 - `references/deal-terms-register.schema.json` — register schema. `references/example-register-synthetic.json` — filled example.
 - `references/clause-modules.md` — M-01…M-13 landlord-drafted modules with parameters and scanner-canonical phrasing.
 
@@ -130,6 +130,12 @@ notice-to-quit waiver, state-specific items).
 - `package-and-stage-skill`: package into ora-skills via tools/package_skills.py.
 
 ## Changelog
+- v1.8 (2026-12-19) — tools only, no lease wording changed. `xref_audit.py` reports an unfilled module `{PARAM}`, a
+  leftover `{a|b}` choice, long square blanks and drafting notes (`[UNIT ADDRESS — …]`, `[OPTIONAL MODULE …]`) and half
+  a blank, and now reads tables, where a `[TOKEN]` was missed before. The required counsel-review note is LOW, not a BLOCK.
+  `docx_edit_engine.py`: inserted headings take the master's style and number without a `templates` override (every ORA
+  heading carries its own numbering, which the engine used to skip), it warns when a form has no heading to copy,
+  indented paragraphs are valid, restyling keeps a section break, and the documented `PAGEBREAK` paragraph works. Tests run on every repo master: `tests/test_lease_tooling.py`.
 - v1.7 (2026-12-19) — **lease wording changed (Gabriel in-turn 2026-12-19):** on v2.x with M-02, the Lease Year proviso
   now matches the v3.x rule, so a mid-month start no longer leaves the final month outside the last scheduled Lease
   Year. The second definition in the rent section is deleted. Both forms state that the first year's Annual Base Rent

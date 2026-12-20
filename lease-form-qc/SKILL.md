@@ -3,7 +3,7 @@ name: "lease-form-qc"
 description: "Pre-execution QC gate (PASS/FAIL) for leases on ORA's own landlord form, NNN or MG, before any lease goes to a tenant or broker. Also the sole path for grading an existing lease against its LOI (LOI-Lease Audit). Triggers: QC this lease, check before signing, does the lease match the LOI."
 ---
 
-# Lease Form QC — Oxford Realty Advisors own paper (v2.12.4; v2.12.1: A1/F21/F25 hardened, fixed Commencement Date passes F21; v2.12: A1/F21/F25 rescoped, L1 prepaid-rent and R1 readability on v3.x; v2.11: mutation suite — every check must be able to fail; v2.10: v3.0 short-form mode + `--form` + power-rights standard FP1–FP8; v2.9 F19–F21; v2.8 LOI-Lease Audit + --loi-audit)
+# Lease Form QC — Oxford Realty Advisors own paper (v2.12.5; v2.12.1: A1/F21/F25 hardened, fixed Commencement Date passes F21; v2.12: A1/F21/F25 rescoped, L1 prepaid-rent and R1 readability on v3.x; v2.11: mutation suite — every check must be able to fail; v2.10: v3.0 short-form mode + `--form` + power-rights standard FP1–FP8; v2.9 F19–F21; v2.8 LOI-Lease Audit + --loi-audit)
 
 ## BODY TRIGGERS
 
@@ -115,7 +115,7 @@ unmodified v2.7 scanner run on v3.0 paper (reproduced 2026-10-15) — eleven of 
 passes were vacuous (A7, B2, B3, B8, F6, F13, F14, F15, F16, F17, F20: the v2.7 trigger
 phrase never occurs in v3.0 wording, so the check never looked). v3.0 mode re-anchors them.
 The scanner also enforces a **T1 token gate**: any
-unfilled `[TOKEN]` **in the body or the footer** of a file whose name lacks
+unfilled `[TOKEN]` or module `{PARAM}` **in the body or the footer** of a file whose name lacks
 `_TEMPLATE` is a BLOCK failure (drafted leases must be fully filled; pass
 `--allow-tokens` to scan a working draft). The footer half matters — the master's
 footer carries `[PREMISES ADDRESS]` and `[TENANT ENTITY]`, and a token fill that
@@ -210,7 +210,7 @@ CERCLA: 42 U.S.C. § 9061 → **§ 9601**. HMTA: 49 U.S.C. § 1802 → **§ 5101
 - **F16** — assignment/sublease excess-rent (profit) capture, net of documented brokerage.
 - **F17** — continuous prepaid annual HVAC preventative-maintenance contract, copy delivered annually.
 - **F18** — footer carries the ORA Master Lease form-version tag (vintage forensics).
-- **T1** — unfilled-token gate on non-template files (BLOCK; `--allow-tokens` to override).
+- **T1** — unfilled-token gate on non-template files: `[TOKEN]`, long blanks and drafting notes (`[OPTIONAL MODULE …]`), and `{PARAM}` or `{a|b}` from lease-generation modules (BLOCK; `--allow-tokens` to override).
 
 ### Class 5c — CROSS-DOCUMENT PROVENANCE (added for the lease-generation handoff)
 

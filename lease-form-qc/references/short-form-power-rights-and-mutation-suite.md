@@ -74,7 +74,9 @@ every FP check has entries in the mutation suite (below).
 
 **Resolved (v2.11.1, Gabriel 2026-10-17):** FP8 requires the module's
 `[COUNSEL REVIEW REQUIRED BEFORE FIRST USE]` note, so T1 exempts that exact string
-(`T1_EXEMPT_TOKENS`) in execution copies; any other bracketed token still trips T1. The note
+(`T1_EXEMPT_TOKENS`) in execution copies; any other bracketed token still trips T1, and since v2.12.5
+that includes the `[OPTIONAL MODULE — INCLUDE ONLY IF …]` note, which FP8 requires on a template or
+working draft and fails on in a finished lease. The counsel note
 therefore survives into an execution copy until counsel clears it and a human removes it --
 neither T1 nor FP8 will prompt for that removal.
 

@@ -10,7 +10,7 @@ then checks every reference in the body:
   * exhibits: "Exhibit A/B/C"                                                            -> an "EXHIBIT X" title paragraph must exist
   * fragile:  "this Section N" self-references (should be "this Section")
   * defined terms: "Term" means / (the "Term") — reports terms USED in quotes but never defined
-  * tokens:   [TOKEN] left unfilled (body + footers)
+  * blanks:   [TOKEN] or module {PARAM} / {a|b} left unfilled (body, tables, headers, footers)
 
 USAGE: python3 xref_audit.py <lease.docx> [--json]      exit 0 clean, 1 findings
 """
@@ -25,12 +25,36 @@ Q = '[\"“”]'
 
 def text_of(p): return ''.join(t.text or '' for t in p.iter(q('t')))
 
+# A square blank or drafting note opens with a word in capitals ("[UNIT ADDRESS — 384 to 420]") or is a
+# numbered choice ("[2203 A Road / 2205 B Drive]"). "[Signature page follows]" and "[see Exhibit A]" are not blanks.
+# lease-form-qc's LONG_TOKEN_RE is the same pattern; keep them in step.
+SQUARE = re.compile(r"\[\s*(?:[A-Z][A-Z0-9 /,.'&-]{2,}|[A-Z][A-Z][^\[\]]{0,600}|\d[^\[\]]{0,300}\s/\s[^\[\]]{0,300})\]")
+
+# The one note a finished lease may carry until counsel clears it; lease-form-qc's T1 exempts it too.
+COUNSEL_NOTES = ('[COUNSEL REVIEW REQUIRED BEFORE FIRST USE]',)
+
+def short(s): return s if len(s) <= 80 else s[:77] + '...'
+
+def blanks(doc, z):
+    """Unfilled [TOKEN]s and {PARAM}s in every paragraph, including tables, headers and footers.
+    A finished lease has no braces, so half a blank counts too."""
+    roots = [doc] + [etree.fromstring(z.read(n)) for n in z.namelist() if re.match(r'word/(footer|header)\d*\.xml', n)]
+    found = set()
+    for p in (p for r in roots for p in r.iter(q('p'))):
+        t = text_of(p)
+        found.update(m.group(0) for m in SQUARE.finditer(t))
+        found.update('unclosed bracket: ' + m.group(0) for m in re.finditer(r'\[\s*[A-Z][A-Z][^\[\]]{0,40}', re.sub(r'\[[^\[\]]*\]', '', t)))
+        found.update(re.findall(r'\{[^{}]*\}', t))
+        rest = re.sub(r'\{[^{}]*\}', '', t)
+        found.update('unmatched brace near: ' + rest[max(0, m.start() - 25):m.start() + 25] for m in re.finditer(r'[{}]', rest))
+    return sorted(short(b) for b in found)
+
 def load(path):
     z = zipfile.ZipFile(path)
     doc = etree.fromstring(z.read('word/document.xml'))
     footers = ' '.join(etree.tostring(etree.fromstring(z.read(n)), method='text', encoding='unicode')
                        for n in z.namelist() if re.match(r'word/(footer|header)\d*\.xml', n))
-    return doc, footers
+    return doc, footers, blanks(doc, z)
 
 def number(doc):
     """Return list of (label, level, title, text) for numbered paragraphs, honoring w:numPr level overrides."""
@@ -62,7 +86,7 @@ def number(doc):
     return out
 
 def audit(path):
-    doc, footers = load(path)
+    doc, footers, unfilled = load(path)
     body = doc.find('w:body', NS)
     full = '\n'.join(text_of(p) for p in body.findall('w:p', NS))
     numbered = number(doc)
@@ -103,7 +127,9 @@ def audit(path):
         if re.search(r'\b' + re.escape(term) + r'\b', full.replace('“%s”' % term, '').replace('"%s"' % term, '')):
             findings.append(('LOW', 'quoted term used without a "means" definition (verify)', term))
     # tokens
-    for tok in sorted(set(re.findall(r"\[[A-Z][A-Z0-9 /,.'&-]{2,}\]", full + ' ' + footers))):
+    for tok in [t for t in unfilled if ' '.join(t.split()) in COUNSEL_NOTES]:
+        findings.append(('LOW', 'counsel review still open', tok)); unfilled.remove(tok)
+    for tok in unfilled:
         findings.append(('BLOCK', 'unfilled token', tok))
     return smap, findings
 

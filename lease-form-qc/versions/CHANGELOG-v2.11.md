@@ -1,5 +1,9 @@
 # lease-form-qc changelog — v2.11
 
+### v2.11.2 (2026-11-14) — wording only (v2.11.1 is the 2026-10-17 FP8 resolution recorded in the body)
+
+Wording only: dollar figures in the body now read "USD n" with no dollar sign before a digit, because a skill invoked with arguments has every dollar-digit sequence in its body replaced by an argument token (`tools/lint_skill_dollar_args.py`). No value, rule, threshold or constant changed.
+
 ### v2.11 (2026-10-15) — mutation suite; FP7 single-tenant branch
 
 New `tests/test_lease_qc_mutations.py` (see "Mutation suite"): 290 mutation cases over the
