@@ -1,14 +1,14 @@
 """Reviewer model tier at the dispatch sites (audit R34-6, 2026-11-23).
 
 The adversarial-reviewer agent carries no `model:` line by design: its floor (reviewer >=
-implementer; never below Opus 5.5 for financial, governor, confidential or security-gate
+implementer; never below Opus 5.6 for financial, governor, confidential or security-gate
 content) is set where it is dispatched. Two below-floor runs in the R34 window were Opus 5.5
 sessions that pinned `sonnet` while following isolated-commit step 4 and merge-ready. Those
 steps said "pin the reviewer model" without naming a tier, so the sessions applied the
 read-only cost downshift meant for search and lookup.
 
 This suite holds the fix in place:
-  1. every skill that dispatches a review pass names the `opus` pin and the Opus 5.5 floor;
+  1. every skill that dispatches a review pass names the `opus` pin and the Opus 5.6 floor;
   2. no live skill text tells a review/REFUTE dispatch to use sonnet or haiku.
 """
 import hashlib
@@ -27,7 +27,7 @@ REVIEW_DISPATCH_SKILLS = (
 )
 
 PIN = re.compile(r'(?:`opus`|model:\s*"opus")')
-FLOOR = re.compile(r"never\s+below\s+Opus\s+5\.5", re.I)
+FLOOR = re.compile(r"never\s+below\s+Opus\s+5\.6", re.I)
 NO_DOWNSHIFT = re.compile(r"never\s+`?sonnet`?\s*/\s*`?haiku`?|downshift[^.]*\bnever\b|downshift[^.]*\bnot\b", re.I)
 
 REVIEW_WORD = re.compile(
@@ -105,7 +105,7 @@ class ReviewDispatchTier(unittest.TestCase):
             text = (REPO / rel).read_text(encoding="utf-8")
             with self.subTest(skill=rel):
                 self.assertTrue(PIN.search(text), f"{rel}: no `opus` reviewer pin")
-                self.assertTrue(FLOOR.search(text), f"{rel}: Opus 5.5 floor not stated")
+                self.assertTrue(FLOOR.search(text), f"{rel}: Opus 5.6 floor not stated")
                 self.assertTrue(NO_DOWNSHIFT.search(text),
                                 f"{rel}: does not exclude review from the sonnet/haiku downshift")
 

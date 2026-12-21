@@ -50,12 +50,12 @@ MAX_SF_PER_BUILDING = 50_000
 # --- Underwriting conventions (SKILL.md UNDERWRITING CONVENTIONS) ---
 CLOSING_COST = 0.02               # of price
 RESERVES_PSF = 0.15               # $/SF/yr non-recoverable, grows with expenses
-RESERVES_PSF_PRE_1970 = 0.50      # v4.86 STAGE 2.10 item 3: built before 1970 (0.15 base + 0.35 roof and envelope)
+RESERVES_PSF_PRE_1970 = 0.50      # v4.88 STAGE 2.10 item 3: built before 1970 (0.15 base + 0.35 roof and envelope)
 RESERVE_VINTAGE_CUTOFF = 1970     # original year built, never the renovation-shifted effective vintage
 
 
 def default_reserves_psf(year_built, roof_replacement_in_capex=False):
-    """Reserve default by ORIGINAL year built (v4.86). The roof share leaves the reserve only when the roof's
+    """Reserve default by ORIGINAL year built (v4.88). The roof share leaves the reserve only when the roof's
     replacement cost is already in Year 1-2 capex. Unknown year = the base; the solvers flag the gap."""
     known = isinstance(year_built, (int, float)) and not isinstance(year_built, bool)
     if known and year_built < RESERVE_VINTAGE_CUTOFF and roof_replacement_in_capex is not True:

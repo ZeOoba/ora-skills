@@ -51,7 +51,7 @@ class DoctrinePins(unittest.TestCase):
         self.assertEqual(D.LEASE_UP_TI_PSF, 8.00)  # Lease-Up Assumption Block TI default
         self.assertEqual(D.STRUCTURAL_VACANCY, 0.05)  # Suite-Level Block vacancy-line floor
 
-    def test_reserve_by_vintage(self):  # SKILL.md STAGE 2.10 item 3 (v4.86, RE-4.86-1)
+    def test_reserve_by_vintage(self):  # SKILL.md STAGE 2.10 item 3 (v4.88, RE-4.88-1)
         self.assertEqual((D.RESERVES_PSF_PRE_1970, D.RESERVE_VINTAGE_CUTOFF), (0.50, 1970))
         for y, roof, want in ((1969, False, 0.50), (1970, False, 0.15), (None, False, 0.15), (1910, True, 0.15)):
             self.assertEqual(D.default_reserves_psf(y, roof), want, (y, roof))

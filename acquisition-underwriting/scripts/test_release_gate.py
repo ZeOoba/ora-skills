@@ -455,7 +455,7 @@ class PageCheck(unittest.TestCase):
 
 # D33 (v4.79 doctrine): nothing is promoted without the independent verifier's PASS. Stub memos carry the line; model-only
 # promotions pass a verifier record. Invented agent id; a past date so the line never reads as future-dated.
-PASS_LINE = 'Independent verifier: PASS (verifier-sample-01, claude-opus-5-5, 2026-01-02, 0 findings resolved)'
+PASS_LINE = 'Independent verifier: PASS (verifier-sample-01, claude-opus-5-6, 2026-01-02, 0 findings resolved)'
 STUB = 'stub\n' + PASS_LINE
 MEMO = 'memo\n' + PASS_LINE
 
@@ -1673,9 +1673,9 @@ class IndependentVerifierGate(unittest.TestCase):
         return RC.verifier_problems(line, today=self.TODAY)
 
     def test_a_valid_pass_line_passes(self):
-        for model in ('claude-opus-5-5', 'Opus 5.5', 'opus-5.5', 'claude-opus-6-0', 'Claude Opus 5.7'):
+        for model in ('claude-opus-5-6', 'Opus 5.6', 'opus-5.6', 'claude-opus-6-0', 'Claude Opus 5.7'):
             self.assertEqual(self.ok(f'Independent verifier: PASS (agent-7, {model}, 2026-12-18, 3 findings resolved)'), [], model)
-        self.assertEqual(self.ok('independent verifier : pass (a1, claude-opus-5-5, 2026-12-17, 1 finding resolved).'), [])
+        self.assertEqual(self.ok('independent verifier : pass (a1, claude-opus-5-6, 2026-12-17, 1 finding resolved).'), [])
 
     def test_missing_line_blocks(self):
         probs = self.ok('Appendix A. Model Integrity Review\nTie-out PASS.')
@@ -1685,12 +1685,12 @@ class IndependentVerifierGate(unittest.TestCase):
         self.assertTrue(self.ok('Independent verifier: PASS (agent id, model, date, n findings resolved)'))
 
     def test_non_pass_lines_block(self):
-        for body in ('FAIL (a1, claude-opus-5-5, 2026-12-18, 2 findings open)', 'DRAFT', 'PENDING', 'PASS'):
+        for body in ('FAIL (a1, claude-opus-5-6, 2026-12-18, 2 findings open)', 'DRAFT', 'PENDING', 'PASS'):
             self.assertTrue(self.ok(f'Independent verifier: {body}'), body)
 
     def test_any_non_pass_line_blocks_even_beside_a_pass(self):
-        good = 'Independent verifier: PASS (a1, claude-opus-5-5, 2026-12-18, 0 findings resolved)'
-        self.assertTrue(self.ok(good + '\nIndependent verifier: FAIL (a2, claude-opus-5-5, 2026-12-18, 1 open)'))
+        good = 'Independent verifier: PASS (a1, claude-opus-5-6, 2026-12-18, 0 findings resolved)'
+        self.assertTrue(self.ok(good + '\nIndependent verifier: FAIL (a2, claude-opus-5-6, 2026-12-18, 1 open)'))
 
     def test_model_floor(self):
         for model in ('claude-fable-5-2', 'Fable 5.2', 'claude-sonnet-5-5', 'Sonnet 5.5', 'claude-opus-4-1', 'Opus 5.4',
@@ -1698,10 +1698,33 @@ class IndependentVerifierGate(unittest.TestCase):
             self.assertTrue(self.ok(f'Independent verifier: PASS (a1, {model}, 2026-12-18, 0 findings resolved)'), model)
         self.assertIn('Fable', ' '.join(self.ok('Independent verifier: PASS (a1, claude-fable-5-2, 2026-12-18, 0 findings resolved)')))
 
+    def test_model_floor_by_verification_date(self):
+        """D58 (Gabriel, 2026-12-21): Opus 5.6 from 2026-12-21; a 5.5 PASS dated earlier stays valid."""
+        import datetime
+        today = datetime.date(2027, 1, 15)
+        def probs(model, date):
+            return RC.verifier_problems(f'Independent verifier: PASS (a1, {model}, {date}, 0 findings resolved)', today=today)
+        for model in ('claude-opus-5-5', 'Opus 5.5'):
+            self.assertEqual(probs(model, '2026-12-20'), [], model)
+            for date in ('2026-12-21', '2027-01-10'):
+                self.assertIn('not Opus 5.6 or later', ' '.join(probs(model, date)), date)
+        self.assertEqual(probs('claude-opus-5-6', '2026-12-21'), [])
+        self.assertIn('not Opus 5.5 or later', ' '.join(probs('Opus 5.4', '2026-12-20')))
+        self.assertIn('Fable', ' '.join(probs('claude-fable-5-2', '2026-12-20')))
+        self.assertIn('not Opus 5.6 or later', ' '.join(probs('claude-opus-5-5', '20/12/2026')))   # unreadable date: strict
+
+    def test_a_date_suffix_is_not_a_minor_version(self):
+        def probs(model):
+            return self.ok(f'Independent verifier: PASS (a1, {model}, 2026-12-18, 0 findings resolved)')
+        for model in ('claude-opus-5-20260901', 'claude-opus-4-20250514', 'opus-20260901'):
+            self.assertTrue(probs(model), model)
+        for model in ('claude-opus-5-6-20261201', 'claude-opus-5-6[1m]'):
+            self.assertEqual(probs(model), [], model)
+
     def test_fields(self):
-        for body in ('(a1, claude-opus-5-5, 2026-12-18)', '(a1, claude-opus-5-5, 18/12/2026, 0 findings resolved)',
-                     '(a1, claude-opus-5-5, 2027-01-30, 0 findings resolved)', '(a1, claude-opus-5-5, 2026-12-18, none)',
-                     '(, claude-opus-5-5, 2026-12-18, 0 findings resolved)'):
+        for body in ('(a1, claude-opus-5-6, 2026-12-18)', '(a1, claude-opus-5-6, 18/12/2026, 0 findings resolved)',
+                     '(a1, claude-opus-5-6, 2027-01-30, 0 findings resolved)', '(a1, claude-opus-5-6, 2026-12-18, none)',
+                     '(, claude-opus-5-6, 2026-12-18, 0 findings resolved)'):
             self.assertTrue(self.ok(f'Independent verifier: PASS {body}'), body)
 
     def test_a_word_memo_is_read_including_tables(self):

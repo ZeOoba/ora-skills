@@ -85,7 +85,7 @@ class Deal:
     ask_price: Optional[float] = None
     exit_cap: Optional[float] = None      # override; flagged if below the market cap
     sale_cost_pct: float = 0.0            # doctrine silent; supply if known
-    reserves_psf: Optional[float] = None  # None -> D.default_reserves_psf (v4.86: USD 0.50/SF when built before 1970)
+    reserves_psf: Optional[float] = None  # None -> D.default_reserves_psf (v4.88: USD 0.50/SF when built before 1970)
     noi_growth: float = D.MARKET_RENT_GROWTH
     # --- v4.54: lease-up timing and expected-value rollover (SKILL.md Lease-Up and Rollover Blocks) ---
     cash_rent_start_month: Optional[int] = None   # first month of cash rent after close (1 = month 1); replaces the
@@ -125,11 +125,11 @@ class Deal:
     # Refi rate (v4.79, D26): a written lender quote for THIS deal governs when one exists; else 10-yr UST + 200 bps.
     lender_quote_rate: Optional[float] = None     # decimal all-in fixed rate from the quote (e.g. 0.0685)
     lender_quote_source: Optional[str] = None     # lender + document + date; required with lender_quote_rate
-    roof_replacement_in_capex: bool = False       # v4.86: the roof's replacement cost is inside capex, so the roof
+    roof_replacement_in_capex: bool = False       # v4.88: the roof's replacement cost is inside capex, so the roof
                                                   # share leaves a pre-1970 reserve (cite the roof report or bid)
 
     def __post_init__(self):
-        if self.reserves_psf is None:     # v4.86: the default follows the original year built
+        if self.reserves_psf is None:     # v4.88: the default follows the original year built
             self.reserves_psf = D.default_reserves_psf(self.year_built, self.roof_replacement_in_capex)
 
 
@@ -1017,7 +1017,7 @@ def basis_context(deal, market: Optional[str], flags: list) -> dict:
 
 
 def reserve_flags(deal) -> list:
-    """v4.86 reserve checks, shared with component mode (both deal classes carry the same fields)."""
+    """v4.88 reserve checks, shared with component mode (both deal classes carry the same fields)."""
     out, ref = [], D.default_reserves_psf(deal.year_built, deal.roof_replacement_in_capex)
     if deal.reserves_psf < ref:
         out.append(f"Reserves ${deal.reserves_psf:.2f}/SF below ORA convention ${ref:.2f}/SF — LOOSER THAN DOCTRINE")

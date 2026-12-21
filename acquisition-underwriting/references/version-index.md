@@ -8,7 +8,8 @@ Moved VERBATIM from SKILL.md in the v4.81 core-first split; the governing core a
 
 | Version | Date | Ratifier | Summary (200 chars max) | Constants changed | Evidence ID |
 |---|---|---|---|---|---|
-| v4.86 | 2026-12-21 | Gabriel, 2026-12-21, as recorded in the installed skill; merge on his yes | STAGE 2.10 CoStar benchmark cross-check: reported flags; pre-1970 reserve default USD 0.50/SF; metro months-to-lease as lease-up default. No governor change. | reserve default (pre-1970 only); lease-up downtime default (unsourced deals) | RE-4.86-1, RE-4.86-2 |
+| v4.88 | 2026-12-21 | Gabriel, 2026-12-21, in-turn; merge on his yes | STAGE 2.10 CoStar benchmark cross-check: reported flags; pre-1970 reserve default USD 0.50/SF; longer of metro and 9-month lease-up downtime; pre-1970 Phase I DD-Critical. No governor change. | reserve default (pre-1970 only); lease-up downtime default (unsourced deals) | RE-4.88-1..3 |
+| v4.87 | 2026-12-21 | Gabriel, 2026-12-21, in-turn (D58); merge on his yes | Independent-verifier floor moves from Opus 5.5 to Opus 5.6; a PASS dated before 2026-12-21 on 5.5 stays valid. No rule, number or governor change. | none | n/a (tooling; RE-4.79-4) |
 | v4.85 | 2026-12-19 | Gabriel, 2026-12-19, in-turn; merge on his yes | Wording cleanup of replacement-cost notes. No rule or number in force changed. | none | n/a (wording) |
 | v4.84 | 2026-12-19 | Gabriel, by merging this PR (in-turn yes required) | Screen packet carries the 12 IRR add-on inputs of engine ruleset 2.1.0 (tenancy path, credit, term, guaranty, environmental, competency); unknown = omitted. Tooling only. | none | n/a (tooling; RE-4.59-1) |
 | v4.83 | 2026-12-19 | Gabriel, 2026-12-19, in-turn (D54, D55 ratified); merge on his yes | STAGE 2.4 next-best-use test (debt paydown, density add, owned-asset capex) flags before LOI; Gate 6 adds ground-up development. No constant or governor change. | none | RE-4.83-1, RE-4.83-2 |

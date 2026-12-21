@@ -126,7 +126,7 @@ class ComponentDeal:
     mgmt_pct: float = D.MGMT_FEE_EGI
     insurance_psf: float = 0.0
     rm_psf: float = 0.0
-    reserves_psf: Optional[float] = None  # None -> D.default_reserves_psf (v4.86: USD 0.50/SF when built before 1970)
+    reserves_psf: Optional[float] = None  # None -> D.default_reserves_psf (v4.88: USD 0.50/SF when built before 1970)
     fixed_costs: float = 0.0              # other building costs, USD/yr in year 1 (e.g. public-space permits)
     expense_growth: float = D.EXPENSE_GROWTH
     property_tax: Optional[dict] = None   # {profile: DC|MI|at_price, close_date, current_base, assessor_value,
@@ -157,10 +157,10 @@ class ComponentDeal:
                                           # (see OVERLAY_KEYS / _validate_overlays); priced through every leg
     judgment_addons: dict = field(default_factory=dict)   # {label: {"addon": decimal, "reason": text}}: per-deal
                                           # judgment IRR add-ons; positive only, they never lower the floor
-    roof_replacement_in_capex: bool = False   # v4.86, same meaning as solver.Deal
+    roof_replacement_in_capex: bool = False   # v4.88, same meaning as solver.Deal
 
     def __post_init__(self):
-        if self.reserves_psf is None:     # v4.86: the default follows the original year built
+        if self.reserves_psf is None:     # v4.88: the default follows the original year built
             self.reserves_psf = D.default_reserves_psf(self.year_built, self.roof_replacement_in_capex)
 
     @property
@@ -1138,7 +1138,7 @@ def departures(deal: ComponentDeal) -> list:
                 ovs[j] = {**o, "first_full_year": ref_y}
                 out.append((f"overlay.{o['name']}.first_full_year", replace(deal, overlays=ovs)))
     for f, dv in DEAL_DEFAULTS.items():
-        if f == "reserves_psf":               # v4.86: the reserve default follows the original year built
+        if f == "reserves_psf":               # v4.88: the reserve default follows the original year built
             dv = D.default_reserves_psf(deal.year_built, deal.roof_replacement_in_capex)
         if getattr(deal, f) != dv:
             out.append((f, replace(deal, **{f: dv})))
