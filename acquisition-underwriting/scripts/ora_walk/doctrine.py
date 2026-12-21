@@ -8,6 +8,7 @@ If these values and SKILL.md disagree, SKILL.md wins and this file is the bug.
 Governor constants (DSCR 1.25 / LTV 65 per-property / LTV 40 aggregate) change only by
 Gabriel's in-turn ratification (Hard Invariant 4) — never edit them to make a deal work.
 """
+from datetime import date
 
 DOCTRINE_VERSION = "acquisition-underwriting v4.55 / RCT v03 (replacement-cost.v3.1)"
 
@@ -52,13 +53,32 @@ CLOSING_COST = 0.02               # of price
 RESERVES_PSF = 0.15               # $/SF/yr non-recoverable, grows with expenses
 RESERVES_PSF_PRE_1970 = 0.50      # v4.88 STAGE 2.10 item 3: built before 1970 (0.15 base + 0.35 roof and envelope)
 RESERVE_VINTAGE_CUTOFF = 1970     # original year built, never the renovation-shifted effective vintage
+NEW_ROOF_MAX_AGE_YEARS = 10       # a documented full roof replacement this recent drops the roof share (Gabriel, 2026-12-21)
 
 
-def default_reserves_psf(year_built, roof_replacement_in_capex=False):
-    """Reserve default by ORIGINAL year built (v4.88). The roof share leaves the reserve only when the roof's
-    replacement cost is already in Year 1-2 capex. Unknown year = the base; the solvers flag the gap."""
-    known = isinstance(year_built, (int, float)) and not isinstance(year_built, bool)
-    if known and year_built < RESERVE_VINTAGE_CUTOFF and roof_replacement_in_capex is not True:
+def _is_num(v):
+    return isinstance(v, (int, float)) and not isinstance(v, bool)
+
+
+def built_before_1970(year_built, effective_vintage=None):
+    """ORIGINAL year built. With the year missing, an effective vintage before 1970 proves it, because the effective
+    vintage can never precede the year built."""
+    y = year_built if year_built is not None else effective_vintage
+    return _is_num(y) and y < RESERVE_VINTAGE_CUTOFF
+
+
+def roof_share_out(roof_replacement_cost=None, roof_replaced_year=None, as_of_year=None):
+    """True when the roof share leaves the pre-1970 reserve: its replacement cost is in Year 1-2 capex, or the full
+    roof was replaced within NEW_ROOF_MAX_AGE_YEARS (documented by a permit, invoice or warranty)."""
+    if _is_num(roof_replacement_cost) and roof_replacement_cost > 0:
+        return True
+    as_of = as_of_year if as_of_year is not None else date.today().year
+    return _is_num(roof_replaced_year) and 0 <= as_of - roof_replaced_year <= NEW_ROOF_MAX_AGE_YEARS
+
+
+def default_reserves_psf(year_built, roof_out=False, effective_vintage=None):
+    """Reserve default (v4.88). Unknown year = the base; the solvers flag the gap."""
+    if built_before_1970(year_built, effective_vintage) and roof_out is not True:
         return RESERVES_PSF_PRE_1970
     return RESERVES_PSF
 

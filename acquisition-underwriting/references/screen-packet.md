@@ -76,7 +76,7 @@ Rates and shares are decimals (`0.0743` = 7.43%). Money in whole USD. SF in squa
 | `isVacant` | bool | true only when the building is fully vacant at close |
 | `inPlaceRentPsf`, `marketRentPsf`, `marketRentConfidence`, `waltYears` | USD/SF / enum / years | rent roll and COMPS grid |
 | `valueAddScore` | 0..1 | Cat 7 points earned / available |
-| `ddKnown` | object | STAGE 2.5 keys `flood`, `zoning`, `roof`, `deferred-maintenance-capex`: `true` only when that item is RESOLVED with a source; unresolved = `false` |
+| `ddKnown` | object | STAGE 2.5 keys `flood`, `zoning`, `roof`, `deferred-maintenance-capex`: `true` only when that item is RESOLVED with a source; unresolved = `false`. Built before 1970: add the roof and Phase I note to `notes.tieOutCaveat` (`references/pipeline-logging-and-outputs.md` item 5) |
 | `asAtUtc` | ISO | omit (engine default) |
 
 ### IRR floor add-on inputs (v4.84)
