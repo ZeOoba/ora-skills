@@ -15,6 +15,10 @@ Subcommands (each exits 0 clean, 1 on a finding, 2 on a usage/environment error)
   frontmatter              validate_skill_frontmatter() over EVERY skill dir (the pre-commit
                            hook only checks dirs with staged changes), plus
                            --check-tree-hygiene, plus the shared-root-dep declaration check.
+  shared-contract --base R contracts/ora-shared.contract.json: schema valid, hash stamp matches,
+                           clusters == target-markets.json, contract_version bumped when the file
+                           changed versus R (tools/contract_sync.py; copies in the other repos are
+                           compared locally with `contract_sync.py check --against`).
   target-markets --base R  fail if target-markets.json differs between R and HEAD while its
                            parsed "version" value is unchanged (the pre-commit Check 1 rule,
                            re-run against the PR base so a --no-verify commit can't skip it).
@@ -693,6 +697,15 @@ def main(argv=None) -> int:
             print('usage: skill_ci_gates.py target-markets --base <ref|auto>', file=sys.stderr)
             return 2
         return cmd_target_markets(argv[2])
+    if cmd == 'shared-contract':
+        # 2026-12-17 shared cross-repo contract v1 (tools/contract_sync.py): schema + stamp +
+        # clusters == target-markets.json + contract_version bump vs the PR base.
+        if len(argv) != 3 or argv[1] != '--base':
+            print('usage: skill_ci_gates.py shared-contract --base <ref|auto>', file=sys.stderr)
+            return 2
+        import contract_sync
+        base = resolve_base(argv[2])
+        return contract_sync.main(['check', '--base', base], root=REPO)
     if cmd == 'suite-continuity':
         if len(argv) != 3 or argv[1] != '--base':
             print('usage: skill_ci_gates.py suite-continuity --base <ref|auto>', file=sys.stderr)
