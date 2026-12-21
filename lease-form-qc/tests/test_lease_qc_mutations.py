@@ -787,6 +787,41 @@ class MutationSuite(unittest.TestCase):
                 got, _plan = scan_doc(dict(d, raw=raw, name=EXEC))
                 self.assertNotIn("F26", got)
 
+    def test_a_parenthetical_that_only_mentions_a_term_is_not_a_definition(self):
+        """v2.12.11 (review X-1, X-3): with the module deleted, a parenthetical that only mentions
+        its terms does not keep it alive; only (the "X"), ("X") or (<short clause>, the "X") define."""
+        terms = ("CNC Machine", "Dedicated Circuit", "Approved Consumables")
+        shapes = {
+            "see the section entitled": "(see the section entitled \u201c{}\u201d)",
+            "as to any": "(as to any \u201c{}\u201d)",
+            "long lead-in": "(which in earlier drafts of this form referred to the separate provisions, the \u201c{}\u201d)",
+            "no closing parenthesis": "(see \u201c{}\u201d and the other provisions of this Lease",
+        }
+        for form in ("v3.0", "v3.1"):
+            d = load(form)
+            base = self._renamed(d["raw"])
+            gone = base[:base.index("CNC MACHINE.")] + base[base.index("ASSIGNMENT; SUBLETTING"):]
+            for name, shape in shapes.items():
+                with self.subTest(form=form, shape=name):
+                    sentence = "Notes: " + "; ".join(shape.format(t) for t in terms) + ".\n"
+                    raw = gone.replace("ASSIGNMENT; SUBLETTING", sentence + "ASSIGNMENT; SUBLETTING", 1)
+                    got, _plan = scan_doc(dict(d, raw=raw, name=EXEC))
+                    self.assertIn("F26", got)
+
+    def test_a_module_defined_by_means_passes_f26(self):
+        """v2.12.11 (review X-3): "X" means is a definition too."""
+        for form in ("v3.0", "v3.1"):
+            with self.subTest(form=form):
+                d = load(form)
+                raw = re.sub(r"\s*\((?:the )?\u201c(?:CNC Machine|Dedicated Circuit|Approved Consumables)\u201d\)", "",
+                             self._renamed(d["raw"]))
+                raw = raw.replace("CNC MACHINE.", "CNC MACHINE.  In this section, \u201cCNC Machine\u201d means the machine "
+                                  "described below, \u201cDedicated Circuit\u201d means the circuit serving it, and "
+                                  "\u201cApproved Consumables\u201d means the fluids Landlord approves under this section.", 1)
+                self.assertNotIn("(the \u201cDedicated Circuit\u201d)", raw)
+                got, _plan = scan_doc(dict(d, raw=raw, name=EXEC))
+                self.assertNotIn("F26", got)
+
     def test_a_kept_heading_with_a_renamed_term_passes_f26(self):
         """v2.12.10 (review W-2): the SPECIALIZED EQUIPMENT heading still answers a reference to
         "the Specialized Equipment section" when the defined term itself was renamed."""
