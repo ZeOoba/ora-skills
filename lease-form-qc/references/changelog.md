@@ -5,6 +5,10 @@ Moved VERBATIM from SKILL.md in the v2.12.3 core-first split; the governing core
 
 **Retention rule:** keep the 6 most recent versions as full inline entries, each capped at ~2,000 characters. Adding a 7th compresses the oldest to a one-line pointer here and moves its full text, newest first, into a `versions/CHANGELOG-vA-vB.md` file named for the range it holds (open a new range file once the latest is closed out; repo-only, excluded from packaging), in the same edit that adds the new entry.
 
+### v2.12.11 (2026-12-21) — F26 parentheticals must define, not mention
+- A parenthetical counts as a definition only as ("Term"), (the "Term") or a short clause and a comma before it, such as (together, the "Term"). With the module deleted, (see the section entitled "Term") or (as to any "Term") no longer keeps it alive (review of v2.12.10, X-1). The pattern matches every definition of these terms in the real lease folder.
+- Tests close the review's three gaps (X-3): a long lead-in and a missing closing parenthesis fail after a deletion, and a module defined only by "Term" means passes.
+
 ### v2.12.10 (2026-12-21) — F26 counts only real definitions
 - A term counts as defined only where it is defined: a parenthetical that ends with it, such as (the "Term") or (together, the "Term"), or "Term" means. With the module deleted, a sentence that merely quotes its terms no longer stands in for it (review of v2.12.9, W-1). When the module is present but a reference names a term it no longer defines, F26 now says that, instead of "module deleted".
 - The drafting-note branch now looks for this module's own note. On v3.1 a kept SPECIALIZED EQUIPMENT section failed F26 when the separate backup-power module still had its note (older than v2.12.9; FP checks own that note).

@@ -1639,10 +1639,13 @@ def _v3_f26(ctx):
     # A drafter may rename the module for one machine ("CNC MACHINE." defining "CNC Machine"). The
     # module is there while its own terms are defined; only a reference to something no longer
     # defined is a leftover (v2.12.9; a signed lease tailored this way failed F26 wrongly). Only a
-    # real definition counts: (the "Term") or (together, the "Term"), or "Term" means; a sentence that merely quotes the
+    # real definition counts: ("Term"), (the "Term") or a short clause and a comma before it
+    # such as (together, the "Term"), or "Term" means. A parenthetical that only mentions the
+    # term, (see the section entitled "Term"), is not one (v2.12.11); a sentence that merely quotes the
     # term does not (v2.12.10).
     defined = {term for term in ("Specialized Equipment", "Approved Consumables", "Dedicated Circuit")
-               if re.search(r'\([^()]{0,40}?' + Q + r'\s*' + term + r'\s*' + Q + r'\s*\)', t) or _defined(t, term)}
+               if re.search(r'\((?:[^(),]{0,30},\s*)?(?:the\s+)?' + Q + r'\s*' + term + r'\s*' + Q + r'\s*\)', t)
+               or _defined(t, term)}
     refs = [r for r in re.findall(r"Specialized Equipment|Approved Consumables|Dedicated Circuit", t)
             if r not in defined and not (r == "Specialized Equipment" and has_head)]
     if refs and (defined or has_head):
