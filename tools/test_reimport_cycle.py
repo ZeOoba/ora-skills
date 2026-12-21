@@ -147,6 +147,36 @@ class CloseNoteKeepsConfirmation(unittest.TestCase):
         self.assertIn('reimport_correlate CONFIRMED.', entry)
         self.assertTrue(pr._CONFIRM_RE.search(entry))
 
+    def _entry(self, version):
+        import datetime as dt
+        import io
+        import shutil
+        import subprocess
+        import tempfile
+        import unittest.mock as m
+        from contextlib import redirect_stdout
+        repo = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, repo, True)
+        ok = lambda args, echo=True: subprocess.CompletedProcess(args, 0, stdout='', stderr='')
+        with m.patch.object(rc, '_run', side_effect=ok), m.patch.object(rc, 'REPO', repo), \
+                m.patch.object(rc._rcor, 'install_snapshot', return_value={}), \
+                m.patch.object(rc._rcor, 'mark_logged'), \
+                m.patch.object(rc._rcor, '_cache_version', return_value=version), \
+                m.patch.object(rc._claims, 'foreign_holder', return_value=None), \
+                m.patch.object(rc._claims, 'release'), redirect_stdout(io.StringIO()):
+            self.assertEqual(rc.cmd_close(['demo-skill'], None, clear=False, sweep=False), 0)
+        return (repo / '_staging' / dt.date.today().isoformat()
+                / 'reimport_cycle_entry.md').read_text(encoding='utf-8')
+
+    def test_two_installs_on_one_day_write_different_entries(self):
+        """2026-12-21: the second lease-form-qc install of the day was skipped as a duplicate."""
+        a, b = self._entry('2.12.8'), self._entry('2.12.9')
+        self.assertIn('demo-skill v2.12.9 reimported via Cowork Save-skill; reimport_correlate CONFIRMED.', b)
+        self.assertNotEqual(a, b)
+
+    def test_unreadable_version_still_logs(self):
+        self.assertIn('demo-skill reimported via Cowork Save-skill; reimport_correlate CONFIRMED.', self._entry(None))
+
 
 if __name__ == '__main__':
     unittest.main()
