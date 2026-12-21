@@ -718,6 +718,45 @@ class MutationSuite(unittest.TestCase):
         self.assertNotIn("[FOOTER TENANT]", ctx["raw"])
         self.assertEqual(meta["footer"], "")
 
+    @staticmethod
+    def _renamed(raw):
+        """The Specialized Equipment module tailored to one machine, as a drafter does: the heading,
+        the defined term and both cross-references renamed; its drafting note removed."""
+        i = raw.index("SPECIALIZED EQUIPMENT.")
+        note = raw[i:].index("]") + i + 1
+        raw = raw[:i] + "CNC MACHINE." + raw[note:]
+        return (raw.replace("the \u201cSpecialized Equipment\u201d", "the \u201cCNC Machine\u201d")
+                .replace("Specialized Equipment section (if included)", "CNC Machine section")
+                .replace("Specialized Equipment", "CNC Machine"))
+
+    def test_a_renamed_equipment_module_passes_f26(self):
+        for form in ("v3.0", "v3.1"):
+            with self.subTest(form=form):
+                d = load(form)
+                raw = self._renamed(d["raw"])
+                self.assertNotIn("Specialized Equipment", raw)
+                self.assertIn("\u201cApproved Consumables\u201d", raw)
+                got, _plan = scan_doc(dict(d, raw=raw, name=EXEC))
+                self.assertNotIn("F26", got)
+                self.assertNotIn("F22", got)
+
+    def test_a_renamed_module_still_fails_on_dangling_references(self):
+        for form in ("v3.0", "v3.1"):
+            d = load(form)
+            base = self._renamed(d["raw"])
+            for why, raw in (
+                ("old name left in a cross-reference",
+                 base.replace("Except for any Approved Consumables used in accordance with the CNC Machine section",
+                              "Except for any Approved Consumables used in accordance with the Specialized Equipment section")),
+                ("module deleted, a defined term still used",
+                 base[:base.index("CNC MACHINE.")] + base[base.index("ASSIGNMENT; SUBLETTING"):]),
+                ("drafting note left in the renamed module",
+                 base.replace("CNC MACHINE.", "CNC MACHINE.  [OPTIONAL MODULE \u2014 INCLUDE ONLY IF TENANT WILL INSTALL "
+                              "MACHINERY OR EQUIPMENT THAT NEEDS A DEDICATED CIRCUIT; OTHERWISE DELETE THIS SECTION.]", 1))):
+                with self.subTest(form=form, why=why):
+                    got, _plan = scan_doc(dict(d, raw=raw, name=EXEC))
+                    self.assertIn("F26", got)
+
     def test_only_heading_numbers_are_dropped(self):
         self.assertEqual(q._linewise_of("4. RENT.\n 3. TERM. The"), "RENT.\nTERM. The")
         for line in ("12. OHIO STREET", "12. Main Street", "5. the premises", "(a) tenant shall pay", "10.5 ACRES.", "123. LONG NUMBER.", "2023 CLEAN."):
