@@ -757,6 +757,66 @@ class MutationSuite(unittest.TestCase):
                     got, _plan = scan_doc(dict(d, raw=raw, name=EXEC))
                     self.assertIn("F26", got)
 
+    def test_quoting_the_terms_elsewhere_is_not_a_definition(self):
+        """v2.12.10 (review W-1): with the module gone, a sentence that merely quotes its terms
+        must not stand in for the definitions the module made."""
+        for form in ("v3.0", "v3.1"):
+            with self.subTest(form=form):
+                d = load(form)
+                base = self._renamed(d["raw"])
+                raw = (base[:base.index("CNC MACHINE.")] + base[base.index("ASSIGNMENT; SUBLETTING"):]).replace(
+                    "ASSIGNMENT; SUBLETTING", "The terms \u201cCNC Machine\u201d, \u201cDedicated Circuit\u201d and "
+                    "\u201cApproved Consumables\u201d are not used in this Lease.\nASSIGNMENT; SUBLETTING", 1)
+                got, _plan = scan_doc(dict(d, raw=raw, name=EXEC))
+                self.assertIn("F26", got)
+                msg = q._v3_f26({"t": norm(raw), "raw": raw, "is_template": False})
+                self.assertIn("module deleted", msg)
+                kept = base.replace("in accordance with the CNC Machine section",
+                                    "in accordance with the Specialized Equipment section")
+                msg = q._v3_f26({"t": norm(kept), "raw": kept, "is_template": False})
+                self.assertIn("no longer defines", msg)
+
+    def test_a_definition_may_open_with_other_words(self):
+        """(together, the "Dedicated Circuit") is a definition; a live lease words it that way."""
+        for form in ("v3.0", "v3.1"):
+            with self.subTest(form=form):
+                d = load(form)
+                raw = self._renamed(d["raw"]).replace("(the \u201cDedicated Circuit\u201d)",
+                                                       "(together, the \u201cDedicated Circuit\u201d)", 1)
+                self.assertIn("together, the \u201cDedicated Circuit", raw)
+                got, _plan = scan_doc(dict(d, raw=raw, name=EXEC))
+                self.assertNotIn("F26", got)
+
+    def test_a_kept_heading_with_a_renamed_term_passes_f26(self):
+        """v2.12.10 (review W-2): the SPECIALIZED EQUIPMENT heading still answers a reference to
+        "the Specialized Equipment section" when the defined term itself was renamed."""
+        for form in ("v3.0", "v3.1"):
+            with self.subTest(form=form):
+                d = load(form)
+                raw = d["raw"]
+                i = raw.index("SPECIALIZED EQUIPMENT.")
+                raw = raw[:i] + "SPECIALIZED EQUIPMENT." + raw[raw[i:].index("]") + i + 1:]
+                raw = (raw.replace("the \u201cSpecialized Equipment\u201d", "the \u201cCNC Machine\u201d")
+                       .replace("the Specialized Equipment\u2019s", "the CNC Machine\u2019s")
+                       .replace("if the Specialized Equipment would", "if the CNC Machine would")
+                       .replace("electricity the Specialized Equipment uses", "electricity the CNC Machine uses")
+                       .replace("remove the Specialized Equipment and", "remove the CNC Machine and")
+                       .replace("maintain the Specialized Equipment that", "maintain the CNC Machine that"))
+                self.assertIn("Specialized Equipment section", raw)
+                self.assertNotIn("\u201cSpecialized Equipment\u201d", raw)
+                got, _plan = scan_doc(dict(d, raw=raw, name=EXEC))
+                self.assertNotIn("F26", got)
+
+    def test_a_template_keeps_a_renamed_modules_note(self):
+        """v2.12.10 (review W-2): a _TEMPLATE file may carry the module's drafting note, renamed or not."""
+        for form in ("v3.0", "v3.1"):
+            with self.subTest(form=form):
+                d = load(form)
+                raw = self._renamed(d["raw"]).replace("CNC MACHINE.", "CNC MACHINE.  [OPTIONAL MODULE \u2014 INCLUDE ONLY IF "
+                    "TENANT WILL INSTALL MACHINERY OR EQUIPMENT THAT NEEDS A DEDICATED CIRCUIT; OTHERWISE DELETE THIS SECTION.]", 1)
+                self.assertIsNone(q._v3_f26({"t": norm(raw), "raw": raw, "is_template": True}))
+                self.assertIsNotNone(q._v3_f26({"t": norm(raw), "raw": raw, "is_template": False}))
+
     def test_only_heading_numbers_are_dropped(self):
         self.assertEqual(q._linewise_of("4. RENT.\n 3. TERM. The"), "RENT.\nTERM. The")
         for line in ("12. OHIO STREET", "12. Main Street", "5. the premises", "(a) tenant shall pay", "10.5 ACRES.", "123. LONG NUMBER.", "2023 CLEAN."):
