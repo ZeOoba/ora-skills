@@ -166,7 +166,13 @@ def cmd_close(skills: list[str], note: str | None, clear: bool, sweep: bool,
     # without the word "confirmed" then made pending_reimport refuse to clear a verified
     # install (2026-12-15, lease-renewal-pipeline, cleared with --force). Every skill is
     # CONFIRMED by this point, so the line is true whatever the note says.
-    confirmed = (f"{', '.join(skills)} reimported via Cowork Save-skill; "
+    # Each name carries its installed version: without it a second install of one skill on
+    # the same day wrote an identical entry, and the appender skipped it as a duplicate
+    # (2026-12-21, lease-form-qc v2.12.8 then v2.12.9).
+    def named(s):
+        v = _rcor._cache_version(s)
+        return f"{s} v{_rcor._norm_ver(v)}" if v else s
+    confirmed = (f"{', '.join(named(s) for s in skills)} reimported via Cowork Save-skill; "
                  "reimport_correlate CONFIRMED.")
     body = f"{note}\n\n{confirmed}" if note else confirmed
     entry = REPO / "_staging" / today / "reimport_cycle_entry.md"
