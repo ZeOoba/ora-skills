@@ -795,7 +795,7 @@ class MutationSuite(unittest.TestCase):
             "see the section entitled": "(see the section entitled \u201c{}\u201d)",
             "as to any": "(as to any \u201c{}\u201d)",
             "long lead-in": "(which in earlier drafts of this form referred to the separate provisions, the \u201c{}\u201d)",
-            "no closing parenthesis": "(see \u201c{}\u201d and the other provisions of this Lease",
+            "no closing parenthesis": "(the \u201c{}\u201d and the other provisions of this Lease",
         }
         for form in ("v3.0", "v3.1"):
             d = load(form)
@@ -807,6 +807,20 @@ class MutationSuite(unittest.TestCase):
                     raw = gone.replace("ASSIGNMENT; SUBLETTING", sentence + "ASSIGNMENT; SUBLETTING", 1)
                     got, _plan = scan_doc(dict(d, raw=raw, name=EXEC))
                     self.assertIn("F26", got)
+
+    def test_formal_definition_wordings_pass_f26(self):
+        """v2.12.12 (review Y-1): (hereinafter the "X"), (hereinafter referred to as the "X"),
+        (hereinafter called "X") and (collectively the "X") are definitions."""
+        wordings = ("hereinafter the", "hereinafter referred to as the", "hereinafter called", "collectively the")
+        for form in ("v3.0", "v3.1"):
+            d = load(form)
+            for w in wordings:
+                with self.subTest(form=form, wording=w):
+                    raw = re.sub(r"\((the |)(\u201c(?:CNC Machine|Dedicated Circuit|Approved Consumables)\u201d)\)",
+                                 lambda m: "(" + w + " " + m.group(2) + ")", self._renamed(d["raw"]))
+                    self.assertIn("(" + w + " \u201cDedicated Circuit\u201d)", raw)
+                    got, _plan = scan_doc(dict(d, raw=raw, name=EXEC))
+                    self.assertNotIn("F26", got)
 
     def test_a_module_defined_by_means_passes_f26(self):
         """v2.12.11 (review X-3): "X" means is a definition too."""
