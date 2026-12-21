@@ -49,6 +49,8 @@ Deal fields (see `ora_walk/solver.py: Deal`): `name, sf, stabilized_noi` (pre-re
 - Cost and lease-up: `capex, lease_up_carry, in_place_noi, stabilization_year`, and optionally `cash_rent_start_month` (first month of cash rent after close; partial-year rent in the lease-up years instead of the linear ramp; `in_place_noi` is then the NOI before any lease-up rent). When `lease_expiry_month` is supplied, `stabilized_noi` nets exactly the 5% vacancy floor; the solver adds the modeled downtime itself.
 - Rollover (v4.54, optional): `lease_expiry_month` with `gpr` (stabilization-year gross potential revenue: base rent plus recoveries, before vacancy), `lease_term_months`, `market_rent_ratio` with `base_rent`, `renewal_prob`, `rollover_downtime_months`, `rollover_cost`, and `no_lease_expiry_in_hold`. Probability and downtime default by SF band (Rollover Block (a)/(b)); downtime adds the Lease-Up Block's 2 months free. `rollover_cost` is the expected (renewal/new weighted) re-leasing TI + LC per expiry, in first-expiry dollars.
 - Pricing and exit: `ask_price, majority_vacant, exit_cap, sale_cost_pct, reserves_psf`.
+- Reserve (v4.88): leave `reserves_psf` out to get the doctrine default, USD 0.15/SF, or USD 0.50/SF when `year_built` is before 1970. Two inputs return a pre-1970 reserve to USD 0.15/SF: `roof_replacement_cost` (USD, already inside `capex`) or `roof_replaced_year` (full replacement within 10 years). Whole-building mode adds a CHECK flag asking for the document; component mode requires a citation in `cited_overrides`. With `year_built` missing, an `effective_vintage` before 1970 counts as pre-1970. `capital_reserve` must exclude roof and envelope. Multifamily: always pass `reserves_psf`; the solver has no asset class and would apply the industrial default.
+- Metro months-to-lease (v4.88) is not in the solver because the figures are private: where it is longer than 9 months, pass it as the component's `downtime_m`, cited, or through `cash_rent_start_month` in the whole-building model, with `lease_up_carry` sized on the same months. The solver flags that the metro figure was not tested.
 
 Examples with synthetic data are in `walk_examples/`.
 
@@ -100,7 +102,7 @@ A market with an exit-cap row but outside the canonical clusters (`NON_CANONICAL
 | Construction type | Applies 0.88 or 0.90 (strictest PEMB) and flags it. |
 | Market without an RCT row | Uses the cheapest market's row (Chicago–Cook), the strictest floor. |
 | Market without an exit cap | Uses 7.75% and flags it. |
-| Reserves | Deducts $0.15/SF before both YoC and IRR. |
+| Reserves | Deducts $0.15/SF ($0.50/SF when built before 1970, v4.88) before both YoC and IRR. An unknown year gets $0.15/SF and `[DATA-GAP: year built]`. |
 | Lease-up carry | Taken at t0. |
 | Land | USD 0 unless ≥3 land comps and a cleared flood determination are supplied; flagged `[DATA-GAP: land]` / `[DATA-GAP: land comps]` / Ruling 4. |
 

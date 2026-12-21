@@ -1,6 +1,6 @@
 {
   "_synthetic": true,
-  "_source": "ILLUSTRATIVE - synthetic DC mixed-use building (walk-up retail over office). Every input is fictional; it exists to exercise component mode, the DC tax profile and DC UBT.",
+  "_source": "ILLUSTRATIVE - synthetic DC mixed-use building (walk-up retail over office). Every input is fictional; it exists to exercise component mode, the DC tax profile and DC UBT. Built 1910, so the USD 0.50/SF reserve default applies; capital_reserve excludes roof and envelope.",
   "name": "ILLUSTRATIVE - DC mixed-use component fixture (synthetic inputs)",
   "ask_price": 1400000,
   "close_date": "2027-01-01",
@@ -18,7 +18,6 @@
   "credit_loss": 0.02,
   "insurance_psf": 1.5,
   "rm_psf": 3.0,
-  "reserves_psf": 0.15,
   "fixed_costs": 1500,
   "year_built": 1910,
   "single_tenant": true,

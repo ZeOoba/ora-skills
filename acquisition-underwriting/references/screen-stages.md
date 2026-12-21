@@ -40,17 +40,18 @@ Assign P(execution) from already-collected seller signals. **Operative default b
 
 **[Part B thresholds ratified 2026-10-18 (v4.33) as binding FLAGS — Ruling 5 applies: a flag needs a compensating factor, never a kill. Part A remains the only Stage 2.3 test requiring Gabriel sign-off.]** Report both states (Present/Absent per category, with pro-forma %) in the verdict block. A Part B flag does not reduce Combined — it feeds `deal-comparison` and Expected-Score sequencing and needs a one-sentence compensating factor in the Exception Register if pursued; a Part A flag needs Gabriel sign-off.
 
-## STAGE 2.5 — DD-CRITICAL SCREEN ITEMS (five base items + two conditionals — condo, single-tenant; any unknown caps verdict at T2 WATCH)
+## STAGE 2.5 — DD-CRITICAL SCREEN ITEMS (five base items + three conditionals — condo, single-tenant, pre-1970; any unknown caps verdict at T2 WATCH)
 
 **"Capped at T2" is a CEILING, not a floor:** it blocks **T1 PURSUE** while any DD-Critical item is unknown; it does NOT lift a PASS-band (<60) raw score up to WATCH (raw 45 + unresolved item = PASS-band with the gap noted; raw 80 + unresolved item = T2 WATCH). Same semantics as bear-mode UNKNOWN (Stage 2.1).
 
 1. **FEMA flood determination** — NFHL query (use ora-flood-zoning-dd skill; NFHL REST unreliable → county/state floodplain GIS or browser MSC fallback). Never assert flood status without a source.
 2. **Zoning designation + permitted-use check** — municipal GIS/code at screen; formal zoning letter still required pre-LOI. **PD/PUD carve-out (v4.17):** a planned-development designation has no by-right use table — an empty code lookup is a FALSE NEGATIVE, not an UNK; run `ora-flood-zoning-dd` **Step 6A** and report the **amendment tier (minor/administrative vs. major/board)** for the intended change and use.
-3. **Roof age/type/remaining life** — [est] OK with stated basis; replacement CapEx priced into all-in basis.
+3. **Roof age/type/remaining life** — [est] OK with stated basis; replacement CapEx priced into all-in basis. **Built before 1970 (v4.88):** the USD 0.50/SF reserve (SKILL.md STAGE 2.10 item 3) is that stated basis, so an undocumented roof is reported and does not cap the verdict.
 4. **Deferred-maintenance CapEx estimate** — [est] OK; priced into all-in basis.
 5. **Pro-forma reassessed property tax + total carrying cost ($/SF)** — via the State Reassessment Matrix. **Report total stabilized OpEx/SF and the reassessment risk tier (HIGH/MED/LOW) on every screen** — a required output line. In MI, state whether deal structure changes the base. Unknown reassessed tax = capped at T2. **Pre-FULL requirement:** a county-assessor/local-millage pull MUST be attempted before FULL mode — **use `ora-millage-lookup`** (ladder methodology: `references/dd-critical-and-pre-loi.md`).
 6. **[CONDO-CONDITIONAL]** Condominium-structure sub-check — fires only when parcels resolve to a condo plat. ANY unknown caps the verdict at T2; never a hard kill. Three-part procedure in `references/dd-critical-and-pre-loi.md`.
 7. **[SINGLE-TENANT-CONDITIONAL]** Single-tenant credit + lease-structure sub-check — fires whenever tenancy = single. ANY unknown caps the verdict at T2; never a hard kill. Four-part procedure in `references/dd-critical-and-pre-loi.md`.
+8. **[PRE-1970-CONDITIONAL]** Phase I environmental (v4.88; Gabriel, 2026-12-21, in-turn; RE-4.88-3) — fires when the building was built before 1970. No Phase I in hand caps the verdict at T2; never a hard kill.
 
 ## STAGE 2.6 — PRE-LOI DD RESOLUTION CHECKLIST (v3.5; fires automatically once a deal clears SCREEN at T1 PURSUE)
 

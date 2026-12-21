@@ -85,7 +85,7 @@ class Deal:
     ask_price: Optional[float] = None
     exit_cap: Optional[float] = None      # override; flagged if below the market cap
     sale_cost_pct: float = 0.0            # doctrine silent; supply if known
-    reserves_psf: float = D.RESERVES_PSF
+    reserves_psf: Optional[float] = None  # None -> D.default_reserves_psf (v4.88: USD 0.50/SF when built before 1970)
     noi_growth: float = D.MARKET_RENT_GROWTH
     # --- v4.54: lease-up timing and expected-value rollover (SKILL.md Lease-Up and Rollover Blocks) ---
     cash_rent_start_month: Optional[int] = None   # first month of cash rent after close (1 = month 1); replaces the
@@ -125,6 +125,13 @@ class Deal:
     # Refi rate (v4.79, D26): a written lender quote for THIS deal governs when one exists; else 10-yr UST + 200 bps.
     lender_quote_rate: Optional[float] = None     # decimal all-in fixed rate from the quote (e.g. 0.0685)
     lender_quote_source: Optional[str] = None     # lender + document + date; required with lender_quote_rate
+    # v4.88: either one returns a pre-1970 reserve to the base (cite the bid or report; the permit, invoice or warranty)
+    roof_replacement_cost: Optional[float] = None  # the roof's actual replacement cost, already inside capex
+    roof_replaced_year: Optional[int] = None       # year the FULL roof was replaced; counts within 10 years
+
+    def __post_init__(self):
+        if self.reserves_psf is None:     # v4.88: the default follows the original year built and the roof
+            self.reserves_psf = reserve_default(self)
 
 
 @dataclass
@@ -297,6 +304,7 @@ def validate(deal: Deal) -> None:
     if deal.land_comp_count is not None and (isinstance(deal.land_comp_count, bool)
                                              or not isinstance(deal.land_comp_count, int) or deal.land_comp_count < 0):
         raise ValueError("land_comp_count must be a non-negative integer")
+    validate_roof(deal)
     for f in ("land_flood_cleared", "clean_phase_ii"):
         if not isinstance(getattr(deal, f), bool):
             raise ValueError(f"{f} must be true or false")
@@ -332,7 +340,7 @@ def validate(deal: Deal) -> None:
     this_year = date.today().year
     for f in ("effective_vintage", "renovation_year", "year_built"):
         v = getattr(deal, f)
-        if v is not None and not 1800 <= v <= this_year:
+        if v is not None and (isinstance(v, bool) or not isinstance(v, (int, float)) or not 1800 <= v <= this_year):
             raise ValueError(f"{f} must be a past year")
     if deal.effective_vintage is not None and deal.year_built is not None and deal.effective_vintage < deal.year_built:
         raise ValueError("effective_vintage cannot precede year_built")
@@ -1008,13 +1016,63 @@ def basis_context(deal, market: Optional[str], flags: list) -> dict:
             "v_floor": v_floor, "replacement": replacement, "replacement_point": replacement_point, "land": land}
 
 
+def reserve_default(deal) -> float:
+    return D.default_reserves_psf(deal.year_built, D.roof_share_out(deal.roof_replacement_cost, deal.roof_replaced_year),
+                                  deal.effective_vintage)
+
+
+def validate_roof(deal) -> None:
+    """v4.88 roof inputs, shared with component mode."""
+    c, y = deal.roof_replacement_cost, deal.roof_replaced_year
+    if c is not None and (isinstance(c, bool) or not isinstance(c, (int, float)) or not 0 < c <= deal.capex):
+        raise ValueError("roof_replacement_cost must be the roof's cost, above 0 and already inside capex")
+    if y is not None:
+        if isinstance(y, bool) or not isinstance(y, int) or not 1800 <= y <= date.today().year:
+            raise ValueError("roof_replaced_year must be a past year")
+        if deal.year_built is not None and y < deal.year_built:
+            raise ValueError("roof_replaced_year cannot precede year_built")
+
+
+def reserve_flags(deal) -> list:
+    """v4.88 reserve checks, shared with component mode (both deal classes carry the same fields)."""
+    out, ref = [], reserve_default(deal)
+    old = D.built_before_1970(deal.year_built, deal.effective_vintage)
+    roof_out = D.roof_share_out(deal.roof_replacement_cost, deal.roof_replaced_year)
+    if deal.reserves_psf < ref:
+        out.append(f"Reserves ${deal.reserves_psf:.2f}/SF below ORA convention ${ref:.2f}/SF — LOOSER THAN DOCTRINE")
+    if deal.year_built is None and not old and deal.reserves_psf < D.RESERVES_PSF_PRE_1970:
+        out.append(f"[DATA-GAP: year built] reserves USD {deal.reserves_psf:.2f}/SF; a building built before "
+                   f"{D.RESERVE_VINTAGE_CUTOFF} takes USD {D.RESERVES_PSF_PRE_1970:.2f}/SF")
+    if not old:
+        return out
+    full = deal.reserves_psf >= D.RESERVES_PSF_PRE_1970
+    if roof_out and full:
+        out.append(f"CHECK: the roof is new or funded in capex, but the USD {deal.reserves_psf:.2f}/SF reserve still "
+                   "carries its share: double count")
+    elif roof_out:
+        out.append("CHECK: roof share left the pre-1970 reserve: cite the roof bid or report behind the capex figure, "
+                   "or the permit, invoice or warranty for the full replacement")
+    elif full:
+        out.append(f"Reserve USD {deal.reserves_psf:.2f}/SF: built before {D.RESERVE_VINTAGE_CUTOFF} (v4.88)")
+    if deal.roof_replaced_year is not None and not roof_out:
+        out.append(f"Roof replaced {deal.roof_replaced_year}: over {D.NEW_ROOF_MAX_AGE_YEARS} years ago, so the roof "
+                   "share stays in the reserve")
+    if full and getattr(deal, "capital_reserve", 0) > 0:
+        out.append("CHECK: capital_reserve and the pre-1970 reserve are both deducted: confirm capital_reserve "
+                   "excludes roof and envelope")
+    return out
+
+
 def _solve_rest(deal, ust, portfolio_mode, flags, market, cap, point, mult, adders_psf, low_psf, vintage, v_floor,
                 replacement, replacement_point, land) -> Result:
     mv = _is_majority_vacant(deal, flags)
     addons = _irr_addons(deal, market, flags)
     r_floor = irr_floor(ust, mv, **addons)
-    if deal.reserves_psf < D.RESERVES_PSF:
-        flags.append(f"Reserves ${deal.reserves_psf:.2f}/SF below ORA convention ${D.RESERVES_PSF:.2f}/SF — looser than doctrine")
+    flags.extend(reserve_flags(deal))
+    if deal.lease_up_carry > 0 or deal.stabilization_year > 1:
+        flags.append("CHECK: lease-up timing: the metro months-to-lease is not in this solver, and the longer of it and "
+                     f"{D.LEASE_UP_DOWNTIME_MONTHS} months governs (v4.88); size the carry and the "
+                     "first rent month on the same months")
     if deal.noi_growth > D.MARKET_RENT_GROWTH:
         flags.append(f"NOI growth {deal.noi_growth:.2%} above market Base {D.MARKET_RENT_GROWTH:.2%} — looser than doctrine")
 

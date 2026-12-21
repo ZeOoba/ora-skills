@@ -3,6 +3,7 @@ import json
 import os
 import sys
 import unittest
+from datetime import date
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
@@ -50,6 +51,61 @@ class DoctrinePins(unittest.TestCase):
         self.assertEqual((D.RESERVES_PSF, D.EXPENSE_GROWTH, D.MARKET_RENT_GROWTH), (0.15, 0.03, 0.025))
         self.assertEqual(D.LEASE_UP_TI_PSF, 8.00)  # Lease-Up Assumption Block TI default
         self.assertEqual(D.STRUCTURAL_VACANCY, 0.05)  # Suite-Level Block vacancy-line floor
+
+    THIS_YEAR = date.today().year
+
+    def test_reserve_by_vintage(self):  # SKILL.md STAGE 2.10 item 3 (v4.88, RE-4.88-1)
+        self.assertEqual((D.RESERVES_PSF_PRE_1970, D.RESERVE_VINTAGE_CUTOFF), (0.50, 1970))
+        for y, roof, want in ((1969, False, 0.50), (1970, False, 0.15), (None, False, 0.15), (1910, True, 0.15)):
+            self.assertEqual(D.default_reserves_psf(y, roof), want, (y, roof))
+        self.assertEqual(base(year_built=1950, reserves_psf=None).reserves_psf, 0.50)
+        self.assertEqual(base(year_built=1950, reserves_psf=0.30).reserves_psf, 0.30)
+        self.assertEqual(base(year_built=None, effective_vintage=1955, reserves_psf=None).reserves_psf, 0.50)
+
+    def test_recent_roof_window(self):  # Gabriel, 2026-12-21: a documented full replacement within 10 years
+        self.assertEqual(D.NEW_ROOF_MAX_AGE_YEARS, 10)
+        for y, want in ((2026, True), (2021, True), (2016, True), (2015, False), (None, False), (2027, False)):
+            self.assertIs(D.roof_share_out(None, y, as_of_year=2026), want, y)
+        self.assertTrue(D.roof_share_out(1.0, None, as_of_year=2026))
+
+    def test_pre_1970_reserve_moves_the_yield_leg(self):
+        old = solve(base(year_built=1969, reserves_psf=None), UST)
+        new = solve(base(year_built=1970, reserves_psf=None), UST)
+        self.assertAlmostEqual((new.legs['yield'] - old.legs['yield']) / 30_000, 0.35 / 0.08 / 1.02, places=6)
+        self.assertLess(old.legs['irr'], new.legs['irr'])
+        self.assertAlmostEqual(old.legs['basis'], new.legs['basis'])
+        # a renovation shifts the Basis vintage, never the reserve
+        r = base(year_built=1950, renovation_year=2010, renovation_spend=0.30 * P_COL * 30_000, reserves_psf=None)
+        self.assertEqual(r.reserves_psf, 0.50)
+
+    def test_pre_1970_reserve_flags(self):
+        self.assertTrue(any('below ORA convention $0.50' in f for f in solve(base(year_built=1950, reserves_psf=0.15), UST).flags))
+        self.assertTrue(any('[DATA-GAP: year built]' in f for f in solve(base(year_built=None, reserves_psf=None), UST).flags))
+        funded = solve(base(year_built=1950, reserves_psf=None, roof_replacement_cost=90_000, capex=100_000), UST)
+        recent = solve(base(year_built=1950, reserves_psf=None, roof_replaced_year=self.THIS_YEAR - 5), UST)
+        for r in (funded, recent):
+            self.assertTrue(any('roof share left' in f for f in r.flags))
+        self.assertAlmostEqual(recent.legs['yield'], solve(base(year_built=1950, reserves_psf=0.15), UST).legs['yield'])
+        stale = solve(base(year_built=1950, reserves_psf=None, roof_replaced_year=self.THIS_YEAR - 11), UST)
+        self.assertTrue(any('share stays in the reserve' in f for f in stale.flags))
+        self.assertTrue(any('Reserve USD 0.50/SF' in f for f in stale.flags))
+        both = solve(base(year_built=1950, reserves_psf=0.50, roof_replacement_cost=90_000, capex=100_000), UST)
+        self.assertTrue(any('double count' in f for f in both.flags))
+        self.assertFalse(any('roof share left' in f for f in both.flags))
+
+    def test_roof_inputs_rejected(self):
+        for kw in (dict(roof_replacement_cost=90_000), dict(roof_replacement_cost=90_000, capex=1.0),
+                   dict(roof_replacement_cost=0, capex=1.0), dict(roof_replacement_cost=True, capex=9.0),
+                   dict(roof_replaced_year=1940), dict(roof_replaced_year=self.THIS_YEAR + 1),
+                   dict(roof_replaced_year=True), dict(roof_replaced_year='2021')):
+            with self.assertRaises(ValueError, msg=kw):
+                solve(base(year_built=1950, reserves_psf=None, **kw), UST)
+        with self.assertRaises(ValueError):
+            solve(base(year_built='1950', reserves_psf=0.15), UST)
+
+    def test_lease_up_names_the_untested_metro_figure(self):
+        r = solve(base(in_place_noi=0.0, stabilization_year=2), UST)
+        self.assertTrue(any('metro months-to-lease' in f for f in r.flags))
 
     def test_rollover_block(self):  # SKILL.md Suite-Level Rollover & Credit Block (a)/(b) and Lease-Up Block free rent
         inf = float("inf")
@@ -1526,22 +1582,62 @@ class ComponentMode(unittest.TestCase):
     def assertWithin(self, got, want, tol, label):
         self.assertLessEqual(abs(got / want - 1), tol, f"{label}: {got:,.0f} vs pin {want:,.0f}")
 
-    # --- regression pins on the synthetic fixture (solver outputs 2026-11-27, UST 5.00%) ---
+    # --- regression pins on the synthetic fixture (UST 5.00%; re-pinned 2026-12-21 at the v4.88 USD 0.50/SF reserve) ---
     def test_fixture_base_tax_a_pinned(self):
-        self.assertWithin(self.solved("A")["input_case"]["legs_base"]["irr"], 926_352, 0.005, "Base tax A")
+        self.assertWithin(self.solved("A")["input_case"]["legs_base"]["irr"], 910_358, 0.005, "Base tax A")
 
     def test_fixture_downside_tax_a_pinned(self):
-        self.assertWithin(self.solved("A")["input_case"]["legs_downside"]["irr"], 600_415, 0.005, "Downside tax A")
+        self.assertWithin(self.solved("A")["input_case"]["legs_downside"]["irr"], 584_886, 0.005, "Downside tax A")
 
     def test_fixture_assessment_holds_pinned(self):
-        self.assertWithin(self.solved("C")["input_case"]["legs_base"]["irr"], 546_239, 0.005, "Base tax C")
+        self.assertWithin(self.solved("C")["input_case"]["legs_base"]["irr"], 527_706, 0.005, "Base tax C")
 
     def test_fixture_tax_b_pinned(self):
-        self.assertWithin(self.solved("B")["input_case"]["legs_base"]["irr"], 750_515, 0.005, "Base tax B")
-        self.assertWithin(self.solved("B")["input_case"]["legs_downside"]["irr"], 405_886, 0.005, "Downside tax B (RE-4.61-6)")
+        self.assertWithin(self.solved("B")["input_case"]["legs_base"]["irr"], 733_326, 0.005, "Base tax B")
+        self.assertWithin(self.solved("B")["input_case"]["legs_downside"]["irr"], 389_231, 0.005, "Downside tax B (RE-4.61-6)")
+
+    def test_fixture_at_the_old_reserve_keeps_the_2026_11_27_pins(self):
+        """Only the reserve moved the pins above: at USD 0.15/SF every earlier value still holds."""
+        for case, b, dn in (("A", 926_352, 600_415), ("B", 750_515, 405_886), ("C", 546_239, None)):
+            r = self.C.solve_components(self.deal(tax_case=case, reserves_psf=0.15), self.ENGINE_UST)["input_case"]
+            self.assertWithin(r["legs_base"]["irr"], b, 0.0005, f"Base tax {case}")
+            if dn:
+                self.assertWithin(r["legs_downside"]["irr"], dn, 0.0005, f"Downside tax {case}")
 
     def test_fixture_is_marked_synthetic(self):
         self.assertIs(self.spec.get("_synthetic"), True)
+
+    # --- v4.88 pre-1970 reserve and roof inputs (RE-4.88-1) ---
+    def test_component_reserve_default_by_vintage(self):
+        for y, want in ((1969, 0.50), (1970, 0.15)):
+            self.assertEqual(self.deal(year_built=y).reserves_psf, want)
+        self.assertNotIn("reserves_psf", self.C.departure_labels(self.deal()))
+        self.assertTrue(any("Reserve USD 0.50/SF" in f for f in self.solved("A")["flags"]))
+        self.assertTrue(any("capital_reserve and the pre-1970 reserve" in f for f in self.solved("A")["flags"]))
+
+    def test_component_reserve_moves_the_yield_leg(self):
+        lo = self.C.solve_components(self.deal(reserves_psf=0.15), self.ENGINE_UST)["input_case"]["legs_base"]["yield"]
+        self.assertGreater(lo, self.solved("A")["input_case"]["legs_base"]["yield"])
+
+    def test_component_roof_inputs_are_cited_departures(self):
+        for kw, label in ((dict(roof_replacement_cost=50_000), "roof_replacement_cost"),
+                          (dict(roof_replaced_year=date.today().year - 5), "roof_replaced_year")):
+            d = self.deal(**kw)
+            self.assertEqual(d.reserves_psf, 0.15)
+            self.assertIn(label, self.C.departure_labels(d))
+            spec = {**json.loads(json.dumps(self.spec)), **kw}
+            with self.assertRaisesRegex(ValueError, label):       # uncited
+                self.C.solve_components(self.C.from_dict(spec), self.ENGINE_UST)
+            out = self.C.solve_components(d, self.ENGINE_UST)
+            self.assertGreater(out["input_case"]["legs_base"]["yield"], self.solved("A")["input_case"]["legs_base"]["yield"])
+            self.assertTrue(any(label in f and "LOOSER" in f for f in out["flags"]), label)   # measured, not just named
+        with self.assertRaisesRegex(ValueError, "roof_replacement_cost"):   # more than capex
+            self.C.solve_components(self.deal(roof_replacement_cost=80_000), self.ENGINE_UST)
+
+    def test_component_uncited_low_reserve_rejected(self):
+        spec = {**json.loads(json.dumps(self.spec)), "reserves_psf": 0.15}
+        with self.assertRaisesRegex(ValueError, "reserves_psf"):
+            self.C.solve_components(self.C.from_dict(spec), self.ENGINE_UST)
 
     # --- handoff section 8.6 ---
     def test_component_split_sums_to_building_noi(self):

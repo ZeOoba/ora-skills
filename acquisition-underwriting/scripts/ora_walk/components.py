@@ -40,7 +40,7 @@ from pathlib import Path
 from typing import Optional
 
 from . import doctrine as D
-from .solver import (Deal as _WholeDeal, basis_context, irr, irr_floor, irr_addons, max_allin_basis,
+from .solver import (Deal as _WholeDeal, basis_context, reserve_default, reserve_flags, validate_roof, irr, irr_floor, irr_addons, max_allin_basis,
                      normalize_market, npv, _irr_addons, validate as _validate_whole)
 
 MONTHS = 12 * (D.HOLD_YEARS + 1)          # 132: year 11 sets the exit NOI
@@ -126,7 +126,7 @@ class ComponentDeal:
     mgmt_pct: float = D.MGMT_FEE_EGI
     insurance_psf: float = 0.0
     rm_psf: float = 0.0
-    reserves_psf: float = D.RESERVES_PSF
+    reserves_psf: Optional[float] = None  # None -> D.default_reserves_psf (v4.88: USD 0.50/SF when built before 1970)
     fixed_costs: float = 0.0              # other building costs, USD/yr in year 1 (e.g. public-space permits)
     expense_growth: float = D.EXPENSE_GROWTH
     property_tax: Optional[dict] = None   # {profile: DC|MI|at_price, close_date, current_base, assessor_value,
@@ -157,6 +157,12 @@ class ComponentDeal:
                                           # (see OVERLAY_KEYS / _validate_overlays); priced through every leg
     judgment_addons: dict = field(default_factory=dict)   # {label: {"addon": decimal, "reason": text}}: per-deal
                                           # judgment IRR add-ons; positive only, they never lower the floor
+    roof_replacement_cost: Optional[float] = None   # v4.88, same meaning as solver.Deal; both are cited departures
+    roof_replaced_year: Optional[int] = None
+
+    def __post_init__(self):
+        if self.reserves_psf is None:     # v4.88: the default follows the original year built
+            self.reserves_psf = reserve_default(self)
 
     @property
     def sf(self) -> float:
@@ -314,6 +320,7 @@ def validate(deal: ComponentDeal) -> None:
     if len(set(names)) != len(names):
         raise ValueError("component names must be unique")
     reserved = {"property_tax", "entity_tax", "stabilization_year", "all overrides together", "overlay", "recoveries",
+                "roof_replacement_cost", "roof_replaced_year",
                 *DEAL_DEFAULTS}
     for n in names + [o["name"] for o in deal.overlays]:
         if not isinstance(n, str) or not n.strip() or "." in n or n in reserved:
@@ -369,6 +376,7 @@ def validate(deal: ComponentDeal) -> None:
         raise ValueError("sale_cost_pct and acquisition_tax_pct are decimals < 1")
     if deal.ask_price is not None:
         _num(deal.ask_price, "ask_price", 0)
+    validate_roof(deal)
     if deal.state is not None and (not isinstance(deal.state, str) or len(deal.state) != 2):
         raise ValueError("state must be a two-letter code")
     _validate_whole(_whole_view(deal))      # Basis fields: adders, vintage years, booleans, renovation, land
@@ -999,7 +1007,7 @@ def _looser_flags(deal: ComponentDeal, market: Optional[str], flags: list) -> No
                          f"{D.LEASE_UP_DOWNTIME_MONTHS}: cite the marketing history or a broker opinion")
         if vac and c.downtime_m is None:
             flags.append(f"{c.name}: vacant at close, Lease-Up Block default {D.LEASE_UP_DOWNTIME_MONTHS} months "
-                         "downtime [EST]")
+                         "downtime [EST]; metro months-to-lease not tested here, and the longer governs (v4.88)")
         if c.growth > D.MARKET_RENT_GROWTH + 1e-12:
             flags.append(f"{LOOSE}: {c.name} market rent growth {c.growth:.2%} above the Base "
                          f"{D.MARKET_RENT_GROWTH:.2%}")
@@ -1024,8 +1032,7 @@ def _looser_flags(deal: ComponentDeal, market: Optional[str], flags: list) -> No
         if c.renewal_p is None or c.renewal_downtime_m is None:
             src = "office-finish 12 months (v4.55)" if _office_finish(c) else "the Rollover Block SF band"
             flags.append(f"{c.name}: renewal probability / downtime defaults ({src}; {c.sf:,.0f} SF)")
-    if deal.reserves_psf < D.RESERVES_PSF:
-        flags.append(f"{LOOSE}: reserves USD {deal.reserves_psf:.2f}/SF below USD {D.RESERVES_PSF:.2f}/SF")
+    flags.extend(reserve_flags(deal))
     if deal.credit_loss < D.CREDIT_LOSS_EGI:
         flags.append(f"{LOOSE}: credit loss {deal.credit_loss:.2%} below {D.CREDIT_LOSS_EGI:.2%} (Rollover Block (d))")
     if deal.mgmt_pct < D.MGMT_FEE_EGI:
@@ -1130,8 +1137,15 @@ def departures(deal: ComponentDeal) -> list:
                 ovs[j] = {**o, "first_full_year": ref_y}
                 out.append((f"overlay.{o['name']}.first_full_year", replace(deal, overlays=ovs)))
     for f, dv in DEAL_DEFAULTS.items():
+        if f == "reserves_psf":               # v4.88: the reserve default follows the original year built
+            dv = reserve_default(deal)
         if getattr(deal, f) != dv:
             out.append((f, replace(deal, **{f: dv})))
+    # v4.88: a roof input that takes the roof share out of a pre-1970 reserve is measured and cited
+    if (D.built_before_1970(deal.year_built, deal.effective_vintage)
+            and D.roof_share_out(deal.roof_replacement_cost, deal.roof_replaced_year)):
+        lb = "roof_replacement_cost" if deal.roof_replacement_cost is not None else "roof_replaced_year"
+        out.append((lb, replace(deal, roof_replacement_cost=None, roof_replaced_year=None, reserves_psf=None)))
     pt = deal.property_tax
     if pt is not None:
         for f, dv in TAX_DEFAULTS.items():
