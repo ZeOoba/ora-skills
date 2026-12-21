@@ -3,7 +3,7 @@ name: "lease-form-qc"
 description: "Pre-execution QC gate (PASS/FAIL) for leases on ORA's own landlord form, NNN or MG, before any lease goes to a tenant or broker. Also the sole path for grading an existing lease against its LOI (LOI-Lease Audit). Triggers: QC this lease, check before signing, does the lease match the LOI."
 ---
 
-# Lease Form QC — Oxford Realty Advisors own paper (v2.12.7; v2.12.1: A1/F21/F25 hardened, fixed Commencement Date passes F21; v2.12: A1/F21/F25 rescoped, L1 prepaid-rent and R1 readability on v3.x; v2.11: mutation suite — every check must be able to fail; v2.10: v3.0 short-form mode + `--form` + power-rights standard FP1–FP8; v2.9 F19–F21; v2.8 LOI-Lease Audit + --loi-audit)
+# Lease Form QC — Oxford Realty Advisors own paper (v2.12.8; v2.12.1: A1/F21/F25 hardened, fixed Commencement Date passes F21; v2.12: A1/F21/F25 rescoped, L1 prepaid-rent and R1 readability on v3.x; v2.11: mutation suite — every check must be able to fail; v2.10: v3.0 short-form mode + `--form` + power-rights standard FP1–FP8; v2.9 F19–F21; v2.8 LOI-Lease Audit + --loi-audit)
 
 ## BODY TRIGGERS
 
@@ -54,6 +54,11 @@ do not re-ask unless the deal presents a specific reason to depart.
 python3 -I scripts/lease_qc.py <lease.docx|pdf|txt> [more ...] [--allow-tokens]
                                [--no-ocr] [--json] [--form v2.7|v3.0] [--power-rights]
 ```
+
+**Run it on the Word file.** The scan that counts before a lease is signed is the `.docx`
+(Gabriel, 2026-12-19). A PDF scan is a useful extra and prints a NOTE saying so: a PDF
+cannot carry the Word fields F18 and T2 read, and its page layout can fail FP1 or FP4 on a
+sound lease. If only a PDF exists, scan it, say so, and ask for the Word file.
 
 **Form mode (v2.10).** Every file is resolved to a form line before it is scanned:
 the footer tag (`ORA Master Lease vX.Y`) first, then the section structure (v3.0:

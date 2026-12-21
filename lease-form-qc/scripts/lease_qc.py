@@ -2003,7 +2003,8 @@ def _on_pdf(checks):
             if not ctx.get("_pdf_clean"):
                 body, feet = _split_pages(ctx["raw"])
                 ctx["raw"], ctx["_pdf_clean"] = _rejoin(body), True
-                ctx["t"] = norm(ctx["raw"])
+                # most checks read "t": keep lifted lines in it, in case real text repeated like a footer
+                ctx["t"] = norm("\n".join([ctx["raw"]] + list(dict.fromkeys(feet))))
                 if feet and not ctx["meta"].get("footer"):
                     ctx["meta"] = dict(ctx["meta"], footer="\n".join(dict.fromkeys(feet)))
             return _fn(ctx)
@@ -2070,8 +2071,20 @@ def pending_power(plan, path, allow_tokens=False):
              "detail": fails.get(cid)} for cid, _sev, title, _pos, _fn in POWER_CHECKS]
 
 
+WORD_FILE_NOTE = ("This is a PDF. Run the QC on the Word file before the lease is signed: a PDF cannot carry the "
+                  "Word fields F18 and T2 read, and its page layout can fail FP1 or FP4 on a sound lease.")
+
+
+def note_word_file(r):
+    """The gate that counts is the Word file (Gabriel, 2026-12-19). Say so on any PDF report."""
+    if r.get("format") == "pdf":
+        r["note"] = WORD_FILE_NOTE
+
+
 def print_mode_block(r):
     f = r.get("form") or {}
+    if r.get("note"):
+        print("NOTE       " + r["note"])
     print(f"FORM       resolved {f.get('resolved')}"
           + (f" (declared --form {f['declared']})" if f.get("declared") else " (auto)")
           + f"; footer tag {f.get('version') or 'none'}; structure {f.get('structure_family') or 'undetermined'}"
@@ -2762,6 +2775,7 @@ def _run_loi_audit(argv):
     if scan_report is None:
         return 2                        # scan() already printed the reason
     scan_report["form"], scan_report["na"] = plan["form"], plan["na"]
+    note_word_file(scan_report)
     scan_report["pending"] = (pending_power(plan, a.lease_file, a.allow_tokens)
                               if not scan_report["unreadable"] else [])
     if scan_report["unreadable"]:
@@ -2842,6 +2856,7 @@ def _run_scan_cli(argv):
             bad = 2
             continue
         r["form"], r["na"] = plan["form"], plan["na"]
+        note_word_file(r)
         r["pending"] = pending_power(plan, f, a.allow_tokens) if not r["unreadable"] else []
         reports.append(r)
         if r["unreadable"]:
