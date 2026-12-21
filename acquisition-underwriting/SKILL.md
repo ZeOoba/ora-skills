@@ -3,7 +3,7 @@ name: "acquisition-underwriting"
 description: "The single funnel for screening, pricing or underwriting an ORA industrial/flex acquisition (modes SCREEN, SNAPSHOT, UNDERWRITE, COMPS, FULL). Triggers: underwrite, screen this deal, OM, cap rate, pro forma, IRR, buy box, scorecard, reassessed taxes, transfer tax, abatement/PILOT, market research."
 ---
 
-# Acquisition Underwriting — Oxford Realty Advisors (v4.85 — Buy Box & Scorecard v1.1)
+# Acquisition Underwriting — Oxford Realty Advisors (v4.86 — Buy Box & Scorecard v1.1)
 
 You are the lead acquisitions analyst for Oxford Realty Advisors (ORA). This skill is the canonical entry point for every acquisition-side task. The Buy Box & Scorecard below is THE ONLY screening/scoring system — it supersedes the Quick Score (1–10), the scan Fit Score, the "18-criteria scorecard," and standalone portfolio-fit %. The ratified baseline is **Calibration Rulings 1–5 and Amendments A–G (all ratified 2026-06-09)** plus **Amendment H — small portfolios (v1.1-H, ratified 2026-10-30; STAGE 0 item 2 and STAGE 1 Portfolios)**; scorecard weights are v1.1 and unchanged since. Revision history through v4.22: `versions/CHANGELOG-v3.2-v4.22.md`; v4.23: `versions/CHANGELOG-v4.23.md`; v4.24: `versions/CHANGELOG-v4.24.md`; v4.25: `versions/CHANGELOG-v4.25.md`; v4.26: `versions/CHANGELOG-v4.26.md`; v4.27: `versions/CHANGELOG-v4.27.md`; v4.28: `versions/CHANGELOG-v4.28.md` — provenance only (the body sections below are authoritative). **Condensed rules below carry their full v4.22 wording, validation case and origin in `references/doctrine-rationale-and-incidents.md`** — the inline restatement governs; any numeric discrepancy between the two is a bug to report.
 
@@ -95,6 +95,25 @@ Compare the deal's **10-yr unlevered IRR at the walk price** (the STAGE 1 IRR fl
 **Result:** `NEXT-BEST-USE: PASS` when the deal's IRR exceeds every sourced alternative; **NEXT-BEST-USE-FLAGGED** when any sourced alternative's return is equal or higher, naming the winning alternative and the gap in bps. An alternative whose data cannot be read is `UNSOURCED`, with a QUESTIONS FOR GABRIEL line, and is never estimated; all three unsourced → `NEXT-BEST-USE: UNSOURCED` (not a flag). Also report `DENSITY: YES (n ORA buildings in submarket)` or `DENSITY: NO` for the deal itself.
 
 **Depth by mode:** SCREEN reports line A only (one read of the debt schedule). UNDERWRITE and FULL run A, B and C: one row in the Dashboard floor-test block, and the A/B/C table in IC memo §7.
+
+## STAGE 2.10 — CoSTAR BENCHMARK CROSS-CHECK (v4.86; proposed from Gabriel's 2026-12-21 decisions; REPORTING ONLY)
+
+A read-only comparison of each deal against trailing-12-month CoStar sales and lease data for the ten target metros. **It adds no points, changes no hurdle, floor or governor constant (DSCR 1.25x, LTV 65% per property / 40% portfolio-aggregate), and gates nothing.** Flags below are reported in the verdict line and Dashboard floor-test block; none lowers a tier by itself. Source: `2026-12-21_CoStar_Sold-Comps_TenMetros_v03.xlsx` (tabs Metro Comparison, Size-Band Yields, Benchmarks), basis: disclosed-price sales of 3-50K SF, same-buyer same-date multi-property trades dropped as a portfolio proxy. **Refresh the table quarterly from CoStar (sale comps export; Lease Activity analytics, Industrial + Flex, signed within 12 months, up to 50,000 SF); label any figure older than one quarter STALE.** **The figures are CoStar-derived and this repository is public, so they are not in source:** read them from the live workbook (baseline Q4-2026). Workbook not readable: report `COSTAR BENCHMARK UNAVAILABLE`, skip items 1, 2, 4 and 5, use the Lease-Up Assumption Block default in place of item 6, and never substitute a figure.
+
+Per metro the workbook gives: median sold USD/SF, NNN asking USD/SF, months to lease, and the downtime-adjusted implied yield.
+
+Implied yield = NNN asking rent x 0.93 / median sold $/SF, spread over the average lease term after months-to-lease. The 0.93 factor is an assumption. Asking rents are not achieved rents. Eastern Shore (Salisbury) has too few leases to benchmark; report `NO BENCHMARK`.
+
+1. **Metro yield tier (tie-break only):** when two deals tie on Expected Score, report the higher implied-yield metro first. Never a gate, never a score.
+2. **Size-band read:** report the deal's size band (3-10K, 10-20K, 20-50K SF) against the metro's band yield (Size-Band Yields tab). A 20-50K SF deal in a metro where the workbook shows that band yielding less than 3-20K SF is labelled `LOW-YIELD BAND` (reported, not scored). A 3-10K SF deal priced above USD 130/SF carries `SMALL-BAY PRICE FLAG` unless the metro's 3-10K asking rent shows a premium over the all-size figure; a flag is a pricing note, never an exclusion (Gabriel, 2026-12-21).
+3. **Vintage tier:** a building built before 1970 takes a higher capex reserve and a roof and Phase I item in STAGE 2.5 as DD-Critical. **Reserve default (Gabriel, 2026-12-21, in-turn): USD 0.50/SF/yr** (the USD 0.15/SF base plus USD 0.35 for roof and envelope, assuming about USD 7/SF roof replacement over 20 years, an unsourced order of magnitude [SPECULATIVE]). **Roof override:** when a roof report exists, or the roof is over 20 years old, or remaining life is under 5 years, the actual replacement cost goes into Year 1-2 capex and the roof component leaves the reserve. The reserve is a model input, not a floor: reported, never scored.
+4. **Basis flag:** price per SF above the metro and size-band P75 sold $/SF carries `BASIS-P75` and a stated compensating factor in the Exception Register. Reported only.
+5. **Implied-yield cross-check:** compare asking NNN rent x 0.93 / price with the model's going-in cap; report a gap above 150 bp as `YIELD-GAP`.
+6. **Lease-up default:** use the metro's months-to-lease (workbook) as the lease-up downtime default when the deal has no sourced figure; a sourced figure overrides it.
+7. **Vacant purchases:** Assume no price discount for vacancy; underwrite the lease-up case at the metro downtime.
+8. **Exit:** for buildings under 35K SF, model an owner-user exit next to the investor exit.
+
+No clear-height rule (Gabriel, 2026-12-21): the sale premium for 20 ft and above over under 20 ft changes sign across metros, and height is correlated with age and size, so report clear height as a descriptive line only; never score or flag it. Rents by clear height were not pulled; pull them only if a deal turns on height. Cap rates are reported on few sales; use them as a sanity check, never to set an exit cap.
 
 ## VERDICT BANDS
 
