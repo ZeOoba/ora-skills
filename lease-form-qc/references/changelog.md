@@ -5,6 +5,11 @@ Moved VERBATIM from SKILL.md in the v2.12.3 core-first split; the governing core
 
 **Retention rule:** keep the 6 most recent versions as full inline entries, each capped at ~2,000 characters. Adding a 7th compresses the oldest to a one-line pointer here and moves its full text, newest first, into a `versions/CHANGELOG-vA-vB.md` file named for the range it holds (open a new range file once the latest is closed out; repo-only, excluded from packaging), in the same edit that adds the new entry.
 
+### v2.12.8 (2026-12-21) — the Word file is the gate; two PDF follow-ups
+- SKILL.md says the scan that counts before signing is the `.docx`, and a PDF report prints a NOTE (and a `note` key in `--json`) saying so. No check changed.
+- On a PDF, lines lifted as a page footer stay in the text most checks read, so a clause that repeats like a footer below a page number is still checked.
+- Tests: a page that ends a sentence keeps its paragraph break before the next page; on a narrow page FP4 passes a sound lease.
+
 ### v2.12.7 (2026-12-19) — footer form version and wrapped premises ZIP read on a PDF
 - The shared extractor gives no footer for a PDF, so the form version was unknown there: an old footer on a new form (F0, BLOCK) passed, and on v2.8 / v3.1 the power-rights checks were only PENDING. The tag is now read from the last lines of the pages, and must be on at least two; two different tags also fail F0. The printed footers are lifted out of the text, where they cut sentences in half, and T1 still reads them. A footer is lifted only when every line of it repeats on another page.
 - **A1** (BLOCK) read only to the end of the line, so a premises address that wraps lost its ZIP and a conflict passed. On a PDF, a full line is joined to the one it wraps onto; labels, notice and signature blocks are left alone. The power-rights checks, now enforced on a PDF, read joined paragraphs too. How a page breaks can still make FP1 or FP4 fail a lease that has the provision; check those two on the `.docx`.

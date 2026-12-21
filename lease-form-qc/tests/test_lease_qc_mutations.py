@@ -682,6 +682,31 @@ class MutationSuite(unittest.TestCase):
                     raw = _as_pdf(d["raw"], "ORA Master Lease " + form, width, per_page)
                     got, _plan = scan_doc(dict(d, raw=raw, footer="", meta=dict(d["meta"], format="pdf")))
                     self.assertLessEqual(got, {"FP1", "FP4"})          # page layout can split these; safe side
+                    if width == 66:
+                        self.assertNotIn("FP4", got)     # the "full line" length follows the page's own margin
+
+    def test_a_new_paragraph_on_the_next_page_keeps_its_break(self):
+        body, _ = q._split_pages("Tenant shall pay rent.\n\f\nLandlord shall repair the roof.")
+        self.assertIn("rent.\n\n", body)
+
+    def test_repeated_text_below_a_page_number_is_still_checked(self):
+        filler = ["filler line %d of the lease." % i for i in range(40)]
+        tail = ["12", "Landlord has no obligation to relet; this Lease is executed under seal."]
+        raw = "\f".join("\n".join(filler + [str(i)] + tail[1:]) for i in (1, 2, 3))
+        got, ctx, _plan = self._run_pdf(raw)
+        self.assertIn("F5", got)
+        self.assertIn("under seal", ctx["t"])
+
+    def test_a_pdf_scan_says_the_word_file_is_the_gate(self):
+        import contextlib, io
+        for fmt, want in (("pdf", True), ("docx", False)):
+            r = {"format": fmt, "form": {}, "na": [], "pending": []}
+            q.note_word_file(r)
+            self.assertEqual("note" in r, want)
+            out = io.StringIO()
+            with contextlib.redirect_stdout(out):
+                q.print_mode_block(r)
+            self.assertEqual("Word file" in out.getvalue(), want)
 
     def test_blanks_in_a_printed_footer_are_still_reported(self):
         raw = _as_pdf(load("v3.1")["raw"], "ORA Master Lease v3.1").replace("TENANT LLC", "[FOOTER TENANT]")
