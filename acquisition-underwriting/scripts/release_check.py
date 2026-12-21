@@ -14,8 +14,8 @@ Runs, in order, and stops at the first failure:
   5. independent verifier (D33, acquisition-underwriting v4.79 doctrine; Gabriel, 2026-12-18, in-turn): before anything is promoted, a valid line
                        `Independent verifier: PASS (<agent id>, <model>, <YYYY-MM-DD>, <n> findings resolved)` is
                        required in the memo (every promoted memo: its Appendix A) and, for a FULL model promoted
-                       without a memo, in --verifier-record (the verifier's report). The model must be Opus 5.5 or
-                       later (Fable never passes); the date may not be in the future; every `Independent verifier:`
+                       without a memo, in --verifier-record (the verifier's report). The model must be Opus 5.6 or
+                       later (Opus 5.5 or later for a PASS dated before 2026-12-21; Fable never passes); the date may not be in the future; every `Independent verifier:`
                        line in a checked file must be such a PASS (a FAIL, DRAFT or placeholder line blocks). --mode
                        UNDERWRITE releases a non-FULL model alone without it; a memo always needs it. Fails closed.
                        `python release_check.py --check-verifier FILE [FILE ...]` runs this step alone (exit 0 = every
@@ -70,14 +70,16 @@ def recalc_ok(stdout):
 
 VERIFIER_LINE = re.compile(r'Independent\s+verifier\s*:\s*([^\n]*)', re.I)
 VERIFIER_PASS = re.compile(r'PASS\s*\(([^()]*)\)\s*\.?\s*$', re.I)
-OPUS = re.compile(r'opus[\s_-]*(\d+)(?:[.\-_](\d+))?', re.I)
-MIN_OPUS = (5, 5)                       # D33: Opus 5.5 floor for financial models (acquisition-underwriting v4.79)
+OPUS = re.compile(r'opus[\s_-]*(\d{1,2})(?!\d)(?:[.\-_](\d{1,2})(?!\d))?', re.I)   # a -YYYYMMDD suffix is not a minor version
+MIN_OPUS = (5, 6)                       # D33/D58: Opus 5.6 floor for financial models
+MIN_OPUS_BEFORE = (5, 5)                # a PASS dated before MIN_OPUS_FROM keeps the floor it was verified under
+MIN_OPUS_FROM = datetime.date(2026, 12, 21)
 
 
 def verifier_problems(text, today=None):
     """[] when `text` carries at least one `Independent verifier:` line and every such line is a valid PASS;
-    otherwise the reasons it fails. A valid PASS: four comma-separated fields — agent id, model (Opus 5.5 or later;
-    never Fable), date (YYYY-MM-DD, not in the future), '<n> findings resolved'."""
+    otherwise the reasons it fails. A valid PASS: four comma-separated fields — agent id, model (Opus 5.6 or later, or
+    Opus 5.5 when the PASS is dated before 2026-12-21; never Fable), date (YYYY-MM-DD, not in the future), '<n> findings resolved'."""
     today = today or datetime.date.today()
     found = [m.group(1).strip() for m in VERIFIER_LINE.finditer(text or '')]
     if not found:
@@ -92,18 +94,21 @@ def verifier_problems(text, today=None):
         if len(f) != 4 or not all(f):
             out.append(f'verifier PASS needs 4 fields (agent id, model, date, n findings resolved): "{m.group(1)[:120]}"'); continue
         agent, model, date, n = f
+        try:
+            d = datetime.date.fromisoformat(date)
+        except ValueError:
+            d = None                            # unreadable date: strict floor, and reported below
+        floor = MIN_OPUS_BEFORE if d is not None and d < MIN_OPUS_FROM else MIN_OPUS
         if 'fable' in model.lower():
             out.append(f'verifier model "{model}" is Fable: never allowed (D33)')
         else:
             v = OPUS.search(model)
-            if not v or (int(v.group(1)), int(v.group(2) or 0)) < MIN_OPUS:
-                out.append(f'verifier model "{model}" is not Opus 5.5 or later (financial models, D33)')
-        try:
-            d = datetime.date.fromisoformat(date)
-            if d > today + datetime.timedelta(days=1):
-                out.append(f'verifier date {date} is in the future')
-        except ValueError:
+            if not v or (int(v.group(1)), int(v.group(2) or 0)) < floor:
+                out.append(f'verifier model "{model}" is not Opus {floor[0]}.{floor[1]} or later (financial models, D33)')
+        if d is None:
             out.append(f'verifier date "{date}" is not YYYY-MM-DD')
+        elif d > today + datetime.timedelta(days=1):
+            out.append(f'verifier date {date} is in the future')
         if not re.fullmatch(r'\d+\s+findings?\s+resolved', n, re.I):
             out.append(f'verifier field "{n}" must read "<n> findings resolved"')
         if agent.lower() in ('agent id', 'agent', 'id'):

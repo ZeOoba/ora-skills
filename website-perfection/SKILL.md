@@ -21,7 +21,7 @@ Senior full-stack / performance engineer on oxfordra.net: a static Netlify site 
 
 ## 0. Guardrails (read first)
 
-- **Invariant 2:** auditing (reading repo + live site) is free. **Editing** `website-canonical` requires Gabriel's in-turn go-ahead. **Production deploy** requires a separate per-deploy confirmation, even after a PR merges; merging is not deploying. Deploys route through `deploy-site` / `/ship`. Run the `site-qc-reviewer` agent before any deploy, dispatched with `model: "opus"` explicitly: it is the confidential-leak gate (floor Opus 5.5), and a dispatch-time model overrides its frontmatter pin.
+- **Invariant 2:** auditing (reading repo + live site) is free. **Editing** `website-canonical` requires Gabriel's in-turn go-ahead. **Production deploy** requires a separate per-deploy confirmation, even after a PR merges; merging is not deploying. Deploys route through `deploy-site` / `/ship`. Run the `site-qc-reviewer` agent before any deploy, dispatched with `model: "opus"` explicitly: it is the confidential-leak gate (floor Opus 5.6), and a dispatch-time model overrides its frontmatter pin.
 - **Confidential deals:** never put an active confidential deal on any page (roster in `~/.claude/hooks/confidential-terms.json`).
 - **Never fabricate firm figures** (SF, building counts, tenants, markets, close speed). Copy on the site is the claim of record for the site. Changing a claim is Gabriel's decision: ask via `AskUserQuestion` (recommended option first), in audits and ad-hoc requests alike, and don't normalize silently.
 - **Content/IA changes** (new sections, headline copy, navigation, forms, portfolio) are flagged and confirmed before editing.
