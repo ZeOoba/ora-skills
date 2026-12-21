@@ -51,6 +51,32 @@ class DoctrinePins(unittest.TestCase):
         self.assertEqual(D.LEASE_UP_TI_PSF, 8.00)  # Lease-Up Assumption Block TI default
         self.assertEqual(D.STRUCTURAL_VACANCY, 0.05)  # Suite-Level Block vacancy-line floor
 
+    def test_reserve_by_vintage(self):  # SKILL.md STAGE 2.10 item 3 (v4.86, RE-4.86-1)
+        self.assertEqual((D.RESERVES_PSF_PRE_1970, D.RESERVE_VINTAGE_CUTOFF), (0.50, 1970))
+        for y, roof, want in ((1969, False, 0.50), (1970, False, 0.15), (None, False, 0.15), (1910, True, 0.15)):
+            self.assertEqual(D.default_reserves_psf(y, roof), want, (y, roof))
+        self.assertEqual(base(year_built=1950, reserves_psf=None).reserves_psf, 0.50)
+        self.assertEqual(base(year_built=1950, reserves_psf=0.30).reserves_psf, 0.30)
+
+    def test_pre_1970_reserve_moves_the_yield_leg(self):
+        old = solve(base(year_built=1969, reserves_psf=None), UST)
+        new = solve(base(year_built=1970, reserves_psf=None), UST)
+        self.assertAlmostEqual((new.legs['yield'] - old.legs['yield']) / 30_000, 0.35 / 0.08 / 1.02, places=6)
+        self.assertLess(old.legs['irr'], new.legs['irr'])
+        self.assertAlmostEqual(old.legs['basis'], new.legs['basis'])
+        # a renovation shifts the Basis vintage, never the reserve
+        r = base(year_built=1950, renovation_year=2010, renovation_spend=0.30 * P_COL * 30_000, reserves_psf=None)
+        self.assertEqual(r.reserves_psf, 0.50)
+
+    def test_pre_1970_reserve_flags(self):
+        self.assertTrue(any('below ORA convention $0.50' in f for f in solve(base(year_built=1950, reserves_psf=0.15), UST).flags))
+        self.assertTrue(any('[DATA-GAP: year built]' in f for f in solve(base(year_built=None, reserves_psf=None), UST).flags))
+        roof = solve(base(year_built=1950, reserves_psf=None, roof_replacement_in_capex=True, capex=100_000), UST)
+        self.assertTrue(any('roof share left' in f for f in roof.flags))
+        for kw in (dict(roof_replacement_in_capex=True), dict(roof_replacement_in_capex='yes', capex=1.0)):
+            with self.assertRaises(ValueError):
+                solve(base(year_built=1950, reserves_psf=None, **kw), UST)
+
     def test_rollover_block(self):  # SKILL.md Suite-Level Rollover & Credit Block (a)/(b) and Lease-Up Block free rent
         inf = float("inf")
         self.assertEqual(D.RENEWAL_PROB_BY_SF, ((5_000, 0.65), (10_000, 0.70), (25_000, 0.72), (inf, 0.75)))

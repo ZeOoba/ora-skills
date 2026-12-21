@@ -85,7 +85,7 @@ class Deal:
     ask_price: Optional[float] = None
     exit_cap: Optional[float] = None      # override; flagged if below the market cap
     sale_cost_pct: float = 0.0            # doctrine silent; supply if known
-    reserves_psf: float = D.RESERVES_PSF
+    reserves_psf: Optional[float] = None  # None -> D.default_reserves_psf (v4.86: USD 0.50/SF when built before 1970)
     noi_growth: float = D.MARKET_RENT_GROWTH
     # --- v4.54: lease-up timing and expected-value rollover (SKILL.md Lease-Up and Rollover Blocks) ---
     cash_rent_start_month: Optional[int] = None   # first month of cash rent after close (1 = month 1); replaces the
@@ -125,6 +125,12 @@ class Deal:
     # Refi rate (v4.79, D26): a written lender quote for THIS deal governs when one exists; else 10-yr UST + 200 bps.
     lender_quote_rate: Optional[float] = None     # decimal all-in fixed rate from the quote (e.g. 0.0685)
     lender_quote_source: Optional[str] = None     # lender + document + date; required with lender_quote_rate
+    roof_replacement_in_capex: bool = False       # v4.86: the roof's replacement cost is inside capex, so the roof
+                                                  # share leaves a pre-1970 reserve (cite the roof report or bid)
+
+    def __post_init__(self):
+        if self.reserves_psf is None:     # v4.86: the default follows the original year built
+            self.reserves_psf = D.default_reserves_psf(self.year_built, self.roof_replacement_in_capex)
 
 
 @dataclass
@@ -297,7 +303,9 @@ def validate(deal: Deal) -> None:
     if deal.land_comp_count is not None and (isinstance(deal.land_comp_count, bool)
                                              or not isinstance(deal.land_comp_count, int) or deal.land_comp_count < 0):
         raise ValueError("land_comp_count must be a non-negative integer")
-    for f in ("land_flood_cleared", "clean_phase_ii"):
+    if deal.roof_replacement_in_capex is True and not deal.capex > 0:
+        raise ValueError("roof_replacement_in_capex needs the roof cost in capex")
+    for f in ("land_flood_cleared", "clean_phase_ii", "roof_replacement_in_capex"):
         if not isinstance(getattr(deal, f), bool):
             raise ValueError(f"{f} must be true or false")
     for f in ("single_tenant", "satellite", "environmental_heavy_use", "new_operating_competency"):
@@ -1008,13 +1016,27 @@ def basis_context(deal, market: Optional[str], flags: list) -> dict:
             "v_floor": v_floor, "replacement": replacement, "replacement_point": replacement_point, "land": land}
 
 
+def reserve_flags(deal) -> list:
+    """v4.86 reserve checks, shared with component mode (both deal classes carry the same fields)."""
+    out, ref = [], D.default_reserves_psf(deal.year_built, deal.roof_replacement_in_capex)
+    if deal.reserves_psf < ref:
+        out.append(f"Reserves ${deal.reserves_psf:.2f}/SF below ORA convention ${ref:.2f}/SF — LOOSER THAN DOCTRINE")
+    if deal.year_built is None and deal.reserves_psf < D.RESERVES_PSF_PRE_1970:
+        out.append(f"[DATA-GAP: year built] reserves USD {deal.reserves_psf:.2f}/SF; a building built before "
+                   f"{D.RESERVE_VINTAGE_CUTOFF} takes USD {D.RESERVES_PSF_PRE_1970:.2f}/SF")
+    if (deal.roof_replacement_in_capex and deal.year_built is not None
+            and deal.year_built < D.RESERVE_VINTAGE_CUTOFF):
+        out.append("CHECK: roof share left the pre-1970 reserve (roof_replacement_in_capex): cite the roof report "
+                   "or bid behind the capex figure")
+    return out
+
+
 def _solve_rest(deal, ust, portfolio_mode, flags, market, cap, point, mult, adders_psf, low_psf, vintage, v_floor,
                 replacement, replacement_point, land) -> Result:
     mv = _is_majority_vacant(deal, flags)
     addons = _irr_addons(deal, market, flags)
     r_floor = irr_floor(ust, mv, **addons)
-    if deal.reserves_psf < D.RESERVES_PSF:
-        flags.append(f"Reserves ${deal.reserves_psf:.2f}/SF below ORA convention ${D.RESERVES_PSF:.2f}/SF — looser than doctrine")
+    flags.extend(reserve_flags(deal))
     if deal.noi_growth > D.MARKET_RENT_GROWTH:
         flags.append(f"NOI growth {deal.noi_growth:.2%} above market Base {D.MARKET_RENT_GROWTH:.2%} — looser than doctrine")
 

@@ -160,7 +160,8 @@ Fields per the RULE EVIDENCE section of SKILL.md. Values not in the original ent
 2. Differs from the installed copy: the CoStar-derived statistics are left out of this public repo and read from the workbook, with an unavailable-workbook fallback.
 - Constants changed: reserve default for pre-1970 buildings only, USD 0.15 to USD 0.50/SF/yr; lease-up downtime default where a deal has no sourced figure. Both reach NOI or carry, so they can move the walk, Yield, IRR and DSCR results. NOT changed: DSCR 1.25x, per-property LTV 65%, aggregate LTV 40%, the IRR floor, scorecard weights, verdict thresholds, exit caps.
 - Rule Evidence: RE-4.86-1, RE-4.86-2.
-- Open follow-ups: `ora_walk` still defaults reserves to USD 0.15/SF for every vintage; MODES, the Dashboard block and the screen packet do not yet name STAGE 2.10; precedence against the Lease-Up Assumption Block is not stated.
+3. Gabriel's 2026-12-21 in-turn rulings on the PR: the pre-1970 reserve drives the walk, and `ora_walk` applies it in whole-building and component mode by original year built (`default_reserves_psf`, `roof_replacement_in_capex`); lease-up downtime is the longer of the metro months-to-lease and the Lease-Up Assumption Block figure, and a sourced figure overrides both.
+- Open follow-ups: MODES, the Dashboard block and the screen packet do not yet name STAGE 2.10; whether item 3's DD-Critical roof and Phase I items should cap a pre-1970 deal at T2; live workbooks are not rebased.
 
 **v4.85 (2026-12-19):** **Wording cleanup of replacement-cost notes.** Ratifier: Gabriel, 2026-12-19, in-turn; merge on his yes. Pairs with `target-markets.json` v1.18.
 - Constants changed: none. The vintage ramp (65% to 60%), top of scale (76%), scorecard weights, DSCR 1.25x, LTV 40% aggregate and 65% per-property are unchanged. No operative reference changed.
