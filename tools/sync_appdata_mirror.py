@@ -39,6 +39,14 @@ reported: the cache is what Cowork loads, so rescuing an overwritten copy
 afterwards is not enough. Cache-only files (REPO-MISSING) are ignored -- the
 additive sync never writes or deletes them.
 
+Store installs (2026-12-21): since 2026-11 Save skill installs most skills under
+<APPDATA>/Claude/rpm/*/*/plugin_*/skills/<skill>/, not the skills-plugin cache.
+This sync reports such an install but never writes it. Writing it on every merge
+would make the installed copy match the repo before anyone clicked Save skill, so
+the content-drift sweep (pending_reimport.py candidates) would read the skill as in
+sync while the platform still held the old version. Before this the sync called
+these skills "not installed" (lease-form-qc, 2026-12-21).
+
 Never blocks a commit: file-copy failures (permissions, a locked file
 mid-Cowork-read) are a mirror-availability problem, not a content-quality
 problem — this prints what it did/skipped and always exits 0. Frontmatter
@@ -90,6 +98,17 @@ def discover_mirror_dirs(skill: str, *, appdata: Path | None = None) -> list[Pat
     if not base.is_dir():
         return []
     return sorted(p for p in base.glob(f'*/*/skills/{skill}') if p.is_dir())
+
+
+def discover_store_installs(skill: str, *, appdata: Path | None = None) -> list[Path]:
+    """Every <APPDATA>/Claude/rpm/*/*/plugin_*/skills/<skill>/ directory, sorted: where
+    Save skill installs most skills since 2026-11. For REPORTING only -- see "Store
+    installs" in the module docstring for why this sync never writes there."""
+    root = appdata_root() if appdata is None else appdata
+    if root is None:
+        return []
+    base = root / 'Claude' / 'rpm'
+    return sorted(p for p in base.glob(f'*/*/plugin_*/skills/{skill}') if p.is_dir())
 
 
 # Directions in which overwriting the cache is safe: it holds either exactly the
@@ -148,6 +167,12 @@ def sync_skill(skill_dir: Path, *, appdata: Path | None = None) -> list[str]:
     lines: list[str] = []
     mirrors = discover_mirror_dirs(skill, appdata=appdata)
     if not mirrors:
+        installs = discover_store_installs(skill, appdata=appdata)
+        if installs:
+            lines.append(f'{skill}: installed as a store plugin -- NOT written, by design; '
+                         f'it updates through Save skill '
+                         f'({", ".join(str(p) for p in installs)}).')
+            return lines
         lines.append(f'{skill}: no local AppData mirror installed yet -- nothing to sync.')
         return lines
 

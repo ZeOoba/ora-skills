@@ -83,6 +83,35 @@ class SyncSkillTests(unittest.TestCase):
         self.assertEqual(len(lines), 1)
         self.assertIn('no local AppData mirror installed yet', lines[0])
 
+    def _store_install(self):
+        d = self.appdata / 'Claude' / 'rpm' / 'a1' / 'b2' / 'plugin_x' / 'skills' / 'my-skill'
+        d.mkdir(parents=True)
+        (d / 'SKILL.md').write_text('installed body', encoding='utf-8')
+        return d
+
+    def test_store_install_is_reported_and_never_written(self):
+        # 2026-12-21: lease-form-qc, installed under rpm, was reported as not installed.
+        install = self._store_install()
+
+        lines = sync_skill(self.skill_dir, appdata=self.appdata)
+
+        self.assertEqual(len(lines), 1)
+        self.assertIn('installed as a store plugin', lines[0])
+        self.assertIn(str(install), lines[0])
+        self.assertNotIn('no local AppData mirror', lines[0])
+        self.assertEqual((install / 'SKILL.md').read_text(encoding='utf-8'), 'installed body')
+        self.assertFalse((install / 'references').exists())
+
+    def test_store_install_is_untouched_when_a_legacy_mirror_is_synced(self):
+        install = self._store_install()
+        mirror = self.appdata / 'Claude' / 'local-agent-mode-sessions' / 'skills-plugin' / 'u1' / 'u2' / 'skills' / 'my-skill'
+        mirror.mkdir(parents=True)
+
+        lines = sync_skill(self.skill_dir, appdata=self.appdata)
+
+        self.assertIn('synced 2 file(s)', lines[0])
+        self.assertEqual((install / 'SKILL.md').read_text(encoding='utf-8'), 'installed body')
+
     def test_syncs_into_an_existing_mirror(self):
         mirror_root = self.appdata / 'Claude' / 'local-agent-mode-sessions' / 'skills-plugin' / 'u1' / 'u2' / 'skills' / 'my-skill'
         mirror_root.mkdir(parents=True)
