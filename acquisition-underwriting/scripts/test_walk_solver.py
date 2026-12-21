@@ -1630,6 +1630,7 @@ class ComponentMode(unittest.TestCase):
                 self.C.solve_components(self.C.from_dict(spec), self.ENGINE_UST)
             out = self.C.solve_components(d, self.ENGINE_UST)
             self.assertGreater(out["input_case"]["legs_base"]["yield"], self.solved("A")["input_case"]["legs_base"]["yield"])
+            self.assertTrue(any(label in f and "LOOSER" in f for f in out["flags"]), label)   # measured, not just named
         with self.assertRaisesRegex(ValueError, "roof_replacement_cost"):   # more than capex
             self.C.solve_components(self.deal(roof_replacement_cost=80_000), self.ENGINE_UST)
 
