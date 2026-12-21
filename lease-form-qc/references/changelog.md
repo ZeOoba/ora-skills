@@ -5,6 +5,10 @@ Moved VERBATIM from SKILL.md in the v2.12.3 core-first split; the governing core
 
 **Retention rule:** keep the 6 most recent versions as full inline entries, each capped at ~2,000 characters. Adding a 7th compresses the oldest to a one-line pointer here and moves its full text, newest first, into a `versions/CHANGELOG-vA-vB.md` file named for the range it holds (open a new range file once the latest is closed out; repo-only, excluded from packaging), in the same edit that adds the new entry.
 
+### v2.12.9 (2026-12-21) — F26 accepts a renamed Specialized Equipment module
+- A drafter can tailor the module to one machine ("CNC MACHINE." defining "CNC Machine"). F26 looked only for the SPECIALIZED EQUIPMENT heading, so it reported the module deleted and its own terms as seven leftover references. The module now counts as present while its terms (Dedicated Circuit, Approved Consumables) are defined; a reference to a term that is no longer defined, or to "Specialized Equipment" when nothing defines it, still fails, as does a module drafting note left in a finished lease.
+- Found on a signed lease that was correct. No other check changed.
+
 ### v2.12.8 (2026-12-21) — the Word file is the gate; two PDF follow-ups
 - SKILL.md says the scan that counts before signing is the `.docx`, and a PDF report prints a NOTE (and a `note` key in `--json`) saying so. No check changed.
 - On a PDF, lines lifted as a page footer stay in the text most checks read, so a clause that repeats like a footer below a page number is still checked.

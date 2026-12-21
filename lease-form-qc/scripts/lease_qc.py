@@ -1636,13 +1636,20 @@ def _v3_f25(ctx):
 def _v3_f26(ctx):
     t = ctx["t"]
     has_head = bool(re.search(r"^\s*SPECIALIZED EQUIPMENT\.", _linewise(ctx), re.M))
-    refs = re.findall(r"Specialized Equipment|Approved Consumables|Dedicated Circuit", t)
-    if refs and not has_head:
+    # A drafter may rename the module for one machine ("CNC MACHINE." defining "CNC Machine"). The
+    # module is there while its own terms are defined; only a reference to something no longer
+    # defined is a leftover (v2.12.9; a signed lease tailored this way failed F26 wrongly).
+    defined = {term for term in ("Specialized Equipment", "Approved Consumables", "Dedicated Circuit")
+               if re.search(r'"\s*' + term + r'\s*"', t)}
+    refs = [r for r in re.findall(r"Specialized Equipment|Approved Consumables|Dedicated Circuit", t)
+            if r not in defined and not (r == "Specialized Equipment" and has_head)]
+    if refs:
         return (f"Specialized Equipment module deleted but {len(refs)} reference(s) to it remain "
                 f"(module deletion note: delete the section, the Approved Consumables reference in "
                 f"ENVIRONMENTAL MATTERS and the 'Except as provided in the Specialized Equipment "
                 f"section' words in MAINTENANCE AND REPAIRS)")
-    if has_head and not ctx.get("is_template") and "[OPTIONAL MODULE" in t:
+    if ((has_head and "[OPTIONAL MODULE" in t) or (defined and re.search(
+            r"\[OPTIONAL MODULE[^\]]*(?:MACHINERY|DEDICATED CIRCUIT|PROCESS FLUIDS)", t))) and not ctx.get("is_template"):
         return "Specialized Equipment module kept but its [OPTIONAL MODULE ...] drafting instruction remains"
     return None
 
