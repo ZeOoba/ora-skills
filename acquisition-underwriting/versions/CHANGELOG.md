@@ -5,6 +5,7 @@ Created 2026-10-23 (v4.35). The body of SKILL.md is authoritative; this file is 
 ## Version index
 | Version | Date | Ratifier | Summary (200 chars max) | Constants changed | Evidence ID |
 |---|---|---|---|---|---|
+| v4.87 | 2026-12-21 | Gabriel, 2026-12-21, in-turn (D58); merge on his yes | Independent-verifier floor moves from Opus 5.5 to Opus 5.6; a PASS dated before 2026-12-21 on 5.5 stays valid. No rule, number or governor change. | none | n/a (tooling; RE-4.79-4) |
 | v4.85 | 2026-12-19 | Gabriel, 2026-12-19, in-turn; merge on his yes | Wording cleanup of replacement-cost notes. No rule or number in force changed. | none | n/a (wording) |
 | v4.84 | 2026-12-19 | Gabriel, by merging this PR (in-turn yes required) | Screen packet carries the 12 IRR add-on inputs of engine ruleset 2.1.0 (tenancy path, credit, term, guaranty, environmental, competency); unknown = omitted. Tooling only. | none | n/a (tooling; RE-4.59-1) |
 | v4.83 | 2026-12-19 | Gabriel, 2026-12-19, in-turn (D54, D55 ratified); merge on his yes | STAGE 2.4 next-best-use test (debt paydown, density add, owned-asset capex) flags before LOI; Gate 6 adds ground-up development. No constant or governor change. | none | RE-4.83-1, RE-4.83-2 |
@@ -151,6 +152,8 @@ Fields per the RULE EVIDENCE section of SKILL.md. Values not in the original ent
 | RE-4.30-1 | Ancillary-income abstraction (Rule 9) | 1: Pursuit P-07 (Kansas City), 2026-10-17 (telecom ground lease with many renewal terms; model stopped years short of the outside date) | [UNQUANTIFIED] | ORA-OBSERVED, EVIDENCE: SINGLE-INCIDENT | Next ancillary-income deal |
 
 ## Full entries (v4.36 onward)
+
+**v4.87 (2026-12-21):** **Independent-verifier floor: Opus 5.6.** Ratifier: Gabriel, 2026-12-21, in-turn (D58); merge on his yes. The verifier for FULL workbooks and IC memos is pinned at Opus 5.6 (was 5.5). `release_check.py` applies the floor by the date on the PASS line: 2026-12-21 or later needs Opus 5.6 or later; an earlier PASS on Opus 5.5 stays valid; an unreadable date gets the strict floor and is reported. The date is the one written on the line, so a backdated PASS is not detected. A model id with a date suffix (`claude-opus-5-20260901`) no longer reads as a higher version. Fable never passes. No rule, score, floor, gate or governor changed (DSCR 1.25x; LTV 40% aggregate / 65% per property). v4.86 is reserved for a separate pending change. Rule Evidence: n/a (tooling; RE-4.79-4).
 
 **v4.85 (2026-12-19):** **Wording cleanup of replacement-cost notes.** Ratifier: Gabriel, 2026-12-19, in-turn; merge on his yes. Pairs with `target-markets.json` v1.18.
 - Constants changed: none. The vintage ramp (65% to 60%), top of scale (76%), scorecard weights, DSCR 1.25x, LTV 40% aggregate and 65% per-property are unchanged. No operative reference changed.

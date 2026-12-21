@@ -97,7 +97,7 @@ CREATE_NO_WINDOW = 0x08000000 if os.name == 'nt' else 0
 GIT_ENV = {**os.environ, **NONINTERACTIVE_GIT_ENV}
 
 # Keep each new commit's attribution consistent with the rest of the repo.
-TRAILER = 'Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>'
+TRAILER = 'Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>'
 
 
 # ---------------------------------------------------------------- pure helpers (tested)
