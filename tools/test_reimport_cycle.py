@@ -178,5 +178,33 @@ class CloseNoteKeepsConfirmation(unittest.TestCase):
         self.assertIn('demo-skill reimported via Cowork Save-skill; reimport_correlate CONFIRMED.', self._entry(None))
 
 
+class ConsoleEncodingNeverCrashes(unittest.TestCase):
+    """2026-12-21: close died with UnicodeEncodeError on a cp1252 console, after the append
+    and before the ledger clear. Real processes: the crash was in the console codec."""
+
+    def _run_cp1252(self, code):
+        import os
+        import subprocess
+        env = {k: v for k, v in os.environ.items() if k != 'PYTHONUTF8'}
+        env['PYTHONIOENCODING'] = 'cp1252'
+        return subprocess.run([sys.executable, '-c', code], capture_output=True, env=env,
+                              cwd=Path(__file__).resolve().parent)
+
+    def test_child_output_is_decoded_not_replaced(self):
+        cp = self._run_cp1252(
+            "import reimport_cycle as rc\n"
+            "r = rc._run(['-c', 'print(chr(0x2014))'], echo=False)\n"
+            "assert r.stdout.strip() == chr(0x2014), ascii(r.stdout)\n")
+        self.assertEqual(cp.returncode, 0, cp.stderr)
+
+    def test_main_prints_a_character_the_console_lacks(self):
+        cp = self._run_cp1252(
+            "import reimport_cycle as rc\n"
+            "rc.cmd_close = lambda *a: print(chr(0xFFFD)) or 0\n"
+            "assert rc.main(['close', 'demo-skill']) == 0\n")
+        self.assertEqual(cp.returncode, 0, cp.stderr)
+        self.assertIn(b'\\ufffd', cp.stdout)
+
+
 if __name__ == '__main__':
     unittest.main()
