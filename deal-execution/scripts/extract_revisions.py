@@ -41,6 +41,7 @@ Usage
     python extract_revisions.py FILE.docx                 # detect + report
     python extract_revisions.py FILE.docx --json          # machine-readable
     python extract_revisions.py FILE.docx --quiet         # summary only, no bodies
+    python extract_revisions.py FILE.docx --text          # full text, revisions marked inline
 
 Exit codes
 ----------
@@ -389,7 +390,63 @@ def render(res: dict, quiet: bool = False) -> str:
     return "\n".join(L)
 
 
-KNOWN_FLAGS = {"--json", "--quiet"}
+KNOWN_FLAGS = {"--json", "--quiet", "--text"}
+
+
+def marked_text(path: Path, res: dict) -> str:
+    """Whole document as text with each revision marked where it sits.
+
+    For a reader that cannot open a .docx (the psa-redline-checker agent). Formatting is
+    read as a revision only when extract() classed the file as compare-tool output, and by
+    the same rules, so this view and the revision list cannot disagree.
+    """
+    compare = "compare-tool-formatting" in res["encodings"]
+    out = ["FILE: {}".format(res["file"]),
+           "ENCODING: {}".format(", ".join(res["encodings"]))]
+    if res["ambiguous"]:
+        out.append("AMBIGUOUS: reads clean but should not be. Do not report as unchanged.")
+    out.append("Marks: [INSERT: ] [DELETE: ] [MOVE-FROM: ] [MOVE-TO: ]. (auto-number) = Word "
+               "generates the section number, so it is not in this text; cite by paragraph.")
+    with zipfile.ZipFile(path) as z:
+        roots = [(n, ET.fromstring(z.read(n))) for n in _parts(z)]
+    prefer_double = compare and any(
+        kind is None and f["underline"] == "double" and f["color"] not in NEUTRAL_COLORS
+        and f["style"] != "Hyperlink" and not f["strike"] and _run_text(run).strip()
+        for name, root in roots if name == "word/document.xml"
+        for p in list(root.iter(W + "p"))[:res["content_paragraphs"]]
+        for run, kind in _walk_runs(p) for f in (_run_format(run),))
+    for name, root in roots:
+        out.append("\n=== {} ===".format(name))
+        for i, p in enumerate(root.iter(W + "p")):
+            pieces = []  # [kind, text], adjacent runs of one kind merged
+            for run, kind in _walk_runs(p):
+                txt = _run_text(run)
+                if not txt:
+                    continue
+                if (kind is None and compare and txt.strip()
+                        and name == "word/document.xml" and i < res["content_paragraphs"]):
+                    f = _run_format(run)
+                    if f["style"] == "Hyperlink":
+                        pass
+                    elif f["strike"]:
+                        kind = "DELETE"
+                    elif (f["underline"] and f["color"] not in NEUTRAL_COLORS
+                          and (f["underline"] == "double" or not prefer_double)):
+                        kind = "INSERT"
+                if pieces and pieces[-1][0] == kind:
+                    pieces[-1][1] += txt
+                else:
+                    pieces.append([kind, txt])
+            line = "".join("[{}: {}]".format(k, t) if k else t for k, t in pieces)
+            if not line.strip():
+                continue
+            pPr = p.find(W + "pPr")
+            auto = pPr is not None and pPr.find(W + "numPr") is not None
+            out.append("P{}: {}{}".format(i + 1, "(auto-number) " if auto else "", line))
+    if res["comments"]:
+        out.append("\n=== comments ===")
+        out += ["{}: {}".format(c["author"], c["text"]) for c in res["comments"]]
+    return "\n".join(out)
 
 
 def main(argv: list) -> int:
@@ -414,7 +471,12 @@ def main(argv: list) -> int:
               file=sys.stderr)
         return 3
 
-    if "--json" in flags:
+    if "--text" in flags:
+        # Contracts carry characters a cp1252 console or redirect cannot encode.
+        if hasattr(sys.stdout, "reconfigure"):
+            sys.stdout.reconfigure(encoding="utf-8")
+        print(marked_text(path, res))
+    elif "--json" in flags:
         res.pop("paragraphs", None)
         print(json.dumps(res, indent=2))
     else:
