@@ -3,7 +3,7 @@ name: lease-addendum
 description: "Sole path for amending, extending or modifying an ORA lease already in effect: addendum, amendment, extension, rent change, tenant substitution or novation, premises change, guaranty exhibit. Not new leases (lease-generation) or counterparty paper (legal-intelligence). Draft only; Gabriel sends."
 ---
 
-# Lease Addendum — Oxford Realty Advisors (v1.2.2)
+# Lease Addendum — Oxford Realty Advisors (v1.2.3)
 
 ## BODY TRIGGERS
 
@@ -86,7 +86,7 @@ schedule as a table (ORA's own corpus already does this for every escalating add
 3-column, Lease Year / Monthly / Annual). Hard requirements:
 
 - **Arithmetic verified programmatically** — `scripts/addendum_qc.py` check 3 recomputes every
-  row and flags any mismatch.
+  row; any mismatch is a **BLOCK**.
 - **Compounding, not simple**, unless the addendum expressly states otherwise. ORA's own
   practice is 3% compounding on the Lease-Year anniversary in every escalating deal reviewed —
   confirm the actual negotiated rate and basis before drafting, don't default silently.
@@ -107,7 +107,7 @@ two-sentence mechanism ORA otherwise reserves for cosmetic name changes.
 new name, confirm same entity, no release, no new guaranty, updated COI.
 
 **3b — Substitution / novation** (different legal entity): a credit event, not a relabel.
-Mandatory package — every item below is a QC gate check (13–16):
+Mandatory package — QC gate checks 4, 5, 6, 11, 12 and 16 test for parts of it; confirm the rest by reading:
 
 - Incoming tenant's **assumption** of all Tenant obligations.
 - **Scoped release** of the outgoing parties — prospective only; outgoing parties remain liable
@@ -177,11 +177,15 @@ dependency for scanning), following the same pattern as `lease-form-qc/scripts/l
 Severity BLOCK / HIGH / MED / LOW; non-zero exit on any BLOCK. Never present a draft as ready
 with an open BLOCK.
 
+**Checks 2 and 3 stop the draft.** Correct the schedule or the operative clause and re-run. If check 3
+says it could not verify the table, write each period cell as `M/YYYY - M/YYYY` and re-run. The only
+other way past either check is Gabriel's written waiver, recorded in the QC report with the reason.
+
 | # | Check | Severity |
 |---|---|---|
 | 1 | Circular effective date — condition precedent due "on or before" a date defined as the moment of execution | HIGH |
-| 2 | Rent-table row with no operative clause | HIGH |
-| 3 | Rent arithmetic / compounding recomputed and verified | HIGH |
+| 2 | Rent-table row with no operative clause | BLOCK |
+| 3 | Rent arithmetic / compounding recomputed and verified, or could not be verified | BLOCK |
 | 4 | Party-consent completeness — every released party, and every party whose collateral is reallocated, has a signature block | BLOCK |
 | 5 | Security deposit disposition stated | BLOCK |
 | 6 | Entity silently dropped from or added to the party list without a release or joinder | BLOCK |
@@ -270,6 +274,7 @@ paragraph the correct numbering/style rather than defaulting to Normal).
 
 ## Changelog
 
+- **v1.2.3 (2026-12-22):** QC checks 2 (row with no operative clause) and 3 (rent arithmetic) are now BLOCK in the script, the table and the text. At HIGH the script still exited 0, so a draft with wrong rent arithmetic passed the gate. The report now prints the reason under a failed check. M3b check numbers corrected. No tolerance, rounding rule or governor constant changed.
 - **v1.2.2 (2026-12-13):** Tenant names removed from script comments and the QC test fixtures (public repo). Builder output and QC results unchanged. No procedure, check, figure or governor constant changed.
 - **v1.2.1 (2026-11-14):** Wording only: dollar figures in the body now read "USD n" with no dollar sign before a digit, because a skill invoked with arguments has every dollar-digit sequence in its body replaced by an argument token (`tools/lint_skill_dollar_args.py`). No value, rule, threshold or constant changed.
 - **v1.2** (2026-11-08) — QC item 3 (rent arithmetic) escalation tolerance tightened (audit

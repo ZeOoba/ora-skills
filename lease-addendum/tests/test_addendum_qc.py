@@ -913,6 +913,56 @@ class TestEscalationRound3Repros(unittest.TestCase):
         self.assertEqual(passing, [300])
 
 
+class TestRentDefectsStopTheDraft(TempDirCase):
+    """2026-12-22: checks 2 and 3 were HIGH, and the script exits non-zero only on BLOCK, so a
+    draft with wrong rent arithmetic passed the gate. Same document each time, run through the
+    CLI: only the rent schedule changes, so the exit code moves only because of it."""
+
+    BINDING = ("Base Rent shall be payable in accordance with the following schedule, "
+               "escalating at 3.00% annually:")
+    GOOD = [("1/2024-12/2024", "$1,000.00", "$12,000.00"),
+            ("1/2025-12/2025", "$1,030.00", "$12,360.00")]
+    OTHER = ["All other terms of the Prime Lease will remain in effect.",
+             "This Addendum may be executed in counterparts."]
+
+    def _run(self, name, lead, rows):
+        return run_cli(make_docx(self.tmp / name, [lead, *self.OTHER], table_rows=rows))
+
+    def test_correct_schedule_exits_zero(self):
+        rc, out = self._run("ok.docx", self.BINDING, self.GOOD)
+        self.assertEqual(rc, 0, out)
+
+    def test_wrong_monthly_times_twelve_exits_one(self):
+        rows = [("1/2024-12/2024", "$1,000.00", "$12,500.00")]
+        rc, out = self._run("x12.docx", self.BINDING, rows)
+        self.assertEqual(rc, 1, out)
+        self.assertRegex(out, r"\[BLOCK\] 3 ")
+
+    def test_wrong_compounding_exits_one_and_says_why(self):
+        rows = [self.GOOD[0], ("1/2025-12/2025", "$1,050.00", "$12,600.00")]
+        rc, out = self._run("comp.docx", self.BINDING, rows)
+        self.assertEqual(rc, 1, out)
+        self.assertRegex(out, r"\[BLOCK\] 3 ")
+        self.assertIn("does not compound", out)
+
+    def test_unreadable_rent_table_exits_one(self):
+        rows = [("Lease Year 1", "$1,000.00", "$12,000.00")]
+        rc, out = self._run("noparse.docx", "Base Rent is as set forth in the rent schedule below.", rows)
+        self.assertEqual(rc, 1, out)
+        self.assertIn("could NOT be verified", out)
+
+    def test_row_with_no_operative_clause_exits_one(self):
+        rc, out = self._run("noclause.docx", "The parties agree to amend the Prime Lease.", self.GOOD)
+        self.assertEqual(rc, 1, out)
+        self.assertRegex(out, r"\[BLOCK\] 2 ")
+
+    def test_skill_table_severities_match_the_script(self):
+        import addendum_qc
+        text = (SKILL / "SKILL.md").read_text(encoding="utf-8")
+        documented = dict(re.findall(r"^\| (\d+) \| .*\| (BLOCK|HIGH|MED|LOW) \|$", text, re.M))
+        self.assertEqual(documented, {c[0]: c[1] for c in addendum_qc.CHECKS})
+
+
 class TestFullParitySweep(TempDirCase):
 
     def _assert_all_checks_match(self, path, **kwargs):

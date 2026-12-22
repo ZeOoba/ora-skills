@@ -437,9 +437,11 @@ def check_guaranty_attached(t, m3b):
 CHECKS = [
     ("1", "HIGH", "Circular effective date", None,
      lambda ctx: True if check_circular_effective_date(ctx["t"]) else None),
-    ("2", "HIGH", "Rent-table row with no operative clause", None,
+    # 2 and 3 are BLOCK (2026-12-22): only a BLOCK makes the script exit non-zero, so at HIGH a
+    # draft with wrong rent arithmetic passed the gate.
+    ("2", "BLOCK", "Rent-table row with no operative clause", None,
      lambda ctx: True if check_rent_row_no_clause(ctx["raw"]) else None),
-    ("3", "HIGH", "Rent arithmetic / compounding verified", None,
+    ("3", "BLOCK", "Rent arithmetic / compounding verified", None,
      lambda ctx: check_rent_arithmetic(ctx["raw"]) or None),
     ("4", "BLOCK", "Party-consent completeness (M3b)", None,
      lambda ctx: True if check_party_consent(ctx["t"], ctx["m3b"]) else None),
@@ -504,6 +506,8 @@ def scan(path, m3b=False, m4=False, allow_tokens=False, state=None, overlay=None
         return False
     for r in results:
         print(f"  [{r['severity']:<5}] {r['id']:<3} FAIL  {r['title']}")
+        if r["detail"] != r["title"]:
+            print(f"              {r['detail']}")
     counts = {s: sum(1 for r in results if r["severity"] == s) for s in SEV_ORDER}
     print(f"  ---- {len(results)} of {len(CHECKS)} checks failed "
           f"(BLOCK {counts.get('BLOCK', 0)} / HIGH {counts.get('HIGH', 0)} / "
