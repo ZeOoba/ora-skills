@@ -145,7 +145,7 @@ Fields per the RULE EVIDENCE section of SKILL.md. Values not in the original ent
 | RE-4.35-1 | Rule Evidence field and admission rule | 0 | n/a (process) | RATIFIED-JUDGMENT (Gabriel, in-turn, 2026-10-23) | Fill rate of the field on new entries |
 | RE-4.35-2 | Basis at RCT LOW / POINT / HIGH line | 0 deals; computed: at all-in = 30% of RCT LOW a +/-10% RCT error moves Basis 3.8 to 17.6 pts of 25 | [UNQUANTIFIED] | THEORY (computed) | BackTestDataset Basis component; deflator test |
 | RE-4.34-1 | Two-tier thresholds | 0 (wording only) | n/a | RATIFIED-JUDGMENT (2026-10-19) | Share of deals where the 10% IRR floor binds before the 8% yield floor |
-| RE-4.33-1 | Unlevered IRR floor | 0; structural (aggregate LTV ~19% vs 65% test) | [UNQUANTIFIED] | RATIFIED-JUDGMENT | As above; audit note: 8.0% YoC implies ~10.4-11.6% unlevered IRR under smooth 2.5-3% growth |
+| RE-4.33-1 | Unlevered IRR floor | 0; structural (actual aggregate LTV far lower than the 65% test) | [UNQUANTIFIED] | RATIFIED-JUDGMENT | As above; audit note: 8.0% YoC implies ~10.4-11.6% unlevered IRR under smooth 2.5-3% growth |
 | RE-4.33-2 | Suite-Level Rollover & Credit Block | 0 | [UNQUANTIFIED] | EXTERNAL-ANCHORED (EastGroup FY2025 retention 74.6%) | Variance_Review: renewal, downtime, credit loss, TI/LC |
 | RE-4.33-3 | FORT Basis multiplier | 0 | [UNQUANTIFIED] | RATIFIED-JUDGMENT (out-of-cycle) | Retro FORT run; Combined (FORT-adjusted) |
 | RE-4.33-4 | MD/DC exit cap 7.25% | 0 | [UNQUANTIFIED] | EXTERNAL-ANCHORED (Baltimore vacancy 8.4% Newmark / 9.3% C&W, Q2 2026, BLENDED; +25 bps [EST]) | Maryland clearing prices and realized caps |
@@ -164,6 +164,7 @@ Fields per the RULE EVIDENCE section of SKILL.md. Values not in the original ent
 3. `references/replacement-cost-and-submarkets.md`: `deal-log-refresh` step 5 no longer overwrites `Walk Price` as of its v1.2.1, so the note now covers older installed copies only; `deal-log-refresh` is listed among the skills that fill a blank walk.
 4. STAGE 2.4: a NEXT-BEST-USE-FLAGGED result needs Gabriel's sign-off before an Acquisition Proposal as well as an LOI (drafter's rationale: a seller can accept a proposal). `acquisition-proposal-generation` v3.4.1 enforces it at Step 0. The test and its result are unchanged.
 5. STAGE 2.3 LTV-FLAGGED (portfolio) and STAGE 2.8 FORT-D: the same extension. The 40% threshold, the LTV formula and the FORT bands are unchanged; `acquisition-proposal-generation` v3.4.1 enforces both at Step 0.
+- Privacy: the actual portfolio LTV, its rounded forms and the headroom derived from it are removed from this public repo's current files (Gabriel, 2026-12-22, in-turn); readers take it live from the workbook. Older commits still hold it.
 - Constants changed: none. DSCR 1.25x, LTV 40% aggregate / 65% per property, scorecard weights, floors and tax rates are unchanged.
 - Rule Evidence: item 4 extends RE-4.83-1; item 5 is RATIFIED-JUDGMENT (Gabriel, 2026-12-22, in-turn), scope only, 0 incidents; the rest n/a (wording/pointer).
 - Open follow-ups: eval-harness RUN pending (SKILL.md and four operative references changed); re-import `deal-log-refresh` v1.2.1 before or together with this skill.
