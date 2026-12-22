@@ -3,7 +3,7 @@ name: "parcel-data-recovery"
 description: "Use to recover missing building SF, market value, year built or tax-delinquency data in an ORA off-market screen workbook from county sources and patch the master. Companion to county-parcel-screen. Triggers: UNSCREENABLE rows, DATA-GAP rows, CAMA extract, county GIS pull, Wyandotte KS."
 ---
 
-# Parcel Data Recovery — ORA Off-Market Screens (v1.14)
+# Parcel Data Recovery — ORA Off-Market Screens (v1.14.1)
 
 ## BODY TRIGGERS
 
@@ -37,7 +37,8 @@ Recovers the inputs that block P1 Buy Box economics (building SF, market value, 
 3. **Recover** — batch ArcGIS REST queries (`WHERE <pin-field> IN (...)`, chunks of ~75) or bulk CAMA downloads per endpoints reference. Parallelize counties across subagents for large scopes. Write incremental CSVs (resumable): `sf_<Metro>_<County>.csv`, `values_<Metro>_<County>.csv` with columns `parcel_id` (EXACT input format), `bldg_sf`, `yr_built`, `land_use`, `mkt_lnd`, `mkt_imp`, `mkt_total`, `delq_taxes`, `method`, `source_url`.
 4. **Sanity** — modeled $/SF medians must land ~USD 25–45/SF for shallow-bay in ORA markets. Median ~USD 10–15 ⇒ fractional assessed value; the MO /0.32, KS /0.25, and OH-100%-market defaults are STARTING hypotheses per Iron rule 10, not automatic conversions — confirm each county's basis against its own comp sample or against the RCT floor-discount method before applying, and never carry a ratio over from a different county on assumption alone. Document `value_basis` per county, including how it was confirmed (comp sample, RCT floor-discount, statutory + spot-check, or "unconfirmed — DATA-GAP per Iron rule 10"). Run the unit-assertion gate below (workflow step 7). The $/SF and FAR medians are the same instrument pointed at value and at area — both must pass before recompute.
 5. **Recompute P1** (constants per Buy Box & Scorecard, RCT v03 — see Iron rule 11; do not hand-edit these numbers here, pull them live from `rct-table.local.json` (this skill's folder) each run):
-   - NOI = SF × rent × 0.95 × 0.96 − 0.15 × SF (placeholder rent grid; `rent-comp` retired 2026-08-05 — its "P2" successor never shipped)
+   - **Rent, Mkt/12 and MaxP come from the newest master workbook, never from memory.** Open the highest-version `*_AllMarkets-OffMarket-Master_v##.xlsx` in the OneDrive folder `Business/Investment Candidates -- 2026/` and read its `README` tab. **Rent grid:** the per-metro placeholder NNN rents in the "P1 BUY BOX PASS (v02)" row, also on every scored row as `Rent NNN [est]`. **Mkt/12:** the static established/entry baseline in the "P1 Buy Box pass" row, also on every scored row as `P1 Mkt /12`. **MaxP:** the `Max Price to Floor` column = RCT_LOW × SF × (1 − vintage floor), using this step's RCT_LOW and floor; MaxP/Modeled is that ÷ modeled value. Take only the rents from the "(v02)" row: its RCT v02 and 25%/30% vintage floor are superseded. Stop with `DATA-GAP` instead of estimating when the master or a value cannot be read. A metro with no ratified placeholder rent (the README names them) keeps Rent, NOI, Walk, YoC and Yield blank and carries `[YIELD DATA-GAP]`. The figures stay out of this public text.
+   - NOI = SF × rent × 0.95 × 0.96 − 0.15 × SF (placeholder rent grid, above; `rent-comp` retired 2026-08-05 — its "P2" successor never shipped)
    - Walk = NOI / 0.08 · YoC = NOI / modeled
    - Vintage floor = **linear ramp, 65% at ≤1995 → 60% at ≥2005** (−0.5%/yr; ratified 2026-07-14 — supersedes the old "0.25 if yr ≥ 2000 else 0.30" step function, which was calibrated against RCT v02's understated denominator and is no longer valid against v03). Unknown Yr Built defaults to 1995 (conservative, 65% required).
    - Disc = 1 − (modeled/SF)/RCT_LOW
@@ -46,7 +47,7 @@ Recovers the inputs that block P1 Buy Box economics (building SF, market value, 
    - Basis/25 = clip((Disc − floor)/(0.76 − floor) × 25) — top-of-scale recalibrated 2026-07-14 from ≥55% to ≥76% alongside the RCT v03 denominator; do not use 0.55, it predates the correction.
    - Yield/20 = clip((YoC − 0.08)/0.03 × 20)
    - Motiv/10 additive: estate +5, delinquency +4 (delq > USD 1,000), in-motion +3, absentee +2, non-arms +1, hold ≥ 15y +1, cap 10
-   - VA/6: +2 if land SF / bldg SF ≥ 2.5 (only when acres present) · Mkt/12 per metro baseline
+   - VA/6: +2 if land SF / bldg SF ≥ 2.5 (only when acres present) · Mkt/12 per metro baseline (from the master, above)
    - Gates: SF > 50K KILL (note aggregate-SF caveat for footprint sums) · modeled < USD 400K or > USD 12M KILL · MaxP/Modeled < 0.60 KILL basis-improbable; 0.60–1.0 CLEAR-AT-DISCOUNT (promotable); ≥ 1.0 CLEAR (promotable)
    - RCT LOW $/SF (v03, ratified 2026-07-14 — cite this version, not v02): read `markets.<market>.low` from `rct-table.local.json` in this skill's folder (Iron rule 11; the figures are not in this public text). Madison, Grand Rapids, Richmond and Des Moines are `[PROXY]` rows (their `cwNote`) and always trigger DENOMINATOR-SENSITIVE.
 6. **Rebuild** — regenerate master with provenance columns (`SF Source`, `Value Source`, `Delq Taxes`, `P1 Note`), re-rank Top 100 across metros (T2-QUEUE only, stale-value rows excluded), update Summary verdict counts, append README + QC provenance rows.
@@ -76,6 +77,7 @@ Recovers the inputs that block P1 Buy Box economics (building SF, market value, 
 
 ## Changelog
 
+- **v1.14.1 (2026-12-22):** Step 5 now says where the placeholder rent grid, the Mkt/12 baseline and MaxP are defined (the newest master workbook's README tab and columns) and stops with `DATA-GAP` when they cannot be read. Pointers only; no formula, gate threshold, RCT figure, scorecard weight or governor changed.
 - **v1.14 (2026-12-10):** Bundles the two July 2026 pending patches (Gabriel's merge-sprint prompt, 2026-12-10). `2026-07-11_PATCH_..._ConsolidatedFix_v01` was already merged as v1.1 (Iron rule 7, unit-assertion gate, endpoints v2), so nothing of it is re-applied. From `2026-07-12_PATCH_..._DedupHelper-FlagTaxonomy_v01`: Iron rule 9 now covers value/CAMA tables (largest summed value when no role field) and points to the new `references/multi-row-join.md` helper; new Iron rule 12 owner-delta flag taxonomy; filter/owner gate item 3. Reconciled against v1.2: the patch's largest-value and first-row fallbacks do not apply to owner/deed tables, which still quarantine. Data-hygiene only; no P1 formula, gate threshold, RCT figure or governor changed.
 - **v1.13 (2026-11-14):** Consumer sweep for acquisition-underwriting v4.53 (Gabriel in-turn 2026-11-14; RE-4.53-1): step 5 states that P1 credits land at USD 0 with `[DATA-GAP: land comps]` (county land fields are never a market land value), so the P1 discount is the v4.53 improvements-only discount and does not move. No figure, formula, QC gate or governor changed.
 - **v1.12.1 (2026-11-14):** Wording only: dollar figures in the body now read "USD n" with no dollar sign before a digit, because a skill invoked with arguments has every dollar-digit sequence in its body replaced by an argument token (`tools/lint_skill_dollar_args.py`). No value, rule, threshold or constant changed.
