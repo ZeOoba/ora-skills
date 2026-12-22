@@ -26,7 +26,7 @@ Purpose: for a target address, build a complete permit, inspection, certificate-
 10. **Follow-through (drafts, not sends).** Standing Seller request at PSA execution; Carlisle or other manufacturer warranty request through the owner of record; pre-coverage paper-file request to the county Building Department under current and prior parcels. Schedule portal re-pulls before Feasibility expiry and 2-3 days pre-closing; compare to the saved baseline counts.
 
 ## Deliverable
-Word report: bottom line; permit register; portal detail per permit; inspection log; completed work outside the permit record; gaps and actions with owner and date tied to PSA sections; sources and limits. Reference implementation: Pursuit P-01 (Cincinnati-area), 10/16/2026 (15 permits, 14 inspections, no roofing permit).
+Word report: bottom line; permit register; portal detail per permit; inspection log; completed work outside the permit record; gaps and actions with owner and date tied to PSA sections; sources and limits.
 
 ## Workflow-optimization bullets
 End substantive sessions with at most 5 bullets of systematization candidates.
