@@ -27,7 +27,15 @@ PARTIAL/MISSING/CONFLICT unless Gabriel resolved it"), **2** = usage / register-
 lease-UNREADABLE error, including a malformed register (not a JSON object) or a missing
 lease file — a single malformed FIELD inside an otherwise-valid register degrades just
 that row to MISSING (with a `could not evaluate` detail) rather than crashing the whole
-matrix. This is a separate code path from the standard 60-check scan (different question, different
+matrix. The **rent** row compares every row of the
+register's schedule with the lease row for the same year: a different figure is CONFLICT, an
+unstated row is PARTIAL, and a lease that states only Year 1 plus the escalation conforms only when
+the register's rows follow that escalation to the cent. CONFORMS also needs every figure stated as
+rent to be explained by the register: a leftover figure (a dollar holdover rent, say), a different rent
+in a block that also names other charges, a dollar step, a second or not-yearly or late-starting
+escalation, or a year the register splits into two rents is PARTIAL, to be checked by hand. The **security deposit** and **general
+aggregate** are read from their own clause; an equal amount elsewhere in the lease is PARTIAL
+(v2.12.13). This is a separate code path from the standard 60-check scan (different question, different
 source of truth, different output shape) and does not add to `checks_run`.
 
 ---

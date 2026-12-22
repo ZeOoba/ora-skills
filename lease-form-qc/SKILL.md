@@ -3,7 +3,7 @@ name: "lease-form-qc"
 description: "Pre-execution QC gate (PASS/FAIL) for leases on ORA's own landlord form, NNN or MG, before any lease goes to a tenant or broker. Also the sole path for grading an existing lease against its LOI (LOI-Lease Audit). Triggers: QC this lease, check before signing, does the lease match the LOI."
 ---
 
-# Lease Form QC — Oxford Realty Advisors own paper (v2.12.12; v2.12.1: A1/F21/F25 hardened, fixed Commencement Date passes F21; v2.12: A1/F21/F25 rescoped, L1 prepaid-rent and R1 readability on v3.x; v2.11: mutation suite — every check must be able to fail; v2.10: v3.0 short-form mode + `--form` + power-rights standard FP1–FP8; v2.9 F19–F21; v2.8 LOI-Lease Audit + --loi-audit)
+# Lease Form QC — Oxford Realty Advisors own paper (v2.12.13; v2.12.1: A1/F21/F25 hardened, fixed Commencement Date passes F21; v2.12: A1/F21/F25 rescoped, L1 prepaid-rent and R1 readability on v3.x; v2.11: mutation suite — every check must be able to fail; v2.10: v3.0 short-form mode + `--form` + power-rights standard FP1–FP8; v2.9 F19–F21; v2.8 LOI-Lease Audit + --loi-audit)
 
 ## BODY TRIGGERS
 
@@ -269,7 +269,8 @@ C1/C2) avoid the existing Class 6 `C1`/`C2`.
   reproduce under ONE method — annual-compounded or monthly-rounded — to the cent.
   A row matching neither, or rows split across the two methods, fail unless the lease
   says the schedule controls. Tables with a PSF column or monthly-before-annual parse
-  correctly; a multi-year row (`Years 3-5`) ends verification at that row.
+  correctly. From the first multi-year row (`Years 3-5`) on, and where no escalation is stated,
+  each row is checked only against itself (monthly x 12 = annual).
 
 ### Class 5e — v2.7 STANDARD PROVISIONS (added v2.9)
 
