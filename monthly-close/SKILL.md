@@ -3,7 +3,7 @@ name: monthly-close
 description: "ORA's monthly accounting and operations close: month-end checklist, payment dashboard, QuickBooks journal entries, bank reconciliation, lender and borrower payments, asset management fees, CAM reconciliation, HubSpot updates, monthly tenant, insurance and tax items."
 ---
 
-# Monthly Close (v2.5)
+# Monthly Close (v2.5.1)
 
 ## BODY TRIGGERS
 
@@ -64,7 +64,21 @@ Rows: the `INT-LEN-*` RowIDs in the loan schedule.
 
 ### One JE per property entity, due the 1st
 
-RowIDProperty EntityQB-3540FIFTH3540 E 5th AveQB-3034WESTERVILLE3034 WestervilleQB-3883LIVINGSTON3883 LivingstonQB-FVCFVCQB-1100RARIG1100 RarigQB-29000INFO29000 Info LaneQB-9620STATE3509620 State 350QB-9050REDBRANCH9050 Red Branch RdQB-1900BROADWAY1900 N BroadwayQB-7658FISHEL7658 FishelQB-401SUNBURST401 SunburstQB-55NEWPLANT55 New PlantQB-2203NORTHWOOD2203-2207 Northwood
+| RowID | Property Entity |
+|---|---|
+| QB-3540FIFTH | 3540 E 5th Ave |
+| QB-3034WESTERVILLE | 3034 Westerville |
+| QB-3883LIVINGSTON | 3883 Livingston |
+| QB-FVC | FVC |
+| QB-1100RARIG | 1100 Rarig |
+| QB-29000INFO | 29000 Info Lane |
+| QB-9620STATE350 | 9620 State 350 |
+| QB-9050REDBRANCH | 9050 Red Branch Rd |
+| QB-1900BROADWAY | 1900 N Broadway |
+| QB-7658FISHEL | 7658 Fishel |
+| QB-401SUNBURST | 401 Sunburst |
+| QB-55NEWPLANT | 55 New Plant |
+| QB-2203NORTHWOOD | 2203-2207 Northwood |
 
 **For each entity JE:**
 
@@ -80,7 +94,10 @@ RowIDProperty EntityQB-3540FIFTH3540 E 5th AveQB-3034WESTERVILLE3034 Westerville
 
 ## CATEGORY 5 — RECONCILIATIONS (4 items)
 
-RowIDItemNotesREC-OXFORDOxford Solar (South Club)Compare solar generation report to QB revenue posted for the Oxford entity; flag if generation &gt;15% below prior year same monthREC-1851SOUTHCLUB1851 South Club SolarSame process; separate entity; verify against utility statement
+| RowID | Item | Notes |
+|---|---|---|
+| REC-OXFORD | Oxford Solar (South Club) | Compare solar generation report to QB revenue posted for the Oxford entity; flag if generation &gt;15% below prior year same month |
+| REC-1851SOUTHCLUB | 1851 South Club Solar | Same process; separate entity; verify against utility statement |
 
 **REC-1099RENTS — 1099-MISC vs booked rents (ANNUAL, January close; Master Workbook Monthly Checklist row 39):**
 1. Collect every tenant-issued Form 1099-MISC for the prior calendar year (property folders, email, mail scans).
@@ -102,7 +119,10 @@ Origin: 12/13/2026, 7 suites showed past escalation dates with apparently pre-in
 
 ## CATEGORY 6 — HUBSPOT (2 items)
 
-RowIDItemNotesHUB-ESCALATIONSEscalation queue reviewPull all open HubSpot tickets; close resolved, escalate overdue; flag any ticket open &gt;30 daysHUB-LEASEENDLease end date pipeline updateMove leases past 180-day mark to "Approaching"; verify renewal status; flag any tenant at Month-to-Month &gt;60 days
+| RowID | Item | Notes |
+|---|---|---|
+| HUB-ESCALATIONS | Escalation queue review | Pull all open HubSpot tickets; close resolved, escalate overdue; flag any ticket open &gt;30 days |
+| HUB-LEASEEND | Lease end date pipeline update | Move leases past 180-day mark to "Approaching"; verify renewal status; flag any tenant at Month-to-Month &gt;60 days |
 
 **Process:** Use HubSpot MCP (`search_crm_objects`) to pull all open deals in the Tenant Renewal Pipeline. Identify tenants with lease expiring within 180 days not yet in pipeline and add them.
 
@@ -110,7 +130,10 @@ RowIDItemNotesHUB-ESCALATIONSEscalation queue reviewPull all open HubSpot ticket
 
 ## CATEGORY 7 — TENANT COMMUNICATION (2 items)
 
-RowIDItemNotesTC-LEASERENEWALSLease RenewalsDraft renewal offers for leases expiring in 90–180 days (use lease-renewal-pipeline or document-assembly skill)TC-DELINQUENCYDelinquency EmailsRun AR aging from each PM platform; cross-reference with HubSpot; draft notices per escalation ladder
+| RowID | Item | Notes |
+|---|---|---|
+| TC-LEASERENEWALS | Lease Renewals | Draft renewal offers for leases expiring in 90–180 days (use lease-renewal-pipeline or document-assembly skill) |
+| TC-DELINQUENCY | Delinquency Emails | Run AR aging from each PM platform; cross-reference with HubSpot; draft notices per escalation ladder |
 
 **Delinquency Escalation Ladder:**
 
@@ -123,7 +146,11 @@ RowIDItemNotesTC-LEASERENEWALSLease RenewalsDraft renewal offers for leases expi
 
 ## CATEGORY 8 — ASSET MANAGEMENT FEES (3 items — QUARTERLY: Jan / Apr / Jul / Oct only)
 
-RowIDEntityNotesAMF-MUIRKIRK9050 Red Branch Rd property LLCPer management agreement; post QB JE from Oxford Capital → property entityAMF-EGFLLCEGFLLCPer management agreement; verify intercompany eliminationsAMF-FVCFVCPer management agreement
+| RowID | Entity | Notes |
+|---|---|---|
+| AMF-MUIRKIRK | 9050 Red Branch Rd property LLC | Per management agreement; post QB JE from Oxford Capital → property entity |
+| AMF-EGFLLC | EGFLLC | Per management agreement; verify intercompany eliminations |
+| AMF-FVC | FVC | Per management agreement |
 
 **Non-quarterly months:** Accrue 1/3 of quarterly fee each month so quarterly close is clean.
 
@@ -133,7 +160,23 @@ RowIDEntityNotesAMF-MUIRKIRK9050 Red Branch Rd property LLCPer management agreem
 
 ### Track monthly; flag renewal months for advance renewal action (initiate 60 days prior)
 
-RowIDPropertyRenewal MonthINS-3540FIFTH3540 E 5th AveJanuaryINS-3034WESTERVILLE3034 WestervilleSeptemberINS-3883LIVINGSTON3883 LivingstonJuneINS-FVCFVCFebruaryINS-1100RARIG1100 RarigMarchINS-29000INFO29000 Info LaneDecemberINS-9620STATE3509620 State 350OctoberINS-9050REDBRANCH9050 Red Branch RdMonthly escrow — verify each monthINS-1900BROADWAY1900 N BroadwayAugustINS-7658FISHEL7658 FishelMarchINS-401SUNBURST401 SunburstNo renewal month on record — monitorINS-55NEWPLANT55 New PlantJanuaryINS-2203NORTHWOOD2203-2207 NorthwoodOctober
+| RowID | Property | Renewal Month |
+|---|---|---|
+| INS-3540FIFTH | 3540 E 5th Ave | January |
+| INS-3034WESTERVILLE | 3034 Westerville | September |
+| INS-3883LIVINGSTON | 3883 Livingston | June [CONFIRM: the workbook row carries no renewal mark] |
+| INS-FVC | FVC | February |
+| INS-1100RARIG | 1100 Rarig | March |
+| INS-29000INFO | 29000 Info Lane | December |
+| INS-9620STATE350 | 9620 State 350 | October |
+| INS-9050REDBRANCH | 9050 Red Branch Rd | Monthly escrow — verify each month |
+| INS-1900BROADWAY | 1900 N Broadway | August |
+| INS-7658FISHEL | 7658 Fishel | March |
+| INS-401SUNBURST | 401 Sunburst | No renewal month on record — monitor |
+| INS-55NEWPLANT | 55 New Plant | January |
+| INS-2203NORTHWOOD | 2203-2207 Northwood | October |
+
+A cell marked CONFIRM is settled from the Master Workbook Monthly Checklist row or Gabriel before it is relied on.
 
 **Each month:** Confirm coverage is current for all properties. In renewal months, initiate renewal 60 days in advance; confirm binder received before expiration.
 
@@ -141,7 +184,23 @@ RowIDPropertyRenewal MonthINS-3540FIFTH3540 E 5th AveJanuaryINS-3034WESTERVILLE3
 
 ## CATEGORY 10 — TAXES (13 properties)
 
-RowIDPropertyFrequencyDue MonthsTAX-3540FIFTH3540 E 5th AveSemi-annualJan, JunTAX-3034WESTERVILLE3034 WestervilleSemi-annualJan, JunTAX-3883LIVINGSTON3883 LivingstonSemi-annualJan, JunTAX-FVCFVCSemi-annualJan, JunTAX-1100RARIG1100 RarigSemi-annualJan, JunTAX-29000INFO29000 Info LaneSemi-annualSep, DecTAX-9620STATE3509620 State 350AnnualDecTAX-9050REDBRANCH9050 Red Branch RdMonthly (escrowed)Every monthTAX-1900BROADWAY1900 N BroadwayAnnualJulTAX-7658FISHEL7658 FishelSemi-annualJan, JunTAX-401SUNBURST401 SunburstSemi-annualSep, DecTAX-55NEWPLANT55 New PlantAnnualSepTAX-2203NORTHWOOD2203-2207 NorthwoodSemi-annualSep, Dec
+| RowID | Property | Frequency | Due Months |
+|---|---|---|---|
+| TAX-3540FIFTH | 3540 E 5th Ave | Semi-annual | Jan, Jun |
+| TAX-3034WESTERVILLE | 3034 Westerville | Semi-annual | Jan, Jun |
+| TAX-3883LIVINGSTON | 3883 Livingston | Semi-annual | Jan, Jun |
+| TAX-FVC | FVC | Semi-annual | Jan, Jun |
+| TAX-1100RARIG | 1100 Rarig | Semi-annual | Jan, Jun |
+| TAX-29000INFO | 29000 Info Lane | Semi-annual | Sep, Dec |
+| TAX-9620STATE350 | 9620 State 350 | Annual | Dec |
+| TAX-9050REDBRANCH | 9050 Red Branch Rd | Monthly (escrowed) | Every month |
+| TAX-1900BROADWAY | 1900 N Broadway | Annual [CONFIRM: the workbook differs] | Jul [CONFIRM: the workbook differs] |
+| TAX-7658FISHEL | 7658 Fishel | Semi-annual | Jan, Jun |
+| TAX-401SUNBURST | 401 Sunburst | Semi-annual | Sep, Dec |
+| TAX-55NEWPLANT | 55 New Plant | Annual | Sep |
+| TAX-2203NORTHWOOD | 2203-2207 Northwood | Semi-annual | Sep, Dec |
+
+For the CONFIRM cells, read the Master Workbook Monthly Checklist row every month until this table is corrected; do not skip the property because July is not the current month.
 
 **Each month:** Verify 9050 Red Branch escrow is current. In tax due months, confirm payment processed and post QB expense entry. Flag any outstanding tax bill.
 
@@ -216,6 +275,7 @@ Create **"Monthly Close — [MONTH YEAR]"** page in Notion Operations Hub (DB: 3
 ## Changelog
 (moved from description 2026-07-29 — Phase-4 description token-budget lint; trigger vocabulary unchanged)
 
+- **v2.5.1 (2026-12-22):** Rebuilt the seven flattened tables (Categories 4-10) as real tables from the same text. RowIDs checked against the Master Workbook Monthly Checklist. Three cells that do not match it are marked CONFIRM, not changed. No rule, threshold or constant changed.
 - **v2.5 (2026-12-13):** Private loan data removed (public repo). Categories 1-3 and the cash-flow summary now read the Master Workbook first, then a private local copy, and never estimate. Counsel's name removed. RowIDs, checks, deadlines and governor constants unchanged.
 - **v2.4 (2026-12-13, Gabriel-directed):** Added REC-ESCALATIONS, a monthly step that rolls passed rent-escalation dates forward in the Master and confirms the property manager billed each increase (catch-up billed where not). Origin: the ORA Portfolio Monitor found 7 suites with past escalation dates and apparently pre-increase rent. Checklist count 60 → 61. Not yet a Master Workbook Monthly Checklist row. No other rule, threshold or constant changed.
 - **v2.3.4 (2026-12-13):** LLC names in two rows replaced with the property name (public repo). Row ids unchanged. No procedure, check, figure or governor constant changed.
