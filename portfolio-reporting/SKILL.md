@@ -3,7 +3,7 @@ name: portfolio-reporting
 description: "Use for ORA portfolio-level and investor-ready reporting across all properties and markets: portfolio, quarterly, annual or investor report, KPI or management report, board presentation, portfolio PowerPoint, consolidated portfolio view."
 ---
 
-# Portfolio Reporting — Oxford Realty Advisors (v1.2.1)
+# Portfolio Reporting — Oxford Realty Advisors (v1.2.2)
 
 ## BODY TRIGGERS
 
@@ -69,15 +69,15 @@ Pull data from these sources in priority order:
 
 | Data Type | Primary Source | Fallback |
 |-----------|---------------|---------|
-| Property NOI, revenue, expenses | Notion Property Financials DB | Gabriel-provided QB export |
-| Occupancy, rent roll, lease terms | Notion Tenant Database | Gabriel-provided rent roll |
-| Lease expirations, renewal pipeline | Notion Tenant Database views | Manual input |
+| Property NOI, revenue, expenses | Live ORA Master Workbook | Notion Property Financials DB with its last-updated date stated, then a dated Gabriel-provided QB export. (`ora-rent-roll-snapshot` carries no NOI) |
+| Occupancy, rent roll, lease terms, lease expirations | Live ORA Master Workbook | `ora-rent-roll-snapshot` (honor its own stale flag), then the Notion Tenant Database with its last-updated date stated, then a dated Gabriel-provided rent roll |
+| Renewal status and pipeline stage | Notion Tenant Database views, with their last-updated date stated | Manual input |
 | Active deals, pipeline value | Notion Acquisition Pipeline Tracker | Gabriel-provided deal summary |
 | Debt balances, rates, maturities | Live ORA Master Workbook, `External Loans Summary` sheet | Notion Loan Portfolio Tracker (V2), with its last-refreshed date stated and labeled STALE when more than 7 days behind the workbook |
 | Portfolio AUM, LTV | Live ORA Master Workbook (SharePoint, per Notion pointer page `3706ecd8-9e59-813a-b4c7-ecbc2c213fa8`), then the Notion Portfolio Intelligence Dashboard (`3396ecd8-9e59-819c-a598-e55dc5581504`), labeled STALE when it is more than 7 days behind the workbook | Gabriel-provided estimate |
 | Market cap rates | Memory context + web search (recent comps) | Gabriel-provided estimate |
 
-Before pulling data, check when each source was last updated. For a source that copies the Master Workbook (the Portfolio Intelligence Dashboard, the Loan Portfolio Tracker), STALE means it lags the live workbook by more than 7 days, never the age of the workbook itself. For a source that does not copy the workbook (the Tenant Database, memory context, market cap rates), STALE means it was last updated more than 30 days ago. Flag a STALE source to Gabriel and label every figure taken from it STALE; never present it as current (firm freshness canon).
+Before pulling data, check when each source was last updated. For a source that copies the Master Workbook (the Portfolio Intelligence Dashboard, the Loan Portfolio Tracker), STALE means it lags the live workbook by more than 7 days, never the age of the workbook itself. For a source that does not copy the workbook (the Property Financials DB, the Tenant Database, memory context, market cap rates), STALE means it was last updated more than 30 days ago. Flag a STALE source to Gabriel and label every figure taken from it STALE; never present it as current (firm freshness canon).
 
 ---
 
@@ -99,7 +99,7 @@ Calculate and present all of the following in every report regardless of type:
 | Collections rate | Collected rent ÷ scheduled rent | Collected / Scheduled (trailing 3 months) |
 | Revenue per SF | Annualized EGI ÷ total SF | Annualized EGI / Total SF |
 | Property count | Number of distinct properties owned | Count of active entities with properties |
-| Tenant count | Number of active leases | Count from Tenant Database |
+| Tenant count | Number of active leases | Count from the Module 2 rent roll source |
 | Market count | Number of distinct metro markets | Count of unique market tags |
 
 ---
@@ -151,6 +151,15 @@ For portfolio valuation updates:
 
 ---
 
+## CLOSING STEP: TIE-OUT (every report type, before it is presented or sent)
+
+1. Dispatch the `report-tie-out-checker` agent with an explicit `model: "opus"` (never lower, never omitted). Give it the report path and its as-of date, not your own conclusions. It re-derives each figure from the live Master Workbook.
+2. Fix every OFF line at its source and re-run the checker on the corrected report. An OFF it attributes to definition or timing is disclosed with that reason instead.
+3. Disclose every UNTRACEABLE line in the report, with its source and date.
+4. If the checker cannot run (agent not available on this surface, or workbook unreadable), mark the report "NOT TIED OUT" and tell Gabriel why; never present it as verified.
+
+---
+
 ## TRIGGER PHRASES
 Activate this skill when Gabriel says:
 "portfolio report", "quarterly review", "annual report", "how is the portfolio performing", "portfolio summary", "portfolio snapshot", "KPI report", "investor report", "how many properties", "what's our AUM", "occupancy rate", "WALT", "portfolio NOI", "portfolio LTV", "management report", "board deck", "portfolio presentation"
@@ -158,6 +167,7 @@ Activate this skill when Gabriel says:
 ## Changelog
 (moved from description 2026-07-29 — Phase-4 description token-budget lint; trigger vocabulary unchanged)
 
+- **v1.2.2 (2026-12-22):** NOI, occupancy, rent roll and lease dates now read the live Master Workbook first, then `ora-rent-roll-snapshot` (rent roll only), then Notion with its date. Added a closing tie-out step that dispatches `report-tie-out-checker`. No metric definition, scored or governor constant changed.
 - **v1.2.1 (2026-11-14):** Wording only: dollar figures in the body now read "USD n" with no dollar sign before a digit, because a skill invoked with arguments has every dollar-digit sequence in its body replaced by an argument token (`tools/lint_skill_dollar_args.py`). No value, rule, threshold or constant changed.
 - **v1.2 (2026-11-05):** source-of-record order. Portfolio AUM and LTV came from memory context plus manual input. They now come from the live Master Workbook first, then the Notion Portfolio Intelligence Dashboard, labeled STALE when more than 7 days behind (firm read-order and freshness canon). The source-freshness flag moved from 30 days to 7 to match that canon. The February Annual Report is now described as the LP-facing derivative of annual-cycle's Year-In-Review (ora-year-end-review), not a second year-end review. Review corrections applied the same day: STALE is one test (lag behind the live Master Workbook of more than 7 days, never the workbook's own age); Module 3 AUM, total debt and LTV read the same workbook cells as Module 2 (`00_Home` Portfolio Value, the `External Loans Summary` borrower total, and the `00_Home` gross-external LTV per ora-master-workbook-ingest T3); debt is workbook-first, with the Loan Portfolio Tracker as a dated fallback. Round-2 review correction: sources that do not copy the workbook (Tenant Database, memory, market cap rates) keep the prior 30-day age limit alongside the 7-day workbook-lag test. No scored or governor constant changed.
 - **v1.1 (2026-07-15):** LOW fix, ora-skill-text-audit — Parchment token corrected #F5F0E8 -> #F5F3EF to match ORA Institutional Style Guide v1.0+.
