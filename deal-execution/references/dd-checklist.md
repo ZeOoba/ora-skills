@@ -73,12 +73,10 @@ Moved out of `SKILL.md` on 2026-09-22 (body split). Read before generating the D
 
 **LEASE-CHAIN INTEGRITY (Category: Legal — run on every occupied suite — added v1.5)**
 
-> Origin: 2026-08-21, Pursuit P-01 (Cincinnati-area). Two separate defects surfaced on one small multi-tenant building. The
-> anchor's base lease in the seller's file was **unexecuted** — blank signature lines, page struck diagonally, annotated
-> "Lease Sent 7/14/20" — while the First Amendment that amends it by reference, and certifies no party is in default, was
-> fully signed. The intervening three-year renewal existed only as a handwritten margin note. On the second suite the
-> landlord named in the lease was not the seller at all. Buyer would have closed holding an executed amendment to a lease
-> it could not prove was signed.
+> Origin: one 2026 acquisition. A base lease in the seller's file was **unexecuted** (blank signature lines, struck
+> diagonally, marked by hand as sent) while an amendment to it was fully signed, a renewal existed only as a
+> handwritten margin note, and a second lease named a landlord that was not the seller. A buyer would have closed
+> holding an executed amendment to a lease it could not prove was signed.
 
 For each occupied suite, reconstruct and verify the full chain before waiving the DD contingency:
 
@@ -101,11 +99,10 @@ For each occupied suite, reconstruct and verify the full chain before waiving th
 
 **ENTITY VERIFICATION (Category: Legal — run on every acquisition: before the first PSA draft, again before estoppels go out, and again within 30 days of closing — added v1.10)**
 
-> Origin: 2026-10-15, Pursuit P-01 (Cincinnati-area). Estoppel V3 was ready for signature with three party names never checked
-> against a state record: a co-tenant whose registered name differed in capitalization from the 2020 lease, another
-> tenant's unregistered trade name, and a township PD Minor Amendment approved for an applicant entity that was
-> not ORA's contracting entity, Oxford Capital Partners, LLC (names redacted). Each was chased one-off eight days before the
-> PSA §9.5 estoppel delivery deadline.
+> Origin: one 2026 acquisition. An estoppel was ready for signature with party names never checked against a state
+> record: a registered name that differed from the lease, an unregistered trade name, and a municipal approval
+> issued to an applicant entity that was not the contracting entity. Each was chased one-off close to the
+> estoppel delivery deadline.
 
 Look up, in the business-entity registry of its **state of formation** (and of the **property's state** where it is
 foreign-registered there), every party that will sign, be named in, or be certified in a deal document:
