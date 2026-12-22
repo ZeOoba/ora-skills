@@ -38,6 +38,7 @@ from __future__ import annotations
 import argparse
 import datetime as _dt
 import hashlib
+import os
 import subprocess
 import sys
 import zipfile
@@ -54,8 +55,12 @@ import reimport_claims as _claims  # noqa: E402
 
 
 def _run(args: list[str], echo: bool = True) -> subprocess.CompletedProcess:
+    # The child writes UTF-8 because it is decoded as UTF-8: on a cp1252 console its em
+    # dashes came back as U+FFFD, and printing that crashed close between the append and
+    # the ledger clear (2026-12-21).
     cp = subprocess.run([sys.executable, *args], cwd=REPO, capture_output=True,
-                        text=True, encoding="utf-8", errors="replace")
+                        text=True, encoding="utf-8", errors="replace",
+                        env={**os.environ, "PYTHONIOENCODING": "utf-8"})
     if echo:
         out = (cp.stdout + cp.stderr).rstrip()
         if out:
@@ -219,6 +224,10 @@ def cmd_close(skills: list[str], note: str | None, clear: bool, sweep: bool,
 
 
 def main(argv: list[str] | None = None) -> int:
+    # A character the console cannot show is escaped, never a crash halfway through close.
+    for stream in (sys.stdout, sys.stderr):
+        if hasattr(stream, "reconfigure"):
+            stream.reconfigure(errors="backslashreplace")
     ap = argparse.ArgumentParser(description=__doc__,
                                  formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = ap.add_subparsers(dest="cmd", required=True)
