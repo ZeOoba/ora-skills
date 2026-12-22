@@ -71,7 +71,7 @@
  "MD-COL": {
   "state_code": "MD",
   "entity": "Muirkirk Properties, LLC",
-  "entity_state": "Maryland",
+  "entity_state": "Delaware",
   "label": "MD-Columbia-9050RedBranchRoad",
   "lease_structure": "NNN",
   "premises": "9050 Red Branch Road, Columbia, Maryland 21045 (Suite [SUITE LETTER])",
@@ -85,7 +85,7 @@
    "Silver Spring, MD 20904",
    "ATTN: Steve Seh"
   ],
-  "_provenance_note": "entity/entity_state: ORA Entity Structure DB (Notion 3386ecd8-9e59-8189), State of Formation MD, Status Active. Building SF: ORA Property Register (Notion 39b6ecd8-9e59-815c), Total SF 90,000, sourced from Master Workbook 'Property NOI' tab as of 2026-07-12 -- cross-checked against the executed Suite E lease's stated 5.56% pro rata share on 5,000 SF (implies ~89,928 SF, consistent within rounding). PM block: CRC Commercial per lease notice block + Insurance Renewal Monitor. Tax Account No. left tokenized -- SDAT direct lookup did not resolve programmatically; confirm before use. lease_structure=NNN: Gabriel-confirmed 2026-08-04, building-wide NNN practice since ~2011 across ~16 suites on the landlord's own form; overrides ratified position #1 (modified gross / calendar base year) for this property only."
+  "_provenance_note": "entity: ORA Entity Structure DB (Notion 3386ecd8-9e59-8189), Status Active. entity_state: Delaware, per the Articles of Organization on file as recorded in MASTER-LEASE-TEMPLATE-POINTER.md (2026-11-25 entry), which supersedes the State of Formation MD read earlier from that Notion record. Building SF: ORA Property Register (Notion 39b6ecd8-9e59-815c), Total SF 90,000, sourced from Master Workbook 'Property NOI' tab as of 2026-07-12 -- cross-checked against the executed Suite E lease's stated 5.56% pro rata share on 5,000 SF (implies ~89,928 SF, consistent within rounding). PM block: CRC Commercial per lease notice block + Insurance Renewal Monitor. Tax Account No. left tokenized -- SDAT direct lookup did not resolve programmatically; confirm before use. lease_structure=NNN: Gabriel-confirmed 2026-08-04, building-wide NNN practice since ~2011 across ~16 suites on the landlord's own form; overrides ratified position #1 (modified gross / calendar base year) for this property only."
  },
  "OH-ST-NNN": {
   "variant": "single-tenant",

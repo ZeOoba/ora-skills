@@ -492,7 +492,10 @@ class FormatParityTests(unittest.TestCase):
             with self.subTest(property=key):
                 prod = Document(str(PROD_V27 / name))
                 self.assertTrue(rebase.format_parity(master, prod))
-                out = rebase.rebase_one(FIXTURE_MASTER, self.props[key], _L(self.states, self.props[key]))
+                P = dict(self.props[key])
+                if key == "MD-COL":  # this v2.7 template predates the 2026-11-25 correction to Delaware
+                    P["entity_state"] = "Maryland"
+                out = rebase.rebase_one(FIXTURE_MASTER, P, _L(self.states, P))
                 self.assertEqual([p.text for p in out.paragraphs], [p.text for p in prod.paragraphs])
                 self.assertEqual(rebase.format_parity(master, out), [])
 
@@ -545,6 +548,23 @@ class PowerRightsRebaseTests(unittest.TestCase):
         self.assertIn("skips the MG-line properties", r28.stdout)
         self.assertEqual(len(f31), 4 + len(MG_ADDED_KEYS))
         self.assertTrue(all(f.name.endswith("_v3.1_TEMPLATE.docx") for f in f31))
+
+    def test_every_output_carries_the_2026_11_25_signature_block(self):
+        """The masters were edited in place on 2026-11-25 under the same version numbers. With the
+        older fixtures a rebase put 'Manager' back (MASTER-LEASE-TEMPLATE-POINTER.md)."""
+        for tag, new, old in (("v28", "its Authorized Signatory", "its Manager"),
+                              ("v31", "Title:  Authorized Signatory", "Title:  Manager")):
+            for path in self.outputs[tag][1]:
+                with self.subTest(template=path.name):
+                    body = "\n".join(p.text for p in Document(str(path)).paragraphs)
+                    self.assertEqual(body.count(new), 1)
+                    self.assertNotIn(old, body)
+
+    def test_md_columbia_landlord_is_a_delaware_llc(self):
+        path = next(p for p in self.outputs["v28"][1] if "Columbia" in p.name)
+        body = "\n".join(p.text for p in Document(str(path)).paragraphs)
+        self.assertEqual(body.count("a Delaware limited liability company"), 3)
+        self.assertNotIn("a Maryland limited liability company", body)
 
     def test_every_output_passes_lease_qc_enforced_and_carries_every_marker(self):
         for path in self.outputs["v28"][1] + self.outputs["v31"][1]:

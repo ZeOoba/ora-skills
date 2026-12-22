@@ -3,7 +3,7 @@ name: masterlease-jurisdiction-rebase
 description: "Use to rebase ORA's state-conformed Master Lease property templates onto a new master revision, add a property or state overlay, or convert a property to NNN. Triggers: new master lease version, rebase the lease templates, jurisdiction overlay. Makes templates; lease-form-qc checks drafted leases."
 ---
 
-# Master Lease Jurisdiction Rebase — Oxford Realty Advisors (v1.11.1)
+# Master Lease Jurisdiction Rebase — Oxford Realty Advisors (v1.11.2)
 
 ## BODY TRIGGERS
 
@@ -37,13 +37,11 @@ happened twice on 2026-08-03 (a v2.1 cache was used while v2.4 was canonical).
   files, a prior session, or any other knowledge-store source (see the
   v2.1-cache-while-v2.4-was-canonical incident above). Superseded revisions live in that
   folder's `/archive/` subfolders and are excluded from the highest-version scan.
-  If the connected SharePoint search tool doesn't index that path on a given surface
-  (observed 2026-08-04 — the connector resolved the folder to 9050 Red Branch Road's own
-  lease archive, not the portfolio master), fall back to this skill's bundled
-  `scripts/fixtures/ORA_MasterLease_ShallowBayIndustrial_v2.7_TEMPLATE.docx`, which the
-  test suite validates against canonical v2.7 (the v2.6 fixture is retained for the
-  lease-form-qc v2.6→v2.7 regression assertion) — but say so explicitly in the output and
-  flag that production use should be confirmed against the live copy first.
+  Read `Claude Lease Project Outputs/MASTER-LEASE-TEMPLATE-POINTER.md` in that folder first: it
+  names the canonical master for each line and records edits made under an unchanged version number.
+  SharePoint search may not index the folder (observed 2026-08-04: it resolved to one property's
+  lease archive), so open it through the local OneDrive path. **If the live folder cannot be read,
+  stop and say so.** The files in `scripts/fixtures/` are for the tests only, never a rebase source.
 - Freshness check before any run: compare the version string in the supplied master's
   filename (`v2.5` etc.) against the newest version mentioned anywhere in the session
   and in this skill's changelog. If the supplied master is not the highest version
@@ -343,7 +341,7 @@ CLI: `python3 -I scripts/ora_docx_redline.py --in <master> --out <REDLINE> --spe
 `tracked_change_count()`, `Redliner`. Committed build specs live in **`specs/`** —
 `power-rights_v2.7-to-v2.8.json` and `power-rights_v3.0-to-v3.1.json` are the Phase-1 build,
 and re-running them reproduces the committed v2.8 / v3.1 masters byte-for-byte in every
-package part (29 / 28 tracked changes; lease_qc 0 of 68 / 0 of 73 — `test_ora_docx_redline.py`
+package part, except the landlord signature title edited in place on 2026-11-25 (29 / 28 tracked changes; lease_qc 0 of 68 / 0 of 73 — `test_ora_docx_redline.py`
 `Phase1EquivalenceTests`). In-run anchors must sit inside one `<w:t>` (run `merge_runs.py`
 first); always validate output with the docx skill's `validate.py --original --author`.
 ANCHOR DRIFT failures follow the same never-loosen rule as `rebase.py`.
@@ -352,6 +350,7 @@ ANCHOR DRIFT failures follow the same never-loosen rule as `rebase.py`.
 
 **Retention rule:** keep the 6 most recent versions as full inline entries, each capped at ~2,000 characters. Adding a 7th compresses the oldest to a one-line pointer here and moves its full text, newest first, into a `versions/CHANGELOG-vA-vB.md` file named for the range it holds (open a new range file once the latest is closed out; repo-only, excluded from packaging), in the same edit that adds the new entry.
 
+- v1.11.2 (2026-12-22): The v2.8 and v3.1 test fixtures are now the live masters, which were edited in place on 2026-11-25 (landlord signature: Authorized Signatory, was Manager). MD-COL `entity_state` corrected to Delaware to match the pointer file. The stale v2.7 fallback is replaced by a stop when the live folder cannot be read. New tests cover the signature block and the Delaware entity. Output for all eight property templates is text-identical to the live ones. No anchor, rule or overlay changed.
 - v1.11.1 (2026-12-13): Tenant, guarantor and landlord names removed from this file, the `rebase.py` comments and the provenance notes in `config/properties.json` (public repo). The `entity` values stay: they print on the leases. Rebase output unchanged. No procedure, check, figure or governor constant changed. Lender names and loan references removed from the provenance notes.
 - v1.11 (2026-12-10): Two Columbus MG-line properties added to `config/properties.json`, so new
   Sepich deals draft from a property template instead of the last tenant's executed lease.
@@ -408,12 +407,7 @@ ANCHOR DRIFT failures follow the same never-loosen rule as `rebase.py`.
   2205–2207 Northwood Drive addresses with tax map/parcels; SDAT provenance notes. (4) **Parity
   fixture** swapped v2.6 → v2.7 (accepted master; v2.6 retained). Suite: 7 passed / 23 subtests.
 
-- v1.7 (2026-08-24): Description trimmed to restore headroom (was 1003/1024,
-  headroom 21 -- close-out work-order item 4). Dropped the dated
-  anti-contamination and single-tenant-variant version-history parentheticals;
-  no trigger vocabulary or rule clause removed. `description_budget.py` now
-  reports headroom 174.
-
+- v1.7 (2026-08-24): Description trimmed to restore headroom. Full text: `versions/CHANGELOG-v1.7.md`.
 - v1.6 (2026-08-04): Single-tenant variant support. Full text: `versions/CHANGELOG-v1.6.md`.
 - v1.5 (2026-08-04): Phase-3 close of the v2.5→v2.6 revision cycle. Full text: `versions/CHANGELOG-v1.5.md`.
 - v1.4 (2026-08-04): Workspace & output hygiene section added. Full text: `versions/CHANGELOG-v1.0-v1.4.md`.
