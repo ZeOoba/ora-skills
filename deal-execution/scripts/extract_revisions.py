@@ -41,7 +41,11 @@ Usage
     python extract_revisions.py FILE.docx                 # detect + report
     python extract_revisions.py FILE.docx --json          # machine-readable
     python extract_revisions.py FILE.docx --quiet         # summary only, no bodies
-    python extract_revisions.py FILE.docx --text          # full text, revisions marked inline
+    python extract_revisions.py FILE.docx --text --out FILE.txt
+                                                          # whole document as UTF-8 text,
+                                                          # revisions marked where they sit
+Use --out, not a shell redirect: Windows PowerShell 5.1 re-encodes redirected text and
+corrupts section signs, quotes and dashes.
 
 Exit codes
 ----------
@@ -62,12 +66,18 @@ import zipfile
 from pathlib import Path
 from xml.etree import ElementTree as ET
 
-W = "{http://schemas.openxmlformats.org/wordprocessingml/2006/main}"
+W_NS = "http://schemas.openxmlformats.org/wordprocessingml/2006/main"
+W_STRICT = "http://purl.oclc.org/ooxml/wordprocessingml/main"
+W = "{" + W_NS + "}"
+M = "{http://schemas.openxmlformats.org/officeDocument/2006/math}"
+MC = "{http://schemas.openxmlformats.org/markup-compatibility/2006}"
 
 SUMMARY_MARKERS = (
     "summary report", "litera compare", "workshare compare", "deltaview",
     "change-pro", "document comparison done on",
 )
+SUMMARY_FIELD_RE = re.compile(
+    r"^((original|modified)\s+(dms|file|filename|document|doc)\b[^:]*:|total changes:?$)")
 EXPECT_REVISIONS_RE = re.compile(
     r"redline|black\s*line|blackline|compare|markup|marked[\s_-]*up|tracked|revis|comment",
     re.IGNORECASE,
@@ -87,56 +97,147 @@ def _parts(z: zipfile.ZipFile) -> list:
     return names
 
 
+def _read(z: zipfile.ZipFile, name: str) -> ET.Element:
+    """Parse one part. Strict-namespace files are read as transitional, and the
+    mc:Fallback copy of a text box is dropped so its text is not counted twice."""
+    root = ET.fromstring(z.read(name).replace(W_STRICT.encode(), W_NS.encode()))
+    for alt in root.iter(MC + "AlternateContent"):
+        if alt.find(MC + "Choice") is not None:
+            for fb in alt.findall(MC + "Fallback"):
+                alt.remove(fb)
+    return root
+
+
+def _on(el) -> bool:
+    """A toggle or underline element is on unless its value switches it off."""
+    return el is not None and (el.get(W + "val") or "true").lower() not in (
+        "0", "false", "off", "none")
+
+
+def _checkbox(box: ET.Element) -> str:
+    state = box.find(W + "checked")
+    if state is None:
+        state = box.find(W + "default")
+    return "[checkbox: {}]".format("checked" if _on(state) else "unchecked")
+
+
 def _run_text(run: ET.Element) -> str:
+    """Text of one run. Anything with no plain-text form leaves a visible placeholder.
+    A text box inside the run is skipped: its paragraphs are read on their own."""
+    if run.tag == M + "oMath":
+        return "[equation: {}]".format("".join(n.text or "" for n in run.iter(M + "t")))
     out = []
-    for node in run.iter():
-        if node.tag in (W + "t", W + "delText"):
-            out.append(node.text or "")
-        elif node.tag == W + "tab":
-            out.append("\t")
-        elif node.tag in (W + "br", W + "cr"):
-            out.append(" ")
+
+    def walk(el):
+        for node in el:
+            tag = node.tag
+            if tag in (W + "t", W + "delText"):
+                out.append(node.text or "")
+            elif tag == W + "tab":
+                out.append("\t")
+            elif tag in (W + "br", W + "cr"):
+                out.append(" ")
+            elif tag == W + "noBreakHyphen":
+                out.append("-")
+            elif tag == W + "sym":
+                out.append("[symbol {}]".format(node.get(W + "char") or "?"))
+            elif tag == W + "checkBox":
+                out.append(_checkbox(node))
+            elif tag in (W + "footnoteReference", W + "endnoteReference"):
+                out.append("[{} {}]".format(
+                    "footnote" if tag == W + "footnoteReference" else "endnote",
+                    node.get(W + "id")))
+            elif tag not in (W + "rPr", W + "txbxContent"):
+                walk(node)
+
+    walk(run)
     return "".join(out)
 
 
-def _run_format(run: ET.Element) -> dict:
-    rPr = run.find(W + "rPr")
-    if rPr is None:
-        return {"strike": False, "underline": None, "color": None, "style": None}
-    u = rPr.find(W + "u")
-    color = rPr.find(W + "color")
-    style = rPr.find(W + "rStyle")
+def _style_chain(styles: dict, sid):
+    seen = set()
+    while sid in styles and sid not in seen:
+        seen.add(sid)
+        yield styles[sid]
+        based = styles[sid].find(W + "basedOn")
+        sid = based.get(W + "val") if based is not None else None
+
+
+def _styles(z: zipfile.ZipFile) -> dict:
+    if "word/styles.xml" not in z.namelist():
+        return {}
+    return {s.get(W + "styleId"): s for s in _read(z, "word/styles.xml").iter(W + "style")}
+
+
+def _run_format(run: ET.Element, styles: dict) -> dict:
+    """Effective strike / underline / colour: the run's own setting, else its character
+    style's (some compare tools mark revisions only through a style)."""
+    own = run.find(W + "rPr")
+    style = own.find(W + "rStyle") if own is not None else None
+    sid = style.get(W + "val") if style is not None else None
+    sources = [own] + [s.find(W + "rPr") for s in _style_chain(styles, sid)]
+    sources = [s for s in sources if s is not None]
+
+    def first(tag):
+        return next((s.find(W + tag) for s in sources if s.find(W + tag) is not None), None)
+
+    u, color = first("u"), first("color")
     return {
-        "strike": (rPr.find(W + "strike") is not None)
-        or (rPr.find(W + "dstrike") is not None),
-        "underline": u.get(W + "val") if u is not None else None,
+        "strike": _on(first("strike")) or _on(first("dstrike")),
+        "underline": u.get(W + "val") if _on(u) else None,
         "color": color.get(W + "val") if color is not None else None,
-        "style": style.get(W + "val") if style is not None else None,
+        "style": sid,
     }
 
 
 def _walk_runs(el: ET.Element, state=None):
-    """Yield (run, kind_or_None) in document order, tracking <w:ins>/<w:del> ancestry."""
+    """Yield (run, kind_or_None) in document order, tracking <w:ins>/<w:del> ancestry.
+    Text inserted within a deletion or a move-from has left that spot, so the removal wins."""
     for child in el:
         tag = child.tag
-        if tag == W + "r":
+        if tag in (W + "r", M + "oMath"):
             yield child, state
         elif tag in REVISION_TAGS:
-            yield from _walk_runs(child, KIND_OF[tag])
-        elif tag == W + "rPr":
+            kind = KIND_OF[tag]
+            gone = state in ("DELETE", "MOVE-FROM")
+            yield from _walk_runs(child, state if gone else kind)
+        elif tag in (W + "rPr", W + "pPr"):
             continue
         else:
             yield from _walk_runs(child, state)
 
 
+def _format_kind(f: dict, prefer_double: bool):
+    """Revision kind carried by compare-tool character formatting, or None."""
+    if f["strike"]:
+        return "DELETE"
+    if (f["style"] != "Hyperlink" and f["underline"] and f["color"] not in NEUTRAL_COLORS
+            and (f["underline"] == "double" or not prefer_double)):
+        return "INSERT"
+    return None
+
+
+def _mark_revision(props) -> str:
+    """'INSERTED' / 'DELETED' when a paragraph mark or table row is itself a revision."""
+    if props is None:
+        return ""
+    if props.find(W + "del") is not None:
+        return "DELETED"
+    return "INSERTED" if props.find(W + "ins") is not None else ""
+
+
 def parse_summary(paragraphs: list) -> tuple:
     """Locate a compare-tool summary block -> (start_index, fields)."""
+    # A contract clause can say "summary report", so a marker counts only when a field of
+    # a real compare block follows it closely.
     start = None
     for i, text in enumerate(paragraphs):
         low = text.strip().lower()
         if any(m in low for m in SUMMARY_MARKERS):
-            start = i
-            break
+            near = [t.strip().lower() for t in paragraphs[i:i + 15]]
+            if any("comparison done on" in t or SUMMARY_FIELD_RE.match(t) for t in near):
+                start = i
+                break
     if start is None:
         return None, {}
 
@@ -166,10 +267,12 @@ def parse_summary(paragraphs: list) -> tuple:
 def _comments(z: zipfile.ZipFile) -> list:
     if "word/comments.xml" not in z.namelist():
         return []
-    root = ET.fromstring(z.read("word/comments.xml"))
+    root = _read(z, "word/comments.xml")
     out = []
     for c in root.iter(W + "comment"):
-        txt = "".join(n.text or "" for n in c.iter(W + "t")).strip()
+        txt = " / ".join(s for s in (
+            "".join(_run_text(r) for r, _ in _walk_runs(p)).strip()
+            for p in c.iter(W + "p")) if s)
         out.append({
             "author": c.get(W + "author") or "?",
             "date": c.get(W + "date") or "",
@@ -182,11 +285,14 @@ def extract(path: Path) -> dict:
     with zipfile.ZipFile(path) as z:
         if "word/document.xml" not in z.namelist():
             raise KeyError("word/document.xml")
-        doc = ET.fromstring(z.read("word/document.xml"))
-        part_roots = [(n, ET.fromstring(z.read(n))) for n in _parts(z)]
+        part_roots = [(n, _read(z, n)) for n in _parts(z)]
+        doc = part_roots[0][1]
+        styles = _styles(z)
         comments = _comments(z)
 
     paras = list(doc.iter(W + "p"))
+    if not paras and "".join(doc.itertext()).strip():
+        raise KeyError("text present but no readable Word paragraphs")
     para_text = ["".join(_run_text(r) for r, _ in _walk_runs(p)) for p in paras]
     summary_start, summary = parse_summary(para_text)
     limit = summary_start if summary_start is not None else len(paras)
@@ -194,8 +300,10 @@ def extract(path: Path) -> dict:
     # ---- encoding 1: OOXML tracked changes (all parts) ---------------------
     tracked = []
     authors = {}
-    para_mark_revisions = 0
+    para_mark_revisions = row_revisions = 0
     for part_name, root in part_roots:
+        row_revisions += sum(1 for tr in root.iter(W + "tr")
+                             if _mark_revision(tr.find(W + "trPr")))
         for idx, p in enumerate(root.iter(W + "p")):
             pPr = p.find(W + "pPr")
             if pPr is not None:
@@ -224,41 +332,30 @@ def extract(path: Path) -> dict:
     # Gate on a positive deletion signal instead — a compare output that contains
     # insertions essentially always contains at least one deletion — and prefer
     # double underline when the document uses it.
-    strike_runs, dbl_colored, cand_ins = [], [], []
-    for idx, p in enumerate(paras[:limit]):
-        for run, kind in _walk_runs(p):
-            if kind:
-                continue  # already captured as a real tracked change
-            f = _run_format(run)
-            txt = _run_text(run)
-            if not txt.strip():
-                continue
-            if f["style"] == "Hyperlink":
-                continue
-            if f["strike"]:
-                strike_runs.append((idx, txt, f["color"]))
-            elif f["underline"] and f["color"] not in NEUTRAL_COLORS:
-                cand_ins.append((idx, txt, f["color"], f["underline"]))
-                if f["underline"] == "double":
-                    dbl_colored.append((idx, txt, f["color"]))
-
-    compare_mode = bool(strike_runs) or len(dbl_colored) >= 3
+    plain = []  # (part, para, text, format) of every run that is not a tracked change
+    for part_name, root in part_roots:
+        for idx, p in enumerate(root.iter(W + "p")):
+            if part_name == "word/document.xml" and idx >= limit:
+                break
+            for run, kind in _walk_runs(p):
+                txt = _run_text(run)
+                if not kind and txt.strip():
+                    plain.append((part_name, idx, txt, _run_format(run, styles)))
+    strikes = [x for x in plain if x[3]["strike"]]
+    doubles = [x for x in plain if _format_kind(x[3], True) == "INSERT"]
+    compare_mode = bool(strikes) or len(doubles) >= 3
+    prefer_double = bool(doubles)
     formatted = []
     if compare_mode:
-        prefer_double = bool(dbl_colored)
-        for idx, txt, color in strike_runs:
-            formatted.append({"part": "word/document.xml", "para": idx,
-                              "kind": "DELETE", "text": txt, "color": color})
-        for idx, txt, color, uval in cand_ins:
-            if prefer_double and uval != "double":
-                continue
-            formatted.append({"part": "word/document.xml", "para": idx,
-                              "kind": "INSERT", "text": txt, "color": color})
-        formatted.sort(key=lambda r: r["para"])
+        for part_name, idx, txt, f in plain:
+            kind = _format_kind(f, prefer_double)
+            if kind:
+                formatted.append({"part": part_name, "para": idx, "kind": kind,
+                                  "text": txt, "color": f["color"]})
 
     # ---- classify ----------------------------------------------------------
     encodings = []
-    if tracked:
+    if tracked or para_mark_revisions or row_revisions:
         encodings.append("ooxml-tracked-changes")
     if formatted:
         encodings.append("compare-tool-formatting")
@@ -269,8 +366,9 @@ def extract(path: Path) -> dict:
         encodings = ["clean"]
 
     name_expects = bool(EXPECT_REVISIONS_RE.search(path.name))
-    is_clean = not revisions and not comments
-    ambiguous = is_clean and (name_expects or summary_start is not None)
+    is_clean = encodings == ["clean"]
+    marker_seen = any(m in t.lower() for t in para_text for m in SUMMARY_MARKERS)
+    ambiguous = is_clean and (name_expects or marker_seen)
 
     def _count(kind):
         return sum(1 for r in revisions if r["kind"] == kind)
@@ -288,10 +386,12 @@ def extract(path: Path) -> dict:
         "delete_runs": _count("DELETE"),
         "move_runs": _count("MOVE-TO") + _count("MOVE-FROM"),
         "paragraph_mark_revisions": para_mark_revisions,
+        "row_revisions": row_revisions,
+        "prefer_double": prefer_double,
         "comment_count": len(comments),
         "authors": authors,
         "revision_colors": {
-            "deletion": sorted({c for _, _, c in strike_runs if c}),
+            "deletion": sorted({x[3]["color"] for x in strikes if x[3]["color"]}),
             "insertion": sorted({r["color"] for r in formatted
                                  if r["kind"] == "INSERT" and r.get("color")}),
         },
@@ -317,6 +417,9 @@ def render(res: dict, quiet: bool = False) -> str:
     if res["paragraph_mark_revisions"]:
         add("Para-mark revs    : {} (paragraph splits/merges — counted separately "
             "from text runs)".format(res["paragraph_mark_revisions"]))
+    if res["row_revisions"]:
+        add("Table-row revs    : {} (whole rows inserted or deleted)".format(
+            res["row_revisions"]))
     if res["comment_count"]:
         add("Comments          : {}".format(res["comment_count"]))
     if res["authors"]:
@@ -396,62 +499,87 @@ KNOWN_FLAGS = {"--json", "--quiet", "--text"}
 def marked_text(path: Path, res: dict) -> str:
     """Whole document as text with each revision marked where it sits.
 
-    For a reader that cannot open a .docx (the psa-redline-checker agent). Formatting is
-    read as a revision only when extract() classed the file as compare-tool output, and by
-    the same rules, so this view and the revision list cannot disagree.
+    For a reader that cannot open a .docx (the psa-redline-checker agent). Uses the same
+    run, format and paragraph-number rules as extract(), so it matches the revision list.
     """
     compare = "compare-tool-formatting" in res["encodings"]
     out = ["FILE: {}".format(res["file"]),
-           "ENCODING: {}".format(", ".join(res["encodings"]))]
+           "ENCODING: {}".format(", ".join(res["encodings"])),
+           "COUNTS: {} revision runs, {} paragraph-break revisions, {} table-row revisions, "
+           "{} comments".format(res["revision_count"], res["paragraph_mark_revisions"],
+                                res["row_revisions"], res["comment_count"])]
     if res["ambiguous"]:
-        out.append("AMBIGUOUS: reads clean but should not be. Do not report as unchanged.")
-    out.append("Marks: [INSERT: ] [DELETE: ] [MOVE-FROM: ] [MOVE-TO: ]. (auto-number) = Word "
-               "generates the section number, so it is not in this text; cite by paragraph.")
+        out.append("AMBIGUOUS: reads clean but its name or content says it should not be. "
+                   "Not reviewable until someone opens the file by eye.")
+    out.append("MARKS: {{INSERT: }} {{DELETE: }} {{MOVE-FROM: }} {{MOVE-TO: }}; square brackets "
+               "are the contract's own or a placeholder. (auto-number) = Word generates the "
+               "section number, so it is not in this text; cite by [para n].")
     with zipfile.ZipFile(path) as z:
-        roots = [(n, ET.fromstring(z.read(n))) for n in _parts(z)]
-    prefer_double = compare and any(
-        kind is None and f["underline"] == "double" and f["color"] not in NEUTRAL_COLORS
-        and f["style"] != "Hyperlink" and not f["strike"] and _run_text(run).strip()
-        for name, root in roots if name == "word/document.xml"
-        for p in list(root.iter(W + "p"))[:res["content_paragraphs"]]
-        for run, kind in _walk_runs(p) for f in (_run_format(run),))
+        roots = [(n, _read(z, n)) for n in _parts(z)]
+        styles = _styles(z)
     for name, root in roots:
         out.append("\n=== {} ===".format(name))
+        where = {}  # paragraph -> cell, row-revision or note label; inner tables win
+        for n, tbl in enumerate(root.iter(W + "tbl"), 1):
+            for ri, tr in enumerate(tbl.findall(W + "tr"), 1):
+                rev = _mark_revision(tr.find(W + "trPr"))
+                for ci, tc in enumerate(tr.findall(W + "tc"), 1):
+                    label = "[table {} row {} col {}] ".format(n, ri, ci)
+                    for p in tc.iter(W + "p"):
+                        where[p] = label + ("{{ROW " + rev + "}} " if rev else "")
+        for kind in ("footnote", "endnote"):
+            for note in root.iter(W + kind):
+                for p in note.iter(W + "p"):
+                    where[p] = "[{} {}] ".format(kind, note.get(W + "id"))
         for i, p in enumerate(root.iter(W + "p")):
+            body = name != "word/document.xml" or i < res["content_paragraphs"]
             pieces = []  # [kind, text], adjacent runs of one kind merged
             for run, kind in _walk_runs(p):
                 txt = _run_text(run)
                 if not txt:
                     continue
-                if (kind is None and compare and txt.strip()
-                        and name == "word/document.xml" and i < res["content_paragraphs"]):
-                    f = _run_format(run)
-                    if f["style"] == "Hyperlink":
-                        pass
-                    elif f["strike"]:
-                        kind = "DELETE"
-                    elif (f["underline"] and f["color"] not in NEUTRAL_COLORS
-                          and (f["underline"] == "double" or not prefer_double)):
-                        kind = "INSERT"
+                f = _run_format(run, styles)
+                if kind is None and compare and body and txt.strip():
+                    kind = _format_kind(f, res["prefer_double"])
+                elif kind in ("INSERT", "MOVE-TO") and f["strike"]:
+                    kind += ", STRUCK"
                 if pieces and pieces[-1][0] == kind:
                     pieces[-1][1] += txt
                 else:
                     pieces.append([kind, txt])
-            line = "".join("[{}: {}]".format(k, t) if k else t for k, t in pieces)
+            line = "".join("{{" + k + ": " + s + "}}" if k else s for k, s in pieces)
+            pPr = p.find(W + "pPr")
+            mark = _mark_revision(pPr.find(W + "rPr")) if pPr is not None else ""
+            if mark:
+                line += "{{PARAGRAPH BREAK " + mark + "}}"
             if not line.strip():
                 continue
-            pPr = p.find(W + "pPr")
-            auto = pPr is not None and pPr.find(W + "numPr") is not None
-            out.append("P{}: {}{}".format(i + 1, "(auto-number) " if auto else "", line))
+            auto = False
+            if pPr is not None:
+                ps = pPr.find(W + "pStyle")
+                chain = _style_chain(styles, ps.get(W + "val") if ps is not None else None)
+                auto = pPr.find(W + "numPr") is not None or any(
+                    s.find(W + "pPr/" + W + "numPr") is not None for s in chain)
+            out.append("[para {}] {}{}{}".format(
+                i, where.get(p, ""), "(auto-number) " if auto else "", line))
     if res["comments"]:
         out.append("\n=== comments ===")
         out += ["{}: {}".format(c["author"], c["text"]) for c in res["comments"]]
-    return "\n".join(out)
+    return "\n".join(out) + "\n"
 
 
 def main(argv: list) -> int:
-    args = [a for a in argv[1:] if not a.startswith("--")]
-    flags = {a for a in argv[1:] if a.startswith("--")}
+    rest, out_path = list(argv[1:]), None
+    if "--out" in rest:
+        i = rest.index("--out")
+        value = rest[i + 1] if i + 1 < len(rest) else ""
+        if "--text" not in rest or not value.lower().endswith(".txt"):
+            print("error: --out needs --text and a .txt file name", file=sys.stderr)
+            return 3
+        out_path = Path(value)
+        del rest[i:i + 2]
+    args = [a for a in rest if not a.startswith("--")]
+    flags = {a for a in rest if a.startswith("--")}
     unknown = flags - KNOWN_FLAGS
     if unknown:
         print("error: unknown flag(s): {}".format(", ".join(sorted(unknown))),
@@ -471,11 +599,16 @@ def main(argv: list) -> int:
               file=sys.stderr)
         return 3
 
+    # Contracts carry characters a cp1252 console cannot encode; without this the report crashes.
+    if hasattr(sys.stdout, "reconfigure"):
+        sys.stdout.reconfigure(encoding="utf-8")
     if "--text" in flags:
-        # Contracts carry characters a cp1252 console or redirect cannot encode.
-        if hasattr(sys.stdout, "reconfigure"):
-            sys.stdout.reconfigure(encoding="utf-8")
-        print(marked_text(path, res))
+        text = marked_text(path, res)
+        if out_path is not None:
+            out_path.write_text(text, encoding="utf-8")
+            print("wrote {} ({})".format(out_path, ", ".join(res["encodings"])))
+        else:
+            print(text)
     elif "--json" in flags:
         res.pop("paragraphs", None)
         print(json.dumps(res, indent=2))
@@ -484,7 +617,7 @@ def main(argv: list) -> int:
 
     if res["ambiguous"]:
         return 2
-    return 0 if (res["revision_count"] or res["comment_count"]) else 1
+    return 1 if res["encodings"] == ["clean"] else 0
 
 
 if __name__ == "__main__":
