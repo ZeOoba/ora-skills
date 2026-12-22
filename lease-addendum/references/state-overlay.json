@@ -91,7 +91,7 @@
     },
     "notice_requirements": {
       "statute_cite": "Md. Code Ann., Real Prop. § 8-209",
-      "plain_language_rule": "§ 8-209's 90/60/7-day rent-increase notice requirement applies ONLY to residential leases (§ 8-209(a)(1)). No general Maryland statute was found imposing notice obligations on a commercial lease term/rent change. This is a negative finding within Real Property Title 8; it does not rule out a Howard County commercial-tenant ordinance, which was not separately checked.",
+      "plain_language_rule": "§ 8-209's 90/60/7-day rent-increase notice requirement applies ONLY to residential leases (§ 8-209(a)(1)). No general Maryland statute was found imposing notice obligations on a commercial lease term/rent change. This is a negative finding within Real Property Title 8; it does not rule out a county commercial-tenant ordinance, which was not separately checked.",
       "primary_source_url": "https://mgaleg.maryland.gov/mgawebsite/Laws/StatuteText?article=grp&section=8-209",
       "verified_date": "2026-08-14",
       "confidence": "UNVERIFIED — counsel confirmation required (negative finding, not an exhaustive Title 8 + county-ordinance canvas)"
@@ -103,7 +103,7 @@
       "verified_date": "2026-08-14",
       "confidence": "UNVERIFIED — counsel confirmation required (citation corroborated only via secondary sources; primary text not personally loaded)"
     },
-    "sources_consulted": "mgaleg.maryland.gov (official Maryland General Assembly statute text) for all Real Property and Courts & Judicial Proceedings citations, independently re-verified for this skill against the two 2026-08-14 Howard County-deal seed citations in the build prompt -- both corrected (cumulative-term-from-commencement flagged as gloss, seal-placement rule corrected to entity-signer-specific case law, not blanket statute). Md. Rule 2-611 sourced from mdcourts.gov attempt + secondary corroboration only."
+    "sources_consulted": "mgaleg.maryland.gov (official Maryland General Assembly statute text) for all Real Property and Courts & Judicial Proceedings citations, independently re-verified for this skill against the two 2026-08-14 seed citations in the build prompt -- both corrected (cumulative-term-from-commencement flagged as gloss, seal-placement rule corrected to entity-signer-specific case law, not blanket statute). Md. Rule 2-611 sourced from mdcourts.gov attempt + secondary corroboration only."
   },
   "MO": {
     "state_name": "Missouri",

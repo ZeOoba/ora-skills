@@ -12,15 +12,15 @@ Input JSON: a list of objects, each with any of
     sf          (optional)  square feet
     status      (optional)  Lease Status from Notion
     expires     (optional)  ISO lease expiration
-    source      (optional)  "Subject property" / "Adjacent - 2018 Zettler Rd" / free text
+    source      (optional)  "Subject property" / "Adjacent - 200 Example Way" / free text
     basis       (optional)  why excluded; defaults by source
 
 Usage:
     python3 build_excluded_prospects.py \
-        --property "2000-2002 Zettler Rd, Columbus, OH 43232" \
-        --parcel "010-015487-00" \
+        --property "100 Example Way, Anytown, OH 43000" \
+        --parcel "000-000000-00" \
         --owner "EXAMPLE OWNER LLC" \
-        --broker "Cushman & Wakefield U.S., Inc." \
+        --broker "Example Brokerage, Inc." \
         --tenants tenants.json \
         --free-days 90 \
         --out "Exhibit A - Excluded Prospects.docx"

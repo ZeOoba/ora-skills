@@ -13,7 +13,7 @@ Mechanics encoded here (see SKILL.md "DOCX build mechanics"):
   - Times New Roman 12pt BODY. The letterhead block (firm name, landlord entity,
     title, property address) uses the ORA Institutional Style Guide (EB Garamond /
     DM Sans, Navy #1B2A4A) -- sourced from one ORA addendum
-    (29000 Information Lane, 2026-08), the one file in the corpus that carries a
+    (2026-08), the one file in the corpus that carries a
     branded letterhead. Gabriel's instruction (2026-08-14): 95% of real addenda
     match the terser pattern for CONTENT (one-line
     recital, table-per-clause, plain-text signature-page marker) -- that stays
@@ -31,7 +31,7 @@ Mechanics encoded here (see SKILL.md "DOCX build mechanics"):
     convention every real ORA addendum in the corpus currently uses (confirmed via
     lastRenderedPageBreak-only, no w:br, across all five reviewed files).
   - docProps Title set explicitly to the ordinal every build -- the fix for the
-    cloned-template metadata-drift defect found in 9050 Red Branch Rd (see
+    cloned-template metadata-drift defect found in one reviewed addendum (see
     event_log.md, 2026-08-14).
 """
 
@@ -85,7 +85,7 @@ def _styled_run(paragraph, text, font="EB Garamond", size=11, bold=False, italic
 
 def add_letterhead(doc, cfg):
     """Centered letterhead block -- typography sourced verbatim from one
-    ORA addendum (29000 Information Lane, 2026-08), the one file in
+    ORA addendum (2026-08), the one file in
     the corpus that carries one. Firm name / title in DM Sans bold Navy; landlord
     entity / property address in EB Garamond italic. Scope is letterhead + margins
     only (Gabriel, 2026-08-14) -- this does not change the body font below it."""

@@ -2,9 +2,8 @@
 
 **STATUS: PROPOSED. NOT RATIFIED.**
 
-Drafted from the Standard Paving & Concrete proposal 26-9465-1 (dated 8/28/2026,
-Technology Commons, 29000 Information Ln, Easton MD — mill patching, sealcoat and
-striping, $75,223). These are the review standard this skill applies and the
+Drafted from one contractor's paving proposal for an ORA property in Maryland
+("the seed proposal": mill patching, sealcoat and striping). These are the review standard this skill applies and the
 recommendations it presents. They are **not** settled ORA policy — unlike the
 SP-1 … SP-16 listing positions ratified 2026-08-17. Do not describe any VC
 position as ratified until Gabriel records ratification here and in
@@ -24,12 +23,12 @@ instrument and goes to `legal-intelligence`.
 ## VC-1 — The contracting Owner is the property entity; the manager signs as disclosed agent
 *Checks: V01, V02*
 
-The seed proposal names **Thomas Park Management** as Client, with an acceptance
+The seed proposal names **the property manager** as Client, with an acceptance
 block that collects a signature and a title on blank lines and identifies no
 entity. The terms then provide that no provision confers any remedy upon any
 person or entity that is not a party. Read together, the one-year warranty, the
 indemnity, and every payment remedy run to the property manager — not to the ORA
-entity that owns Technology Commons, pays the $75,223, and will still own the
+entity that owns the property, pays the invoice, and will still own the
 asphalt after the management agreement turns over.
 
 This is the highest-frequency defect in vendor paper because the manager, not
@@ -132,11 +131,11 @@ the same place as the grant. Delete the matrix or make it expressly subordinate.
 ## VC-6 — Price is firm through the actual work window; escalators are capped and two-way
 *Checks: V11, V12, V14*
 
-The seed proposal holds pricing for 30 days from 8/28/2026 and provides that
+The seed proposal holds pricing for 30 days from its date and provides that
 work after that date may be renegotiated at the contractor's option — while also
 carrying an uncapped liquid-asphalt index escalator and an uncapped diesel
-surcharge. Mill patching of 2,590 SY plus 10,100 SY of sealcoat will not be
-scheduled and completed by 9/27. The quoted $75,223 is a floor.
+surcharge. Work of that size will not be scheduled and completed inside the
+30 days. The quoted price is a floor.
 
 **Position.**
 
@@ -316,7 +315,7 @@ mobilization, with the reciprocal reschedule credit at VC-8.
 *Checks: V26, V27*
 
 Governing law and venue must match the state where the property sits. The seed
-form specifies Maryland law and Maryland courts for a Talbot County asset, which
+form specifies Maryland law and Maryland courts for a Maryland asset, which
 **conforms** — this is the one check the seed passes, and it is worth confirming
 rather than assuming on a multi-state portfolio where the trade's home form may
 name its own state.
@@ -327,5 +326,5 @@ moment of signature.
 
 **Position.**
 
-> "TECHNOLOGY COMMONS OWNER, LLC, a Maryland limited liability company
+> "EXAMPLE OWNER, LLC, a Maryland limited liability company
 > By: ____________  Name: ____________  Its: Authorized Signatory"

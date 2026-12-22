@@ -3,7 +3,7 @@ name: lease-addendum
 description: "Sole path for amending, extending or modifying an ORA lease already in effect: addendum, amendment, extension, rent change, tenant substitution or novation, premises change, guaranty exhibit. Not new leases (lease-generation) or counterparty paper (legal-intelligence). Draft only; Gabriel sends."
 ---
 
-# Lease Addendum — Oxford Realty Advisors (v1.2.3)
+# Lease Addendum — Oxford Realty Advisors (v1.2.4)
 
 ## BODY TRIGGERS
 
@@ -102,8 +102,8 @@ schedule as a table (ORA's own corpus already does this for every escalating add
   confirm the actual negotiated rate and basis before drafting, don't default silently.
 - **Every row must trace to an operative clause.** A stub or interim period shown in the table
   with no clause granting it is a QC check 2 **BLOCK** defect. This is not hypothetical — it is
-  the exact defect present in the 9050 Red Branch Rd Second Addendum (the acceptance-test file):
-  the table's July–September 2026 stub row has no operative sentence obligating payment.
+  the exact defect present in the acceptance-test file (a real second addendum):
+  the table's stub-period row has no operative sentence obligating payment.
 - **The table caption names who owes rent in each period** when a party change straddles it.
 - **Escalation on the Lease-Year anniversary**, not the calendar year, unless the Prime Lease or
   this addendum states otherwise.
@@ -326,7 +326,8 @@ paragraph the correct numbering/style rather than defaulting to Normal).
 
 ## Changelog
 
-- **v1.2.3 (2026-12-22):** QC checks 2 (row with no operative clause) and 3 (rent arithmetic) are now BLOCK in the script, the table and the text. At HIGH the script still exited 0, so a draft with wrong rent arithmetic passed the gate. The report now prints the reason under a failed check. M3b check numbers corrected. The rent table is now read by cell and column heading (`scripts/rent_schedule.py`): rows that were skipped as unreadable now block, as do gaps, overlaps, rent before the clause starts and a partial-year row with a full annual figure. Period-total stubs, per-SF columns, stated option resets and stated abatements no longer block. Every rent figure in the clause, rents given only in prose, the clause start and the last row's end are now checked too; a table under a cost heading is named, never dropped; an increase with no single yearly rate blocks; a crash in a rent check blocks. More binding wording is accepted ("Accepted binding wording"). A stated rent departs from the rate only on explicit reset wording; a row with no rent needs an abatement of rent for that period; the last line counts the items not compared, and each must be recorded in the QC report. No tolerance, rounding rule or governor constant changed.
+- **v1.2.4 (2026-12-22):** QC checks 2 (row with no operative clause) and 3 (rent arithmetic) are now BLOCK in the script, the table and the text. At HIGH the script still exited 0, so a draft with wrong rent arithmetic passed the gate. The report now prints the reason under a failed check. M3b check numbers corrected. The rent table is now read by cell and column heading (`scripts/rent_schedule.py`): rows that were skipped as unreadable now block, as do gaps, overlaps, rent before the clause starts and a partial-year row with a full annual figure. Period-total stubs, per-SF columns, stated option resets and stated abatements no longer block. Every rent figure in the clause, rents given only in prose, the clause start and the last row's end are now checked too; a table under a cost heading is named, never dropped; an increase with no single yearly rate blocks; a crash in a rent check blocks. More binding wording is accepted ("Accepted binding wording"). A stated rent departs from the rate only on explicit reset wording; a row with no rent needs an abatement of rent for that period; the last line counts the items not compared, and each must be recorded in the QC report. No tolerance, rounding rule or governor constant changed.
+- **v1.2.3 (2026-12-22):** Worked examples and source notes generalised. No procedure, check, threshold, figure used by a tool, or governor constant changed.
 - **v1.2.2 (2026-12-13):** Tenant names removed from script comments and the QC test fixtures (public repo). Builder output and QC results unchanged. No procedure, check, figure or governor constant changed.
 - **v1.2.1 (2026-11-14):** Wording only: dollar figures in the body now read "USD n" with no dollar sign before a digit, because a skill invoked with arguments has every dollar-digit sequence in its body replaced by an argument token (`tools/lint_skill_dollar_args.py`). No value, rule, threshold or constant changed.
 - **v1.2** (2026-11-08) — QC item 3 (rent arithmetic) escalation tolerance tightened (audit
@@ -350,8 +351,8 @@ paragraph the correct numbering/style rather than defaulting to Normal).
 - **v1.0** (2026-08-14) — initial build. Structural model: `loi-generation` (sole-path skill,
   state overlays, mandatory QC gate, versioned DOCX + extractable-text PDF). Doctrine, modules,
   and QC checks specified directly by Gabriel; house-style baseline and the M3b gap it doesn't
-  cover confirmed against five real ORA addenda (1100 Rarig, 2203-2207 Northwood, 29000
-  Information Lane, 9050 Red Branch Rd, 2808 Banwick Rd). State overlay independently verified
+  cover confirmed against five real ORA addenda from five
+  properties. State overlay independently verified
   per-state against primary sources (see `references/state-overlay.json`) -- 6 of 7 states fully
   verified (OH/MD/IN/MO/KS/WI); TN partially verified (2 of 6 items live-confirmed against
   advance.lexis.com before a CAPTCHA gate; the remaining 4 are explicitly marked
@@ -359,7 +360,7 @@ paragraph the correct numbering/style rather than defaulting to Normal).
   mechanics have no reusable prior art in this repo — written net-new, with the asserted-count
   substitution and paragraph-clone patterns ported from `masterlease-jurisdiction-rebase`.
   **Acceptance test PASSED:** `scripts/addendum_qc.py --m3b --state MD` against the original
-  9050 Red Branch Rd Second Addendum draft correctly flags all 8 defects named in the build spec
+  acceptance-test draft correctly flags all 8 defects named in the build spec
   (checks 4/5/6/11/12/16 at BLOCK, checks 2/7 at HIGH -- 10 of 16 checks fail overall, exit 1) and
   clears cleanly against `2026-08-14_..._REVISED_v03.docx`, Gabriel's independently-drafted
   correction (0 BLOCKs, exit 0; the 2 residual findings -- the MD § 3-101(a) recordation advisory

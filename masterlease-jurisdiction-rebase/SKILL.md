@@ -3,7 +3,7 @@ name: masterlease-jurisdiction-rebase
 description: "Use to rebase ORA's state-conformed Master Lease property templates onto a new master revision, add a property or state overlay, or convert a property to NNN. Triggers: new master lease version, rebase the lease templates, jurisdiction overlay. Makes templates; lease-form-qc checks drafted leases."
 ---
 
-# Master Lease Jurisdiction Rebase — Oxford Realty Advisors (v1.11.2)
+# Master Lease Jurisdiction Rebase — Oxford Realty Advisors (v1.11.3)
 
 ## BODY TRIGGERS
 
@@ -140,9 +140,7 @@ practice.
 
 **MD-COL (9050 Red Branch Road, Columbia MD)** is the first and, as of this writing,
 only NNN property (added 2026-08-04). Gabriel confirmed the building runs NNN leases
-building-wide, consistent with an executed suite lease (Suite
-D+E) and the landlord's own NNN form in continuous use across ~16 suites since at
-least 2011. The override rewrites Section 4 (OPERATING COSTS AND TAXES → OPERATING
+building-wide, on the landlord's own NNN form. The override rewrites Section 4 (OPERATING COSTS AND TAXES → OPERATING
 COSTS, TAXES AND INSURANCE) to drop the base-year stop and add an explicit `"Insurance"`
 defined term — the OH-anchored master folds insurance into the generic Operating Costs
 definition, but 9050's own paper always separated Taxes / Insurance / CAM as three
@@ -259,13 +257,13 @@ Entity names (the `entity` field of each `config/properties.json` entry) were so
 Building SF (48,000 / 53,700 / 34,560 / 90,000) from the Portfolio Basis workbook / ORA
 Property Register. Salisbury: **MD SDAT verified 2026-10-06** — three accounts, 2203 **Marvel Road** (09-053646,
 Map 102 P110), 2205 Northwood Dr (09-053654, P111), 2207 Northwood Dr (09-053662, P113), 18,000 SF
-each per SDAT (54,000 vs the 53,700 RSF denominator — denominator unchanged pending Gabriel), ZIP
+each per SDAT, ZIP
 21801. "2203 Northwood Drive" was never a valid address; the MD-SBY `entity` value is
 unchanged (legal name). Easton: SDAT 01-088645 (27,000 SF) + 01-088742 (21,000 SF) = 48,000 SF,
 ZIP 21601 confirmed. Salisbury payee/PM (**2026-10-08, Gabriel: rent paid to the property manager,
-not Landlord**): SVN Miller Commercial Real Estate, 206 East Main Street, Salisbury, MD 21801 (SVN
-staff email signatures, M. Messick 10/2/26 and T. Spicer-Davis 10/6/26); `properties.json` MD-SBY
-`payment_direction` + `pm_block` corrected 2026-10-15 (v1.9), ATTN Brady Smith unchanged. Morrison (OH-MOR): Franklin County parcel 010-208204, 31,200 SF, ZIP 43213. Banwick (OH-BAN, v1.11): parcel 010-181360, 24,000 SF, ZIP 43232. Zettler (OH-ZET, v1.11): building, RSF and parcel are tokens until the denominator conflict is resolved. 9050 Red Branch Road's Howard County SDAT Tax Account No. is unresolved — direct
+not Landlord**): SVN Miller Commercial Real Estate, 206 East Main Street, Salisbury, MD 21801 (from
+the manager's own correspondence); `properties.json` MD-SBY
+`payment_direction` + `pm_block` corrected 2026-10-15 (v1.9), ATTN line unchanged. Morrison (OH-MOR): Franklin County parcel 010-208204, 31,200 SF, ZIP 43213. Banwick (OH-BAN, v1.11): parcel 010-181360, 24,000 SF, ZIP 43232. Zettler (OH-ZET, v1.11): building, RSF and parcel are tokens until the sources are reconciled. 9050 Red Branch Road's Howard County SDAT Tax Account No. is unresolved — direct
 SDAT query did not return content programmatically as of 2026-08-04; left tokenized.
 ZIPs, suites, parcel/tax-account numbers, per-building Northwood RSF, and the Raytown PM
 block are deliberately tokenized: fill at drafting time from the county record or PM
@@ -350,15 +348,15 @@ ANCHOR DRIFT failures follow the same never-loosen rule as `rebase.py`.
 
 **Retention rule:** keep the 6 most recent versions as full inline entries, each capped at ~2,000 characters. Adding a 7th compresses the oldest to a one-line pointer here and moves its full text, newest first, into a `versions/CHANGELOG-vA-vB.md` file named for the range it holds (open a new range file once the latest is closed out; repo-only, excluded from packaging), in the same edit that adds the new entry.
 
-- v1.11.2 (2026-12-22): The v2.8 and v3.1 test fixtures are now the live masters, which were edited in place on 2026-11-25 (landlord signature: Authorized Signatory, was Manager). MD-COL `entity_state` corrected to Delaware to match the pointer file. The stale v2.7 fallback is replaced by a stop when the live folder cannot be read. New tests cover the signature block and the Delaware entity. Output for all eight property templates is text-identical to the live ones. The deposit position now reads as re-ratified 2026-12-10. No anchor, rule or overlay changed.
+- v1.11.3 (2026-12-22): The v2.8 and v3.1 test fixtures are now the live masters, which were edited in place on 2026-11-25 (landlord signature: Authorized Signatory, was Manager). MD-COL `entity_state` corrected to Delaware to match the pointer file. The stale v2.7 fallback is replaced by a stop when the live folder cannot be read. New tests cover the signature block and the Delaware entity. Output for all eight property templates is text-identical to the live ones. The deposit position now reads as re-ratified 2026-12-10. No anchor, rule or overlay changed.
+- v1.11.2 (2026-12-22): Worked examples and source notes generalised. No procedure, check, threshold, figure used by a tool, or governor constant changed. Rebase output unchanged.
 - v1.11.1 (2026-12-13): Tenant, guarantor and landlord names removed from this file, the `rebase.py` comments and the provenance notes in `config/properties.json` (public repo). The `entity` values stay: they print on the leases. Rebase output unchanged. No procedure, check, figure or governor constant changed. Lender names and loan references removed from the provenance notes.
 - v1.11 (2026-12-10): Two Columbus MG-line properties added to `config/properties.json`, so new
-  Sepich deals draft from a property template instead of the last tenant's executed lease.
+  Columbus deals draft from a property template instead of the last tenant's executed lease.
   **OH-BAN** (2800–2826 Banwick Road, Columbus 43232, 24,000 RSF, Franklin County parcel
-  010-181360; sourced from the 2802 Banwick lease). **OH-ZET** (2000–2026 Zettler
-  Road, 43232) keeps building, RSF and parcel as tokens on purpose: one Zettler lease defines
-  2012–2026 Zettler as 16,800 RSF, another a three-parcel 29,542 RSF project, and
-  the rent roll 30,256 SF. Both are home-state (OH; no overlay) with OH-MOR's entity, PM and payment
+  010-181360). **OH-ZET** (2000–2026 Zettler
+  Road, 43232) keeps building, RSF and parcel as tokens on purpose: the
+  sources disagree. Both are home-state (OH; no overlay) with OH-MOR's entity, PM and payment
   facts. Tests: `MG_ADDED_KEYS` joins the config and `--all` emit checks but not v3.0 text parity
   (no v3.0_expected fixture); `--all` on v3.1 now emits 6 MG templates. Rebasing the production
   v3.1 master reproduces the canonical Morrison template exactly (0 differing lines). No anchor,

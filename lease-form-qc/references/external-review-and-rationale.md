@@ -60,17 +60,14 @@ Three external models reviewed template v2.2 on 2026-08-03. Lessons that general
 
 ## Why this exists
 
-An audit on 2026-08-03 scanned six ORA-form leases spanning 2021–2026 (386 Morrison
-08-2021, 410 Morrison 11-2022, 2822 Banwick 04-2025, 420 Morrison 10-2025, 2018
-Zettler 02-2026, 388 Morrison 08-2026). Result: **each failed 34–36 of the
-original 39 checks** (39 of 42 current checks for the 388 Morrison 08-2026 lease). Defects are
+An audit on 2026-08-03 scanned six ORA-form leases spanning 2021–2026, across
+several properties. Result: **each failed 34–36 of the
+original 39 checks** (39 of 42 current checks for the newest of them). Defects are
 inherited from the base form, not introduced deal by deal. The SharePoint lease
 library holds ~106 documents on this form.
 
-Root cause: **cross-property contamination.** The Zettler building block (ZIP 43232)
-was pasted into Morrison Road paper (correct ZIP 43213 — verified against Franklin
-County Auditor parcel 010-208204, ZIPCD 43213, BLDGAREA 31,200) sometime between 2022
-and 2025, and propagated forward. New leases were being spun from the last executed
+Root cause: **cross-property contamination.** One property's building block, ZIP included, was pasted
+into another property's paper and propagated forward. New leases were being spun from the last executed
 lease rather than a controlled master, so every correction died with the deal it was
 made on. The template now cites the county parcel number in the building description
 — keep that pattern for every property.

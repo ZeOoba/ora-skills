@@ -42,9 +42,9 @@ Folder: the property deal folder. Naming follows the deal-file schema
 
 - [ ] ⚠ **7. Countersigned PDF** with both signatures visible.
       *Why it goes missing:* an Adobe Sign Final Audit Report evidences only the
-      parties who signed **through** the Adobe transaction. On the Livingston
-      agreement the audit trail shows Owner's e-signature on 2026-04-21 and
-      nothing else; the broker applied a signature image dated 2026-05-04 outside
+      parties who signed **through** the Adobe transaction. On one
+      reviewed agreement the audit trail shows Owner's e-signature and nothing
+      else; the broker applied a signature image outside
       the transaction. The audit report therefore does not evidence the broker's
       execution, and a file holding only the audit report is missing half the
       agreement. **Retain the countersigned PDF as the operative record.**

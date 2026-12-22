@@ -3,7 +3,7 @@ name: settlement-basis-extraction
 description: "Use to extract HUD-1 or ALTA settlement statement data into a capitalizable-basis register for ORA property entities, incl. OCR of scans, Schedule L reconciliation and 1031 tracking. Triggers: import settlement statements, build the basis register, capitalize closing charges; also at closing."
 ---
 
-# Settlement-Basis Extraction — ORA (v1.6.1)
+# Settlement-Basis Extraction — ORA (v1.6.2)
 
 ## BODY TRIGGERS
 
@@ -185,8 +185,7 @@ land/improvement split (common when the settlement statement itself doesn't
 allocate), flag it immediately in EXCEPTIONS -- "zero land basis, needs
 assessor ratio or appraisal split" -- rather than letting it silently
 capitalize 100% to depreciable improvements. This has been a recurring
-finding (1100 Rarig, and 401 Sunburst's Dorchester County SDAT record showing
-Land Value USD 0) -- treat a missing split as a standing exception category, not
+finding, including county records that show a land value of USD 0 -- treat a missing split as a standing exception category, not
 a one-off.
 
 A USD 0 or blank land line does not mean zero land basis: leave the register
@@ -210,8 +209,8 @@ leg's settlement date and parcel(s), and whether this leg is on the Form
 for the return to create the row). The point of updating both at closing
 time, rather than retroactively, is that a parcel-count mismatch between the
 identification notice and the settlement is visible immediately, not two tax
-seasons later -- this is exactly how the McGregor/Northwood gap in the
-2026-08-17 register went undetected for two years.
+seasons later -- that is how such a
+gap goes undetected.
 
 Run these six standing checks at every closing:
 
@@ -221,13 +220,12 @@ Run these six standing checks at every closing:
    inside or outside the exchange.
 3. Same taxpayer: the vesting entity on the deed must be the exchanger or its
    disregarded entity. Check the operating agreement -- a two-member LLC is
-   not disregarded (one closing vested in a two-member LLC, 90% / 10% per the executed
-   agreement, while a different entity was the exchanger).
+   not disregarded.
 4. Related party: run the seller AND the lender against the ORA affiliate
    list before funding. Section 1031(f) has a two-year lookback.
 5. Boot: any dollar that leaves the QI to anyone other than the seller or
    the settlement agent is presumptively boot (a holdback paid to the
-   settlement agent, as on 6300 Sheriff Road, is the pattern).
+   settlement agent is the pattern).
 6. Basis: replacement property takes carryover basis under Section 1031(d);
    never book cost, and remember basis can carry over twice.
 
@@ -350,6 +348,7 @@ summary in the response.
 
 ## Changelog
 
+- v1.6.2 (2026-12-22): Worked examples and source notes generalised. No procedure, check, threshold, figure used by a tool, or governor constant changed.
 - v1.6.1 (2026-12-13): Entity and member names removed from the same-taxpayer example (public repo). No procedure, check, figure or governor constant changed. Lender name and a property credit example removed.
 - v1.6 (2026-11-25): Added step 10, a twin sweep over the settlement
   folders plus `Taxes Estimated + Returns` and `Loans External`

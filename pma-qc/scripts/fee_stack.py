@@ -8,21 +8,21 @@ headline management rate. It is that the same dollar can carry two or three fees
 when the fee bases are undefined (PM-3, PM-12, PM-13).
 
 Usage:
-    python3 fee_stack.py --collections 480000 --mgmt-pct 4 --mgmt-floor 850 \\
+    python3 fee_stack.py --collections 480000 --mgmt-pct 4 --mgmt-floor 500 \\
         --lease-value 250000 --lease-pct 6 \\
         --capex 120000 --capex-pct 4 \\
         --insurance-billings 300000 --insurance-pct 10 \\
-        [--properties 5] [--floor-per-property] [--hours 20 --hourly-rate 45] \\
+        [--properties 3] [--floor-per-property] [--hours 20 --hourly-rate 45] \\
         [--undefined-base] [--json]
 
 --undefined-base models the exposure when "gross monies collected" is not
 defined: insurance proceeds and capital contributions land in the operating
-account and carry the management fee a second time. That is the KRG form's
+account and carry the management fee a second time. That is the seed form's
 posture and it is the single most expensive undefined term in it.
 
 --floor-per-property applies the monthly minimum per property rather than per
-agreement. On the KRG schedule ($850 x 5 properties) that distinction is worth
-roughly $40,800 a year and the agreement does not resolve it.
+agreement. The distinction is worth floor x 12 x (properties - 1) a year, and the seed form
+does not resolve it.
 """
 
 import argparse

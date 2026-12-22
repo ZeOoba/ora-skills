@@ -3,7 +3,7 @@ name: lease-abstraction-pipeline
 description: "Use to abstract one or many commercial leases (upload, folder, SharePoint, Drive) into ORA's structured fields and update the rent roll. Triggers: abstract this lease, extract lease terms, process the lease folder, run the lease pipeline, update rent roll from leases. Runs unattended; no pausing."
 ---
 
-# Lease Abstraction Pipeline — Oxford Realty Advisors (v2.10.1)
+# Lease Abstraction Pipeline — Oxford Realty Advisors (v2.10.2)
 
 ## BODY TRIGGERS
 
@@ -60,8 +60,8 @@ Any document on the `OCR` path is subject to STEP 2A below and cannot be reporte
 
 ## STEP 2A — MANUSCRIPT-AMENDMENT SWEEP (mandatory for every `OCR` document)
 
-> Origin: 2026-08-21, Pursuit P-01 (Cincinnati-area). A lease term of "May 31, 2030" was struck through in ink and replaced by
-> hand with "2027", the paragraph circled and initialed. Tesseract transcribed the typed layer and dropped the manuscript
+> Origin: one 2026 acquisition. A typed lease expiry date was struck through in ink and replaced by
+> hand with one three years earlier, the paragraph circled and initialed. Tesseract transcribed the typed layer and dropped the manuscript
 > change with no signal that anything was missing. An IC memo and a full IRR model were rebuilt around a rollover trough
 > that does not exist, and were published before Gabriel caught it. The same sweep then found four more hand changes OCR
 > had missed — including that the base lease in the file was **unexecuted**.
@@ -87,8 +87,8 @@ sees none of it. Never report a field from an `OCR` document until the page imag
 
 **Execution check (run on every document, not only OCR ones).** Inspect the signature block and record `EXECUTION_STATUS`
 = `EXECUTED` | `UNEXECUTED` | `PARTIALLY_EXECUTED` | `INDETERMINATE`. A file copy with blank signature lines is a
-transmittal draft, not a lease — at Pursuit P-01 the 2020 base lease was unsigned, struck diagonally, and annotated
-"Lease Sent 7/14/20", while the amendment that amends it by reference was fully executed. Where an amendment recites a
+transmittal draft, not a lease — in one 2026 acquisition the base lease was unsigned, struck diagonally, and marked by hand
+as sent, while the amendment that amends it by reference was fully executed. Where an amendment recites a
 base lease or renewal that is absent or unexecuted, flag the **chain gap** explicitly and name every missing instrument.
 
 For a **TEXT_LAYER or DOCX** document, the signature block is ordinary extracted text and this check is satisfied by
@@ -162,7 +162,7 @@ Extract every field. Mark `NOT FOUND` if absent.
 | 31 | CAM Recovery Type — classify from Field 19's CAM structure language plus Field 18's lease type into exactly one of: "Full CAM + Tax + Insurance", "Tax Only", "Capped CAM", "Uncapped CAM", "NNN — All Pass-Through", "Gross — No Recovery", "Partial Recovery" (these 7 values are live options on the Notion Tenant Database's CAM Recovery Type field — do not invent a new option). The live select also has an 8th option, literally named "Direct-Pay Net — No Recovery Article", which looks malformed: keep classifying into the 7 values above and never into the 8th until Gabriel confirms its name. Inference guide: Lease Type=Gross with no CAM/tax passthrough language -> Gross — No Recovery. Lease Type=NNN with full CAM+tax+insurance passthrough and no cap mentioned -> NNN — All Pass-Through (or Uncapped CAM if the lease frames it as CAM specifically, not full NNN). Any "controllable expense cap" or "cap of X% per year" language -> Capped CAM. Tenant pays only real estate tax reimbursement, no CAM -> Tax Only. Passthrough applies to only some categories (e.g. CAM but not insurance) -> Partial Recovery. If the language doesn't clearly map to one option, mark NOT FOUND and flag for manual review rather than guessing — same discipline as every other field. |
 | 32 | Tenant Pro-Rata Share — the tenant's % share of building/project CAM pool (usually stated as "Tenant's Proportionate Share" or a ratio of Field 6 Rentable SF to total building/project SF). Extract the stated percentage if given; if only the ratio/SF figures are given, calculate it and flag as CALCULATED (not stated) in output. NOT FOUND if neither is present. |
 
-### PARKING (v2.8 addition — closes a gap found 2026-09-28 at 9620 State Route 350)
+### PARKING (v2.8 addition — closes a gap found 2026-09-28)
 
 | # | Field |
 |---|---|
@@ -376,11 +376,12 @@ See `references/extraction-edge-cases.md` for guidance on:
 
 ## Changelog
 
-- v2.10.1 (2026-12-22): STEP 1 uses the path Gabriel gives first, then uploads, then the standing SharePoint folder. New STEP 6A dispatches `lease-abstract-verifier` before any Notion write; unresolved findings go to Tab 7. Removed the UPLOAD COPY known gap, closed in lease-renewal-pipeline v1.5.1. No field, flag threshold, write-gate rule or governor constant changed.
+- v2.10.2 (2026-12-22): STEP 1 uses the path Gabriel gives first, then uploads, then the standing SharePoint folder. New STEP 6A dispatches `lease-abstract-verifier` before any Notion write; unresolved findings go to Tab 7. Removed the UPLOAD COPY known gap, closed in lease-renewal-pipeline v1.5.1. No field, flag threshold, write-gate rule or governor constant changed.
+- v2.10.1 (2026-12-22): Worked examples and source notes generalised. No procedure, check, threshold, figure used by a tool, or governor constant changed.
 - v2.10 (2026-12-18): STEP 7 rent-roll write gate (decision D32; Gabriel, 2026-12-18, in-turn): abstracts feed the Tenant Database unattended only after OI-414 certification at 100% on critical fields (rent, term, options, recoveries) and ≥97% overall; until then every write is staged in the new Tab 7 (Pending Human Check) for a human check, and the STEP 8 notification reports the gate state. The run itself still completes unattended without pausing. No field definitions, extraction rules or governor constants changed (DSCR 1.25x, LTV 65% per property, 40% aggregate).
 - v2.9.1 (2026-11-14): Wording only: dollar figures in the body now read "USD n" with no dollar sign before a digit, because a skill invoked with arguments has every dollar-digit sequence in its body replaced by an argument token (`tools/lint_skill_dollar_args.py`). No value, rule, threshold or constant changed.
 - v2.9 (2026-11-05): STEP 7 rewritten against the live Tenant Database schema (checked 2026-11-05). The v2.8 mapping wrote property names the database does not have (`Property`, `Suite`, `Lease End`, `Current Rent (monthly)`, `Rent PSF`, `Renewal Options`, `Guaranty`, `Days Until Expiration`, `Flag Count`, `Flag Status`), and its rent rows would have overwritten current rent with Year-1 rent on every update. Now: the match key is `Tenant Name` + `Property Address` + `Suite / Unit`, using `rent-roll-reconciliation`'s Step 4 fuzzy name rule. Field 4 resolves to an existing `Property Address` option, or the tenant is flagged `DATA-GAP` and not written. `Monthly Rent` and `Rent PSF (Annual)` are written on create only, because the rent roll owns current rent, SF and escalation dates. `Personal Guaranty` and `Lease Type` now map onto their live select options. Added `Guarantor Name`, `Security Deposit`, and `Lease Status` on create only, because lease-renewal-pipeline's active scope excludes a row created with a blank status. `Days to Expiration` is a read-only formula and is not written; Flag Count and Flag Status stay in the XLSX (Tab 1). STEP 2 now defines `SOURCE_CLASS` (CANONICAL / ARCHIVE / UPLOAD), which estoppel-request-generation has consumed since its v1.2 but this pipeline never defined; it is carried in Tab 1 and in the STEP 7 source note. Field 31 does not classify into the malformed-looking 8th CAM Recovery Type option until Gabriel confirms its name. No extraction field, derived metric or quality-flag threshold changed. Review corrections applied the same day: the `Personal Guaranty` and `Security Deposit` rows were tightened. Second-round review corrections: matching skips retired rows, normalizes suites, applies rent-roll-reconciliation's suite-boundary and portfolio-wide search rules, and writes nothing on 0 or 2+ candidates; Field 2 goes to `Tenant Legal Entity Name` and `Tenant Name` is create-only; Lease Status is `Active` or blank, never derived `Expired`; lease dates are create or blank-only; rent on create is the period covering today; overwrites need `CANONICAL` + `EXECUTED`; `UPLOAD COPY` note added. Round-2 review corrections: two-plus candidates write nothing; zero candidates run the portfolio-wide search and create only if nothing is found; creating a row requires `EXECUTED` and a current expiration (Gabriel's ruling, "Executed + current only"); `SF` is written from Field 6 on create; the companion SCHEDULED_TASK.md step 5 now points at these rules, and its stale "2.2" and "v1.1" version stamps were dropped. No scored or governor constant changed.
-- v2.8 (2026-09-28): added Field 33 (Parking terms) and widened Field 24 to capture the assignment/sublet admin fee, whether it is owed if the request is denied, and cost/attorney-fee reimbursement. Origin: 9620 State Route 350 shared-occupancy request — the parking allocation formula and the USD 500 per-request fee were only discoverable by re-reading the full lease, and the Notion Tenant Database had no field for either. STEP 7 now writes two new Tenant Database text fields (`Assignment / Sublet Terms (Lease)`, `Parking Terms (Lease)`) with a mandatory source/execution note. Added one STEP 5 warning cross-referencing occupancy-by-another-party language. Rebuilt the field, metric, flag, XLSX-tab and Notion-mapping tables as proper Markdown tables (the synced copy had them collapsed into run-on text); no field, formula, flag threshold or routing rule from v2.7 changed. Field count 32 -> 33.
+- v2.8 (2026-09-28): added Field 33 (Parking terms) and widened Field 24 to capture the assignment/sublet admin fee, whether it is owed if the request is denied, and cost/attorney-fee reimbursement. Origin: one tenant request — the parking allocation formula and the per-request fee were only discoverable by re-reading the full lease, and the Notion Tenant Database had no field for either. STEP 7 now writes two new Tenant Database text fields (`Assignment / Sublet Terms (Lease)`, `Parking Terms (Lease)`) with a mandatory source/execution note. Added one STEP 5 warning cross-referencing occupancy-by-another-party language. Rebuilt the field, metric, flag, XLSX-tab and Notion-mapping tables as proper Markdown tables (the synced copy had them collapsed into run-on text); no field, formula, flag threshold or routing rule from v2.7 changed. Field count 32 -> 33.
 - v2.7 (2026-08-21, adversarial review): the v2.6 landlord-mismatch flag had no defined source for "owner of record" —
   now checks against `title-exam-abstraction`'s vesting record (added to CROSS-SKILL INTEGRATION), with a provisional
   seller-name fallback when that skill hasn't run yet. The execution check's "run on every document" line had no
@@ -391,7 +392,7 @@ See `references/extraction-edge-cases.md` for guidance on:
 - v2.6 (2026-08-21): manuscript-amendment sweep. New STEP 2A makes a visual page-image review mandatory for every
   OCR-path document before any field is reported, adds an `EXECUTION_STATUS` check and a lease-chain-gap check to every
   document, and adds nine STEP 5 quality flags covering unexecuted counterparts, chain gaps, un-initialed hand changes,
-  landlord-of-record mismatch and natural-person tenants. Origin: Pursuit P-01 (Cincinnati-area) — OCR silently dropped an
+  landlord-of-record mismatch and natural-person tenants. Origin: one 2026 acquisition — OCR silently dropped an
   initialed strike-through that moved a lease expiry by three years, and the published memo and model were both wrong
   until Gabriel caught it. The same sweep then found an unexecuted base lease that four months of file review had missed.
 - v2.5 (2026-08-15): LOW fix (Skill Text Audit finding F9) + new finding (coverage-gap-3, stale file-naming-standard citation). Moved the v2.4/v2.3 changelog prose that had accumulated in the description field down here (both already existed in this section, so the description copies were pure duplication); description now carries a single trailing version tag. Step 6's file-naming citation updated from the archived "ORA Cowork Global Settings v2.0" (2026-06-11) to the current "ORA Cowork Global Operating Prompt v3.0" (2026-07-16) — the underlying three-schema rule is unchanged, only the version/document-name citation; same fix applied to the companion `SCHEDULED_TASK.md`. No extraction field, derived metric, or quality flag changed.
