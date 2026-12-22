@@ -212,7 +212,10 @@ with their true sale date. Key = county + parcel ID + sale date + price.
 **Steps 2-7 describe the weekly job (§9), not the digest.** They record what the
 job's engine pulls, filters, flags and computes, so you can read its rows. A
 digest run never pulls a county: go from Step 1 to Step 8 and read the
-"(Weekly)" databases.
+"(Weekly)" databases. **The digest still applies the reporting rules in Steps 5
+and 7:** leave `NONARMS` and `RATIO-REVIEW` rows out of any median, state the
+excluded count, list `RATIO-REVIEW` rows separately, and print the per-county
+coverage block.
 
 ### 2. Pull the universe, per county
 Scope is Tier A only (Franklin OH, Baltimore Co MD, Polk IA (no source since 2026-11, §9), Cook IL, Indianapolis cluster IN) — the

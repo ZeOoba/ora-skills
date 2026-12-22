@@ -2,7 +2,7 @@
 name: deploy-site
 description: Use when making changes to the oxfordra.net website or deploying updates — build, draft/preview deploy, or production deploy of the site to Netlify.
 user-invocable: true
-allowed-tools: Read Glob Grep Edit Write Bash WebFetch mcp__Claude_Browser__preview_start mcp__Claude_Browser__computer mcp__fcb92c38-3abc-4280-8574-ebaffc3ac03c__netlify-deploy-services-reader mcp__fcb92c38-3abc-4280-8574-ebaffc3ac03c__netlify-deploy-services-updater
+allowed-tools: Read Glob Grep Edit Write Bash WebFetch mcp__Claude_Browser__preview_start mcp__Claude_Browser__computer mcp__fcb92c38-3abc-4280-8574-ebaffc3ac03c__netlify-deploy-services-reader
 ---
 
 # Deploy Site (v1.0.1)
@@ -105,13 +105,15 @@ corrupt the current site. Do not use it; do not "sync" from it.
 7. **Gabriel merges; you do not** (the site repo's `CLAUDE.md` leaves merging to
    him). Only after confirmation, and right before the merge, repeat the
    step 3 SHA check against the SHA that steps 4-5a tested. If anything
-   differs, go back to step 4 and ask again. If it holds, give Gabriel the PR
-   link and `gh pr merge <n> --repo ZeOoba/Website --match-head-commit <sha>`,
-   which refuses if the PR head has moved. The merge is the deploy. Once he has
+   differs, go back to step 4 and ask again. If it holds, give Gabriel
+   `gh pr merge <n> --repo ZeOoba/Website --squash --match-head-commit <sha>`,
+   which refuses if the PR head has moved (the PR page's own button does not). The merge is the deploy. Once he has
    merged, confirm through the Netlify MCP (read only) that the production
    deploy for the merge commit
    published. A direct CLI production deploy (the step 4 command with `--prod`
-   appended) is a fallback only. The autonomy gate blocks it until an override
+   appended) is a fallback only. It needs its own confirmation naming that route,
+   and only if `main` has not moved past the merged PR, or it rolls back newer
+   work. The autonomy gate blocks it until an override
    token exists: use the path, scope and lifetime the block message prints, and
    only on Gabriel's confirmation (never self-create a token in a
    scheduled/headless session — flag and stop instead).

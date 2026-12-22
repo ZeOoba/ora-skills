@@ -114,7 +114,7 @@ Catalog pages from `sitemap.xml` plus repo HTML, excluding `dist/`, `node_module
 3. Edit with the Edit tool; preserve line endings (the repo stores LF, and some working copies are CRLF).
 4. `npm run verify` must exit 0. Then run the local visual check (§2) at desktop and mobile widths.
 5. Commit explicit paths → PR → wait for CI and the Netlify preview → run the **redirect/status proof on the preview**.
-6. Report with evidence. Merge (which deploys, §0) only on Gabriel's per-deploy confirmation, then verify the **served** asset on oxfordra.net before calling it done.
+6. Report with evidence. Gabriel merges (which deploys, §0) after his per-deploy confirmation; hand him the pinned merge command from `deploy-site` step 7, then verify the **served** asset on oxfordra.net before calling it done.
 
 ## 6. Common mistakes (each has happened)
 
