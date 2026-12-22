@@ -5,6 +5,7 @@ Created 2026-10-23 (v4.35). The body of SKILL.md is authoritative; this file is 
 ## Version index
 | Version | Date | Ratifier | Summary (200 chars max) | Constants changed | Evidence ID |
 |---|---|---|---|---|---|
+| v4.89 | 2026-12-22 | Gabriel, by merging this PR | MODES names STAGE 2.10 in SCREEN, UNDERWRITE and FULL; after-tax step uses the MI and DC rows; stale deal-log-refresh warning removed. No rule or governor change. | none | n/a (wording/pointer) |
 | v4.88 | 2026-12-21 | Gabriel, 2026-12-21, in-turn; merge on his yes | STAGE 2.10 CoStar benchmark cross-check: reported flags; pre-1970 reserve default USD 0.50/SF; longer of metro and 9-month lease-up downtime; pre-1970 Phase I DD-Critical. No governor change. | reserve default (pre-1970 only); lease-up downtime default (unsourced deals) | RE-4.88-1..3 |
 | v4.87 | 2026-12-21 | Gabriel, 2026-12-21, in-turn (D58); merge on his yes | Independent-verifier floor moves from Opus 5.5 to Opus 5.6; a PASS dated before 2026-12-21 on 5.5 stays valid. No rule, number or governor change. | none | n/a (tooling; RE-4.79-4) |
 | v4.85 | 2026-12-19 | Gabriel, 2026-12-19, in-turn; merge on his yes | Wording cleanup of replacement-cost notes. No rule or number in force changed. | none | n/a (wording) |
@@ -156,6 +157,14 @@ Fields per the RULE EVIDENCE section of SKILL.md. Values not in the original ent
 | RE-4.30-1 | Ancillary-income abstraction (Rule 9) | 1: Pursuit P-07 (Kansas City), 2026-10-17 (telecom ground lease with many renewal terms; model stopped years short of the outside date) | [UNQUANTIFIED] | ORA-OBSERVED, EVIDENCE: SINGLE-INCIDENT | Next ancillary-income deal |
 
 ## Full entries (v4.36 onward)
+
+**v4.89 (2026-12-22):** **Pointer corrections.** Ratifier: Gabriel, by merging this PR (in-turn yes required).
+1. MODES: the SCREEN and UNDERWRITE chains name STAGE 2.10 (UNDERWRITE's line covers FULL). Its inputs are set before the floors and walk; its flags go in the verdict line and Dashboard. Closes the v4.88 MODES follow-up. SNAPSHOT and COMPS are unchanged because the stage does not name them.
+2. `references/after-tax-step.md`: DC is no longer listed as federal-only, and items 1 and 2 match the `cost-seg-tax-layer` table (MI and DC are PARTIAL rows, reported `[EST]`).
+3. `references/replacement-cost-and-submarkets.md`: removed the note that `deal-log-refresh` step 5 overwrites `Walk Price`, fixed in its v1.2.1.
+- Constants changed: none. DSCR 1.25x, LTV 40% aggregate / 65% per property, scorecard weights, floors and tax rates are unchanged.
+- Rule Evidence: n/a (wording/pointer).
+- Open follow-ups: eval-harness RUN pending (SKILL.md and two operative references changed); re-import this skill together with `deal-log-refresh` v1.2.1.
 
 **v4.88 (2026-12-21):** **CoStar benchmark cross-check (STAGE 2.10).** Ratifier: Gabriel, 2026-12-21, in-turn; merge on his yes. Reconciles text saved on the platform and captured in #448 and #450 (drafted there as v4.86) into the repo.
 1. New STAGE 2.10 in SKILL.md: metro yield tie-break, `LOW-YIELD BAND`, `SMALL-BAY PRICE FLAG`, `BASIS-P75`, `YIELD-GAP`, metro months-to-lease as the lease-up default, no vacancy discount, owner-user exit under 35K SF, no clear-height rule.
