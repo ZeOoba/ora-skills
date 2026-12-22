@@ -15,7 +15,7 @@ Use when Gabriel needs to generate or revise Oxford Realty Advisors' seller-faci
 
 1. Get the Purchase Price and the deal's current ORA walk price from `acquisition-underwriting`. The walk-price item under QC before delivering says which walk counts as current and when a stored one must be re-solved. No walk → run `acquisition-underwriting` first.
 2. **Price above the walk → stop.** Do not build the document; report the gap and the binding floor.
-3. **Next-best-use flag → stop until Gabriel signs off** (Gabriel, 2026-12-22, in-turn). Get the deal's `acquisition-underwriting` STAGE 2.4 result; no result on file → run STAGE 2.4 first. On NEXT-BEST-USE-FLAGGED, name the winning alternative and the gap in bps, and do not build the document until Gabriel signs off in-turn. `UNSOURCED` is not a flag; carry its question to Gabriel.
+3. **Next-best-use flag → stop until Gabriel signs off** (Gabriel, 2026-12-22, in-turn). Get the deal's `acquisition-underwriting` STAGE 2.4 result, at the depth that stage sets for the mode run (a SCREEN covers alternative A only); no result on file → run STAGE 2.4 first. On NEXT-BEST-USE-FLAGGED, name the winning alternative and the gap in bps, and do not build the document until Gabriel signs off in-turn. `UNSOURCED` is not a flag; carry its question to Gabriel.
 
 ## What this produces
 
