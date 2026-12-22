@@ -19,7 +19,7 @@ It reports every encoding present:
 
 ## How insertions are identified
 
-Two notes on how insertions are identified, because the naive test is wrong: section headings and hyperlinks are also underlined and often coloured, so "underlined and coloured" alone reports a clean document as a redline. The script therefore requires a positive deletion signal — at least one strikethrough run — before reading any document in compare mode, prefers double underline where the document uses it, and ignores hyperlink-styled runs.
+Two notes on how insertions are identified, because the naive test is wrong: section headings and hyperlinks are also underlined and often coloured, so "underlined and coloured" alone reports a clean document as a redline. The script therefore requires a positive signal — at least one strikethrough run, or three or more coloured double-underlined runs — before reading any document in compare mode, prefers double underline where the document uses it, and ignores ordinary link styling (a double-underlined link still counts). Strikethrough that is switched off is live text.
 
 ## Reading the compare-tool summary block
 
