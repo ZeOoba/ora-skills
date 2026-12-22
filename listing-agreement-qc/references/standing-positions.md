@@ -1,7 +1,7 @@
 # ORA ratified standing positions — broker listing agreements
 
-**Ratified: Gabriel Goldberg, 2026-08-17**, out of the 2000-2002 Zettler /
-3875-3883 E Livingston comparative review. These are settled ORA policy on any
+**Ratified: Gabriel Goldberg, 2026-08-17**, out of the comparative
+review of two listings on one broker form (Listing A, Listing B). These are settled ORA policy on any
 listing agreement where ORA is the Owner, on any broker's form. Apply by
 default. Do not re-open unless the specific deal presents a reason to depart, and
 record the departure in the deal-terms register when it does.
@@ -14,7 +14,7 @@ enforce it and the replacement language to insert.
 ## SP-1 — One definition of gross sale price, and it is the computation paragraph
 *Checks: L1, L15, L16, L18*
 
-The C&W form carries two. The Rate paragraph says gross sale price "shall include
+The seed form carries two. The Rate paragraph says gross sale price "shall include
 any and all consideration received including but not limited to release of
 existing liabilities." The Computation paragraph — an ORA markup already present
 on both agreements — limits it to (i) cash at closing and (ii) the outstanding
@@ -71,7 +71,7 @@ broker has actually performed on the prospect. Build with
 The form reaches any conveyance where "title is conveyed in any manner" and any
 sale of "any interest." As written that captures a contribution to a new ORA
 entity, an intra-family or estate-planning transfer, a JV recapitalization, a
-deed in lieu, and a condemnation taking — each at 4.00% to 6.00%.
+deed in lieu, and a condemnation taking — each at the full scheduled rate.
 
 **Position.** Insert:
 
@@ -136,12 +136,12 @@ Three separate defects in one clause.
 ## SP-7 — Scope conformance: no orphan lease machinery
 *Checks: L10, L11*
 
-A sale-only instrument must not retain tenant-procurement language. The Zettler
+A sale-only instrument must not retain tenant-procurement language. The Listing B
 draft granted only "the exclusive right to sell," attached no lease rate table,
 and still obligated the broker to "obtain a satisfactory purchaser **and
 tenant(s)**" across six clauses. That is a broker tasked with procuring tenants at
 no agreed price — a colorable quantum meruit claim benchmarked to the sister
-agreement's 5.00% of years 1–5 base rent.
+agreement's lease commission schedule.
 
 **Position.** Strike every tenant reference from a sale-only agreement, and add
 the negative covenant:
@@ -216,8 +216,8 @@ can be secured by more than one property.
 ## SP-12 — Entity names match the county owner-of-record string
 *Check: L20*
 
-The Zettler draft wrote the Owner's name without a comma before `LLC` in the
-preamble and with one in the signature block. The Franklin County Auditor's
+The Listing B draft wrote the Owner's name without a comma before `LLC` in the
+preamble and with one in the signature block. The county auditor's
 owner of record has no comma, which settles it.
 
 **Position.** Conform every instance to the Secretary of State registered name,
@@ -231,10 +231,10 @@ a formatting question.
 *Check: L21*
 
 A hyphenated address range against a single parcel ID must be resolved, not
-assumed. For Zettler the check cleared favorably: parcel 010-015487 returns
-`SITEADDRESS = 2000 - 2002 ZETTLER RD`, `BLDGAREA = 11,160`, `ACRES = 0.916`,
-class `COMMERCIAL WAREHOUSES` — a discrete single-building parcel, distinct from
-2018 Zettler Rd, correctly described. Where it does not clear, list every parcel
+assumed. On Listing B the check cleared favorably: the county
+record returned one discrete single-building parcel whose site address, building
+area and class matched the described Property, distinct from the neighboring
+ORA parcel. Where it does not clear, list every parcel
 ID.
 
 ---
@@ -253,9 +253,9 @@ the document was read.
 ## SP-15 — Commencement is prospective
 *Check: L23*
 
-The Livingston agreement commenced 16 April 2026 and was signed 21 April (Owner)
-and 4 May (broker) — retroactive on both sides, which silently backdates the term
-and the tail. Zettler commences the day after its draft date, which is correct.
+The Listing A agreement commenced before either party signed it — retroactive on
+both sides, which silently backdates the term and the tail. Listing B commences
+the day after its draft date, which is correct.
 
 **Position.** Commencement is the date of full execution or a stated future date.
 Never a date already past.
@@ -272,16 +272,15 @@ BLOCK. Drafted listings are fully filled before they are read for substance.
 
 ## Commission benchmark (context, not a position)
 
-C&W's schedule on both ORA agreements: **6.00%** of gross sale price with a
-cooperating broker, split 3.0 / 3.0; **4.00%** with no cooperating broker.
+The schedule on both reviewed agreements pays a higher total rate, split evenly,
+with a cooperating broker and a lower rate with none.
 
 Two observations, neither yet ratified as a position:
 
-- The 200 bp spread pays the listing broker **more** on a direct deal (4.0%) than
-  on a co-broked one (3.0%), which sits in mild tension with the cooperation
+- That spread pays the listing broker **more** on a direct deal than on its
+  half of a co-broked one, which sits in mild tension with the cooperation
   covenant elsewhere in the agreement.
-- Columbus shallow-bay practice more commonly runs 5.00% co-broked (2.5 / 2.5).
-  On a $1.5M sale the delta between the ORA schedule and that benchmark is
-  approximately **$15,000**.
+- Compare the scheduled co-broked rate with current local shallow-bay practice
+  and state the dollar delta on the expected sale price.
 
 Flagged as a negotiation point for the next engagement, not a defect in this one.

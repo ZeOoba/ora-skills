@@ -5,6 +5,9 @@ Moved VERBATIM from SKILL.md in the v2.12.3 core-first split; the governing core
 
 **Retention rule:** keep the 6 most recent versions as full inline entries, each capped at ~2,000 characters. Adding a 7th compresses the oldest to a one-line pointer here and moves its full text, newest first, into a `versions/CHANGELOG-vA-vB.md` file named for the range it holds (open a new range file once the latest is closed out; repo-only, excluded from packaging), in the same edit that adds the new entry.
 
+### v2.12.14 (2026-12-22) — examples generalised
+- Worked examples and source notes generalised. No procedure, check, threshold, figure used by a tool, or governor constant changed.
+
 ### v2.12.13 (2026-12-21) — LOI conformance compares every rent year; deposit and aggregate read from their own clause
 - **Rent row** compared only Year 1, so a lease with the right first year and wrong later years read CONFORMS. Every row of the register is now compared with the lease row for the same year, in tables and in the form's own M-04 wording. A different figure is a CONFLICT that names the year; two different figures, or a row not stated, is PARTIAL. Year 1 plus the escalation still conforms when the register's rows follow it to the cent and the lease prints no later rows. Option rows and tables of operating costs or termination fees are not read as the primary term. Any other figure stated as rent that the register does not have, a dollar step, or a year split into two rents is PARTIAL, so a layout the check cannot read never passes unseen.
 - **Escalation percent** must be a yearly rent escalation: not "3%" inside "13%", a late charge, a cost cap, a negated, one-time, every-other-year or late-starting step. One the register does not have is PARTIAL, including when it says `none`.
@@ -30,9 +33,7 @@ Moved VERBATIM from SKILL.md in the v2.12.3 core-first split; the governing core
 - Found on a signed lease that was correct. No other check changed.
 
 ### v2.12.8 (2026-12-21) — the Word file is the gate; two PDF follow-ups
-- SKILL.md says the scan that counts before signing is the `.docx`, and a PDF report prints a NOTE (and a `note` key in `--json`) saying so. No check changed.
-- On a PDF, lines lifted as a page footer stay in the text most checks read, so a clause that repeats like a footer below a page number is still checked.
-- Tests: a page that ends a sentence keeps its paragraph break before the next page; on a narrow page FP4 passes a sound lease.
+Full text: `versions/CHANGELOG-v2.12.md`.
 
 ### v2.12.7 (2026-12-19) — footer form version and wrapped premises ZIP read on a PDF
 Full text: `versions/CHANGELOG-v2.12.md`.

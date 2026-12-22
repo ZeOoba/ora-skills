@@ -87,7 +87,7 @@ class TestA1PremisesScope(unittest.TestCase):
         self.assertIn("A1", scan_text(body, declared="v2.7"))
 
     def test_section_1_vs_operating_cost_building_zip_conflict_fails(self):
-        # Shape of the Morrison Road long-form leases: Sec.1 says 43213, the
+        # Shape of an older long-form lease: Sec.1 says 43213, the
         # proportionate-share clause describes the building at 43232.
         body = (
             "DEMISED PREMISES.  Landlord leases to Tenant approximately 1,000 square feet of rentable area in "
@@ -99,7 +99,7 @@ class TestA1PremisesScope(unittest.TestCase):
         self.assertIn("A1", scan_text(body, declared="v2.7"))
 
     def test_old_form_recital_vs_description_conflict_fails(self):
-        # Shape of the pre-ORA Sepich template: description says 43213, recital 43219.
+        # Shape of an older template: description says 43213, recital 43219.
         body = ("Being approximately 1,000 square feet of space, consisting of offices and parking area at "
                 "300 Sample Ave., Columbus, OH 43213\n"
                 "WHEREAS, Tenant desires to lease the premises at 300 Sample Ave. Columbus, Ohio 43219\n")

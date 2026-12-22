@@ -3,7 +3,7 @@
 """
 docx_edit_engine.py — JSON-driven, tracked-change-capable editor for ORA lease DOCX files.
 
-Generalized from the 2026-09-07 Suite 15A (2207 Northwood) build, where it produced a clean
+Generalized from the first end-to-end lease build (2026-09), where it produced a clean
 lease and a validator-clean tracked-change redline from the same op list.
 
 USAGE

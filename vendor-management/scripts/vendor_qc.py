@@ -393,7 +393,7 @@ def _v27(ctx):
     # modification clause of most trade forms; reading it as capacity language
     # for the signature is a false negative on the one check that catches the
     # wrong-entity execution this skill exists to prevent. Verified against the
-    # Standard Paving seed form, where the unscoped version passed a document
+    # paving seed form, where the unscoped version passed a document
     # whose acceptance block names no entity at all.
     m = _re.search(r"accepted:", ctx["t"], _re.I)
     if not m:

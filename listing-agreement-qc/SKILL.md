@@ -3,7 +3,7 @@ name: listing-agreement-qc
 description: "Pre-execution QC gate for broker listing agreements on counterparty paper where ORA is the Owner; run before any listing is signed. Triggers: QC this listing agreement, review the brokerage agreement, exclusive right to sell or lease, commission schedule, compare listing agreements."
 ---
 
-# Listing Agreement QC — counterparty brokerage paper (v1.3.1)
+# Listing Agreement QC — counterparty brokerage paper (v1.3.2)
 
 ## BODY TRIGGERS
 
@@ -19,14 +19,14 @@ counterparty use `legal-intelligence`; for the deal itself use
 
 ## Why this exists
 
-An audit on 2026-08-17 compared the unexecuted **2000-2002 Zettler Rd** sale
-listing (C&W, 8.13.26) against the executed **3875-3883 E Livingston Ave**
-sale-and-lease listing (C&W, 4.21.26). Sentence-level diff result: **every
+An audit on 2026-08-17 compared an unexecuted **sale-only** listing (Listing B)
+against an earlier executed **sale-and-lease** listing on the same broker form
+(Listing A). Sentence-level diff result: **every
 sale-side clause was verbatim identical.** No ORA-negotiated protection had been
 dropped and no commission economics had moved.
 
 The finding was that the *identity* was the problem. Six defects present in the
-Livingston form had been carried forward into a second engagement without
+Listing A form had been carried forward into a second engagement without
 re-examination, and a further six clauses of lease machinery had been left inside
 an instrument whose operative grant is sale-only and whose Schedule of
 Commissions contains no lease rate table.
@@ -40,8 +40,8 @@ Scanner benchmarks (v1.0, 25 checks):
 
 | Document | Failures | Notes |
 |---|---|---|
-| Zettler 8.13.26 (sale only, unexecuted) | **18 of 25** | + L10/L11 lease-residue, L20 entity name, L22 numbering, L24 (header only — L24 also scans the footer as of v1.2, but this file's footer is clean C&W boilerplate) |
-| Livingston 4.20.26 (sale + lease, executed) | **15 of 25** | No lease-residue (has a lease schedule); no L23 on this file. Corrected in v1.2 — see Changelog for the file-identification and re-verification history |
+| Listing B (sale only, unexecuted) | **18 of 25** | + L10/L11 lease-residue, L20 entity name, L22 numbering, L24 (header only — L24 also scans the footer as of v1.2, but this file's footer is clean broker boilerplate) |
+| Listing A (sale + lease, executed) | **15 of 25** | No lease-residue (has a lease schedule); no L23 on this file. Corrected in v1.2 — see Changelog for the file-identification and re-verification history |
 | A fully remediated ORA listing | **0 of 25** | target state |
 
 Anything above 0 on a form ORA has already marked up means a defect survived the markup.
@@ -49,7 +49,7 @@ Anything above 0 on a form ORA has already marked up means a defect survived the
 ## The sixteen ratified standing positions
 
 `references/standing-positions.md` is the canon. Ratified by Gabriel Goldberg
-2026-08-17 out of the Zettler/Livingston comparison. Apply by default; do not
+2026-08-17 out of the Listing A / Listing B comparison. Apply by default; do not
 re-ask unless the deal presents a specific reason to depart. Each scanner check
 cites the position it enforces (SP-1 … SP-16).
 
@@ -121,7 +121,7 @@ Never take the recitals on faith. For an Ohio parcel:
 
 ```bash
 curl -s -G "https://gis.franklincountyohio.gov/hosting/rest/services/ParcelFeatures/Parcel_Features/MapServer/0/query" \
-  --data-urlencode "where=PARCELID='010-015487'" \
+  --data-urlencode "where=PARCELID='<parcel-id>'" \
   --data-urlencode "outFields=PARCELID,OWNERNME1,SITEADDRESS,BLDGAREA,ACRES,CLASSDSCRP,SALEDATE,SALEPRICE" \
   --data-urlencode "returnGeometry=false" --data-urlencode "f=json"
 ```
@@ -131,7 +131,7 @@ endpoint registry. Confirm three things:
 
 1. **Owner of record** matches the Owner named in the preamble, character for
    character. The county string settles which of two internal spellings is
-   correct (Zettler 2026-08-17: the county name has no comma before
+   correct (Listing B: the county name has no comma before
    `LLC` — the signature block's comma was the error, not the preamble).
 2. **Site address and building area** match the described Property. A hyphenated
    address range against a single parcel ID is L21 and must be resolved before
@@ -143,7 +143,7 @@ endpoint registry. Confirm three things:
 ### Step 5 — Build the Excluded Prospects exhibit (SP-2)
 
 ```bash
-python3 scripts/build_excluded_prospects.py --property "2000-2002 Zettler Rd" \
+python3 scripts/build_excluded_prospects.py --property "100 Example Way" \
     --tenants tenants.json --out "Exhibit A - Excluded Prospects.docx"
 ```
 
@@ -172,7 +172,7 @@ routinely missing (agency disclosure form, broker's base template, countersigned
 PDF). Do not mark the listing complete until the countersigned copy is in the
 folder — an Adobe Sign audit report evidences only the party who signed *through
 Adobe*, and a broker who applies a signature image outside the transaction leaves
-no audit trail (confirmed on Livingston 2026-05-04).
+no audit trail (confirmed on Listing A).
 
 ### Step 7 — Report
 
@@ -201,6 +201,7 @@ explicit in-turn confirmation (standing invariant 1).
 
 ## Changelog
 
+- **v1.3.2 (2026-12-22)** — Worked examples and source notes generalised. Printed commission rates, the exposure example and a rate benchmark were removed; the references now say to work these out for the listing under review. The form register is now `references/seed-form-defect-register.md`. No scanner check, ratified position or governor constant changed.
 - **v1.3.1 (2026-12-13)** — Landlord entity names in the examples, references and the `build_excluded_prospects.py` usage text removed or replaced with placeholders (public repo). No procedure, check, figure or governor constant changed. A lender name and its collateral description removed.
 - **v1.3 (2026-08-24)** — Description trimmed to restore headroom (was
   988/1024, headroom 36 -- close-out work-order item 4). Dropped the named
@@ -242,25 +243,18 @@ explicit in-turn confirmation (standing invariant 1).
      non-empty clean header/footer does not false-positive (guards the "quote
      window" false-positive concern separately raised in review).
   4. **Benchmark re-verification.** Re-ran both real benchmark DOCX
-     (read-only, from Gabriel's OneDrive `Business\` deal folders). Zettler
-     8.13.26: unchanged at **18/25** — L24 fires from header text only
-     ("A PROPOSAL FOR ... listing agreement for sale"); the footer is C&W
-     page-numbering boilerplate with no residue, so the footer-scan addition
-     doesn't move this file's count. Livingston: the correct C&W-authored
-     benchmark file is `Listing Agreement for Sale and Lease Clean 4.20.2026
-     - 3875 E Livingston-.docx` (the file-identification correction v1.1
-     already flagged) — re-verified at **15/25**, also unchanged by the
-     footer fix (same reason: clean C&W boilerplate footer). This reconciles
-     the "14/25 vs 15/25" discrepancy v1.1 left open; the benchmark table
-     above is corrected to 15/25 accordingly. **Caution for anyone citing
-     commit `7e88341`'s own message:** it reports "still 18/25 and 7/25" for
-     Zettler/Livingston, but the 7/25 figure was measured against the
-     `Brokerage Agreement -- 3875-3883 E Livingston.docx` file — a
-     Colliers-form brokerage agreement unrelated to the C&W listing this
-     skill's benchmark table documents, not the Livingston listing agreement
-     the table cites. That commit's own conclusion (no regression) still
-     holds for the file it actually checked, but 7/25 is not the number to
-     cite for the Livingston benchmark row — 15/25 is.
+     (read-only). Listing B: unchanged at **18/25** — L24 fires from header
+     text only ("A PROPOSAL FOR ... listing agreement for sale"); the footer is
+     broker page-numbering boilerplate with no residue, so the footer-scan
+     addition doesn't move this file's count. Listing A: the correct benchmark
+     file (the file-identification correction v1.1 already flagged) re-verified
+     at **15/25**, also unchanged by the footer fix (same reason). This
+     reconciles the "14/25 vs 15/25" discrepancy v1.1 left open; the benchmark
+     table above is corrected to 15/25 accordingly. **Caution for anyone citing
+     commit `7e88341`'s own message:** its 7/25 figure was measured against a
+     different broker's agreement, not the Listing A file the table cites. That
+     commit's own conclusion (no regression) still holds for the file it
+     actually checked, but 15/25 is the number to cite for Listing A.
 - **v1.1 (2026-08-17)** — Retrofit onto the shared `tools/ora_doc_qc.py`
   extraction/report module (also used by `pma-qc`). Closes a real false-clean
   bug: the old bespoke `extract()` had no OCR fallback and no minimum-words
@@ -279,10 +273,10 @@ explicit in-turn confirmation (standing invariant 1).
   behavior change: the printed/JSON `SCOPE` line is dropped
   (nothing downstream parsed it — grep-verified) — scope detection still
   drives L10/L11 internally. Re-benchmarked against both v1.0 documents,
-  unchanged: 18/25 (Zettler 8.13.26). Livingston re-check found 15/25 against
-  the actual C&W-authored `... Clean 4.20.2026 ...` file (this table's "14/25"
-  and "4.21.26" predate a file-identification correction and are carried here
+  unchanged: 18/25 (Listing B). Listing A re-check found 15/25 against the
+  correct benchmark file (this table's "14/25" predates a file-identification
+  correction and is carried here
   unedited pending reconciliation — not introduced by this retrofit).
 - **v1.0 (2026-08-17)** — Initial. 25 checks, 16 ratified standing positions,
-  excluded-prospects builder, deal-folder checklist, C&W form defect register.
-  Benchmarked at 18/25 (Zettler 8.13.26) and 14/25 (Livingston 4.20.26).
+  excluded-prospects builder, deal-folder checklist, seed-form defect register.
+  Benchmarked at 18/25 (Listing B) and 14/25 (Listing A).

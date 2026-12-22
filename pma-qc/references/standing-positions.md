@@ -2,8 +2,8 @@
 
 **STATUS: PROPOSED. NOT RATIFIED.**
 
-Drafted 2026-08-17 from the Kohr Royer Griffith Management Agreement review
-(executed 23 December 2020, five Columbus properties). These are the review
+Drafted 2026-08-17 from the review of one executed third-party management
+agreement ("the seed form"). These are the review
 standard this skill applies and the recommendations it presents. They are **not**
 settled ORA policy — unlike the SP-1 … SP-16 listing positions ratified
 2026-08-17. Do not describe any PM position as ratified until Gabriel records
@@ -17,12 +17,12 @@ and the replacement language to insert.
 ## PM-1 — Exclusivity is per-property and severable by service line
 *Checks: P3, P3b*
 
-KRG §1: *"The owner hereby appoints the Agent **exclusively** to rent, lease,
+Seed form §1: *"The owner hereby appoints the Agent **exclusively** to rent, lease,
 operate and manage the above referenced Property."* Four service lines granted in
-one clause, across a five-property Exhibit A, with no severability. The only exit
+one clause, across a multi-property Exhibit A, with no severability. The only exit
 is a 60-day termination of the entire agreement. There is no mechanism to move
 leasing at one building to a specialist broker, or to remove one property on a
-sale, without unwinding management at four others.
+sale, without unwinding management at the others.
 
 **Position.** Three structural changes:
 
@@ -42,9 +42,9 @@ managers. Leasing is the line that must stay severable.
 ## PM-2 — Renewal is affirmative, or the notice deadline is calendared
 *Check: P7*
 
-KRG §1: *"This agreement shall automatically renew for annual periods."* No
-notice requirement, no anniversary review, no rate reset. Six renewals have run
-unexamined since 2020.
+Seed form §1: *"This agreement shall automatically renew for annual periods."* No
+notice requirement, no anniversary review, no rate reset. Several renewals have run
+unexamined.
 
 **Position.** Preferred: *"This agreement may be extended for successive annual
 periods by written agreement of the parties."* If the manager will not move off
@@ -62,8 +62,8 @@ agreement is signed.
 ## PM-3 — "Gross monies collected" is defined and excludes non-revenue receipts
 *Check: P10*
 
-KRG §2(c)(1): *"Four (4%) percent of gross monies collected or $850 monthly,
-whichever is greater."* Undefined. Read literally it reaches security deposits,
+Seed form §2(c)(1): a percentage of *"gross monies collected"* or a fixed monthly
+minimum, whichever is greater. Undefined. Read literally it reaches security deposits,
 insurance and condemnation proceeds, sale and refinancing proceeds, tenant
 improvement allowances funded by Owner, capital contributions, and tax-appeal
 refunds — none of which are operating revenue, several of which are Owner's own
@@ -89,7 +89,7 @@ the manager more when collections go worse.
 
 Two defects in the spending machinery.
 
-**Deficit funding.** KRG §2(b): expenses exceeding receipts are payable by the
+**Deficit funding.** Seed form §2(b): expenses exceeding receipts are payable by the
 15th of the following month, *"Failure of Owner to remit will result in Agent
 charging 1% of total outstanding balance each month that balance remains."* One
 percent monthly, compounding, is **12.68% effective annual** — with no notice
@@ -105,7 +105,7 @@ remit Owner's net proceeds by any date at all.
 > non-compounding, or the maximum rate permitted by law. Agent shall remit net
 > proceeds to Owner by the fifteenth (15th) day of each month."
 
-**Approval thresholds.** KRG §3(b) sets $2,000 per item, unchanged since 2020,
+**Approval thresholds.** Seed form §3(b) sets a fixed per-item figure, unchanged since signing,
 with no aggregate annual cap and no definition of the emergency exception.
 
 > "Agent shall obtain Owner's prior written approval for any expenditure
@@ -121,7 +121,7 @@ Escalate the per-item figure at every renewal or index it.
 ## PM-5 — Interest on Owner's funds belongs to Owner; accounts are segregated
 *Checks: P9, P23*
 
-KRG §3(d): *"If the property management trust account is set up to earn interest,
+Seed form §3(d): *"If the property management trust account is set up to earn interest,
 Owner agrees that any such interest earned shall be kept by the Agent."* Owner's
 money, manager's yield. At meaningful float this is an unpriced fee. §2(c) also
 pre-exculpates the Agent for bank failure while imposing no requirement that
@@ -143,7 +143,7 @@ rules for licensed brokers before conceding the point.
 ## PM-6 — The indemnity does not reach the manager's own negligence
 *Check: P2*
 
-KRG §4(a): Owner *"save[s] the Agent harmless from all damage suits in connection
+Seed form §4(a): Owner *"save[s] the Agent harmless from all damage suits in connection
 with the management of the premises and from liability from injury suffered by
 any person whomsoever,"* names Agent as co-insured on Owner's liability policy,
 and provides that *"The Agent shall not be liable for any error of judgment or
@@ -171,7 +171,7 @@ amending one leaves the other doing the same work.
 ## PM-7 — Owner has audit rights, a budget, and variance reporting
 *Checks: P16, P24*
 
-KRG §2(b) requires monthly statements and nothing else. No right to inspect books
+Seed form §2(b) requires monthly statements and nothing else. No right to inspect books
 and records, no records-retention period, no stated basis of accounting, no
 annual operating budget, no variance reporting, no year-end package, no leasing
 activity report.
@@ -193,8 +193,8 @@ activity report.
 ## PM-8 — Manager carries E&O; bond and insurance certificates are delivered annually
 *Checks: P17, P22*
 
-KRG §2(d) requires a $250,000 fidelity bond on employees handling Owner's monies
-— fixed since 2020, with no obligation to deliver evidence of it, ever. There is
+Seed form §2(d) requires a fixed-amount fidelity bond on employees handling Owner's monies
+— fixed since signing, with no obligation to deliver evidence of it, ever. There is
 no professional liability (E&O) requirement at all, and Owner is required to name
 Agent as co-insured on Owner's own liability policy with no reciprocal naming.
 
@@ -216,7 +216,7 @@ round number carried forward from an old form.
 ## PM-9 — The manager never executes a lease or any instrument in Owner's name
 *Check: P1*
 
-KRG §3(a) authorizes the Agent *"to sign, renew and/or cancel leases"* and to
+Seed form §3(a) authorizes the Agent *"to sign, renew and/or cancel leases"* and to
 *"sign and serve in the name of the Owner such notices as are appropriate."* On
 brokerage paper ORA has already won the opposite position — SP-9, ratified, is a
 flat prohibition on the broker executing anything. The management agreement gives
@@ -237,7 +237,7 @@ execution may not.
 ## PM-10 — Litigation is Owner-approved, Owner-counseled, and cost-capped
 *Check: P6*
 
-KRG §3(a) lets the Agent *"institute and prosecute actions; evict tenants and
+Seed form §3(a) lets the Agent *"institute and prosecute actions; evict tenants and
 recover possession of premises; sue for in the name of the Owner and recover
 rents and other sums due; and when expedient, to settle, compromise, and release
 such actions or suits or reinstate such tenancies."* Unilateral authority to sue,
@@ -260,14 +260,14 @@ Routine evictions can be delegated. Releases cannot.
 ## PM-11 — The leasing fee base is defined, capped, timed, and clawed back; no tail survives
 *Checks: P4, P20, P29*
 
-KRG §2(c)(2): *"Six (6%) percent of gross lease value for original leases.
+Seed form §2(c)(2): a percentage of *"gross lease value for original leases.
 Renewals to be handled by Owner."* "Gross lease value" is undefined — no
 exclusion of option, renewal, or expansion terms, no present-value convention, no
 treatment of free rent or tenant improvement allowances, no cooperating-broker
 split, no payment timing, no clawback if the tenant defaults early. Separately,
 §3(a) permits the Agent to *"utilize a leasing agent to market the premises"*
 under a section whose preamble has **Owner** assume the expense — an outside
-broker at Owner's cost with no offset against the Agent's own 6%.
+broker at Owner's cost with no offset against the Agent's own commission.
 
 The one favorable term is negative: the agreement contains **no post-termination
 commission tail**. That silence should be converted to an express covenant so it
@@ -291,7 +291,7 @@ cannot later be argued in.
    executed after the termination of this agreement."
 6. **Renewals.** Preserve the Owner reservation, and state it broadly: "Renewals,
    extensions, and expansions shall be handled by Owner or by such party as Owner
-   may designate, at no cost to Owner hereunder." The KRG text says only
+   may designate, at no cost to Owner hereunder." The seed-form text says only
    "handled by Owner," which does not clearly permit Owner to use a third party.
 
 ---
@@ -299,7 +299,7 @@ cannot later be argued in.
 ## PM-12 — Capital-project fees are capped and affiliate work is disclosed
 *Checks: P11, P25*
 
-KRG §2(c)(3) charges a construction supervision fee on capital projects *"match[ing]
+Seed form §2(c)(3) charges a construction supervision fee on capital projects *"match[ing]
 the Management fee percentage"* — a second percentage on money that is not
 operating revenue, triggered by the undefined standard of Agent being *"required
 to spend extra time."* Nothing in the agreement requires disclosure when the
@@ -321,14 +321,14 @@ on subcontracted work.
 ## PM-13 — Casualty fees are offset, not stacked; hourly rates escalate
 *Checks: P12, P26*
 
-KRG §2(c)(5) charges *"Ten (10%) percent of gross billings to be collected from
+Seed form §2(c)(5) charges a percentage of *"gross billings to be collected from
 insurer"* on fire/flood rehabilitation. That sits on top of the management fee
 (insurance proceeds arguably fall inside the undefined "gross monies collected"),
 and on top of the construction supervision fee for the same physical work. A
-single $300,000 casualty can carry three separate fees for one project.
+single casualty can carry three separate fees for one project.
 
-§2(c)(4) and §2(c)(6) set $45/hour for court appearances and for sale-support
-duties when KRG is not the listing agent — 2020 rates, uncapped, and in the
+§2(c)(4) and §2(c)(6) set an hourly rate for court appearances and for sale-support
+duties when the manager is not the listing agent — signing-date rates, uncapped, and in the
 latter case a charge that exists only because Owner used a different broker.
 
 **Position.**
@@ -348,22 +348,22 @@ schedule.
 ## PM-14 — Notice provisions exist
 *Check: P19*
 
-KRG §1's only exit is *"60 day written notice"* — to an address the agreement
+Seed form §1's only exit is *"60 day written notice"* — to an address the agreement
 never specifies, by a method it never specifies, effective on a date it never
 defines. The agreement also has no governing law, no venue, no attorney-fee
 provision, and no jury waiver (see P27).
 
 **Position.** A standard notice block: addresses for both parties, delivery by
 hand, nationally recognized overnight courier, or certified mail, effective on
-receipt or refusal, with a copy to counsel and an address-change mechanism. Ohio
-law, Franklin County venue, prevailing-party fees.
+receipt or refusal, with a copy to counsel and an address-change mechanism. Law
+of the state and venue in the county where the property sits, prevailing-party fees.
 
 ---
 
 ## PM-15 — Termination triggers real turnover obligations; assumed contracts are scheduled
 *Checks: P13, P14*
 
-KRG §3(c) authorizes the Agent to contract for utilities and services *"as the
+Seed form §3(c) authorizes the Agent to contract for utilities and services *"as the
 Agent shall deem advisable; the Owner to assume the obligation of any contract so
 entered into at the termination of this agreement."* Owner assumes contracts
 Owner has never seen, on termination, with no schedule and no notice. The
@@ -389,7 +389,7 @@ of license, failure to maintain the required bond or insurance.
 ## PM-16 — The manager may not assign; change of control is a termination event
 *Check: P15*
 
-KRG's closing sentence binds *"the successors and assigns of the Agent."*
+The seed form's closing sentence binds *"the successors and assigns of the Agent."*
 Brokerage and management firms consolidate; Owner engaged a specific local
 operator and can be delivered a national platform without consent.
 
@@ -408,8 +408,8 @@ Owner's side may remain freely assignable to an ORA affiliate or a purchaser.
 ## PM-17 — Owner entity and property schedule are verified against county records
 *Checks: P18, P30*
 
-KRG names the Owner as **"Eric Goldberg"** individually. If title is held in
-property LLCs, the named Owner is not the owner of record. Exhibit A lists five
+The seed form names **an individual** as Owner. If title is held in
+property LLCs, the named Owner is not the owner of record. Exhibit A lists
 address ranges with no parcel IDs, no building SF, and no per-property entity.
 
 **Position.** Conform the Owner name, per property, to the Secretary of State
@@ -419,9 +419,8 @@ range, parcel ID(s), building SF, owning entity, and the service lines engaged.
 
 Note on the mismatch: it is a conforming amendment to make, not a defense to
 rely on. Years of accepted services and paid fees support ratification, and
-raising it as an escape hatch invites a fight ORA would likely lose while
-forfeiting the relationship. [SPECULATIVE — no Ohio authority pulled on these
-facts; confirm with counsel before it is ever asserted.]
+raising it as an escape hatch puts the relationship at risk. [SPECULATIVE — no
+authority pulled; confirm with counsel before it is ever asserted.]
 
 ---
 
@@ -432,28 +431,29 @@ Any `[TOKEN]` surviving into a document whose filename lacks `_TEMPLATE` is a
 BLOCK. Also corrected in the same markup: missing governing law and venue, missing
 confidentiality covenant covering the rent roll and tenant financials, and
 signature blocks that do not identify the signing entity, the signatory's title,
-and the capacity in which they sign. The KRG signature page identifies neither
+and the capacity in which they sign. The seed-form signature page identifies neither
 the entity nor the capacity and its dates are partially illegible.
 
 ---
 
 ## Fee benchmark (context, not a position)
 
-KRG's schedule: **4.00%** of gross monies collected or **$850/month** minimum,
-whichever is greater; **6.00%** of gross lease value on original leases;
-construction supervision at the management rate; **10.00%** of casualty billings;
-$45/hour for court and sale-support time.
+The seed form stacks five charges: a percentage of gross monies collected or a
+monthly minimum, whichever is greater; a percentage of gross lease value on
+original leases; construction supervision at the management rate; a percentage of
+casualty billings; and an hourly rate for court and sale-support time. Its rates
+are in the executed agreement, not in this repo.
 
 Two observations, neither ratified:
 
 - Third-party shallow-bay industrial management in secondary Midwest markets more
   commonly runs **3.00%–4.00%** with a per-property monthly minimum, and **4.00%**
-  new-lease commissions where the manager is also the leasing agent. The 6.00%
-  leasing rate sits at the top of the range for a manager who is not bearing
+  new-lease commissions where the manager is also the leasing agent. Compare
+  the leasing rate under review with that range, and ask whether the manager bears
   outside-broker cooperation cost.
-- The $850 monthly floor across a five-property schedule is the term worth
+- A monthly floor on a multi-property schedule is the term worth
   confirming: whether it applies **per property** or **per agreement** changes
-  annual minimum compensation by roughly **$40,800**. The KRG text does not say,
+  annual minimum compensation by floor x 12 x (properties - 1). The seed-form text does not say,
   and the answer sits in the billing history, not the document.
 
 ---
@@ -462,7 +462,7 @@ Two observations, neither ratified:
 *Checks: P32, P33*
 
 The management agreement is the instrument that authorizes the manager to go out
-and buy paving, roofing, HVAC and snow services on ORA's assets. The KRG form
+and buy paving, roofing, HVAC and snow services on ORA's assets. The seed form
 grants that authority — repairs, alterations, hiring contractors, purchasing
 supplies — and says nothing about **whose name** the resulting contract is signed
 in.
@@ -476,9 +476,9 @@ days' notice — and not to the entity that owns the asphalt and paid the invoic
 A management agreement that is silent on contracting capacity produces that
 result by default, at every property, on every trade.
 
-The second half of the position is the threshold. The KRG form requires Owner's
-prior written approval above **$2,000** — a figure set in 2020, never indexed, on
-an agreement that has auto-renewed six times. Approval is also not the same as
+The second half of the position is the threshold. The seed form requires Owner's
+prior written approval above a fixed figure — one set at signing, never indexed, on
+an agreement that has auto-renewed several times. Approval is also not the same as
 signature: an approved job still gets contracted on the manager's signature
 unless the agreement says otherwise.
 

@@ -1177,8 +1177,8 @@ class TestT2FooterTenantMismatch(TempDirCase):
         """'<Address> Suite <X> Lease <MM-YYYY> v0N.docx' -- an address-based
         filename with nothing in the tenant slot at all (the field was
         never filled with a tenant token to begin with)."""
-        for fname in ("2203 Northwood Suite 15A Lease 09-2026 v01.docx",
-                      "Northwood 15A Lease v01.docx"):
+        for fname in ("2203 Sampleton Suite 15A Lease 09-2026 v01.docx",
+                      "Sampleton 15A Lease v01.docx"):
             with self.subTest(fname=fname):
                 p = self.tmp / f"lease_{abs(hash(fname))}.docx"
                 make_docx(p, self._ACME_BODY, footer_text=None, extra_parts={
@@ -2437,7 +2437,7 @@ class TestV212Rescopes(TempDirCase):
             "Premises: 2802 Banwick Road, Columbus, Ohio 43232.",
             "Building: 2800-2826 Banwick Road, Columbus, Ohio 43232.",
             "Tenant's notice address: 100 Elm Street, Reynoldsburg, Ohio 43068.",
-            "Broker: KRG, 41 S. High Street, Columbus, Ohio 43215.",
+            "Broker: Example Realty, 41 Sample Street, Columbus, Ohio 43215.",
             "Attention: co-tenant, 5 Oak Lane, Grove City, OH 43123."]))
 
     def test_a1_catches_wrong_premises_zip(self):

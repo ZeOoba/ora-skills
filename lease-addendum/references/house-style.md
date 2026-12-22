@@ -1,7 +1,6 @@
 # ORA Addendum House Style — baseline, mined from the live corpus
 
-Source: five real ORA addenda reviewed 2026-08-14 (1100 Rarig Ave Unit K; 2203-2207 Northwood
-Suite C1-2; 29000 Information Lane Unit 101; 9050 Red Branch Rd Suite C; 2808 Banwick Rd).
+Source: five real ORA addenda, from five properties, reviewed 2026-08-14.
 This is what ORA actually does today — the skill's job is to keep the parts that work and add
 the scaffolding the corpus is missing (novation package, counterparts, notice addresses,
 guaranty). Do not silently "improve" the parts that already work correctly.
