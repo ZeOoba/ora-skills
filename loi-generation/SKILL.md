@@ -44,8 +44,9 @@ When ambiguous, default to **DRAFT** and ask one clarifying question only if a m
 - **`Parcel Record`** — the county auditor/assessor record of the subject parcel(s), pulled and dated within 14 days per Rule 0d. Refuse to draft without it.
 - **`NEXT-BEST-USE` result (v1.20.3)** — from `acquisition-underwriting` STAGE 2.4, at the depth that stage sets for the mode run. No result on file → run STAGE 2.4 first. **NEXT-BEST-USE-FLAGGED requires Gabriel's sign-off before the LOI**, not just a logged exception: name the winning alternative and the gap in bps, and do not draft until Gabriel signs off in-turn. `UNSOURCED` is not a flag; carry its question to Gabriel.
 - **Portfolio LTV and FORT results (v1.20.3)** — from `acquisition-underwriting`. **LTV-FLAGGED (portfolio) and FORT-D each require Gabriel's own in-turn sign-off before the LOI**; do not draft without it.
-  - **LTV:** the STAGE 2.3 Part A result. None on file, or portfolio debt booked, repaid or refinanced, or an asset sold, since it was run → run it on a live workbook read. A result that cannot be computed is not a pass: stop and tell Gabriel what is missing.
-  - **FORT:** the STAGE 2.8 tier. It is mandatory on a FULL: no tier on file → run STAGE 2.8 first. In any other mode, stage not run → write `FORT: NOT RUN` in the handoff to Gabriel; that is not a flag.
+  - **LTV:** the STAGE 2.3 Part A result. None on file, or portfolio debt booked, repaid or refinanced, or an asset sold, since it was run → run it on a live workbook read. On LTV-FLAGGED (portfolio), give Gabriel the all-cash portfolio LTV against the 40% limit. A result that cannot be computed is not a pass: stop and tell Gabriel what is missing.
+  - **FORT:** the STAGE 2.8 tier. It is mandatory on a FULL: no tier on file → run STAGE 2.8 first. On FORT-D, give Gabriel the BDS and LOS scores behind it. In any other mode, stage not run → write `FORT: NOT RUN` in the handoff to Gabriel; that is not a flag.
+  - **Revisions (drafter's rule, not yet ruled on by Gabriel):** a revised LOI re-runs QC #26. An earlier sign-off carries over only while the LTV result and the FORT tier are unchanged.
 
 **Highly preferred (will pull from connectors or use ORA defaults if absent):**
 - Tenancy status (vacant / single-tenant / multi-tenant)
