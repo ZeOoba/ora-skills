@@ -17,9 +17,9 @@ Use when Gabriel needs to generate or revise Oxford Realty Advisors' seller-faci
 2. **Price above the walk → stop.** Do not build the document; report the gap and the binding floor.
 3. **Next-best-use flag → stop until Gabriel signs off** (Gabriel, 2026-12-22, in-turn). Get the deal's `acquisition-underwriting` STAGE 2.4 result, at the depth that stage sets for the mode run (a SCREEN covers alternative A only); no result on file → run STAGE 2.4 first. On NEXT-BEST-USE-FLAGGED, name the winning alternative and the gap in bps, and do not build the document until Gabriel signs off in-turn. `UNSOURCED` is not a flag; carry its question to Gabriel.
 4. **LTV-FLAGGED (portfolio) or FORT-D → stop until Gabriel signs off** (Gabriel, 2026-12-22, in-turn). Each flag needs its own sign-off.
-   - **LTV:** get the deal's `acquisition-underwriting` STAGE 2.3 Part A result; none on file, or portfolio debt booked, repaid or refinanced since it was run → run it on a live workbook read. On LTV-FLAGGED (portfolio), give Gabriel the all-cash portfolio LTV against the 40% limit. A result that cannot be computed is not a pass: stop and tell him what is missing.
+   - **LTV:** get the deal's `acquisition-underwriting` STAGE 2.3 Part A result; none on file, or portfolio debt booked, repaid or refinanced, or an asset sold, since it was run → run it on a live workbook read. On LTV-FLAGGED (portfolio), give Gabriel the all-cash portfolio LTV against the 40% limit. A result that cannot be computed is not a pass: stop and tell him what is missing.
    - **FORT:** get the STAGE 2.8 tier. It is mandatory on a FULL: no tier on file → run STAGE 2.8 first. On FORT-D, give Gabriel the BDS and LOS scores behind it. In any other mode, stage not run → write `FORT: NOT RUN` in the handoff to Gabriel; that is not a flag.
-   - **Revisions:** a revised proposal repeats this step. An earlier sign-off carries over only while the LTV result and the FORT tier are unchanged.
+   - **Revisions (drafter's rule, not yet ruled on by Gabriel):** a revised proposal repeats this step. An earlier sign-off carries over only while the LTV result and the FORT tier are unchanged.
 
 ## What this produces
 
