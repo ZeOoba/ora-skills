@@ -84,7 +84,7 @@ A gate breach = prominent flag + screen/score as exception anyway; verdict label
 
 ## STAGE 2.4 — NEXT-BEST-USE TEST (v4.83, D54; Gabriel, 2026-12-19, in-turn; RE-4.83-1)
 
-Every acquisition dollar is tested against what the same dollar would earn elsewhere in ORA. A flag, not a kill (Ruling 5), but like the portfolio-LTV governor it **requires Gabriel's sign-off before LOI**, not just a logged exception. **No hurdle, floor or governor constant changes:** the test compares returns that already exist; it sets none, and the STAGE 1 IRR floor still governs on its own.
+Every acquisition dollar is tested against what the same dollar would earn elsewhere in ORA. A flag, not a kill (Ruling 5), but like the portfolio-LTV governor it **requires Gabriel's sign-off before an LOI or an Acquisition Proposal** (proposals added v4.89; Gabriel, 2026-12-22, in-turn), not just a logged exception. **No hurdle, floor or governor constant changes:** the test compares returns that already exist; it sets none, and the STAGE 1 IRR floor still governs on its own.
 
 Compare the deal's **10-yr unlevered IRR at the walk price** (the STAGE 1 IRR floor figure) with the best of three alternatives, each for the same all-in dollars:
 
