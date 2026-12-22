@@ -24,7 +24,10 @@ Daily/weekly cash snapshot, reserve adequacy check, distribution decision, refi 
 
 ## Inputs
 
-- Balances by account: a dated QuickBooks Desktop export (balance sheet or account balances) or bank statement for each entity. Never the QuickBooks Online tools: ORA's books are on QuickBooks Desktop, and P&L or cash-flow reports do not give account balances. Print the as-of date beside every account, and list every account with no export or statement as MISSING; never fill or estimate it.
+- Balances, first source: the live ORA Master Workbook `Cash Data` tab, the canonical cash source (the same one `ora-am-brief` Block D reads). It is by entity, not by account. Its as-of date is the latest date in the header row, not the `Cash Balances` label.
+- Balances, second source: a dated QuickBooks Desktop export (balance sheet or account balances) or bank statement, for an entity `Cash Data` does not list, for the split by account, or for a later date. Never the QuickBooks Online tools: ORA's books are on QuickBooks Desktop, and P&L or cash-flow reports do not give account balances. Where the two sources differ, show both with their dates.
+- Print source and as-of date beside every balance. List every entity or account with neither source as MISSING; never fill or estimate it.
+- One share basis per calculation: `Cash Data` rows labeled with a percentage and the JV rows of `External Loans Summary` are both at Oxford share, while exports, statements and payables are at 100%. Convert to one basis before adding or subtracting, and state it.
 - Notion Operations Hub — reserve policy floors, distribution policy
 - Upcoming debt service: the live ORA Master Workbook `External Loans Summary` sheet first; the Notion debt schedule only as a fallback, with its last-refreshed date stated. Source order and the Oxford-share vs full-basis rule are in `debt-management` → Inputs; follow that copy.
 - LP database — pending capital calls, scheduled distributions
@@ -35,8 +38,8 @@ Daily/weekly cash snapshot, reserve adequacy check, distribution decision, refi 
 ### Weekly Snapshot
 
 The scheduled run is Block D of the `ora-am-brief` task (Mondays). That task spec is authoritative for the scheduled run; the steps below are the on-demand version. The former standalone `ora-cash-position-snapshot` task no longer exists.
-1. Collect balances by account, by entity, from the dated exports or statements (see Inputs), with each as-of date.
-2. Compute consolidated total. If any account is MISSING, label the total and every figure built on it PARTIAL and name the missing accounts.
+1. Collect balances by entity, and by account where available, in the Inputs source order, with each as-of date.
+2. Compute consolidated total on one share basis. If any entity or account is MISSING, label the total and every figure built on it PARTIAL and name what is missing.
 3. Compute operating reserve adequacy: cash − payables vs. policy floor.
 4. Compute distribution headroom: cash − (next 30-day debt service + reserve floors + payables).
 5. Compute week-over-week delta.
@@ -84,6 +87,6 @@ The scheduled run is Block D of the `ora-am-brief` task (Mondays). That task spe
 
 ## Changelog
 
-- **v1.1.1 (2026-12-22):** Balances now come from dated QuickBooks Desktop exports or bank statements per entity, not QuickBooks Online tools; missing accounts are listed and the total marked PARTIAL. Debt service reads the Master Workbook first, per `debt-management` Inputs. No scored or governor constant changed.
+- **v1.1.1 (2026-12-22):** Balances now come from the Master Workbook `Cash Data` tab first, then dated QuickBooks Desktop exports or bank statements, not QuickBooks Online tools; missing entities or accounts are listed and the total marked PARTIAL. Cash and debt service use one share basis. Debt service reads the Master Workbook first, per `debt-management` Inputs. No scored or governor constant changed.
 - **v1.1 (2026-11-05):** The description and the Weekly Snapshot section said this skill powers `ora-cash-position-snapshot`. That task is not on either fleet; its work was folded into `ora-am-brief` Block D (Mondays). Both now point there. Step 8 said "Email Gabriel + Eric", which contradicted the email routing rule (scheduled outputs go to ggoldberg@ only; the Daily Brief cc is the sole exception) and the Block D spec ("Email to Gabriel (only)"); it now says Gabriel only. Whether to retire this skill is still open (catalog review F7). No scored or governor constant changed.
 - **v1.0:** initial.
