@@ -97,7 +97,7 @@ Real-estate-tax proration rides on "the method customary in `{{PROPERTY_COUNTY}}
 
 ## SHORT QC Gate — replaces items 3, 4, 5, 8, 9, 10, 12, 14, 17 and 22 of the full gate in references/qc-gate.md
 
-Every other item of `references/qc-gate.md` applies unchanged, including the hard-fail **#23 Offer ≤ Walk Price**.
+Every other item of `references/qc-gate.md` applies unchanged, including the hard-fail **#23 Offer ≤ Walk Price**, and so do items 24 and 25, which are only in the SKILL.md Phase 5 table.
 
 | # | SHORT replacement |
 |---|---|
