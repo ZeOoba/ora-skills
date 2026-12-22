@@ -3,7 +3,7 @@ name: repo-architecture
 description: "Use when working in or navigating any of Gabriel's 7 most-active repos (ora-skills, ora-claude-config, oxford-command-center, website-canonical, AAOS, ora-county-sales-monitor, ora-pm): purpose, layout, data flow, deploy path, gotchas, files to read first. A snapshot; verify against the repo."
 ---
 
-# Repo architecture map (v1.1.1)
+# Repo architecture map (v1.1.2)
 
 ## BODY TRIGGERS
 
@@ -63,11 +63,11 @@ Cross-repo rules that apply everywhere: shared checkouts are single-writer (fetc
 **Read first:** `docs/adr/0007-freeze.md`, `README.md` (refreshed 2026-11-12), `docs/AAOS-SPEC.md`.
 
 ## 6. ora-county-sales-monitor  (weekly GitHub Actions job)
-**Purpose:** the county-sales-monitor skill's store: recorded industrial sales <150K SF into two Notion databases (Comps, Coverage). Ran as a hosted Notion Worker until 2026-11-29; since 2026-12-14 `.github/workflows/weekly.yml` runs the same engine. Counties: Franklin OH, Hamilton OH (CAGIS, building-footprint SF join with cache), Baltimore Co MD, Cook IL (Assessor open data), and six Indianapolis-cluster counties (Marion, Hamilton, Boone, Hendricks, Johnson, Hancock IN) from one shared statewide sales-disclosure load. Polk IA has had no source since November 2026. The repo is public, and so are its run logs.
+**Purpose:** the county-sales-monitor skill's store: recorded industrial sales <150K SF into two Notion databases (Comps, Coverage). Ran as a hosted Notion Worker until 2026-11-29; since 2026-12-14 `.github/workflows/weekly.yml` runs the same engine. Counties: Franklin OH, Hamilton OH (CAGIS, building-footprint SF join with cache), Baltimore Co MD, Cook IL (Assessor open data), and six Indianapolis-cluster counties (Marion, Hamilton, Boone, Hendricks, Johnson, Hancock IN) from one shared statewide sales-disclosure load. Polk IA reports recorded transfers without prices since 2026-12-22 (its priced export was retired in November 2026). The repo is public, and so are its run logs.
 **Runtime:** GitHub-hosted runner, weekly; the engine still uses `@notionhq/workers` as a library; every county is pulled before anything is saved; upsert key `County|Parcel|SaleDate|Price`; 4 req/s pacer; 365-day trailing window; Node 22+.
 **Layout:** `src/job/` (runner, Notion client, one-time migration), `src/index.ts` (the engine: syncs, regroup, pull memo), `src/rules.ts` (pure doctrine), `src/counties/{franklin,hamilton,baltimore,polk,cook,indiana,exempt}.ts` (`exempt.ts` drops government sales), `src/http.ts`, `src/transfer*.ts`, `test/`, `docs/`. Don't edit `.agents/` or `.claude/skills/`.
-**Adapters:** Franklin = ArcGIS + Auditor Transfer zip via Range requests (no grantor); Baltimore = MdProperty + bcgis join; Polk = assessor CSV + inventory CSV, both retired by the county in November 2026. Tier C counties are static NO-PUBLIC-PRICE rows.
-**Deploy:** merging to `main` is the deploy. Schedule: Mondays 03:17 UTC, gated by the repository variable `WEEKLY_ENABLED`; manual runs take `mode` (`dry-run` writes nothing). Never run `mode=migrate` again. No email; a separate digest task reads the databases. CI: `.github/workflows/ci.yml` runs `npm run check`, `npm run lint` and `npm test` (162 `node:test` tests).
+**Adapters:** Franklin = ArcGIS + Auditor Transfer zip via Range requests (no grantor); Baltimore = MdProperty + bcgis join; Polk = county GIS (Auditor last-deed table + assessor point layer), no sale prices; any dead source is `ERROR` and fails the run. Tier C counties are static NO-PUBLIC-PRICE rows.
+**Deploy:** merging to `main` is the deploy. Schedule: Mondays 03:17 UTC, gated by the repository variable `WEEKLY_ENABLED`; manual runs take `mode` (`dry-run` writes nothing). Never run `mode=migrate` again. No email; a separate digest task reads the databases. CI: `.github/workflows/ci.yml` runs `npm run check`, `npm run lint` and `npm test` (171 `node:test` tests).
 **Gotchas:** never rename a county label or change `transactionKey` format (duplicates all rows); schema.properties changes migrate/can drop data; degraded Franklin pull emits no comps (coverage WARN); LATE-POSTED is judged against each county's own baseline, and a county with no baseline seed is gated in code (rows aged out before 2026-11-24 may keep a stale flag); Indiana filers can withhold price, so only priced sales are emitted; Baltimore TRADATE lags 4+ months; doctrine changes go to the skill first, then `rules.ts`. Code-level claims are README/AGENTS-derived (unverified against source).
 **Read first:** `AGENTS.md`, `docs/plans/2026-12-14-github-weekly-job.md`, `src/job/weekly.ts`, `src/index.ts`, `src/rules.ts`.
 
@@ -82,6 +82,7 @@ Cross-repo rules that apply everywhere: shared checkouts are single-writer (fetc
 **Read first:** `README.md`, `server/index.ts`, `server/routes/cron.ts`.
 
 ## Changelog
+- v1.1.2 (2026-12-22): section 6: Polk IA now reads the county GIS (transfers, no prices); test count. NO change to scored or governor constants.
 - v1.1.1 (2026-12-14): section 6 rewritten for the move from a Notion Worker to a weekly GitHub Actions job; Polk IA source gone; the repo is public. NO change to scored or governor constants.
 - v1.1.0 (2026-11-30): refreshed against origin/main of all seven repos (Tier 3 artifact delta, Gabriel-approved). Corrected visibility: six of seven are public, not private. AAOS marked frozen (ADR-0007). ora-pm's confidentiality guard now scans commit content, not filenames only. Updated counts (106 skills, 39 command-center migrations, 12 gate steps, ora-pm migrations to 0037, 11 county-monitor counties) and recorded the November gates, CI files and workbook relocation. `ora-memory-private` explicitly excluded from the map. Wording and reference facts only; NO change to scored or governor constants.
 - v1.0.4 (2026-11-05): corrected the suite-continuity description (path-only archive match at any depth; Suite-Removed line accepted from any commit in the range). Wording only; NO change to scored or governor constants.

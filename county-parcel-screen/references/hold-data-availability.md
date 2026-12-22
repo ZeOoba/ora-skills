@@ -33,7 +33,7 @@ field is recorded in `county-endpoints.md` but no run has scored hold off it.
 | Richmond VA | Chesterfield | **YES** | `AssessorProValGPINRecTransPublish` — `sale_date` (epoch ms), `sale_price`, `val_code_1` ('1 - VALID SALE') — the cleanest published arms-length gate in the registry | DOCUMENTED |
 | Richmond VA | Richmond City | **YES** | same layer pattern — `sale_date`, `sale_price`, `val_code_1` | DOCUMENTED |
 | Richmond VA | Hanover | **NO** | no use code, no SF, no sale date/price — deed book/page only | VERIFIED absent |
-| Des Moines IA | Polk | **YES — best in class** | inventory `transfer_th1` (current-owner deed date) + sales file 1987->current with `sale_date`, `instrument` (Deed/Contract), `seller`/`buyer`, and Iowa DOR `quality` arms-length classification | VERIFIED |
+| Des Moines IA | Polk | **DATE ONLY** (was best in class until the November 2026 export retirement) | county GIS Auditor table: `LastDeededDate` + book/page, 94% of industrial parcels (checked 2026-12-22). **No price, no parties, no validity code**, so the nominal-transfer test cannot run and a re-titling can reset the hold. The 2026-06-09 run used the retired export (`transfer_th1`, 1987->current sales with `quality`). | VERIFIED |
 | Des Moines IA | Dallas | **YEAR ONLY** | `Assessor/Sales` layers carry `SaleYear` + `Sale1..Sale4` prices — **no sale date, no parties**. Year granularity is enough for the curve (+/-1 yr moves <1 pt past year 10) but not for the nominal-transfer test. | VERIFIED |
 | Louisville KY | Jefferson | **UNKNOWN — never screened** | no section in `county-endpoints.md`; Louisville has been a ratified entry-phase cluster since 2026-08-05 (`target-markets.json`), but its county endpoints were never built | UNKNOWN |
 
