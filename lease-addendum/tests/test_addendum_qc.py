@@ -994,7 +994,7 @@ class TestRentScheduleCases(TempDirCase):
         # A1: the rate wording was not recognised
         ("A1 with 3% annual increases", SCHED + ", with 3% annual increases:", [HEAD, Y1, BAD2], "3", "does not compound"),
         ("A1 3% per annum, compounded", SCHED + ", at 3% per annum, compounded:", [HEAD, Y1, BAD2], "3", "does not compound"),
-        ("A1 rate in words", SCHED + ", increasing three percent annually:", [HEAD, Y1, BAD2], "3", "could NOT be verified"),
+        ("A1 rate in words", SCHED + ", increasing three percent annually:", [HEAD, Y1, BAD2], "3", "does not compound"),
         # A2: rows that did not parse were skipped
         ("A2 Lease Year label", R3, [HEAD, Y1, Y2, ("Lease Year 3", "$19,000.00", "$1,060.90")], "3", "Lease Year 3"),
         ("A2 month-name label", R3, [HEAD, ("January 2026 - December 2026", "$12,000.00", "$1,000.00"),
@@ -1089,7 +1089,7 @@ class TestRentScheduleCases(TempDirCase):
         ("C builder, stub differs from its clause", {"stub_period": STUB}, [("7/2026 - 9/2026", "$2,700.00", "$900.00"), B1, B2], "3", "rent clause for that start date"),
         ("C builder, no table", {}, None, "3", "could NOT be verified"),
         ("B builder, correct", {}, [B1, B2, ("10/2028 - 9/2029", "$12,730.80", "$1,060.90")], None, ""),
-        ("B builder, correct with stub", {"stub_period": STUB}, [("7/2026 - 9/2026", "$2,850.00", "$950.00"), B1, B2], None, ""),
+        ("B builder, correct with stub", {"stub_period": STUB, "ends": "September 30, 2028"}, [("7/2026 - 9/2026", "$2,850.00", "$950.00"), B1, B2], None, ""),
         ("C builder, first increase due later", {"escalation_start": "October 1, 2028"},
          [B1, ("10/2027 - 9/2028", "$12,000.00", "$1,000.00"), ("10/2028 - 9/2029", "$12,360.00", "$1,030.00")], None, ""),
     ]
@@ -1098,7 +1098,10 @@ class TestRentScheduleCases(TempDirCase):
         import build_addendum_docx
         for i, (name, rent, rows, check, text) in enumerate(self.BUILDER_CASES):
             with self.subTest(name):
-                cfg = dict(self.BUILD, rent=dict(self.RENT, **rent, **({"schedule": rows} if rows else {})))
+                rent = dict(rent)
+                ends = rent.pop("ends", self.BUILD["new_termination_date"])
+                cfg = dict(self.BUILD, new_termination_date=ends,
+                           rent=dict(self.RENT, **rent, **({"schedule": rows} if rows else {})))
                 self._check(build_addendum_docx.build_addendum(cfg, str(self.tmp / f"b{i}.docx")), check, text)
 
     PDF_CASES = [

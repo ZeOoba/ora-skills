@@ -126,8 +126,21 @@ def _schedule(ctx):
     """The rent schedule, read once per file: from the DOCX tables, else from the text."""
     if "schedule" not in ctx:
         is_docx = ctx["meta"]["format"] == "docx" and ctx.get("path")
-        ctx["schedule"] = rent_schedule.from_docx(ctx["path"]) if is_docx else rent_schedule.from_text(ctx["raw"])
+        try:
+            ctx["schedule"] = rent_schedule.from_docx(ctx["path"]) if is_docx else rent_schedule.from_text(ctx["raw"])
+        except Exception as e:                                     # noqa: BLE001
+            ctx["schedule"] = rent_schedule.Schedule()
+            ctx["schedule"].unread.append(f"the rent schedule could NOT be verified: reading it failed ({e!r}); check it by hand")
     return ctx["schedule"]
+
+
+def _or_block(check, *args):
+    """run_checks() reports a check that raises as MED, which exits 0. A rent check that fails to
+    run has verified nothing, so it blocks."""
+    try:
+        return check(*args) or None
+    except Exception as e:                                         # noqa: BLE001
+        return f"the rent schedule could NOT be verified: the check failed ({e!r}); check it by hand"
 
 
 def check_rent_row_no_clause(t, sched=None):
@@ -319,9 +332,9 @@ CHECKS = [
     # 2 and 3 are BLOCK (2026-12-22): only a BLOCK makes the script exit non-zero, so at HIGH a
     # draft with wrong rent arithmetic passed the gate.
     ("2", "BLOCK", "Rent-table row with no operative clause", None,
-     lambda ctx: check_rent_row_no_clause(ctx["raw"], _schedule(ctx)) or None),
+     lambda ctx: _or_block(check_rent_row_no_clause, ctx["raw"], _schedule(ctx))),
     ("3", "BLOCK", "Rent arithmetic / compounding verified", None,
-     lambda ctx: check_rent_arithmetic(ctx["raw"], _schedule(ctx)) or None),
+     lambda ctx: _or_block(check_rent_arithmetic, ctx["raw"], _schedule(ctx))),
     ("4", "BLOCK", "Party-consent completeness (M3b)", None,
      lambda ctx: True if check_party_consent(ctx["t"], ctx["m3b"]) else None),
     ("5", "BLOCK", "Security deposit disposition stated (M3b)", None,
@@ -380,6 +393,8 @@ def scan(path, m3b=False, m4=False, allow_tokens=False, state=None, overlay=None
     results = run_checks(ctx, CHECKS)
     results.sort(key=lambda r: (SEV_ORDER[r["severity"]], int(r["id"])))
 
+    for note in dict.fromkeys(_schedule(ctx).notes):   # what the rent check did not compare; not a failure
+        print(f"  [NOTE ] 3   {note}")
     if not results:
         print(f"  ---- 0 of {len(CHECKS)} checks failed")
         return False

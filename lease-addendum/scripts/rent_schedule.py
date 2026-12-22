@@ -7,13 +7,19 @@ A DOCX is read from its real table cells (word/document.xml), so column headings
 each amount is. Text (a PDF, or a schedule typed as paragraphs) is read line by line.
 
 THE RULE THAT MATTERS: a row that looks like rent and cannot be read, or a figure that cannot
-be decided, is a problem with a message naming the row and what to confirm. Nothing is skipped.
-Every message for such a case contains "could NOT be verified".
+be decided, is a problem with a message naming the row and what to confirm. Every message for
+such a case contains "could NOT be verified". Something that was read but not compared goes to
+Schedule.notes, which the report prints without blocking.
+
+Rents stated in sentences are read too (_statements): each amount is compared with its row, monthly
+x 12 with annual, the clause start with the first row, and the last row with the termination date.
+With no table, rents given by period are checked as if they were rows.
 
 Not supported, and therefore blocked: two different escalation rates, simple (non-compounding)
-or fixed-dollar increases that the clause does not spell out, total rows, one row covering
-several lease years while a rate runs, partial-month proration, and rent tables that do not
-run on from one another.
+or fixed-dollar increases that the clause does not spell out, an increase with no single yearly
+rate, total rows, one row covering several lease years while a rate runs, partial-month proration,
+open-ended or worded rows, several units in one clause, and rent tables that do not run on from one
+another. Amounts written in words are not compared with their figures.
 """
 
 import calendar
@@ -59,7 +65,7 @@ OPTION_RE = re.compile(r"\b(?:option|renewal|extension)\b", re.I)
 AMOUNT_RE = re.compile(r"(\$)?\s*(\d{1,3}(?:,\d{3})+|\d+)(\.\d{2})?(?![\d.,]*\d)")
 MONEY_RE = re.compile(r"\$\s*(\d{1,3}(?:,\d{3})+|\d+)(\.\d{2})?(?![\d]|[.,]\d)")
 PCT_RE = re.compile(r"(\d{1,2}(?:\.\d+)?)\s*(?:%|percent\b)", re.I)
-ABATED_CELL_RE = re.compile(r"^(?:abated|free|free rent|no rent)$", re.I)
+ABATED_CELL_RE = re.compile(r"^(?:abated|free|free rent|no rent)(?:\s*\([^)\d$]*\))?$", re.I)
 _UNIT_RE = re.compile(
     r"(?:\bper\b|\beach\b|/)?\s*\b(?:month(?:ly)?|mo|year(?:ly)?|yr|annum|annual(?:ly)?|"
     r"rentable|sq\.?\s*ft\.?|square\s+(?:foot|feet)|RSF|PSF|SF)\b\.?|\bper\b|[/*|]", re.I)
@@ -78,22 +84,95 @@ RATE_RES = (
     re.compile(r"(?<![\d.])(\d{1,2}(?:\.\d+)?)\s*(?:%|percent\b)\)?[^.;%]{0,40}?"
                r"\b(?:escalat\w*|increas\w*|compound\w*|bump\w*|per\s+annum|per\s+year|annual(?:ly)?|"
                r"each\s+year|yearly)", re.I),
+    re.compile(r"\bmultiplied\s+by\s+(?:\(\w{1,3}\)\s*)?(\d{1,2}(?:\.\d+)?)\s*(?:%|percent\b)", re.I),
 )
 SIMPLE_RE = re.compile(r"\bnot?n?[- ]compound|\bnot\s+(?:be\s+)?compound|\bsimple\b", re.I)
 ABATE_TEXT_RE = re.compile(r"\babat\w*|\bfree\s+rent|\brent[- ]free|\bwaive\w*|\bno\s+(?:base\s+)?rent", re.I)
-FIXED_RE = re.compile(r"\bfixed\b[^.]{0,40}\b(?:steps?|amounts?)\b", re.I)
+FIXED_RE = re.compile(r"\bfixed\b[^.]{0,40}\b(?:steps|amounts|increases)\b", re.I)
 UNCHANGED_RE = re.compile(
     r"\bunchanged\b|\bunmodified\b|\bnot\s+(?:be(?:en|ing)?\s+)?(?:modified|changed|amended|altered)\b|"
     r"\b(?:remains?|continues?)\s+in\s+(?:full\s+force|effect)", re.I)
 START_RE = re.compile(
     r"\b(?:commencing|beginning|starting|effective|from|period)\s+(?:on\s+|as\s+of\s+|and\s+after\s+)*("
     + _DATE + ")", re.I)
-BINDING_PHRASES = (
-    "in accordance with the following schedule",
-    "in accordance with the schedule below",
-    "in accordance with the schedule set forth",
-    "as set forth in the rent schedule",
+# A sentence binds the schedule when it is about Base Rent, uses a payment or increase verb, and
+# points at the schedule. The accepted wording is listed in SKILL.md, "Accepted binding wording".
+POINTS_RE = re.compile(
+    r"\b(?:in\s+accordance\s+with|according\s+to|pursuant\s+to|per|as\s+(?:set\s+forth|shown|stated|provided)\s+(?:in|on))\s+"
+    r"(?:the|this)\s+(?:\w+\s+){0,4}?(?:schedule|table)\b(?![^.;]{0,40}\b(?:in|of|to)\s+the\s+(?:prime\s+|original\s+)?lease\b)",
+    re.I)
+# These point only at what comes next, so they count only when the table follows the paragraph.
+POINTS_NEXT_RE = re.compile(r"\bas\s+(?:follows|(?:set\s+forth|shown|stated|provided)\s+below)\b", re.I)
+PAY_RE = re.compile(r"\b(?:pay|pays|payable|paid)\b", re.I)
+OBLIGE_RE = re.compile(r"\b(?:pay|pays|payable|paid|shall|will|is|are|increas\w*|escalat\w*)\b", re.I)
+NOT_PAID_RE = re.compile(r"\bnot\s+(?:be\s+)?(?:payable|paid|pay|due)\b", re.I)
+
+INDEX_RE = re.compile(
+    r"\bCPI\b|\bconsumer\s+price|\b(?:greater|lesser|higher|lower)\s+of\b|\bmarket\s+(?:rent|rate)|"
+    r"\bnot\s+(?:to\s+exceed|less\s+than|more\s+than)\b|\bat\s+least\b|\bup\s+to\b|\bat\s+(?:a|the)\s+rate\s+to\s+be\b", re.I)
+GROWS_RE = re.compile(
+    r"\b(?:shall|will|may|to|automatically)\s+(?:\w+\s+){0,3}?(?:increased?|escalated?|adjusted|step\s+up)\b|"
+    r"\b(?:increases|escalates|increasing|escalating)\b|\bmultiplied\s+by\b|"
+    r"\b(?:subject\s+to|with|plus)\s+(?:an?\s+)?(?:annual|yearly)\s+(?:rent\s+)?(?:increase|escalation|escalator|adjustment)s?\b", re.I)
+NO_GROWTH_RE = re.compile(r"\b(?:not|no|without|never)\b[^.;]{0,40}\b(?:increas|escalat|adjust)\w*", re.I)
+OPTION_TEXT_RE = re.compile(r"\boptions?\b|\boptional\b", re.I)
+IF_OPTION_RE = re.compile(r"\b(?:if|should|in\s+the\s+event|during|option\s+(?:term|period)|renewal\s+term)\b", re.I)
+# An increase that is not one step a year from the second year: every row would be checked wrongly.
+_LATER = "|".join("second third fourth fifth sixth seventh eighth ninth tenth".split())
+ODD_STEP_RE = re.compile(
+    r"\b(?:every|each)\s+(?:other|two|three|four|five|[2-9]|second|third|fourth|fifth)\s+(?:\(\d\)\s*)?(?:lease\s+)?"
+    r"(?:years?|anniversar\w+)\b|\bbiennial|\bsemi-?annual|\bquarterly\b|"
+    r"\b(?:on|with|in|after|until|day\s+of)\s+the\s+(?:(?:" + _LATER + r")\s+(?:\(\w+\)\s+)?anniversary|"
+    r"(?:" + _LATER.replace("second|", "") + r")\s+(?:\(\w+\)\s+)?(?:lease\s+)?year)\b", re.I)
+FALLS_RE = re.compile(r"\bdecreas\w*|\breduc(?:e|es|ed|ing)\b", re.I)
+NO_FALL_RE = re.compile(r"\b(?:not|no|without|never|nor)\b[^.;]{0,60}\b(?:decreas|reduc)", re.I)
+# Money that is not a rent payable, and the wording that makes a figure in the same sentence one.
+NOT_RENT_RE = re.compile(
+    r"\bdeposits?\b|\ballowance|\btermination\s+fee|\babate[ds]?\b|\babatement|\bfree\s+rent|\bwaive|\bindebted|\bpast[- ]due|"
+    r"\bguarant|\breimburs", re.I)
+RENT_PAID_RE = re.compile(r"\b(?:pay|payable)\b[^$]*\brent\b|\brent\b[^$]*\b(?:shall\s+be|is|will\s+be)\b", re.I)
+
+# Money in a sentence: any "$" figure, well formed or not, and a bare figure that shows cents.
+CLAUSE_MONEY_RE = re.compile(r"\$\s*((?:\d[\d,.]*)?\d)|(?<![\d$,./])(\d{1,3}(?:,\d{3})+\.\d{2}|\d{3,}\.\d{2})(?![\d%])")
+GOOD_MONEY_RE = re.compile(r"(?:\d{1,3}(?:,\d{3})+|\d+)?(?:\.\d{2})?")
+_AFTER = r"^\W{0,3}(?:dollars\b\W*)?"
+_PER = r"(?:per|an?|each|every|/)\s*"
+ROLE_AFTER = (
+    ("psf", re.compile(_AFTER + _PER + r"(?:rentable\s+)?(?:square\s+f|sq\b|r?sf\b)", re.I)),
+    ("monthly", re.compile(_AFTER + "(?:" + _PER + r"(?:calendar\s+)?(?:month|mo)\b|(?:on\s+a\s+)?monthly\b)", re.I)),
+    ("annual", re.compile(_AFTER + "(?:" + _PER + r"(?:year|yr|annum)\b|annually\b|yearly\b|on\s+an\s+annual\s+basis)", re.I)),
 )
+ROLE_BEFORE = re.compile(
+    r"(?P<monthly>\bmonthly\s+(?:\w+\s+){0,2}?(?:rent|rental|installments?|payments?|amount|rate|sum)\b|\binstallments?\b|\bper\s+month\b)|"
+    r"(?P<annual>\bannual\s+(?:\w+\s+){0,2}?(?:rent|rental|amount|rate|sum)\b|\bper\s+(?:year|annum)\b|\byearly\s+rent)", re.I)
+OLD_RENT_RE = re.compile(
+    r"\b(?:current(?:ly)?|existing|present(?:ly)?|previous(?:ly)?|prior|former(?:ly)?|in\s+lieu\s+of|instead\s+of|"
+    r"replac\w+|increased\s+from)\b", re.I)
+_WORD_ORD = {w: i for i, w in enumerate(
+    "first second third fourth fifth sixth seventh eighth ninth tenth".split(), 1)}
+WORD_YEAR_RE = re.compile(r"\b(" + "|".join(_WORD_ORD) + r")\s+(?:lease\s+)?year\b", re.I)
+SPAN_RE = re.compile(
+    rf"({_DATE})\s*,?\s*(?:-|–|—|(?:and\s+)?(?:continuing\s+)?(?:to|through|thru|until)\b|"
+    rf"(?:and\s+)?(?:ending|terminating|expiring)(?:\s+on)?\b)\s*({_DATE})", re.I)
+FROM_RE = re.compile(
+    r"\b(?:commencing|beginning|starting|effective|from|period|on)\s+(?:on\s+|as\s+of\s+|and\s+after\s+)*(" + _DATE + ")", re.I)
+VERB_RE = re.compile(
+    r"(?P<up>\b(?:shall|will|to|automatically|be)\s+(?:\w+\s+){0,2}?(?:increase|escalate|adjust)(?:d|ed)?\b|"
+    r"\b(?:increases|escalates)\b)|"
+    r"(?P<pay>\b(?:pay|payable|paid|be|is|equals?|totals?|continue)\b)", re.I)
+
+TERM_RES = (
+    re.compile(r"\b(?:terminat\w*|expir\w*)\b(?P<gap>[^.;$\d]{0,45}?)(?P<date>" + _DATE + ")", re.I),
+    re.compile(r"\bextend\w*\b[^.;]{0,160}?\b(?:through|to|until|ending(?:\s+on)?)\s+(?P<end>" + _DATE + ")", re.I),
+)
+OLD_TERM_RE = re.compile(
+    r"\b(?:otherwise|scheduled|currently|existing|original(?:ly)?|prior\s+to|previously|was|were|whereas|before|notice)\b", re.I)
+
+_SMALL = {w: i for i, w in enumerate(
+    "zero one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen".split())}
+_PART = {"half": "0.5", "quarter": "0.25", "quarters": "0.75"}
+WORD_PCT_RE = re.compile(
+    r"\b(" + "|".join(_SMALL) + r")(?:\s+and\s+(?:(?:one|a)[\s-]+(half|quarter)|three[\s-]+(quarters)))?\s+per\s?cent\b", re.I)
 
 
 def _parse_date(s, end=False):
@@ -199,6 +278,8 @@ class Row:
         self.amounts = amounts          # [(role or None, Decimal)]
         self.monthly = self.year = self.psf = self.rsf = self.pct = None
         self.zero = False
+        self.grows = False              # a prose rent whose own sentence also gives its yearly increase
+        self.shows_year = any(r in ("annual", "annualized", "total") for r, _ in amounts) or len(amounts) > 1
 
 
 # ---------------------------------------------------------------- reading
@@ -282,6 +363,14 @@ def _docx_blocks(path):
 class Schedule:
     def __init__(self):
         self.tables, self.paras, self.unread = [], [], []
+        self.at = []            # for each table, how many paragraphs came before it
+        self.asides = []        # titles and notes inside a rent table: checked, but they bind nobody
+        self.doubtful = []      # tables under a cost title: cost if a rent table exists, else unknown
+        self.notes = []         # messages that do not block
+
+    def add(self, rows, at=None):
+        self.tables.append(rows)
+        self.at.append(len(self.paras) if at is None else at)
 
     @property
     def rows(self):
@@ -297,9 +386,34 @@ def _unread(sched, cells, why):
     sched.unread.append(f"row '{label[:90]}' {UNVERIFIED}: {why}")
 
 
+def _filled(cells):
+    return [c for c in cells if c.strip()]
+
+
+def _is_header(cells):
+    return (sum(bool(_role(c)) for c in cells if len(c.split()) <= 8) >= 2
+            and not any(re.search(r"\d", c) for c in cells))
+
+
+def _cost_title(caption):
+    """A bare heading that names a cost ("Estimated Operating Costs"). A sentence is not one."""
+    return bool(EXPENSE_RE.search(caption) and not RENT_RE.search(EXPENSE_RE.sub(" ", caption)) and len(caption.split()) <= 10
+                and not re.search(r"[.:;]\s*$|\b(?:is|are|shall|will|remains?|unchanged|with|pays?)\b", caption, re.I))
+
+
 def _read_table(sched, rows, caption):
+    # Merged title rows above the headings ("RENT SCHEDULE", the premises and tenant line).
+    lead = 0
+    while lead < len(rows) and len(rows[lead]) > 1 and len(_filled(rows[lead])) == 1:
+        lead += 1
+    if lead and lead < len(rows) and _is_header(rows[lead]):
+        titles = [_filled(r)[0] for r in rows[:lead]]
+        sched.asides += titles
+        caption, rows = titles[0], rows[lead:]
     header, data = [], []
     for cells in rows:
+        if header and cells == header[0]:            # headings repeated after a page break
+            continue
         has_amount = any(_amount(c, False) is not None or MONEY_RE.search(c) for c in cells)
         has_period = any(parse_period(c)[0] for c in cells if len(c.split()) <= 12)
         if not data and not has_amount and not has_period and any(_role(c) for c in cells if len(c.split()) <= 8):
@@ -310,13 +424,29 @@ def _read_table(sched, rows, caption):
     heads = [" ".join(h[i] for h in header if i < len(h)) for i in range(width)]
     roles = [_role(h) for h in heads]
     title = " ".join(heads) + " " + (caption if len(caption.split()) <= 25 else "")
-    if EXPENSE_RE.search(title) and not RENT_RE.search(EXPENSE_RE.sub(" ", title)):
+    named = " ".join(heads)
+    # A table is set aside only when its own headings, or a bare heading above it, name a cost. A
+    # sentence that merely mentions one ("Insurance: unchanged.") does not say what the table is.
+    cost_heads = EXPENSE_RE.search(named) and not RENT_RE.search(EXPENSE_RE.sub(" ", named))
+    if cost_heads or _cost_title(caption) and not RENT_RE.search(named):
+        if any(MONEY_RE.search(c) for r in data for c in r) and any(parse_period(c, True)[0] for r in data for c in r):
+            sched.doubtful.append((" | ".join(_filled(heads)) or caption, bool(cost_heads)))
         return
-    head_is_rent = bool(RENT_RE.search(title))
+    head_is_rent = bool(RENT_RE.search(EXPENSE_RE.sub(" ", title)))
+    option = bool(OPTION_TEXT_RE.search(named))
     parsed, held = [], []
     for cells in data:
+        only = _filled(cells)
+        if len(cells) > 1 and len(only) == 1 and header and _is_header(header[-1]) and (len(only[0].split()) > 12 or not re.search(r"\d", only[0])):
+            sched.asides.append(only[0])             # a note or subheading across the table
+            option = option or bool(OPTION_TEXT_RE.search(only[0])) and len(only[0].split()) <= 12
+            continue
         # Clause tables ("Base Rent | Tenant shall pay ...") hold prose, not a schedule row.
         prose = [c for c in cells if len(c.split()) > 12]
+        if prose and header and _is_header(header[-1]) and len(only) > 1 and (head_is_rent or parsed) and not any(
+                MONEY_RE.search(c) for c in prose):
+            held.append((cells, "the row is worded, not a period and amounts; check it by hand"))
+            continue
         if prose:
             _read_text(sched, "\n".join(cells), cells[0] if len(cells[0].split()) <= 12 else "")
             continue
@@ -356,6 +486,7 @@ def _read_table(sched, rows, caption):
         named_rent = bool(RENT_RE.search(" ".join(cells))) and not EXPENSE_RE.search(" ".join(cells))
         rentlike = head_is_rent or period or named_rent or len(amounts) >= 2
         if bad is None and period and amounts:
+            period.option = period.option or option
             row = Row(cells[min(p_at)], period, amounts)
             row.rsf, row.pct = rsf, pct
             parsed.append(row)
@@ -365,7 +496,7 @@ def _read_table(sched, rows, caption):
         elif head_is_rent and not any(_role(c) for c in cells):
             held.append((cells, "no lease period or amount it can read"))
     if parsed:
-        sched.tables.append(parsed)
+        sched.add(parsed)
     for cells, why in held:
         _unread(sched, cells, why)
 
@@ -395,6 +526,12 @@ def _line_row(line):
                for m in AMOUNT_RE.finditer(PCT_RE.sub(" ", tokens)) if m.group(1) or period]
     left = _UNIT_RE.sub(" ", AMOUNT_RE.sub(" ", PCT_RE.sub(" ", tokens)))
     words = re.findall(r"[A-Za-z]{2,}", left) + (re.findall(r"[A-Za-z]{2,}", head) if not period else [])
+    # A sentence about a period ("Effective ... through ..., the Base Rent shall be ...") is prose; its
+    # amounts are checked as a clause, not as a row.
+    if period and words and (re.search(r"\b(?:shall|will|is|are)\b", tokens, re.I)
+                             or all(w.lower() in ("the", "sum", "of", "at", "rate", "amount", "rent", "base", "payable",
+                                                  "and", "or", "in", "equal", "installments") for w in words)):
+        return None, None
     if period and len(amounts) >= 2 and len(head.split()) <= 2 and words:
         return None, "unexpected text in the row"
     if not amounts or len(words) >= 4 or (period and len(head.split()) > 6):
@@ -411,12 +548,18 @@ def _read_text(sched, text, label=""):
     """Rows typed as lines (one row per line, or one cell per line); everything else is prose."""
     lines = [ln.strip() for ln in text.splitlines()]
     parsed, prose, roles, i = [], [], None, 0
-    held, lone = [], []
+    held, lone, at = [], [], None
 
     def flush():
         if prose:
             sched.paras.append(" ".join(([label + ":"] if label else []) + prose))
             prose.clear()
+
+    def found_row(row):
+        nonlocal at
+        flush()
+        at = len(sched.paras) if at is None else at
+        parsed.append(row)
     while i < len(lines):
         line = lines[i]
         if not line:
@@ -433,7 +576,7 @@ def _read_text(sched, text, label=""):
                 amounts += [(None, a) for a in found]
                 j += 1
             if amounts:
-                parsed.append(Row(line, period, amounts))
+                found_row(Row(line, period, amounts))
                 i = j
                 continue
             lone.append(line)
@@ -447,7 +590,8 @@ def _read_text(sched, text, label=""):
                         break
             if roles and len(roles) == len(row.amounts) and None not in roles and "rsf" not in roles:
                 row.amounts = [(None if r == "rent" else r, a) for r, (_, a) in zip(roles, row.amounts)]
-            parsed.append(row)
+                row.shows_year = row.shows_year or any(r in ("annual", "total") for r in roles)
+            found_row(row)
         elif why:
             held.append((line, why))
         else:
@@ -455,7 +599,7 @@ def _read_text(sched, text, label=""):
         i += 1
     flush()
     if parsed:
-        sched.tables.append(parsed)
+        sched.add(parsed, at)
         held += [(ln, "no rent amount") for ln in lone]
     for line, why in held:
         _unread(sched, [line], why)
@@ -464,6 +608,7 @@ def _read_text(sched, text, label=""):
 def from_text(text):
     s = Schedule()
     _read_text(s, text.replace("\f", "\n"))
+    s.paras = [" ".join(p.split()) for p in s.paras]
     return s
 
 
@@ -471,6 +616,10 @@ def from_docx(path):
     s, caption, run = Schedule(), "", []
 
     def flush():
+        # A sentence typed across two paragraphs ("... shall be paid by" / "Tenant in accordance ...").
+        for i in range(len(run) - 1, 0, -1):
+            if re.search(r"(?:,|\b(?:by|to|of|the|and|or|shall|be|in|at|for|with|from))\s*$", run[i - 1], re.I):
+                run[i - 1:i + 1] = [run[i - 1].rstrip() + " " + run[i].lstrip()]
         if run:
             _read_text(s, "\n\n".join(run) if not any(_line_row(r)[0] for r in run) else "\n".join(
                 r if _line_row(r)[0] or _line_row(r)[1] else f"\n{r}\n" for r in run))
@@ -484,6 +633,13 @@ def from_docx(path):
             flush()
             _read_table(s, value, caption)
     flush()
+    s.paras = [" ".join(p.split()) for p in s.paras]
+    for name, cost_heads in s.doubtful:
+        if s.rows or cost_heads:
+            s.notes.append(f"table '{name[:90]}' sits under a cost heading and was not read as rent; confirm it is not rent")
+        else:
+            s.unread.append(f"table '{name[:90]}' {UNVERIFIED}: it sits under a cost heading and no rent table was found; "
+                            "confirm whether it is the rent schedule and head its columns Monthly Rent and Annual Rent")
     return s
 
 
@@ -582,7 +738,7 @@ def _rates(sched):
     """(rates, unclear, start): the percentages that escalate RENT, any percentage whose subject
     cannot be decided, and the date the first increase takes effect when the clause gives one."""
     rates, unclear, start = [], [], None
-    for para in sched.paras:
+    for para in map(_digits, sched.paras):
         pos = 0
         for s in SENTENCE_RE.split(para):
             at = para.find(s, pos)
@@ -603,7 +759,8 @@ def _rates(sched):
                 clause_from = max((x.end() for x in CLAUSE_RE.finditer(s[:i])), default=0)
                 if rent > other:
                     rates.append(rate)
-                    dates = [d for d in START_RE.finditer(s) if re.match(r"beginning|starting", d.group(0), re.I)]
+                    dates = [d for d in START_RE.finditer(s) if re.match(r"beginning|starting", d.group(0), re.I)
+                             or re.match(r"commencing|effective", d.group(0), re.I) and _growth_date(s, d.start(), d.end())]
                     if dates:
                         start = _parse_date(dates[-1].group(1))
                 elif rent >= at + clause_from and not (
@@ -612,40 +769,512 @@ def _rates(sched):
     return sorted(set(rates)), unclear, start
 
 
-def _stated(sched, row, first_full):
-    """True if a rent sentence states this row's rent and ties it to this row (its start month,
-    its lease year, the option, or being the first full row after an interim one)."""
-    for s in sched.sentences:
-        if not _rent_sentence(s) or re.search(r"\bdeposit|\ballowance", s, re.I):
+def _option_rate_only(sched):
+    """True if every rate the document states is for an option term, so none governs the base rows."""
+    keep, terms = Schedule(), _option_terms(sched.paras)
+    keep.paras = [" ".join(s for s, option in _sents(p, terms) if not (option and IF_OPTION_RE.search(s))) for p in sched.paras]
+    return not _rates(keep)[0]
+
+
+def _option_terms(paras):
+    """Terms an option sentence defines, such as (the "Renewal Term")."""
+    return {t for p in paras for s in SENTENCE_RE.split(p) if OPTION_TEXT_RE.search(s)
+            for t in re.findall(r"[\"\u201c]([^\"\u201c\u201d]{3,30}\bTerm)[\"\u201d]", s)}
+
+
+def _sents(para, terms=()):
+    """[(sentence, True if it is about an option term)]. Once a paragraph grants an option to renew or
+    extend, its later sentences about the renewal or extension term belong to the option, as does
+    any sentence that uses a term the option defines."""
+    out, granted = [], False
+    for s in SENTENCE_RE.split(para):
+        own = bool(OPTION_TEXT_RE.search(s)) or any(t in s for t in terms)
+        out.append((s, own or granted and bool(re.search(r"\brenewal|\bextension\s+term|\bextended\s+term", s, re.I))))
+        granted = granted or own and bool(re.search(r"\boptions?\b[^.;]{0,30}\b(?:renew|extend)", s, re.I))
+    return out
+
+
+def _about(text):
+    """'rent', 'cost' or None: what the last subject named in `text` is."""
+    text = re.sub(r",?\s*\b(?:exclusive\s+of|excluding|net\s+of|not\s+including)\s+[^,.;$]*,?", " ", text, flags=re.I)
+    text = re.sub(r"(\brent\b),?\s+(?:plus|together\s+with|along\s+with)\s+[^,.;$]*,", r"\1 ", text, flags=re.I)
+    text = re.sub(r"\bin\s+addition\s+to\s+(?:\w+\s+){0,3}?rent\b|\ban?\s+additional\b(?!\s+rent)", " fees ", text, flags=re.I)
+    rent = max((m.start() for m in RENT_RE.finditer(text)
+                if not re.search(r"additional\s+$", text[:m.start()], re.I)), default=-1)
+    cost = max((m.start() for m in EXPENSE_RE.finditer(text)), default=-1)
+    return None if rent == cost == -1 else "rent" if rent > cost else "cost"
+
+
+def _growth_date(s, a, b):
+    """True if the date at s[a:b] is when rent goes up, not when a rent starts."""
+    if re.match(r"\W{0,3}(?:increasing|escalating)\b", s[b:], re.I):
+        return True
+    after = VERB_RE.search(s, b)
+    if after:
+        return after.lastgroup == "up"
+    back = [m.lastgroup for m in VERB_RE.finditer(s[:a])]
+    return bool(back) and back[-1] == "up"
+
+
+class Stated:
+    """One rent stated in a sentence: its amounts and the period it is for, as far as given."""
+
+    def __init__(self, sentence, option=False):
+        self.sentence, self.option = sentence, option
+        self.start = self.end = self.ordinal = self.months = None
+        self.amounts, self.bad = [], []
+        self.grows = bool(GROWS_RE.search(sentence))
+
+    def get(self, role):
+        return next((v for r, v in self.amounts if r == role), None)
+
+    @property
+    def dated(self):
+        return self.start is not None or self.ordinal is not None or self.months is not None
+
+    @property
+    def label(self):
+        return (f"{self.start:%B %d, %Y}" if self.start else f"Lease Year {self.ordinal}" if self.ordinal
+                else f"Months {self.months[0]}-{self.months[1]}" if self.months else "no period given")
+
+
+def _markers(s):
+    """[(position, {start, end, ordinal, months})] and any date that is not a real date."""
+    out, bad, taken = [], [], []
+    for m in SPAN_RE.finditer(s):
+        a, b = _parse_date(m.group(1)), _parse_date(m.group(2), end=True)
+        bad += [g for g, d in ((m.group(1), a), (m.group(2), b)) if d is None]
+        taken.append(m.span())
+        out.append((m.start(), {"start": a, "end": b}))
+    for m in FROM_RE.finditer(s):
+        if any(x <= m.start(1) < y for x, y in taken) or _growth_date(s, m.start(), m.end()):
             continue
-        amounts = {Decimal(m.group(1).replace(",", "") + (m.group(2) or "")) for m in MONEY_RE.finditer(s)}
-        if not amounts & {row.monthly, row.year}:
+        d = _parse_date(m.group(1))
+        bad += [m.group(1)] if d is None else []
+        out.append((m.start(), {"start": d}))
+    for rx in (ORD_RE, WORD_YEAR_RE):
+        for m in rx.finditer(s):
+            if not _growth_date(s, m.start(), m.end()):
+                g = m.group(1).lower()
+                out.append((m.start(), {"ordinal": _NUM_WORDS.get(g) or _WORD_ORD.get(g) or int(g)}))
+    out += [(m.start(), {"months": (int(m.group(1)), int(m.group(2)))}) for m in MONTHS_RE.finditer(s)]
+    return sorted(out, key=lambda x: x[0]), bad
+
+
+def _not_rent(s, a):
+    """True if the amount at s[a:] is a deposit, an allowance, a guaranty cap, a reimbursement, or an
+    abated or past-due sum."""
+    words = list(NOT_RENT_RE.finditer(s))
+    before = [w for w in words if w.end() <= a]
+    if before:
+        return not RENT_PAID_RE.search(s[before[-1].end():a])
+    after = [w for w in words if not re.match("deposit|allowance|termination", w.group(0), re.I)]
+    return bool(after) and not RENT_PAID_RE.search(s[:a])
+
+
+def _read_sentence(s, option, inherited):
+    found = [m for m in CLAUSE_MONEY_RE.finditer(s) if not _not_rent(s, m.start())]
+    if not found:
+        return []
+    markers, bad_dates = _markers(s)
+    groups, last = [], 0                    # [Stated, first amount start, last amount end]
+    for m in found:
+        before, after = s[last:m.start()], s[m.end():]
+        period_between = any(last <= p < m.start() for p, _ in markers)
+        last = m.end()
+        about = _about(s[:m.start()])
+        if about is None:
+            r, c = RENT_RE.search(after), EXPENSE_RE.search(after)
+            about = "rent" if r and (not c or r.start() < c.start()) or not r and not c and inherited and (
+                markers or re.match(r"\W*(?:the\s+)?(?:monthly|annual|equal)\s+(?:installment|payment)", s, re.I)) else None
+        if about != "rent" or m.group(2) and re.match(r"\s*(?:rentable\s+)?(?:square|r?sf\b)", after, re.I):
             continue
-        p = row.period
-        months = {(d.year, d.month) for d in map(_parse_date, DATE_RE.findall(s)) if d}
-        if (first_full or p.option and OPTION_RE.search(s)
-                or p.kind == "date" and (p.a.year, p.a.month) in months
-                or p.kind == "year" and any((_NUM_WORDS.get(g.lower()) or g) in (p.a, str(p.a))
-                                            for g in ORD_RE.findall(s))):
+        up = [x for x in re.finditer(_INCREASE, before, re.I)]
+        if up and not re.search(r"\b(?:to|be|is|equals?|totals?|pay|at)\b", before[up[-1].end():], re.I):
+            continue                        # a dollar increment, not a rent; _vague() reports it
+        if not markers and (OLD_RENT_RE.search(before[-80:]) or re.match(r"\W*(?:\w+\s+){0,2}increased\s+by", after, re.I)):
+            continue                        # the rent being replaced
+        raw = m.group(1) or m.group(2)
+        role = next((name for name, rx in ROLE_AFTER if rx.match(after)), None)
+        if role is None:
+            words = [x.lastgroup for x in ROLE_BEFORE.finditer(before.rsplit(":", 1)[-1])]
+            role = words[-1] if words else "unknown"
+        value = Decimal(raw.replace(",", "")) if GOOD_MONEY_RE.fullmatch(raw) else None
+        if not groups or role in [r for r, _ in groups[-1][0].amounts] and (period_between or groups[-1][0].get(role) != value):
+            groups.append([Stated(s, option), m.start(), m.end()])
+        g = groups[-1]
+        g[2] = m.end()
+        if value is None:
+            g[0].bad.append(m.group(0))
+        else:
+            g[0].amounts.append((role, value))
+    leading = groups and any(p < groups[0][1] for p, _ in markers)
+    for i, (st, a, b) in enumerate(groups):
+        lo, hi = ((groups[i - 1][2] if i else 0, a) if leading else (b, groups[i + 1][1] if i + 1 < len(groups) else len(s)))
+        for _, mark in [x for x in markers if lo <= x[0] < hi][:: 1 if leading else -1]:
+            for k, v in mark.items():
+                setattr(st, k, v)
+        if not st.dated and re.search(_INCREASE + r"[^$]*\bto\b[^$]*$", s[:a], re.I):
+            # "On January 1, 2027, Base Rent shall increase by 3% to $1,030": the new rent starts that day.
+            when = [_parse_date(x.group(1)) for x in FROM_RE.finditer(s[:a])]
+            years = [x.group(1).lower() for rx in (ORD_RE, WORD_YEAR_RE) for x in rx.finditer(s[:a])]
+            if when:
+                st.start = when[-1]
+            elif years:
+                st.ordinal = _NUM_WORDS.get(years[0]) or _WORD_ORD.get(years[0]) or int(years[0])
+        st.bad += bad_dates
+        if st.get("unknown") is not None and st.get("monthly") is not None and st.get("annual") is None:
+            st.amounts = [("implied" if r == "unknown" else r, v) for r, v in st.amounts]
+        elif st.get("unknown") is not None and st.get("annual") is not None and st.get("monthly") is None:
+            st.amounts = [("monthly" if r == "unknown" else r, v) for r, v in st.amounts]
+    return [g[0] for g in groups if g[0].amounts or g[0].bad]
+
+
+def _statements(paras):
+    """Every rent stated in prose. A line under "... the following schedule:" that names no subject
+    of its own is read as rent."""
+    out, inherit, terms = [], False, _option_terms(paras)
+    for para in paras:
+        here = [st for s, opt in _sents(para, terms) for st in _read_sentence(s, opt, inherit or _rent_sentence(para))]
+        out += here
+        inherit = para.rstrip().endswith(":") and _rent_sentence(para) or inherit and bool(here)
+    return out
+
+
+def _clause_math(st, problems):
+    """Monthly x 12 against the annual rent inside one statement."""
+    for raw in st.bad:
+        problems.append(f"rent clause {UNVERIFIED}: '{raw}' is not a readable amount or date")
+    m, a, implied = st.get("monthly"), st.get("annual"), st.get("implied")
+    for value in (a, implied):
+        if m is None or value is None or abs(m * 12 - value) <= ROW_TOL:
+            continue
+        n = Period("date", st.start, st.end).months if st.start and st.end else None
+        if value is implied and n and abs(m * n - value) <= ROW_TOL:
+            continue
+        problems.append(f"rent clause: {_money(m)} a month x 12 is {_money(m * 12)}, not {_money(value)}")
+
+
+def _areas(text):
+    return {Decimal(m.group(1).replace(",", "")) for m in re.finditer(
+        r"(?<![\d,$])(\d{1,3}(?:,\d{3})+|\d{3,7})\s*(?:rentable\s+)?(?:square\s+feet|RSF|SF)\b", text, re.I)}
+
+
+def _agrees(sched, st, row, problems):
+    """Every amount the clause states for this row against the row. Reports the first that differs."""
+    n, ok = row.period.months, True
+    for role, v in st.amounts:
+        if role == "psf":
+            if row.psf:
+                good = abs(v - row.psf) <= Decimal("0.005")
+            else:
+                areas = _areas(st.sentence) or _areas(" ".join(sched.paras))
+                if not areas:
+                    sched.notes.append(f"the clause's {_money(v)} per square foot was not compared: no floor area is stated")
+                    continue
+                good = any(abs(v * k - row.year) <= ROW_TOL for k in areas)
+            if not good:
+                problems.append(f"rent clause {UNVERIFIED}: {_money(v)} per square foot does not give the rent of row "
+                                f"'{row.label}' on any floor area stated; confirm the rate and the rentable square feet")
+                ok = False
+            continue
+        monthly = row.monthly is not None and abs(v - row.monthly) <= Decimal("0.01") or (
+            row.monthly is None and abs(v * 12 - row.year) <= ROW_TOL)
+        annual = abs(v - row.year) <= (CENT_TOL_YEAR if row.shows_year else ROW_TOL)
+        total = row.monthly is not None and n and n < 12 and abs(v - row.monthly * n) <= ROW_TOL
+        if not {"monthly": monthly, "annual": annual}.get(role, monthly or annual or total):
+            when = "for that start date " if st.dated else ""
+            problems.append(f"row '{row.label}': the rent clause {when}says {_money(v)}, which is not this row's rent")
+            return False
+    return ok
+
+
+def _whole_months(a, b):
+    return (b.year - a.year) * 12 + b.month - a.month if a.day == b.day else None
+
+
+def _anchor(rows, sts):
+    """The date the first lease-year (or month-number) row starts, from the clause, else None."""
+    if not rows or rows[0].period.kind == "date":
+        return rows[0].period.a if rows else None
+    dates = [st.start for st in sts if st.start and not st.option
+             and not (st.end and (_whole_months(st.start, st.end + timedelta(days=1)) or 12) < 12)]
+    return min(dates) if dates else None
+
+
+def _clause_vs_rows(sched, sts, problems):
+    """Ties each stated rent to its row and compares them. Returns {id(row): statement} for the rows
+    the clause states."""
+    stated, rows = {}, [r for r in sched.rows if not r.zero and r.year is not None]
+    base = [r for r in rows if not r.period.option]
+    kind, anchor = sched.rows[0].period.kind, _anchor(sched.rows, sts)
+    for st in sts:
+        if not st.amounts:
+            continue
+        pool = [r for r in rows if r.period.option] if st.option else base
+        if not pool:                                  # an option rent with no option row, or the reverse
+            if st.option:
+                sched.notes.append(f"the option rent in the clause ({_money(st.amounts[0][1])}) has no row in the table and was "
+                                   "not compared; confirm it")
+            continue
+        offset = None                                 # months from the first row, for number labels
+        if st.start and kind != "date" and anchor:
+            offset = _whole_months(anchor, st.start)
+        if kind == "date" and st.start:
+            hit = [r for r in pool if r.period.a == st.start]
+            if not hit and st.end and st.end < pool[0].period.a:
+                continue                              # an interim period the table does not show
+            if not hit:
+                inside = [r for r in pool if r.period.a < st.start <= r.period.b]
+                if inside and not st.option and _agrees(sched, st, inside[0], []):
+                    continue
+                if st.option and len(pool) and not inside:
+                    hit = pool[:1]
+                else:
+                    problems.append(f"the rent clause states a rent from {st.label}, but no row starts then "
+                                    f"(the first row starts {pool[0].period.a:%B %d, %Y}); make the clause and the table agree")
+                    continue
+            elif st.end and not st.grows:
+                hit += [r for r in pool if r.period.a > st.start and r.period.b <= st.end]
+        elif kind == "year" and st.ordinal is not None:
+            hit = [r for r in pool if r.period.a == st.ordinal]
+        elif kind == "year" and offset is not None:
+            hit = [r for r in pool if offset % 12 == 0 and r.period.a == sched.rows[0].period.a + offset // 12]
+        elif kind == "month" and (st.months or offset is not None):
+            first = st.months[0] if st.months else sched.rows[0].period.a + offset
+            hit = [r for r in pool if r.period.a == first]
+        elif kind == "date" and st.ordinal is not None:
+            full = [r for r in pool if r.period.months == 12]
+            hit = full[st.ordinal - 1:st.ordinal]
+        elif st.dated:
+            hit = []
+        else:                                         # no period: the first rent, or the first after a stub
+            hit = pool[:1]
+            if len(pool) > 1 and (pool[0].period.months or 0) < 12 and not _agrees(sched, st, pool[0], []):
+                hit = pool[1:2]
+        if not hit:
+            problems.append(f"rent clause {UNVERIFIED}: it states a rent for {st.label}, which cannot be tied to a row; use "
+                            "the same dates in the clause and the table")
+            continue
+        for r in hit:
+            if _agrees(sched, st, r, problems) and any(role != "psf" for role, _ in st.amounts):
+                stated[id(r)] = st
+    return stated
+
+
+def _prose_rows(sts, problems):
+    """Rents stated by period in prose, as rows, when the document has no rent table."""
+    rows, seen = [], {}
+    for st in sts:
+        a, m = st.get("annual") or st.get("implied"), st.get("monthly") or st.get("unknown")
+        if st.option or a is None and m is None:
+            continue
+        key = (st.start, st.ordinal, st.months)
+        if key in seen:
+            (a0, m0), i = seen[key], next(i for i, r in enumerate(rows) if (r[0].start, r[0].ordinal, r[0].months) == key)
+            if (a is None) != (a0 is None) and (m is None) != (m0 is None):       # annual in one sentence, monthly in the next
+                year, month = a if a is not None else a0, m if m is not None else m0
+                if abs(month * 12 - year) > ROW_TOL:
+                    problems.append(f"rent clause: {_money(month)} a month x 12 is {_money(month * 12)}, not {_money(year)}")
+                seen[key], rows[i] = (year, month), (rows[i][0], year, month)
+            elif (a, m) != (a0, m0):
+                problems.append(f"rent clause {UNVERIFIED}: it states two rents for {st.label}; confirm which applies")
+            continue
+        seen[key] = (a, m)
+        rows.append((st, a, m))
+
+    def restates(row):                               # "the total Annual Rent of ..." after a dated monthly rent
+        year = row[1] if row[1] is not None else row[2] * 12
+        return not row[0].dated and any(
+            o[0].dated and abs((o[1] if o[1] is not None else o[2] * 12) - year) <= ROW_TOL for o in rows)
+    rows = [r for r in rows if not restates(r)]
+    if len(rows) < 2:
+        return [_prose_row(*r) for r in rows if r[0].start and r[0].end]
+    if any(not st.dated for st, _, _ in rows):
+        problems.append(f"rent clause {UNVERIFIED}: it states more than one rent and gives no period for one of them; "
+                        "state the dates each rent applies")
+        return []
+    if len({(st.start is None, st.ordinal is None) for st, _, _ in rows}) > 1:
+        problems.append(f"rent clause {UNVERIFIED}: give every rent period the same way, as dates or as lease years")
+        return []
+    rows.sort(key=lambda r: r[0].start or date(1, 1, 1) + timedelta(days=(r[0].ordinal or r[0].months[0])))
+    out = []
+    for i, (st, a, m) in enumerate(rows):
+        nxt = rows[i + 1][0].start if i + 1 < len(rows) and st.start else None
+        out.append(_prose_row(st, a, m, nxt))
+    return out
+
+
+def _prose_row(st, a, m, following=None):
+    if st.start:
+        end = st.end or following and following - timedelta(days=1) or date(
+            st.start.year + 1, st.start.month, min(st.start.day, 28)) - timedelta(days=1)
+        period = Period("date", st.start, end)
+    else:
+        period = Period("year", st.ordinal, st.ordinal) if st.ordinal else Period("month", *st.months)
+    row = Row(st.label, period, [])
+    row.monthly, row.year, row.grows = m, a if a is not None else m * 12, st.grows
+    return row
+
+
+def _term_ends(sched):
+    """The dates the document gives as the new end of the term."""
+    out = set()
+    terms = _option_terms(sched.paras)
+    for s, option in (x for p in sched.paras for x in _sents(p, terms)):
+        if option or re.match(r"\W*whereas", s, re.I):
+            continue
+        for m in (x for rx in TERM_RES for x in rx.finditer(s)):
+            if "end" in m.re.groupindex:
+                text, d = m.group(0), m.group("end")
+            else:
+                text, d = s[max(0, m.start() - 60):m.end("gap")], m.group("date")
+                if re.search(r"\bfrom\b|\bcommission\b|\bpolic(?:y|ies)\b", text, re.I):
+                    continue
+            if not OLD_TERM_RE.search(text) and _parse_date(d, end=True):
+                out.add(_parse_date(d, end=True))
+    return out
+
+
+def _term_starts(sched):
+    """The date the extended term starts, as its own clause gives it: "extended from X through Y", or
+    the day after "would otherwise expire on X". None unless exactly one date is found."""
+    out, terms = set(), _option_terms(sched.paras)
+    for s, option in (x for p in sched.paras for x in _sents(p, terms)):
+        if option or not re.search(r"\bextend", s, re.I):
+            continue
+        for m in re.finditer(rf"\bextend\w*\b[^.;$]{{0,80}}?\bfrom\s+({_DATE})\s+(?:through|to|until)\b", s, re.I):
+            out.add(_parse_date(m.group(1)))
+        for m in re.finditer(rf"\botherwise\s+(?:expires?|terminates?|ends?)\s+(?:on\s+)?({_DATE})", s, re.I):
+            old = _parse_date(m.group(1), end=True)
+            out.add(old and old + timedelta(days=1))
+    return out.pop() if len(out) == 1 else None
+
+
+def _check_dates(sched, rows, sts, problems, prose=False):
+    """The clause start against the first row, and the last row against the new termination date."""
+    first = rows[0].period
+    if first.kind == "date" and not prose and not first.option:
+        early = [d for d in _pay_starts(sched) if d < first.a and not any(
+            st.start == d and st.end and st.end < first.a for st in sts)]
+        if early and not any("states a rent from" in p for p in problems):
+            problems.append(f"the rent clause starts {min(early):%B %d, %Y} but the first row starts {first.a:%B %d, %Y}; "
+                            "make the clause and the table agree")
+        mid = [d for d in _pay_starts(sched) if (d.year, d.month) == (first.a.year, first.a.month) and d > first.a]
+        if mid:
+            problems.append(f"the rent clause starts {min(mid):%B %d, %Y} but the first row starts {first.a:%B %d, %Y}; "
+                            "give the row its exact dates")
+    ends = _term_ends(sched)
+    for d in {_parse_date(m.group(1), end=True) for t in sched.asides
+              for m in re.finditer(r"\bterm\s+(?:through|ends?|expires?)\s+(" + _DATE + ")", t, re.I)}:
+        if d and ends and d not in ends:
+            problems.append(f"the schedule's title says the term runs through {d:%B %d, %Y}, but the clause ends it "
+                            + " and ".join(f"{e:%B %d, %Y}" for e in sorted(ends)))
+    if not ends:
+        sched.notes.append("no new termination date could be read, so the last rent period was not compared with it; "
+                           "confirm they agree")
+        return
+    ends_text = " and ".join(f"{d:%B %d, %Y}" for d in sorted(ends))
+    base = [r.period for r in rows if not r.period.option]
+    if not base:
+        if first.kind == "date" and first.a != max(ends) + timedelta(days=1):
+            problems.append(f"the option rows start {first.a:%B %d, %Y}, but the term ends {ends_text}; confirm the dates")
+        return
+    last, anchor = base[-1], _anchor(rows, sts) or _term_starts(sched)
+    if last.kind == "date":
+        end = last.b
+    elif anchor:
+        n = (last.b - base[0].a + 1) * (12 if last.kind == "year" else 1)
+        y, mo = divmod(anchor.year * 12 + anchor.month - 1 + n, 12)
+        end = date(y, mo + 1, min(anchor.day, 28)) - timedelta(days=1)
+    elif last.kind == "year" and last.a >= 1900 and max(ends).year - last.a not in (0, 1):
+        end = date(last.a, 12, 31)
+    else:
+        sched.notes.append(f"the rows are numbered and no clause dates the first one, so the last row was not compared with "
+                           f"the termination date ({ends_text}); confirm they agree")
+        return
+    if end == max(ends):
+        return
+    # One dated rent and "increases 3% a year after that" covers the later years. A list of periods does not.
+    if prose and len(rows) == 1 and end < max(ends) and any(GROWS_RE.search(s) and _rent_sentence(s) for s in sched.sentences):
+        return
+    problems.append(f"the last rent period ends {end:%B %d, %Y}, but the term ends {ends_text}; make the "
+                    f"{'clause' if prose else 'table'} and the termination date agree")
+
+
+def _pay_starts(sched):
+    """The dates from which a rent clause makes rent payable: the clause that binds the schedule,
+    else any other Base Rent clause."""
+    terms = _option_terms(sched.paras)
+
+    def starts(paras):
+        return [d for p in paras for s, option in _sents(p, terms) if _rent_sentence(s) and not option
+                for m in START_RE.finditer(s) if re.match(r"commencing|beginning|starting|effective|from and", m.group(0), re.I)
+                and not _growth_date(s, m.start(), m.end()) for d in [_parse_date(m.group(1))] if d]
+    bound = [p for i, p in enumerate(sched.paras) if _binds(sched, i)]
+    return starts(bound) or starts([p for p in sched.paras if p not in bound])
+
+
+def _binds(sched, i):
+    """True if paragraph i obliges Tenant to pay Base Rent by the schedule."""
+    para, pos = sched.paras[i], 0
+    next_up = any(i == at - 1 or i == at - 2 and len(sched.paras[at - 1].split()) <= 14
+                  and not PAY_RE.search(sched.paras[at - 1]) for at in sched.at)
+    for s in SENTENCE_RE.split(para):
+        pos = para.find(s, pos) + len(s)
+        if NOT_PAID_RE.search(s) or not (_rent_sentence(s) or _about(para[:pos]) == "rent"):
+            continue
+        if POINTS_RE.search(s) and OBLIGE_RE.search(s) or next_up and (
+                POINTS_NEXT_RE.search(s) and PAY_RE.search(s) or re.search(r"\bshall\s+be\s+as\s+follows\b", s, re.I)):
             return True
     return False
 
 
-def _clause_mismatch(sched, row):
-    """The amounts a rent sentence gives for a start date that is this row's start, if none match."""
-    if row.period.kind != "date" or row.monthly is None and row.year is None:
-        return None
-    for s in sched.sentences:
-        if not _rent_sentence(s) or re.search(r"\bdeposit|\ballowance|\babat", s, re.I):
-            continue
-        if not any(_parse_date(m.group(1)) == row.period.a for m in START_RE.finditer(s)):
-            continue
-        amounts = [Decimal(m.group(1).replace(",", "") + (m.group(2) or "")) for m in MONEY_RE.finditer(s)
-                   if not re.match(r"\s*(?:per|/)\s*(?:rentable\s+)?(?:r?sf|sq)", s[m.end():], re.I)]
-        targets = [v for v in (row.monthly, row.year) if v is not None]
-        if amounts and not any(abs(a - v) <= Decimal("0.01") for a in amounts for v in targets):
-            return amounts[0]
+def _mentions_schedule(sched):
+    return any(not UNCHANGED_RE.search(s) and (
+        "rent schedule" in s.lower() or _rent_sentence(s) and POINTS_RE.search(s) and OBLIGE_RE.search(s))
+        for s in sched.sentences)
+
+
+def _digits(text):
+    """Percentages written in words, as figures: 'two and one-half percent' becomes '2.5%'."""
+    def number(m):
+        part = _PART[(m.group(2) or m.group(3)).lower()] if m.group(2) or m.group(3) else "0"
+        return f"{(Decimal(_SMALL[m.group(1).lower()]) + Decimal(part)).normalize():f}%"
+    return WORD_PCT_RE.sub(number, text)
+
+
+def _vague(sched):
+    """The first Base Rent increase that gives no single number to check, else None."""
+    terms = _option_terms(sched.paras)
+    for para in sched.paras:
+        para = _digits(para)
+        for s, option in _sents(para, terms):
+            falls = None if NO_FALL_RE.search(s) else FALLS_RE.search(s)
+            grows = GROWS_RE.search(s) or re.search(_INCREASE, s, re.I) or falls
+            if not grows or option:
+                continue
+            about = _about(s[:grows.start()])
+            if about == "cost" or about is None and not _rent_sentence(s):
+                continue
+            two = re.search(r"(\d+(?:\.\d+)?)%\s*\((\d+(?:\.\d+)?)\s*%\)", s)
+            if INDEX_RE.search(s) or ODD_STEP_RE.search(s) or falls and PCT_RE.search(s) or two and Decimal(two.group(1)) != Decimal(two.group(2)):
+                return " ".join(s.split())[:110]
+            if (GROWS_RE.search(s) and not any(rx.search(s) for rx in RATE_RES) and not NO_GROWTH_RE.search(s)
+                    and not FIXED_RE.search(s)
+                    and not any(rx.search(s, grows.end()) for rx in (POINTS_RE, POINTS_NEXT_RE))
+                    and not re.search(r"\bto\b[^.;]{0,80}\$", s[grows.start():], re.I)):
+                return " ".join(s.split())[:110]
     return None
+
+
+def _fixed_steps(sched):
+    """True if a Base Rent sentence says the increases are fixed steps or amounts."""
+    for s in sched.sentences:
+        m = FIXED_RE.search(s)
+        if m and (_about(s[:m.start()]) or ("rent" if _rent_sentence(s) else None)) == "rent":
+            return True
+    return False
 
 
 def _step_ok(prev, row, rate, rsf):
@@ -690,13 +1319,24 @@ def _check_psf(sched, rows, problems):
 
 def arithmetic_problems(sched, text_rsf=None):
     """Every rent-schedule defect found, as messages. Empty means verified (or no schedule)."""
-    if not sched.rows and not sched.unread:
-        if any("rent schedule" in s.lower() and not UNCHANGED_RE.search(s) for s in sched.sentences):
-            return [f"rent schedule mentioned but no rent table could be read; it {UNVERIFIED}. Add the table, or "
-                    "confirm the table format by hand"]
-        return []
-    problems = list(sched.unread)
+    problems, sts = list(sched.unread), _statements(sched.paras)
+    for st in sts:
+        _clause_math(st, problems)
     rows = sched.rows
+    if not rows:
+        rows = [] if sched.unread else _prose_rows(sts, problems)
+        if len(rows) < 2 and not problems and _mentions_schedule(sched):
+            problems.append(f"rent schedule mentioned but no rent table could be read; it {UNVERIFIED}. Add the table, or "
+                            "confirm the table format by hand")
+        sched.notes += [f"the option rent in the clause ({_money(st.amounts[0][1])}) was not compared with the rent before it; "
+                        "confirm it" for st in sts if st.option and st.amounts]
+        if rows:
+            _check_steps(sched, rows, problems, None, {})
+            _check_dates(sched, rows, sts, problems, prose=True)
+        return problems
+    notes = _statements(["Rent schedule:", *sched.asides])
+    for st in notes:
+        _clause_math(st, problems)
     for r in rows:
         _resolve(r, problems)
     for prev, r in zip(rows, rows[1:]):
@@ -712,34 +1352,64 @@ def arithmetic_problems(sched, text_rsf=None):
     if rsf is None and text_rsf:
         first = next((r for r in rows if not r.zero), None)
         rsf = text_rsf(first.year) if first else None
+    stated = _clause_vs_rows(sched, sts, problems)
+    _clause_vs_rows(sched, notes, problems)
+    _check_dates(sched, rows, sts, problems)
+    _check_steps(sched, _with_lead(sched, rows, sts), problems, rsf, stated)
+    return list(dict.fromkeys(problems))
+
+
+def _with_lead(sched, rows, sts):
+    """An option-only table is checked from the rent the clause states for the term before it."""
+    if not all(r.period.option for r in rows) or rows[0].period.kind != "date":
+        return rows
+    before = [st for st in sts if st.start and st.start < rows[0].period.a and not st.option]
+    lead = _prose_rows(before[-1:], [])
+    if not lead and before:
+        st = before[-1]
+        a, m = st.get("annual") or st.get("implied"), st.get("monthly") or st.get("unknown")
+        lead = [_prose_row(st, a, m, rows[0].period.a)] if a is not None or m is not None else []
+    if lead and lead[0].period.months == 12:
+        return lead + rows
+    sched.notes.append(f"the first option rent (row '{rows[0].label}') was not compared with the rent before it; confirm it")
+    return rows
+
+
+def _check_steps(sched, rows, problems, rsf, stated):
+    """Each row against the one before it at the stated rate."""
     rates, unclear, start = _rates(sched)
     charged = [r for r in rows if not r.zero]
+    several = len(charged) > 1 or any((r.period.months or 0) > 12 for r in charged)
     if len(charged) > 1 and (len(rates) > 1 or unclear):
         what = ", ".join(f"{r}%" for r in rates) if len(rates) > 1 else f"'{unclear[0]}'"
-        return problems + [f"escalation {UNVERIFIED}: confirm which rate applies to Base Rent and when ({what})"]
+        problems.append(f"escalation {UNVERIFIED}: confirm which rate applies to Base Rent and when ({what})")
+        return
+    vague = _vague(sched) if several else None
+    if vague:
+        problems.append(f"escalation {UNVERIFIED}: '{vague}' gives no single yearly rate; state the Base Rent increase as one "
+                        "number a year")
+        return
     text = " ".join(sched.paras)
     if len(charged) > 1 and rates and SIMPLE_RE.search(text):
-        return problems + [f"escalation {UNVERIFIED}: the clause describes a non-compounding increase; check it by hand"]
+        problems.append(f"escalation {UNVERIFIED}: the clause describes a non-compounding increase; check it by hand")
+        return
     if any(r.zero for r in rows) and not ABATE_TEXT_RE.search(text):
         problems.append(f"row '{next(r for r in rows if r.zero).label}' shows no rent, but no clause abates it; "
                         "confirm the abatement")
     clause_rate = rates[0] / 100 if rates else None
     prev, since, seen = None, 0, []
+    option_only = clause_rate is not None and _option_rate_only(sched)
     for r in rows:
         n = r.period.months or (r.period.b - r.period.a).days // 30
         if r.zero:
             since += n
             continue
-        wrong = _clause_mismatch(sched, r)
-        if wrong is not None:
-            problems.append(f"row '{r.label}': the rent clause for that start date says {_money(wrong)}, which is not "
-                            "this row's rent")
-        rate = clause_rate
+        rate = None if option_only and not r.period.option else clause_rate
         if r.pct is not None and prev is not None:
             if rate is not None and r.pct / 100 not in (rate, 0):
                 problems.append(f"row '{r.label}': the table says {r.pct}% but the clause says {rate * 100:.2f}%")
             rate = r.pct / 100 if rate is None else rate
-        if rate and n > 12 and not (start and r.period.kind == "date" and start > r.period.b):
+        if rate and n > 12 and not r.grows and not (start and r.period.kind == "date" and start > r.period.b):
             problems.append(f"row '{r.label}' {UNVERIFIED}: one rent for {n} months under a stated {rate * 100:.2f}% "
                             "escalation; show one row per lease year")
         if prev is None:
@@ -747,10 +1417,18 @@ def arithmetic_problems(sched, text_rsf=None):
             continue
         same = abs(r.year - prev.year) <= CENT_TOL_YEAR
         after_stub = len(seen) == 1 and (prev.period.months or 0) < 12
-        if not same and r.year not in seen and _stated(sched, r, after_stub):
-            pass                                    # a rent the clause itself states for this row
+        if not same and r.year not in seen and id(r) in stated:
+            told = stated[id(r)].sentence
+            if rate and not after_stub and not _step_ok(prev, r, rate, rsf)[0] and not r.period.option and not re.search(
+                    r"\breset|\bnotwithstanding|\binstead\b|\bin\s+lieu\b|\bexcept|\boption|\brenewal|\bextension", told, re.I):
+                problems.append(f"row '{r.label}' {UNVERIFIED}: the clause states {_money(r.year)} a year for this period and also "
+                                f"a {rate * 100:.2f}% increase, which would be {_money(_step_ok(prev, r, rate, rsf)[1][0])}; confirm "
+                                "which governs")
+            elif not after_stub and not (rate and _step_ok(prev, r, rate, rsf)[0]):
+                sched.notes.append(f"row '{r.label}': the rent is a figure the clause states, not an increase at the stated "
+                                   "rate; confirm the reset is agreed")
         elif rate is None:
-            if not same and not FIXED_RE.search(text):
+            if not same and not _fixed_steps(sched):
                 problems.append(f"row '{r.label}' {UNVERIFIED}: rent changes from {_money(prev.year)} to "
                                 f"{_money(r.year)} a year and no escalation rate was found; state the rate, or confirm "
                                 "the steps are agreed fixed amounts")
@@ -771,30 +1449,38 @@ def arithmetic_problems(sched, text_rsf=None):
         since = since + n if same else n
         prev = r
         seen.append(r.year)
-    return problems
 
 
-def clause_problems(sched, text):
+def _clause_covers(sched):
+    """True if the clause binds without pointing at the table: it states the first rent and, when the
+    rent changes, one rate. Check 3 has compared every row with that rent and rate."""
+    rows, quiet = sched.rows, []
+    if not rows or sched.unread:
+        return False
+    for r in rows:
+        _resolve(r, quiet)
+    charged = [r for r in rows if not r.zero]
+    if quiet or not charged or any(r.year is None for r in charged):
+        return False
+    sts = [st for st in _statements(sched.paras) if OBLIGE_RE.search(st.sentence)]
+    full = [r for r in charged if (r.period.months or 0) >= 12] or charged
+    ties = id(full[0]) in _clause_vs_rows(sched, sts, []) or all(r.period.option for r in rows) and any(
+        st.start and not st.option for st in sts)
+    rates, unclear, _ = _rates(sched)
+    flat = len({r.year for r in full}) == 1
+    return ties and (flat or len(rates) == 1 and not unclear and not _vague(sched))
+
+
+def clause_problems(sched, text=None):
     """Rows with no operative clause obliging the tenant to pay them."""
-    lower = " ".join(text.split()).lower()
-    mentions = any("rent schedule" in s.lower() and not UNCHANGED_RE.search(s) for s in sched.sentences)
-    if not sched.rows and not sched.unread and not mentions:
+    if not sched.rows and not sched.unread and not _mentions_schedule(sched):
         return []
-    if not any(p in lower for p in BINDING_PHRASES):
+    saved = list(sched.notes)
+    covered = any(_binds(sched, i) for i in range(len(sched.paras))) or _clause_covers(sched)
+    sched.notes = saved
+    if not covered:
         return ["no clause binds the rent schedule; say Base Rent is payable in accordance with the following schedule"]
-
-    def starts(paras):
-        out = []
-        for p in paras:
-            for s in SENTENCE_RE.split(p):
-                if not _rent_sentence(s) or OPTION_RE.search(s) or PCT_RE.search(s) and not any(b in s.lower() for b in BINDING_PHRASES):
-                    continue
-                out += [(m.group(0).lower(), _parse_date(m.group(1))) for m in START_RE.finditer(s)]
-        return [d for word, d in out if d and re.match(r"commencing|beginning|starting|effective|from and", word)]
-    bound = [p for p in sched.paras if any(b in " ".join(p.split()).lower() for b in BINDING_PHRASES)]
-    # An increase date ("Beginning on ..., Base Rent shall increase by 3%") is not the clause's start.
-    found = starts([re.sub(r"\b(?:beginning|starting)\b(?=[^.]*%)", "", p, flags=re.I) for p in bound]) or starts(
-        [p for p in sched.paras if p not in bound])
+    found = _pay_starts(sched)
     if not found:
         return []
     begins, out = min(found), []
