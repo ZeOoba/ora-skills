@@ -24,7 +24,7 @@ skills it chains — never duplicate their procedures here.
   NNN long form (`ORA_MasterLease_ShallowBayIndustrial_v*.docx`, v2.x) and multi-tenant modified gross
   short form (`ORA_MasterLease_ShallowBay_MultiTenantMG_v*.docx`, v3.x). Never a cached copy (drift
   rule in masterlease-jurisdiction-rebase). State which lines the change touches before Phase 0,
-  and run Phases 1 and 2 once per line.
+  and run Phases 1 to 3 once per line.
 - Review packet: external reviewers must have been given the master **and Exhibit B
   (Rules & Regulations) together** (lease-form-qc v2.3 review-packet rule). If a
   supplied review shows no Exhibit B awareness, its operational-package points are
@@ -82,7 +82,7 @@ extend `lease_qc.py` with a check per new standard provision (new F-class,
 green before a master is parked** — a check that cannot fail on the new paper is an empty pass
 (the 2026-10-08 v3.0 "0/60" had eleven). Re-benchmark (prior-version-derived lease fails exactly the new
 checks; new-version-derived = 0); swap the rebase parity fixture to the new master
-and run its test suite green; update `MASTER-LEASE-TEMPLATE-POINTER.md`; bump and
+and run its test suite green. Do the checks, re-benchmark and fixture swap once per line changed. Then update `MASTER-LEASE-TEMPLATE-POINTER.md`; bump and
 repackage both skills as `.skill` installers (present for Save-skill click);
 append the repo-reconciliation note to `PENDING_REIMPORT.md` (ora-skills source
 lives on the Code surface).
@@ -113,7 +113,7 @@ Phase 3 fixture swap.
 
 ## Changelog
 
-- **v1.2.1 (2026-12-22):** Covers both form lines: the canonical masters come from the pointer file, and Phases 1 and 2
+- **v1.2.1 (2026-12-22):** Covers both form lines: the canonical masters come from the pointer file, and Phases 1 to 3
   run once per line (the old precondition never selected the multi-tenant master). A content edit now needs a version
   bump and fixture swap, and Phase 5 stops if a live master differs from its fixture.
 - **v1.2 (2026-12-19):** Filing locations corrected to match the folder and its pointer file: Exhibit B and the

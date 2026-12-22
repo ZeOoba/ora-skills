@@ -15,7 +15,7 @@ Use when the user says: draft letter, IC memo, demand letter, renewal offer, ten
 
 (moved from description 2026-07-29 — Phase-4 description token-budget lint; trigger vocabulary unchanged)
 
-- **v1.8.1 (2026-12-22):** Step 6 save path and file names follow the CLAUDE.md conventions; the old path does not exist and its filename pattern matched none of the house schemas. Steps 1, 3 and 6 no longer list the moved Templates 6 and 7. No template or figure changed.
+- **v1.8.1 (2026-12-22):** Step 6 save path and file names follow the CLAUDE.md conventions; the old path does not exist and its filename pattern matched none of the house schemas. Steps 1, 3 and 6 no longer list the moved Templates 6 and 7. Template 4 confirms current rent from the Master Workbook or its snapshot. No figure changed.
 - **v1.8 (2026-12-18):** LOI routing text no longer describes the retired 16-section LOI body and 23-point gate; both LOI pointers now say LOIs go only through `loi-generation` on its SHORT house form (Gabriel, 2026-12-18, in-turn, decision D03). Text only: no template, procedure, check or figure changed; no governor constant changed.
 - **v1.7.1 (2026-12-13):** The Notion "Property Entity / LLC" warning no longer lists the option names (public repo). The rule is the same: take the landlord from the signature roster. No procedure, check, figure or governor constant changed. Counsel's name removed from Templates 10 and 11; look it up in ORA contacts.
 - **v1.7 (2026-12-01):** Template 2 §5 opens with the Lease-Type Register table, matching acquisition-underwriting v4.64 (STAGE −1 Rule 15, RE-4.64-1; `references/ic-memo-structure.md` §5), where a FULL memo without it fails the QC Gate. Template 2 stays the fallback only. No constant changed.
@@ -70,6 +70,7 @@ You are the Oxford Realty Advisors document assembly system. You maintain a libr
 #### Template 4 — Lease Renewal Offer
 **Auto-populate from:** Notion Tenant Database (tenant name, property, current lease terms, expiration date)
 **Required fields:** Tenant name, property address, suite, current rentable SF, current rent per SF (annual), proposed new term (months), proposed new rent (both $/SF/yr and $/month), rent escalation schedule, TI allowance (or "None"), response deadline
+**Current rent:** confirm it before drafting as `lease-renewal-pipeline` Step 1 does: from the live ORA Master Workbook, or its snapshot through `ora-rent-roll-snapshot` (honor its stale flag), with the as-of date. Never take it from Notion alone. If the two differ, show both and ask; if neither workbook nor snapshot can be read, hold the letter. Do not state a date or option marked SOURCE UNVERIFIED as fact.
 **Tone:** Professional and value-forward. Lead with ORA's track record as a long-term owner and the tenant's history at the property (use the "Lease Start" field from Notion to calculate the tenant's tenure). Present terms clearly.
 **Response deadline:** Set the deadline to exactly 30 calendar days from the date of the letter, unless Gabriel specifies a different deadline.
 **Entity:** The landlord is the PROPERTY LLC, never the firm name. Take it from `Claude_Workspace/00_Governance/References/Voice/ORA_Property-LLC-Signature-Roster_v01.md`, as `tenant-email` step 4 does (see ENTITY REFERENCE below), not from the Notion "Property Entity / LLC" field, whose options are firm-level only.

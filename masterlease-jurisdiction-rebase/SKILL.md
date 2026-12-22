@@ -48,7 +48,7 @@ happened twice on 2026-08-03 (a v2.1 cache was used while v2.4 was canonical).
   known, stop and ask which is canonical.
 - The six ratified standing lease positions (2026-08-03, carried in `lease-form-qc`)
   are baked into the master. This skill must never alter them: modified gross /
-  calendar base year · co-tenancy not guaranty · 1.0× deposit · 10% late fee + 18%
+  calendar base year · co-tenancy not guaranty · deposit 1.0× by default, up to 3.0× by credit · 10% late fee + 18%
   default interest (savings clause is allowed and included; silent reduction is not) ·
   flat Hazardous Materials ban · no extension option. **Exception:** the expense-recovery
   structure (modified gross vs. NNN) may be overridden per property via the
@@ -148,7 +148,7 @@ defined term — the OH-anchored master folds insurance into the generic Operati
 definition, but 9050's own paper always separated Taxes / Insurance / CAM as three
 distinct pass-through categories, so the override matches that structure rather than
 inventing a new one. No other ratified position is touched by the override: co-tenancy,
-1.0× deposit, 10%/18% + savings clause, flat Hazardous Materials ban, and no extension
+the deposit rule (1.0× by default, up to 3.0× by credit), 10%/18% + savings clause, flat Hazardous Materials ban, and no extension
 option all still apply on MD-COL exactly as on every other property.
 
 Implementation: `nnn_text_rules()` + `convert_to_nnn()` in `scripts/rebase.py`, applied
@@ -350,7 +350,7 @@ ANCHOR DRIFT failures follow the same never-loosen rule as `rebase.py`.
 
 **Retention rule:** keep the 6 most recent versions as full inline entries, each capped at ~2,000 characters. Adding a 7th compresses the oldest to a one-line pointer here and moves its full text, newest first, into a `versions/CHANGELOG-vA-vB.md` file named for the range it holds (open a new range file once the latest is closed out; repo-only, excluded from packaging), in the same edit that adds the new entry.
 
-- v1.11.2 (2026-12-22): The v2.8 and v3.1 test fixtures are now the live masters, which were edited in place on 2026-11-25 (landlord signature: Authorized Signatory, was Manager). MD-COL `entity_state` corrected to Delaware to match the pointer file. The stale v2.7 fallback is replaced by a stop when the live folder cannot be read. New tests cover the signature block and the Delaware entity. Output for all eight property templates is text-identical to the live ones. No anchor, rule or overlay changed.
+- v1.11.2 (2026-12-22): The v2.8 and v3.1 test fixtures are now the live masters, which were edited in place on 2026-11-25 (landlord signature: Authorized Signatory, was Manager). MD-COL `entity_state` corrected to Delaware to match the pointer file. The stale v2.7 fallback is replaced by a stop when the live folder cannot be read. New tests cover the signature block and the Delaware entity. Output for all eight property templates is text-identical to the live ones. The deposit position now reads as re-ratified 2026-12-10. No anchor, rule or overlay changed.
 - v1.11.1 (2026-12-13): Tenant, guarantor and landlord names removed from this file, the `rebase.py` comments and the provenance notes in `config/properties.json` (public repo). The `entity` values stay: they print on the leases. Rebase output unchanged. No procedure, check, figure or governor constant changed. Lender names and loan references removed from the provenance notes.
 - v1.11 (2026-12-10): Two Columbus MG-line properties added to `config/properties.json`, so new
   Sepich deals draft from a property template instead of the last tenant's executed lease.
