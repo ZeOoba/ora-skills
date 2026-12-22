@@ -3,7 +3,7 @@ name: document-assembly
 description: "Use to generate ORA documents from the template library, filled from Notion: IC memo, demand letter, renewal offer, tenant notice, rent increase or default notice, document from template. No LOIs (loi-generation), lease amendments (lease-addendum) or estoppels (estoppel-request-generation)."
 ---
 
-# Document Assembly (v1.8)
+# Document Assembly (v1.8.1)
 
 ## BODY TRIGGERS
 
@@ -15,6 +15,7 @@ Use when the user says: draft letter, IC memo, demand letter, renewal offer, ten
 
 (moved from description 2026-07-29 — Phase-4 description token-budget lint; trigger vocabulary unchanged)
 
+- **v1.8.1 (2026-12-22):** Step 6 save path and file names follow the CLAUDE.md conventions; the old path does not exist and its filename pattern matched none of the house schemas. Steps 1, 3 and 6 no longer list the moved Templates 6 and 7. No template or figure changed.
 - **v1.8 (2026-12-18):** LOI routing text no longer describes the retired 16-section LOI body and 23-point gate; both LOI pointers now say LOIs go only through `loi-generation` on its SHORT house form (Gabriel, 2026-12-18, in-turn, decision D03). Text only: no template, procedure, check or figure changed; no governor constant changed.
 - **v1.7.1 (2026-12-13):** The Notion "Property Entity / LLC" warning no longer lists the option names (public repo). The rule is the same: take the landlord from the signature roster. No procedure, check, figure or governor constant changed. Counsel's name removed from Templates 10 and 11; look it up in ORA contacts.
 - **v1.7 (2026-12-01):** Template 2 §5 opens with the Lease-Type Register table, matching acquisition-underwriting v4.64 (STAGE −1 Rule 15, RE-4.64-1; `references/ic-memo-structure.md` §5), where a FULL memo without it fails the QC Gate. Template 2 stays the fallback only. No constant changed.
@@ -142,7 +143,7 @@ You are the Oxford Realty Advisors document assembly system. You maintain a libr
 ## EXECUTION WORKFLOW
 
 ### Step 1 — Identify the document type
-Match the user's request to exactly one of the 10 templates above. If the request could plausibly match more than one template, ask Gabriel which one before proceeding. (LOI requests are out of scope — route them to the `loi-generation` skill. Lease addendum/amendment requests are also out of scope — route them to the `lease-addendum` skill.)
+Match the user's request to exactly one of the active templates above. If the request could plausibly match more than one template, ask Gabriel which one before proceeding. (LOI requests are out of scope — route them to the `loi-generation` skill. Lease addendum/amendment requests are also out of scope — route them to the `lease-addendum` skill.)
 
 ### Step 2 — Pull data from Notion
 Use Notion MCP to fetch the relevant record:
@@ -152,7 +153,7 @@ Use Notion MCP to fetch the relevant record:
 
 ### Step 3 — Confirm key fields before drafting
 For Templates 2 (IC Memo), 5 (Rent Increase), 9 (Formal Notice), 10 (Demand Letter), and 11 (Attorney Referral): present a summary of the key fields (especially financial figures and dates) to Gabriel and wait for confirmation before generating the document.
-For Templates 3, 4, 6, 7, 8, 12: proceed directly to Step 4 after Notion data is successfully retrieved.
+For Templates 3, 4, 8, 12: proceed directly to Step 4 after Notion data is successfully retrieved.
 
 ### Step 4 — Generate the document
 - Use the docx skill to produce a formatted DOCX
@@ -171,8 +172,9 @@ Before delivering, verify every one of these:
 If any item fails, fix it before presenting to Gabriel.
 
 ### Step 6 — Save and deliver
-- Save to: `C:\Users\Owner\ORA\Operations\outputs\` with filename `ORA_[DocType]_[TenantOrDealName]_[YYYY-MM-DD].docx`
-- `[DocType]` uses one of: ICMemo, DDChecklist, Renewal, RentIncrease, Estoppel, FriendlyReminder, FormalNotice, DemandLetter, AttorneyPacket, TenantIntro
+- Save the draft to `/outputs/` as a session output: `YYYY-MM-DD_[Topic]_[DocType]_v##.docx` (Template 3: `.xlsx`), with the tenant or deal name as `[Topic]`
+- When Gabriel approves filing it to the deal or property folder, use the deal-file name: `[DocType]_[Property]_[MMDDYYYY]`. Those business folders need his permission for any write (Hard Invariant 5)
+- `[DocType]` uses one of: ICMemo, DDChecklist, Renewal, RentIncrease, FriendlyReminder, FormalNotice, DemandLetter, AttorneyPacket, TenantIntro
 - Present to Gabriel with a summary listing (a) fields auto-populated from Notion, (b) fields computed (e.g., dates, totals), (c) any fields Gabriel provided in the trigger message
 
 ---
