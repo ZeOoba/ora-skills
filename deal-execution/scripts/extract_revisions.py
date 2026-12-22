@@ -75,10 +75,11 @@ MC = "{http://schemas.openxmlformats.org/markup-compatibility/2006}"
 
 SUMMARY_MARKERS = (
     "summary report", "litera compare", "workshare compare", "deltaview",
-    "change-pro", "document comparison done on", "document comparison by",
+    "change-pro", "document comparison done on", "comparison by workshare", "comparison by litera",
 )
 SUMMARY_FIELD_RE = re.compile(
-    r"document comparison (done )?(on|by)\b|^document [12] id\b|^total changes:?$"
+    r"document comparison done on\b"
+    r"|^document comparison (done )?by (workshare|deltaview|litera|change-pro)|^document [12] id\b|^total changes:?$"
     r"|^(original|modified)\s+(dms|file|filename|document|doc)\b[^:]*:")
 LINK_STYLES = ("Hyperlink", "FollowedHyperlink", "InternetLink")
 EXPECT_REVISIONS_RE = re.compile(
@@ -236,9 +237,10 @@ def _mark_revision(props, ins="ins", dele="del") -> str:
     """'INSERTED' / 'DELETED' when a paragraph mark, table row or cell is itself a revision."""
     if props is None:
         return ""
-    if props.find(W + dele) is not None:
+    if props.find(W + dele) is not None or props.find(W + "moveFrom") is not None:
         return "DELETED"
-    return "INSERTED" if props.find(W + ins) is not None else ""
+    return "INSERTED" if (props.find(W + ins) is not None
+                          or props.find(W + "moveTo") is not None) else ""
 
 
 TALLY_LABELS = {"add": "Add", "insertions": "Add", "delete": "Delete", "deletions": "Delete",
@@ -268,13 +270,13 @@ def _paragraphs(root: ET.Element) -> list:
                 table["row"] += 1
                 table["col"] = 0
                 rev = _mark_revision(child.find(W + "trPr"))
-                if rev:
+                if rev and "DELETED" not in mark:  # a removal outside wins over an insert inside
                     mk = "{{ROW " + rev + "}} "
             elif tag == W + "tc" and table:
                 table["col"] += 1
                 lab = "[table {n} row {row} col {col}] ".format(**table)
                 rev = _mark_revision(child.find(W + "tcPr"), "cellIns", "cellDel")
-                if rev:
+                if rev and "DELETED" not in mark:
                     mk = "{{CELL " + rev + "}} "
             elif tag in (W + "footnote", W + "endnote"):
                 lab = "[{} {}] ".format(tag[len(W):], child.get(W + "id"))
@@ -377,9 +379,7 @@ def extract(path: Path) -> dict:
             pPr = p.find(W + "pPr")
             if pPr is not None:
                 rPr = pPr.find(W + "rPr")
-                if rPr is not None and (
-                    rPr.find(W + "ins") is not None or rPr.find(W + "del") is not None
-                ):
+                if _mark_revision(rPr):
                     para_mark_revisions += 1
             for run, kind in _walk_runs(p, outer):
                 if not kind:
@@ -580,6 +580,10 @@ def marked_text(path: Path, res: dict) -> str:
            "COUNTS: {} revision runs, {} paragraph-break revisions, {} table-row revisions, "
            "{} comments".format(res["revision_count"], res["paragraph_mark_revisions"],
                                 res["row_revisions"], res["comment_count"])]
+    if res["content_paragraphs"] < res["paragraph_count"]:
+        out.append("COMPARE SUMMARY starts at [para {}]: compare-tool marks from there on are not "
+                   "read. If contract text follows it, check that text in the original.".format(
+                       res["content_paragraphs"]))
     if res["embedded_documents"]:
         out.append("[embedded document not converted] x{}: read it in the original.".format(
             res["embedded_documents"]))
@@ -666,10 +670,9 @@ def main(argv: list) -> int:
         print(__doc__)
         return 3
     path = Path(args[0])
-    if not path.exists():
-        print("error: no such file: {}".format(path), file=sys.stderr)
-        return 3
     try:
+        if not path.exists():
+            raise FileNotFoundError("no such file: {}".format(path))
         res = extract(path)
         text = marked_text(path, res) if "--text" in flags else ""
     except Exception as exc:  # any failure must exit 3: Python's own exit 1 means "clean" here

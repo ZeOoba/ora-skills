@@ -214,6 +214,8 @@ class Detector(Base):
         self.assertEqual((d["delete_runs"], d["insert_runs"]), (1, 1))
         self.assertEqual(d["summary_block"]["compare_base"], "file://base.docx")
         self.assertEqual(d["summary_block"]["tool_counts"]["Total Changes"], 263)
+        path = self.make(p(r("Clause.")) + self.block().replace("Workshare Compare", "Workshare Professional"))
+        self.assertEqual(self.call(path, "--text")[0], 2)
 
     def test_clause_wording_just_above_a_real_block(self):
         body = (p(r("Seller shall deliver a summary report.")) + p(r("refundable", STRIKE), r("firm", DBL))
@@ -260,6 +262,33 @@ class Detector(Base):
                  + p(r("Fallback only")) + '</w:txbxContent></w:pict></mc:Fallback></mc:AlternateContent></w:r>')
         self.assertIn("Fallback only", self.text(only)[1])
 
+    # ---- third review, 2026-12-22 ----
+    def test_document_comparison_clause_does_not_end_detection(self):
+        for clause in ("Each revised draft shall be accompanied by a document comparison by email.",
+                       "Document comparison by email is acceptable."):
+            code, t, _ = self.text(p(r("x", STRIKE)) + p(r(clause)) + p(r("refundable", STRIKE), r("firm", DBL)))
+            self.assertIn("{{DELETE: refundable}}{{INSERT: firm}}", t)
+
+    def test_reader_is_told_where_compare_marks_stop_being_read(self):
+        body = p(r("x", STRIKE)) + p(r("Litera Compare")) + p(r("Document comparison done on 1/2/2026"))
+        self.assertIn("COMPARE SUMMARY starts at [para 1]", self.text(body)[2])
+        self.assertNotIn("COMPARE SUMMARY", self.text(p(r("x", STRIKE)))[2])
+
+    def test_inserted_row_or_cell_inside_a_deleted_row_stays_deleted(self):
+        mark = lambda k: f'<w:trPr><w:{k} w:author="S"/></w:trPr>'
+        cell = '<w:tc>' + p(r("inner")) + '</w:tc>'
+        icell = '<w:tc><w:tcPr><w:cellIns w:author="S"/></w:tcPr>' + p(r("inner")) + '</w:tc>'
+        nested = f'<w:tc><w:tbl><w:tr>{mark("ins")}{cell}</w:tr></w:tbl>{p()}</w:tc>'
+        for inner in (nested, icell):
+            t = self.text(f'<w:tbl><w:tr>{mark("del")}{inner}</w:tr></w:tbl>')[1]
+            self.assertIn("{{ROW DELETED}} inner", t)
+            self.assertNotIn("INSERTED", t)
+
+    def test_moved_paragraph_mark_is_not_clean(self):
+        code, t, _ = self.text(p(r("One."), ppr='<w:rPr><w:moveFrom w:author="S"/></w:rPr>'))
+        self.assertEqual(code, 0)
+        self.assertIn("{{PARAGRAPH BREAK DELETED}}", t)
+
     def test_numbering_switched_off(self):
         t = self.text(p(r("Plain."), ppr='<w:numPr><w:numId w:val="0"/></w:numPr>'))[1]
         self.assertNotIn("(auto-number)", t)
@@ -285,6 +314,10 @@ class OutFile(Base):
         with open(bad, "wb") as f:
             f.write(b"not a zip")
         self.assertEqual(self.call(bad, "--text", "--out", out)[0], 3)
+        with open(out, encoding="utf-8") as f:
+            self.assertIn("CONVERSION FAILED", f.read())
+        self.call(self.make(p(r("Old draft."))), "--text", "--out", out)
+        self.assertEqual(self.call(bad + "x", "--text", "--out", out)[0], 3)  # wrong file name
         with open(out, encoding="utf-8") as f:
             t = f.read()
         self.assertNotIn("Old draft.", t)
