@@ -8,6 +8,7 @@ git tooling that keeps the library itself honest.
 
 [![tools tests](https://github.com/ZeOoba/ora-skills/actions/workflows/tools-tests.yml/badge.svg)](https://github.com/ZeOoba/ora-skills/actions/workflows/tools-tests.yml)
 [![skill gates](https://github.com/ZeOoba/ora-skills/actions/workflows/skill-gates.yml/badge.svg)](https://github.com/ZeOoba/ora-skills/actions/workflows/skill-gates.yml)
+[![dollar lint](https://github.com/ZeOoba/ora-skills/actions/workflows/dollar-lint-pr.yml/badge.svg)](https://github.com/ZeOoba/ora-skills/actions/workflows/dollar-lint-pr.yml)
 [![claude ci fix](https://github.com/ZeOoba/ora-skills/actions/workflows/claude-ci-fix.yml/badge.svg)](https://github.com/ZeOoba/ora-skills/actions/workflows/claude-ci-fix.yml)
 
 > [!IMPORTANT]
@@ -18,12 +19,15 @@ git tooling that keeps the library itself honest.
 ## Contents
 
 - [At a glance](#at-a-glance)
+- [Architecture](#architecture)
 - [How skills work](#how-skills-work)
+- [How skills hand off](#how-skills-hand-off)
 - [Skill catalog](#skill-catalog)
 - [Repository layout](#repository-layout)
 - [Authoring a skill](#authoring-a-skill)
 - [Testing and CI gates](#testing-and-ci-gates)
 - [Packaging and deployment](#packaging-and-deployment)
+- [Shared cross-repo contract](#shared-cross-repo-contract)
 - [Git hooks](#git-hooks)
 - [Conventions](#conventions)
 - [Retiring a skill](#retiring-a-skill)
@@ -36,9 +40,65 @@ git tooling that keeps the library itself honest.
 | Live skills | 116 top-level folders with a `SKILL.md` (recount: `ls */SKILL.md \| wc -l`) |
 | Shared data | [`target-markets.json`](target-markets.json), the canonical buy-box market list, injected into 8 skills at package time |
 | Shared code | [`tools/ora_doc_qc.py`](tools/ora_doc_qc.py), the document-QC harness, injected into 5 QC skills as `scripts/ora_doc_qc.py` |
-| Tooling | [`tools/`](tools): packaging, CI gates, drift and mirror sync, hooks, 26 `tools/test_*.py` suites |
-| CI | [`tools-tests`](.github/workflows/tools-tests.yml), [`skill-gates`](.github/workflows/skill-gates.yml), [`claude-ci-fix`](.github/workflows/claude-ci-fix.yml) |
-| Retired skills | `_archive/`, never deleted (`linguist-generated`, excluded from default `rg` searches). Files archived up to 2026-12-13 were moved out of the current tree to Gabriel's local archive |
+| Private data | A replacement-cost table and a county registry overlay, kept outside the repo and added to 7 skills at package time ([`tools/RCT_TABLE.md`](tools/RCT_TABLE.md)) |
+| Cross-repo contract | [`contracts/`](contracts): market clusters, county labels, governor mirrors and crosswalk shape shared with two other repos |
+| Tooling | [`tools/`](tools): packaging, CI gates, drift and mirror sync, hooks, 41 test files (recount: `ls tools/test_*.py \| wc -l`) |
+| CI | [`tools-tests`](.github/workflows/tools-tests.yml), [`skill-gates`](.github/workflows/skill-gates.yml), [`dollar-lint-pr`](.github/workflows/dollar-lint-pr.yml), [`claude-ci-fix`](.github/workflows/claude-ci-fix.yml) |
+| Retired skills | [`_archive/`](_archive/README.md), never deleted (`linguist-generated`). Files archived up to 2026-12-13 are in the owner's local archive, not in this tree |
+
+## Architecture
+
+A change is edited once, here, and reaches two kinds of session by two routes. Claude Code reads a
+local mirror that the git hooks refresh. Cowork reads an installed copy that changes only when
+someone imports a package by hand.
+
+```mermaid
+flowchart TB
+    subgraph land["1. Check and merge"]
+        direction LR
+        edit([Edit a skill<br/>in a worktree]) --> pre[pre-commit<br/>skill checks] --> push[pre-push<br/>private-term scan] --> ci[GitHub Actions<br/>gates and tests] --> main[(main<br/>source of truth)]
+    end
+    subgraph tocode["2a. Reach Claude Code"]
+        direction LR
+        pull[post-merge hook<br/>on git pull] --> mirror[(Code mirror<br/>~/.claude/skills)] --> code[Claude Code<br/>sessions]
+    end
+    subgraph tocowork["2b. Reach Cowork"]
+        direction LR
+        ledger[(Reimport ledger<br/>hook-written)] --> pack[package_skills.py<br/>builds .skill] --> save([Save skill<br/>by hand]) --> store[(Cowork<br/>installed copy)] --> cowork[Cowork<br/>sessions]
+    end
+    land -->|automatic| tocode
+    land -->|manual import| tocowork
+    tocode ~~~ tocowork
+    classDef actor fill:#6e40c9,stroke:#8957e5,color:#ffffff
+    classDef code fill:#1f5fa8,stroke:#388bfd,color:#ffffff
+    classDef store fill:#1a7f64,stroke:#2ea98a,color:#ffffff
+    classDef ext fill:#57606a,stroke:#8b949e,color:#ffffff
+    classDef gate fill:#9a5b00,stroke:#d29922,color:#ffffff
+    class edit,save actor
+    class pull,pack code
+    class main,mirror,ledger,store store
+    class code,cowork ext
+    class pre,push,ci gate
+    style land fill:transparent,stroke:#8b949e,stroke-dasharray:4 3
+    style tocode fill:transparent,stroke:#8b949e,stroke-dasharray:4 3
+    style tocowork fill:transparent,stroke:#8b949e,stroke-dasharray:4 3
+```
+
+**Colour key:** purple trigger · blue code · green data · grey external · amber check · red blocked (later diagrams).
+
+<!-- diagram-verified: 2026-12-22 -->
+
+- **Repo to Code.** After a pull on `main` in the primary checkout, `post-merge` refreshes every skill
+  that already has a folder in `~/.claude/skills`. It never creates a new one.
+- **Repo to Cowork.** The same hook records which skills are now ahead of Cowork in
+  `_staging/PENDING_REIMPORT.md`. Someone packages them and clicks **Save skill**. An older cache
+  location is also synced directly, but skills in the current store location are only reported.
+- **Cowork back to repo.** A skill saved in Cowork leaves no trace in git. A Windows scheduled task runs
+  `capture_runtime_cache.py` every 10 minutes and opens a capture pull request for any content the repo
+  has never held, so it can be reconciled.
+- **Code-only skills.** Engineering skills listed in `CODE_ONLY_SKILLS` in
+  [`tools/package_skills.py`](tools/package_skills.py) are not meant for Cowork and are left out of the
+  reimport ledger unless a Cowork copy is installed.
 
 ## How skills work
 
@@ -55,36 +115,148 @@ description: Use when ...        # <= 300 chars (listing budget), one tie-break 
 ```
 
 The `description` does all of the routing. It leads with when to use the skill, lists the phrases a
-user actually says, and carries the tie-breaks ("NOT X, use Y") that steer a request to the
-narrowest match. There is no code path between skills; funnels such as
-`verified-deal-recon` → `acquisition-underwriting` → `loi-generation` → `deal-execution` exist only
-because each description says so.
-
-### From edit to installed skill
+user actually says, and carries at most one tie-break ("X goes to Y") that steers a request to the
+narrowest match. Longer trigger lists sit in the body under `## BODY TRIGGERS`.
 
 ```mermaid
-flowchart LR
-    A["Edit SKILL.md in a worktree"] --> B["pre-commit<br/>buy-box version bump<br/>frontmatter gate<br/>tree hygiene"]
-    B --> C["post-commit<br/>PENDING_REIMPORT ledger<br/>Code mirror sync"]
-    C --> D["pre-push<br/>confidential-term scan"]
-    D --> E["GitHub Actions<br/>skill-gates + tools-tests"]
-    E --> F["Merge to main"]
-    F --> G["package_skills.py<br/>.skill zip"]
-    G --> H["Cowork: manual Save skill<br/>AppData runtime cache"]
-    F --> I["post-merge sync<br/>~/.claude/skills mirror"]
-    I --> J["Claude Code sessions"]
-    H --> K["Cowork sessions"]
+flowchart TB
+    ask([Request]) --> match{Narrowest<br/>match?}
+    list[(Skill listing<br/>names + descriptions)] --> match
+    match -->|one skill wins| body[SKILL.md body<br/>loaded as instructions]
+    body -->|step says read| refs[(references/<br/>rules and data)]
+    body -->|step says run| scripts[scripts/<br/>helpers and checks]
+    body -->|step says fill| tmpl[(templates/ assets/<br/>documents)]
+    refs --> out[Result]
+    scripts --> out
+    tmpl --> out
+    out -.->|next stage| match
+    classDef actor fill:#6e40c9,stroke:#8957e5,color:#ffffff
+    classDef code fill:#1f5fa8,stroke:#388bfd,color:#ffffff
+    classDef store fill:#1a7f64,stroke:#2ea98a,color:#ffffff
+    classDef gate fill:#9a5b00,stroke:#d29922,color:#ffffff
+    class ask actor
+    class body,scripts,out code
+    class list,refs,tmpl store
+    class match gate
 ```
 
-The repo always wins. The Code mirror (`~/.claude/skills/<skill>`) and the Cowork runtime cache are
-derived copies; Cowork only picks up a change when a packaged `.skill` is imported by hand.
+<!-- diagram-verified: 2026-12-22 -->
+
+Reference files are read only when a step calls for them, which keeps large rule sets out of the session
+until they are needed. `acquisition-underwriting`, for example, keeps a short core in `SKILL.md` and an
+index saying which reference file to read before which step.
+
+## How skills hand off
+
+No code connects one skill to the next. Most `SKILL.md` files name the skill that owns the next stage and what
+it needs, and the session follows that text. The two main chains are below.
+
+### Deal funnel
+
+```mermaid
+flowchart TB
+    county([County parcel data]) --> screen[county-parcel-screen]
+    screen --> calls[(Ranked owner<br/>call list)]
+    target([One named target]) --> recon
+    listing([Broker listing]) --> enrich[listing-enrichment-gate<br/>public records]
+    enrich -->|pursue or pass?| recon[verified-deal-recon<br/>pre-screen]
+    enrich -->|score it| uw
+    recon -->|PASS| dead[Stop]
+    recon -->|PURSUE or NEEDS MORE| uw[acquisition-underwriting<br/>score and walk price]
+    uw -.->|two or more deals| comp[deal-comparison]
+    uw -->|walk price + approval| loi[loi-generation]
+    uw -->|owner passes| dead
+    classDef store fill:#1a7f64,stroke:#2ea98a,color:#ffffff
+    classDef actor fill:#6e40c9,stroke:#8957e5,color:#ffffff
+    classDef code fill:#1f5fa8,stroke:#388bfd,color:#ffffff
+    classDef gate fill:#9a5b00,stroke:#d29922,color:#ffffff
+    classDef stop fill:#b62324,stroke:#f85149,color:#ffffff
+    class county,listing,target actor
+    class calls store
+    class screen,uw,comp,loi code
+    class enrich,recon gate
+    class dead stop
+```
+
+<!-- diagram-verified: 2026-12-22 -->
+
+A breached floor or gate in underwriting is a flag for the owner, not an automatic stop.
+
+From an executed LOI onward, `deal-execution` leads and routes title and estoppel work to the skills shown.
+`psa-reconciliation` and `deal-retirement` (dotted) are started separately:
+
+```mermaid
+flowchart TB
+    loi([Executed LOI]) --> exec[deal-execution<br/>PSA to closing]
+    exec -->|title work| title[title-exam-abstraction]
+    exec -->|tenant certificates| estop[estoppel-request-generation]
+    exec -.->|executed or<br/>near-final PSA| psa[psa-reconciliation]
+    exec -.->|closed or killed| retire[deal-retirement]
+    classDef actor fill:#6e40c9,stroke:#8957e5,color:#ffffff
+    classDef code fill:#1f5fa8,stroke:#388bfd,color:#ffffff
+    class loi actor
+    class exec,title,estop,psa,retire code
+```
+
+<!-- diagram-verified: 2026-12-22 -->
+
+`acquisition-underwriting` is the single funnel for screening and pricing. `loi-generation` refuses to
+draft without a walk price from it, and an LOI always needs the owner's approval. `deal-comparison` is a side
+step for ranking candidates. Inbound PSA drafts enter through `deal-execution`, never directly through
+`legal-intelligence` or `psa-reconciliation`.
+
+### Leasing funnel
+
+```mermaid
+flowchart TB
+    master[masterlease-revision-cycle] --> rebase[masterlease-jurisdiction-rebase]
+    rebase -->|templates| gen[lease-generation]
+    terms([LOI or<br/>deal terms]) --> gen
+    gen --> qc[lease-form-qc]
+    qc -->|FAIL| gen
+    qc -->|PASS| ready[Draft ready<br/>to send]
+    classDef actor fill:#6e40c9,stroke:#8957e5,color:#ffffff
+    classDef code fill:#1f5fa8,stroke:#388bfd,color:#ffffff
+    classDef gate fill:#9a5b00,stroke:#d29922,color:#ffffff
+    class terms actor
+    class master,rebase,gen,ready code
+    class qc gate
+```
+
+<!-- diagram-verified: 2026-12-22 -->
+
+Once the lease is signed, what happens next depends on the event:
+
+```mermaid
+flowchart TB
+    signed[(Lease in effect)] -->|record it| abs[lease-abstraction-pipeline]
+    signed -->|expiry nears| renew[lease-renewal-pipeline]
+    signed -->|terms change| add[lease-addendum]
+    renew -->|offer| letter[document-assembly<br/>renewal letter]
+    renew -->|their markup| ts[termsheet-redline]
+    add --> aqc[addendum_qc.py<br/>until no blocks]
+    classDef code fill:#1f5fa8,stroke:#388bfd,color:#ffffff
+    classDef store fill:#1a7f64,stroke:#2ea98a,color:#ffffff
+    classDef gate fill:#9a5b00,stroke:#d29922,color:#ffffff
+    class signed store
+    class abs,renew,add,letter,ts code
+    class aqc gate
+```
+
+<!-- diagram-verified: 2026-12-22 -->
+
+`lease-generation` runs its own validation, cross-reference and LOI-conformance gates, and uses the
+`lease-form-qc` scanner as its form gate. Once a lease is in
+effect, `lease-addendum` is the only path for changing it, and it runs its own QC script. Counterparty
+lease paper goes to `legal-intelligence` instead. Every document in this chain is a draft until a person sends it.
 
 ## Skill catalog
 
-116 skills, grouped by domain. One more, `personal-portfolio`, is kept local-only and gitignored because it holds personal (non-firm) financial data. Purposes are condensed from each skill's frontmatter `description`;
-the `SKILL.md` is authoritative. Expand a group to browse it.
+116 skills, grouped by domain; expand a group to browse it. Purposes are condensed from each skill's
+frontmatter `description`, and the `SKILL.md` is authoritative. One more, `personal-portfolio`, is
+gitignored and stays local.
 
-<details open>
+<details>
 <summary><strong>Acquisitions: sourcing and markets</strong> (11)</summary>
 
 | Skill | Purpose |
@@ -103,7 +275,7 @@ the `SKILL.md` is authoritative. Expand a group to browse it.
 
 </details>
 
-<details open>
+<details>
 <summary><strong>Acquisitions: underwriting</strong> (13)</summary>
 
 | Skill | Purpose |
@@ -155,7 +327,7 @@ the `SKILL.md` is authoritative. Expand a group to browse it.
 | `lease-form-qc` | Pre-execution QC gate for ORA-form leases (long and short form) and the LOI-to-lease audit |
 | `masterlease-jurisdiction-rebase` | Rebases state-conformed lease templates onto a new master lease revision |
 | `masterlease-revision-cycle` | Adjudicates external AI reviews of the master lease into a new revision with rebased templates |
-| `lease-abstraction-pipeline` | Single or batch lease abstraction and rent-roll extraction |
+| `lease-abstraction-pipeline` | Abstracts one or many leases into structured fields and updates the rent roll |
 | `lease-renewal-pipeline` | Flags upcoming expirations, prices renewal options (`renewal_economics.py`) and routes renewal letters to `document-assembly` |
 | `termsheet-redline` | Counters a broker's RFP, proposal or term sheet as tracked changes on their own .docx from a short change list (draft only) |
 | `legal-intelligence` | Counterparty-paper review: redlines, clause comparison, blacklines, loan and vendor documents |
@@ -201,7 +373,7 @@ the `SKILL.md` is authoritative. Expand a group to browse it.
 | `debt-management` | Refinancing, lender selection, term sheets, covenants, hedging; sole path for payoff statements |
 | `lender-package-review` | Borrower-side review of a lender term sheet, commitment or loan-document package, and the draft-to-final record after closing |
 | `disposition-analysis` | Hold, refinance, 1031 or sell decision engine (defaults to hold plus cash-out refinance) |
-| `disposition-om` | Seller-side Offering Memorandum, live-formula cash-flow model and seller CA for an ORA sale; the sell decision itself is `disposition-analysis` |
+| `disposition-om` | Seller-side Offering Memorandum, live Excel cash-flow model for an ORA sale; the sell decision is `disposition-analysis`, buyer CAs are `seller-ca-generation` |
 | `cash-position-monitor` | Multi-entity consolidated cash position across the QuickBooks entity files |
 | `monthly-close` | Monthly accounting and operations close checklist |
 | `cpa-reply-intake` | Files, dumps and reconciles the workbooks and tax guidance ORA's CPA sends back; never sends a reply |
@@ -219,7 +391,7 @@ the `SKILL.md` is authoritative. Expand a group to browse it.
 |---|---|
 | `communication-intelligence` | Context-enriched drafting for broker, lender, vendor and attorney correspondence |
 | `tenant-email` | Tenant-facing email drafting: renewals, notices, maintenance, rent |
-| `ora-writing-voice` | Voice rules for external email Gabriel sends as himself: concise, human, plain (voice only; facts and legal text stay with the source skills) |
+| `ora-writing-voice` | Voice rules for external email the owner sends personally: concise, human, plain (voice only; facts and legal text stay with the source skills) |
 | `document-assembly` | Template-driven letters and memos populated from Notion (not LOIs, addenda or estoppels) |
 | `artifact-to-docx-report` | Turns a published Claude artifact into an ORA-styled Word report with charts and KPI tiles |
 | `evidence-dossier-drafting` | Multi-agent drafting with a cited facts dossier and an adversarial refuter pass |
@@ -236,7 +408,7 @@ the `SKILL.md` is authoritative. Expand a group to browse it.
 | Skill | Purpose |
 |---|---|
 | `register-scheduled-task` | The sole supervised path to register, update, pause or retire a scheduled task on either fleet |
-| `automation-health-monitor` | Scheduled health check of every enabled task plus the off-fleet substrates |
+| `automation-health-monitor` | Read-only check that scheduled automations ran: both task fleets, Windows Task Scheduler and GitHub Actions crons |
 | `fleet-advisory-remediation` | Works through fleet-status and health-monitor advisories |
 | `orphaned-task-forensics` | Traces a stale output back to its producer task; recovers a lost task `SKILL.md` |
 | `notion-quota-fallback` | Fallback when Notion SQL-mode query quota is exhausted or the UI filter hangs |
@@ -250,7 +422,7 @@ the `SKILL.md` is authoritative. Expand a group to browse it.
 | Skill | Purpose |
 |---|---|
 | `isolated-commit` | Lands your own reviewed change in a shared checkout that other sessions may be editing |
-| `git-history-purge` | Removes private data from a GitHub repo's whole history: leased force-push, fresh-clone verify, each local checkout moved whole into an archive and re-cloned from the purged remote by hand with every writer (Claude included) closed, from commands a read-only inventory prints, run from a copy of its scripts outside the checkout (nothing deleted; every unsupported layout refused with a manual fix; a state re-check before the first move and a guarded undo per stage), Support request for old PRs |
+| `git-history-purge` | Removes private data from a GitHub repo's whole history, not just its tip, then verifies a fresh clone and replaces local checkouts |
 | `dirty-tree-triage` | Attributes and safely settles uncommitted work across the shared checkouts |
 | `branch-catchup` | Brings a long-lived branch up to date with `origin/main` in a worktree, conflict by conflict |
 | `adversarial-merge-gate` | Second-reviewer gate before merging blast-radius or multi-session changes |
@@ -292,11 +464,13 @@ ora-skills/
 │   ├── references/          optional lookup data and doctrine
 │   ├── scripts/             optional helpers (and their test_*.py suites)
 │   ├── templates/ assets/   optional document templates and static files
+│   ├── tests/ versions/     optional; never shipped in a package
 │   └── PACKAGING-NOTE.md    optional skill-specific packaging notes
 ├── target-markets.json      shared buy-box market list (version-gated)
+├── contracts/               shared cross-repo contract, schema and hash stamp
 ├── tools/                   packaging, CI gates, sync, lint, tests
 │   └── hooks/               canonical git hooks (installed per clone)
-├── .github/workflows/       tools-tests, skill-gates, claude-ci-fix
+├── .github/workflows/       tools-tests, skill-gates, dollar-lint-pr, claude-ci-fix
 ├── docs/plans/              dated review and improvement plans
 ├── plugins/                 Cowork plugin bundles (empty by design)
 ├── _archive/                retired skills only (no work records; see its README)
@@ -310,15 +484,21 @@ eval harness's daily `runs/` output.
 
 ### Key tools
 
+<details>
+<summary><strong>Scripts in <code>tools/</code> by job</strong></summary>
+
 | Area | Scripts |
 |---|---|
-| CI gates | `skill_ci_gates.py`, `run_suite.sh`, `run_skill_suites.sh` |
-| Packaging | `package_skills.py`, `package_batch.py`, `build_plugin.py`, `release_plugin.py` (plugin tooling dormant) |
-| Drift and reimport | `repo_first_check.py`, `pending_reimport.py`, `skill_drift_report.py`, `reimport_cycle.py`, `reimport_correlate.py`, `stage_transfer.py`, `entry_b_precheck.py`, `verify_installed_cache.py`, `verify_install.ps1` |
-| Mirror sync | `sync_appdata_mirror.py` (Cowork cache), `sync_local_skills_mirror.py` (Code mirror), `capture_runtime_cache.py` + `register_capture_task.ps1` (launched through `run_hidden.py`) |
-| Frontmatter and lint | `description_budget.py`, `desc_lengths.py`, `frontmatter_sweep.py`, `skill_md_normalize.py`, `script_resource_lint.py`, `doctrine_consistency.py`, `lint_skill_dollar_args.py` (no dollar-digit figures in SKILL.md bodies; CI) |
-| Hooks and safety | `install_hooks.py`, `prepush_confidential_scan.py`, `catch_up_main.py` |
-| Shared and misc | `ora_doc_qc.py`, `review_copy.py`, `pause_resume.py`, `notion_fetch_digest.py`, `usage_ledger.py`, `backtest_agenda.py` |
+| CI gates | `skill_ci_gates.py`, `run_suite.sh`, `run_skill_suites.sh`, `contract_sync.py` |
+| Packaging | `package_skills.py`, `package_batch.py`, `build_plugin.py`, `release_plugin.py` (no plugin bundles exist today) |
+| Drift and reimport | `repo_first_check.py`, `pending_reimport.py`, `skill_drift_report.py`, `reimport_cycle.py`, `reimport_correlate.py`, `reimport_claims.py`, `stage_transfer.py`, `entry_b_precheck.py`, `verify_installed_cache.py`, `verify_install.ps1` |
+| Mirror sync and capture | `sync_local_skills_mirror.py` (Code mirror), `sync_appdata_mirror.py` (Cowork cache), `capture_runtime_cache.py` + `register_capture_task.ps1` (launched through `run_hidden.py`), `sweep_capture_prs.py` (closes capture PRs that have landed) |
+| Frontmatter and lint | `description_budget.py`, `desc_lengths.py`, `frontmatter_sweep.py`, `skill_md_normalize.py`, `script_resource_lint.py`, `doctrine_consistency.py`, `lint_skill_dollar_args.py` |
+| Hooks and safety | `install_hooks.py`, `hook_pin_check.py`, `prepush_confidential_scan.py`, `catch_up_main.py` |
+| Review | `review_bundle.py` (diff plus base and head files), `review_copy.py` (a commit with history), `pr_claim_check.py` (live session claims that touch a PR) |
+| Shared and misc | `ora_doc_qc.py`, `pause_resume.py`, `notion_fetch_digest.py`, `usage_ledger.py`, `backtest_agenda.py` |
+
+</details>
 
 ## Authoring a skill
 
@@ -329,14 +509,17 @@ eval harness's daily `runs/` output.
 - [ ] Create `<skill-name>/SKILL.md`; the folder name is kebab-case and equals the frontmatter `name`.
 - [ ] Write the `description` as routing, not summary: lead with "Use when ...", list trigger phrases,
       at most one "X goes to Y" tie-break, stay within 300 characters
-      (`python tools/description_budget.py --listing`). No version, date, changelog or step
-      summary (the gate rejects them). Overflow vocabulary goes in a `## BODY TRIGGERS` section.
+      (`python tools/description_budget.py --listing`). No version, date or changelog text (the
+      gate rejects these) and no step summary (a convention, not checked). Overflow vocabulary goes in a `## BODY TRIGGERS` section.
 - [ ] Put the version in the body H1 as `# Title (vX.Y)` and history under `## Changelog`. If a change
       touches a scored or governor constant (DSCR, LTV, scorecard weights), say explicitly whether
       the constant changed; governor constants need explicit owner approval.
+- [ ] Keep `SKILL.md` under 9,000 words (CI cap); move reference-only text to `references/`. Write money
+      as `USD 10M` or `USD 4.00/SF`: a dollar sign before a digit in the body is replaced by an argument
+      token when the skill is invoked with arguments, and CI rejects it.
 - [ ] For a retrieval-heavy step, state a budget in the body (for example, at most five tool calls
       before synthesizing).
-- [ ] Never copy `target-markets.json` or `tools/ora_doc_qc.py` into the skill; declare the dependency
+- [ ] Never copy `target-markets.json` or `tools/ora_doc_qc.py` into the skill folder; declare the dependency
       in `SHARED_ROOT_DEPS` in [`tools/package_skills.py`](tools/package_skills.py).
 - [ ] Skill tests go in `test_*.py` under the skill folder, stdlib `unittest` with a `__main__` runner.
       CI discovers them automatically.
@@ -354,19 +537,56 @@ python -m pip install pymupdf python-docx reportlab lxml openpyxl git-filter-rep
 bash tools/run_suite.sh               # tools/test_*.py
 bash tools/run_skill_suites.sh        # packaged-layout check + every skill-level test_*.py
 python tools/skill_ci_gates.py frontmatter
+python tools/lint_skill_dollar_args.py .
 ```
 
-`run_suite.sh` fails on any failure, any unallowed skip (the only allowance is
-`tools/test_package_census.py=1`, its Windows-only long-path test, off Windows), any file that runs
-zero tests, and any bare module-level `def test_*`. The one plain-assert script exempt from the
+```mermaid
+flowchart TB
+    push([Push to any branch]) --> tt[tools-tests<br/>tools/test_*.py]
+    push --> sg[skill-gates<br/>repo-wide rules]
+    push --> st[skill-tests<br/>suites in skills]
+    pr([Pull request]) --> dl[dollar-lint<br/>on merge ref]
+    tt --> res{All green?}
+    sg --> res
+    st --> res
+    dl --> res
+    res -->|yes| rev([Ready for<br/>human merge])
+    res -->|no| fix[Fix and push again]
+    classDef actor fill:#6e40c9,stroke:#8957e5,color:#ffffff
+    classDef code fill:#1f5fa8,stroke:#388bfd,color:#ffffff
+    classDef gate fill:#9a5b00,stroke:#d29922,color:#ffffff
+    class push,pr,rev actor
+    class fix code
+    class tt,sg,st,dl,res gate
+```
+
+<!-- diagram-verified: 2026-12-22 -->
+
+`run_suite.sh` fails on any failing file, any skip not on its exact-count allowlist, any file that runs zero
+tests, and any bare module-level `def test_*`. The allowlist covers four files whose skipped tests need
+Windows, the private cost table or the local claim library. The one plain-assert script exempt from the
 `unittest` rule is `tools/test_description_budget.py`, which must print `all checks passed`.
 
 | Workflow | Trigger | What it enforces |
 |---|---|---|
 | [`tools-tests`](.github/workflows/tools-tests.yml) | every push, manual | `bash tools/run_suite.sh` on Python 3.13 with PyMuPDF |
-| [`skill-gates`](.github/workflows/skill-gates.yml) / `skill-gates` | every push, manual | `frontmatter` (all skills, tree hygiene, shared-dep declarations, README inventory), `memory-files`, `target-markets --base auto`, `suite-continuity --base auto` |
+| [`skill-gates`](.github/workflows/skill-gates.yml) / `skill-gates` | every push, manual | The repo-wide gates listed below |
 | [`skill-gates`](.github/workflows/skill-gates.yml) / `skill-tests` | every push, manual | `bash tools/run_skill_suites.sh` with poppler and the document libraries |
-| [`claude-ci-fix`](.github/workflows/claude-ci-fix.yml) | failed PR check suite, changes-requested review, or CodeRabbit comment | Runs `anthropics/claude-code-action` (SHA-pinned) with a fixed prompt to push a fix; only PRs whose head is in this repo and whose author (and reviewer) is owner, member or collaborator. No `@claude` trigger (removed 2026-11-12: on a public repo the comment-built prompt is outsider-writable) |
+| [`dollar-lint-pr`](.github/workflows/dollar-lint-pr.yml) | every pull request | The dollar-digit lint on the PR's merge ref, so an older branch cannot skip it. Always GitHub-hosted |
+| [`claude-ci-fix`](.github/workflows/claude-ci-fix.yml) | failed check suite on a PR, changes-requested review, or CodeRabbit comment | Runs `anthropics/claude-code-action` (SHA-pinned) with a fixed prompt to push a fix. Fork-head PRs are refused; review and comment triggers also need a PR author, and for reviews a reviewer, who is owner, member or collaborator. Merging is left to a person, and there is deliberately no `@claude` trigger |
+
+Steps in the `skill-gates` job, in order:
+
+| Gate | Fails when |
+|---|---|
+| `skill_ci_gates.py frontmatter` | Frontmatter is invalid, a package sits in a skill folder, a shared file is used but not declared, or a skill is missing from this README |
+| `skill_ci_gates.py body-size` | A `SKILL.md` is over 9,000 words |
+| `skill_ci_gates.py memory-files` | A tracked file is a Claude memory file or event-log draft |
+| `lint_skill_dollar_args.py .` | A `SKILL.md` body has a dollar sign before a digit in prose |
+| `skill_ci_gates.py target-markets --base auto` | `target-markets.json` changed without a `version` bump |
+| `skill_ci_gates.py shared-contract --base auto` | The contract breaks its schema, hash stamp, market list or version-bump rule |
+| `skill_ci_gates.py suite-continuity --base auto` | A skill test suite present at the base is no longer discovered |
+| `description_budget.py --listing` | A description is over 300 characters, or all of them together exceed 33,000 |
 
 The gates that matter most when you change things:
 
@@ -380,7 +600,6 @@ The gates that matter most when you change things:
   stricter: `git mv` to `_archive/<skill>_retired-YYYY-MM-DD` and put the trailer on the removing commit.
 - **Opting a suite out.** Add a top-level `CI_EXCLUDE = "<reason>"` to the test file; an empty reason
   fails.
-- **Memory files.** No tracked file may be a Claude memory file or a single-entry event-log draft.
 
 > [!NOTE]
 > CI runs on GitHub-hosted `ubuntu-latest` by default. The repo variable `CI_RUNNER=self` moves both
@@ -394,20 +613,91 @@ The gates that matter most when you change things:
 python tools/package_skills.py <outdir> <skill> [<skill> ...]   # output directory FIRST
 ```
 
-- The output directory comes first. Swapped arguments once packaged into a skill's own source tree;
-  the script and `--check-tree-hygiene` now refuse that.
+```mermaid
+flowchart TB
+    skill[(Skill folder)] --> pack[package_skills.py]
+    shared[(Shared files<br/>markets, QC harness)] --> pack
+    priv[(Private tables<br/>~/.ora-private)] --> pack
+    pack --> ok{Inputs<br/>all valid?}
+    ok -->|no| refuse[Refused]
+    ok -->|yes| zip[(name.skill)]
+    zip --> save([Save skill])
+    save --> store[(Cowork<br/>installed copy)]
+    classDef actor fill:#6e40c9,stroke:#8957e5,color:#ffffff
+    classDef code fill:#1f5fa8,stroke:#388bfd,color:#ffffff
+    classDef store fill:#1a7f64,stroke:#2ea98a,color:#ffffff
+    classDef gate fill:#9a5b00,stroke:#d29922,color:#ffffff
+    classDef stop fill:#b62324,stroke:#f85149,color:#ffffff
+    class save actor
+    class pack code
+    class skill,shared,priv,zip,store store
+    class ok gate
+    class refuse stop
+```
+
+<!-- diagram-verified: 2026-12-22 -->
+
+- The output directory comes first. The script refuses one that is the repo root or a skill folder, and
+  `--check-tree-hygiene` also catches stray packages at commit time and in CI. With no skill named, every skill is packaged.
 - **Never use PowerShell `Compress-Archive`.** It writes backslash zip paths that the Claude importer
   rejects.
-- Shared dependencies are injected at package time. `target-markets.json` goes to
+- **Shared files** are injected at package time. `target-markets.json` goes to
   `acquisition-underwriting`, `annual-cycle`, `daily-brief`, `deal-comparison`,
   `insurance-climate-risk-comparison`, `market-monitor`, `portfolio-growth` and
   `submarket-spatial-analysis`; `tools/ora_doc_qc.py` goes to `lease-form-qc`, `lease-addendum`,
   `listing-agreement-qc`, `pma-qc` and `vendor-management`. Packaging refuses a shared file that is
   dirty or uncommitted unless `--allow-dirty-shared` is passed.
+- **Private files** never enter this repo. The replacement-cost table goes to `acquisition-underwriting`,
+  `parcel-data-recovery`, `deal-comparison`, `loi-generation`, `listing-enrichment-gate`,
+  `county-parcel-screen` and `market-monitor`; the county registry overlay goes to
+  `acquisition-underwriting` only. Packaging refuses if one is missing or invalid.
+- Not shipped: top-level `tests/`, `versions/` and `runs/`, `PACKAGING-NOTE.md`, Python and test caches,
+  and stray copies of private files.
+- Packaging also refuses a skill whose reimport another live session has claimed, unless
+  `--despite-claim` is passed.
 - Import the `.skill` into Cowork with **Save skill**. Nothing in this repo can reimport for you;
-  `_staging/PENDING_REIMPORT.md` lists skills whose committed content is ahead of the runtime cache.
+  `_staging/PENDING_REIMPORT.md` lists skills whose committed content is ahead of the installed copy.
 - Plugin bundles would build with `python tools/build_plugin.py <plugin> <outdir>`, but none exist;
   see [`plugins/README.md`](plugins/README.md).
+
+## Shared cross-repo contract
+
+Three repos rely on the same few facts. This repo owns one public-safe copy in
+[`contracts/`](contracts), stamped with a hash, so a drifting copy fails a check instead of going unnoticed.
+
+```mermaid
+flowchart LR
+    tm[(target-markets.json)] --> build[contract_sync.py<br/>build]
+    build --> c[(contracts/<br/>contract + hash)]
+    c --> ci[shared-contract<br/>CI gate]
+    c --> sync[contract_sync.py<br/>sync-to]
+    sync --> occ[oxford-command-center]
+    sync --> pm[ora-pm]
+    classDef code fill:#1f5fa8,stroke:#388bfd,color:#ffffff
+    classDef store fill:#1a7f64,stroke:#2ea98a,color:#ffffff
+    classDef ext fill:#57606a,stroke:#8b949e,color:#ffffff
+    classDef gate fill:#9a5b00,stroke:#d29922,color:#ffffff
+    class build,sync code
+    class tm,c store
+    class occ,pm ext
+    class ci gate
+```
+
+<!-- diagram-verified: 2026-12-22 -->
+
+The contract holds the market clusters (derived from `target-markets.json`), frozen county labels, a
+read-only mirror of the governor constants, and the shape of the property crosswalk. It never holds real
+crosswalk ids, and nothing here writes a governor constant.
+
+After changing `target-markets.json`, rebuild the contract with a new version, then copy it to the other checkouts:
+
+```bash
+python tools/contract_sync.py build --version X.Y.Z
+python tools/contract_sync.py sync-to <other-repo-checkout>
+python tools/contract_sync.py check --against <other-repo-checkout>
+```
+
+CI here checks this repo's copy only; `check --against` compares the others from a local machine.
 
 ## Git hooks
 
@@ -422,14 +712,14 @@ The installer writes shims into the clone's untracked `<git-common-dir>/ora-hook
 
 | Hook | Behaviour |
 |---|---|
-| `pre-commit` | Blocks: `target-markets.json` change without a `version` bump; frontmatter gate on staged skills; stray `.skill`/`.plugin` inside a skill folder. Advisory: `repo_first_check.py --check-staged` rescues a cache copy that is ahead of the repo, then `sync_appdata_mirror.py --check-staged` copies staged skills into the Cowork cache |
-| `post-commit` | Records cache-stale skills in `PENDING_REIMPORT.md` and re-syncs existing Code mirrors (fail-open) |
-| `post-merge`, `post-rewrite` | Sweeps all Code mirrors and syncs the Cowork cache for the changed range (`main` only) |
-| `pre-push` | Runs `prepush_confidential_scan.py` against everything the push makes new (messages, diffs, file contents including archives, paths, refs). Checks the active-deal roster and, deal or no deal, the private `~/.ora-private/exposure-denylist.json` (absent: skipped with a note). Fails closed on an unreadable roster, a broken denylist or a git error; terms are never printed |
+| `pre-commit` | **Blocks:** a `target-markets.json` change without a `version` bump; invalid frontmatter on staged skills; a stray `.skill`/`.plugin` inside a skill folder; any staged package or private data file. **Advisory:** `repo_first_check.py --check-staged` rescues a cache copy that is ahead of the repo, then `sync_appdata_mirror.py --check-staged` updates the older Cowork cache location (`main` in the primary checkout only) |
+| `post-commit` | Records skills that are now ahead of Cowork in `PENDING_REIMPORT.md`, and re-syncs existing Code mirrors when on `main` in the primary checkout. Never fails a commit |
+| `post-merge`, `post-rewrite` | Sweeps all Code mirrors, syncs the older Cowork cache location and records the merged or rebased range in `PENDING_REIMPORT.md`, all on `main` in the primary checkout only. Also warns if the pinned hooks are stale |
+| `pre-push` | Runs `prepush_confidential_scan.py` over everything the push makes new: messages, diffs, file contents including archives, paths and refs. Checks the active-deal roster and a private denylist. Fails closed on an unreadable roster, a broken denylist or a git error; terms are never printed. A pinned copy of the scanner runs first, whatever the branch holds |
 
 Local-only hooks depend on the Windows AppData runtime cache and do nothing useful in a cloud
-checkout. `git commit --no-verify` and `git push --no-verify` exist for emergencies; CI re-runs the
-commit-time gates regardless.
+checkout. `git commit --no-verify` and `git push --no-verify` exist for emergencies only. CI repeats
+just some of the local checks, so never use them as a routine step.
 
 ## Conventions
 
@@ -439,8 +729,10 @@ commit-time gates regardless.
 - **Single writer.** Stage explicit paths, never `git add -A` or `git commit -a`; split any commit whose
   `--stat` shows files you did not touch. Do git writes from a Code session, not a Cowork sandbox
   (see [`KNOWN_ISSUES.md`](KNOWN_ISSUES.md)).
-- **Inline versioning.** Version in the H1, dated changelog in the body; no separate CHANGELOG files.
-- **Supporting folders.** Only `references/`, `scripts/`, `templates/` and `assets/`, plus optional
+- **Inline versioning.** Version in the H1, dated changelog in the body; older entries may move to a
+  `versions/CHANGELOG-*.md` file inside the skill.
+- **Supporting folders.** Prefer `references/`, `scripts/`, `templates/` and `assets/`, with `tests/` and
+  `versions/` for files that must not ship, plus optional
   `PACKAGING-NOTE.md`, `INSTALLATION.md` or `SCHEDULED_TASK.md`.
 - **Optional frontmatter.** `user-invocable: true` and `allowed-tools` are used sparingly (for example
   `deploy-site`, `tenant-email`, `lease-renewal-pipeline`); some skills carry `license` or `metadata`.
@@ -450,7 +742,7 @@ commit-time gates regardless.
 
 ## Retiring a skill
 
-Never delete. Every step below exists because a past retirement skipped it.
+Never delete a skill.
 
 1. Find what still depends on the skill, and repoint or tombstone every hit in the same commit:
    ```bash
