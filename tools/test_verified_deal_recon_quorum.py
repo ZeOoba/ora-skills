@@ -33,6 +33,8 @@ const agent = async (prompt, opts = {}) => {
   const lens = String(opts.label).replace(/^verify:/, '');
   if (dead.includes(lens)) {
     if (how === 'throw') throw new Error('verifier died');
+    if (how === 'blank') return { lens, claimsChecked: [], flipsRecommendation: true, lensVerdict: ' ' };
+    if (how === 'nofield') return { lens, claimsChecked: [], flipsRecommendation: true };
     return null;
   }
   return { lens, claimsChecked: [], flipsRecommendation: false, lensVerdict: 'holds' };
@@ -91,6 +93,30 @@ class VerifierQuorum(unittest.TestCase):
                     for lens in set(LENSES) - set(dead):
                         self.assertNotIn(lens, result['verdictCap']['reason'])
                     self.assertIn('| NEEDS_MORE |', result['ledgerRowDraft'])
+
+    def test_verifier_without_a_lens_verdict_counts_as_missing_but_keeps_its_findings(self):
+        for how in ('blank', 'nofield'):
+            with self.subTest(how=how):
+                result = self.run_with(synthesis(), LENSES[1:2], how)['result']
+                self.assertEqual(result['brief']['verdict'], 'NEEDS_MORE')
+                self.assertEqual(result['verifierCount'], 2)
+                self.assertEqual(result['missingLenses'], LENSES[1:2])
+                self.assertTrue(result['anyFlip'])
+
+    def test_decorated_or_unknown_verdict_cannot_escape_either_cap(self):
+        for verdict in ('PURSUE.', '**PURSUE**', 'PURSUE (conditional)', ' pursue ', 'MAYBE', ''):
+            for name, over, dead in (('floor', {'basisClearsFloor': 'NO'}, []), ('quorum', {}, LENSES[:1])):
+                with self.subTest(verdict=verdict, cap=name):
+                    result = self.run_with(synthesis(verdict=verdict, **over), dead)['result']
+                    self.assertEqual(result['brief']['verdict'], 'NEEDS_MORE')
+                    self.assertEqual(result['verdictCap']['from'], verdict.strip() or 'MISSING')
+                    self.assertEqual(result['verdictCap']['to'], 'NEEDS_MORE')
+
+    def test_pass_and_needs_more_match_after_trim_and_case(self):
+        for verdict in (' pass ', 'needs_more'):
+            result = self.run_with(synthesis(verdict=verdict, basisClearsFloor='NO'), LENSES[:1])['result']
+            self.assertEqual(result['brief']['verdict'], verdict)
+            self.assertIsNone(result['verdictCap'])
 
     def test_lowercase_pursue_is_still_capped(self):
         result = self.run_with(synthesis(verdict='pursue'), LENSES[:1])['result']

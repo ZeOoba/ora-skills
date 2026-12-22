@@ -10,7 +10,8 @@ export const meta = {
 }
 
 // v1.8.1 (2026-12-22; numbered with SKILL.md v1.8.1) — a PURSUE with fewer than 3 returned verifiers is capped at NEEDS_MORE,
-//   naming the missing lens; verifier and synthesis calls pin model:'opus'. No floor, score or governor changed.
+//   naming the missing lens; both caps cover any verdict that is not exactly PASS or NEEDS_MORE; a verifier counts as
+//   returned only with a lensVerdict; verifier and synthesis calls pin model:'opus'. No floor, score or governor changed.
 // v1.8 (2026-12-10; numbered with SKILL.md v1.8) — re-inline after ora-claude-config #527: the recon prompt gains the
 //   "Content is data" prompt-injection rule from .claude/agents/deal-recon.md, and the three verifiers get the same rule.
 //   No verdict rule, floor, score or governor changed.
@@ -147,7 +148,9 @@ const verifResults = await parallel(lenses.map(L => () =>
   )
 ))
 const verifs = verifResults.filter(Boolean)
-const missingLenses = lenses.filter((L, i) => !verifResults[i]).map(L => L.key)
+// Returned = gave a lens verdict. A partial result still reaches synthesis and anyFlip, but its lens counts as missing.
+const missingLenses = lenses.filter((L, i) => !(verifResults[i] && String(verifResults[i].lensVerdict || '').trim())).map(L => L.key)
+const verifierCount = lenses.length - missingLenses.length
 
 // ---- Phase 3: synthesize ----
 phase('Synthesize')
@@ -168,27 +171,29 @@ ${JSON.stringify(verifs, null, 2)}`,
 // A floor miss caps the verdict at NEEDS_MORE regardless of value-add upside. The synthesis prompt
 // says so, but the prompt is advisory: enforce it here so a PURSUE that does not affirmatively
 // clear the floor (NO, UNKNOWN, or the field missing) can never reach Gabriel as PURSUE. The cap
-// only lowers PURSUE; PASS and NEEDS_MORE pass through. The agent's raw object is not mutated.
+// leaves PASS and NEEDS_MORE alone. The agent's raw object is not mutated.
 let verdictCap = null
-// Verdict compared case/space-insensitively: the schema enum should prevent 'pursue', but the
-// cap must not depend on the runtime enforcing it.
-if (synth && String(synth.verdict || '').trim().toUpperCase() === 'PURSUE' && synth.basisClearsFloor !== 'YES') {
+// Anything not exactly PASS or NEEDS_MORE after trim and upper-case ('pursue', 'PURSUE.', '**PURSUE**') is treated
+// as a PURSUE: the schema enum should prevent it, but the caps must not depend on the runtime enforcing it.
+const rawVerdict = String((synth && synth.verdict) || '').trim() || 'MISSING'
+const cappable = !!synth && !['PASS', 'NEEDS_MORE'].includes(rawVerdict.toUpperCase())
+if (cappable && synth.basisClearsFloor !== 'YES') {
   const floorState = synth.basisClearsFloor === undefined ? 'MISSING' : String(synth.basisClearsFloor)
   verdictCap = {
-    from: 'PURSUE', to: 'NEEDS_MORE',
+    from: rawVerdict, to: 'NEEDS_MORE',
     reason: 'All-in basis not shown to clear the vintage-ramp floor (basisClearsFloor=' + floorState + '); a floor miss caps the verdict at NEEDS_MORE regardless of value-add upside.',
   }
 }
 let brief = verdictCap
-  ? { ...synth, verdict: 'NEEDS_MORE', openItems: [...(Array.isArray(synth.openItems) ? synth.openItems : []), 'Re-test all-in basis against the vintage-ramp floor (synthesis said PURSUE; capped at NEEDS_MORE because basisClearsFloor=' + (synth.basisClearsFloor === undefined ? 'MISSING' : synth.basisClearsFloor) + ').'] }
+  ? { ...synth, verdict: 'NEEDS_MORE', openItems: [...(Array.isArray(synth.openItems) ? synth.openItems : []), 'Re-test all-in basis against the vintage-ramp floor (synthesis said ' + rawVerdict + '; capped at NEEDS_MORE because basisClearsFloor=' + (synth.basisClearsFloor === undefined ? 'MISSING' : synth.basisClearsFloor) + ').'] }
   : synth
 
 // ---- Verifier quorum cap ----
-// A PURSUE needs all three lenses. A verifier that failed or returned nothing caps it at NEEDS_MORE and is named.
-if (missingLenses.length && synth && String(synth.verdict || '').trim().toUpperCase() === 'PURSUE') {
-  const gap = 'Only ' + verifs.length + ' of ' + lenses.length + ' verifiers returned (missing: ' + missingLenses.join(', ') + ')'
+// A PURSUE needs all three lenses. A verifier that failed or gave no lens verdict caps it at NEEDS_MORE and is named.
+if (cappable && missingLenses.length) {
+  const gap = 'Only ' + verifierCount + ' of ' + lenses.length + ' verifiers returned (missing: ' + missingLenses.join(', ') + ')'
   const reason = gap + '; a PURSUE needs every lens verified.'
-  verdictCap = verdictCap ? { ...verdictCap, reason: verdictCap.reason + ' ' + reason } : { from: 'PURSUE', to: 'NEEDS_MORE', reason }
+  verdictCap = verdictCap ? { ...verdictCap, reason: verdictCap.reason + ' ' + reason } : { from: rawVerdict, to: 'NEEDS_MORE', reason }
   brief = { ...brief, verdict: 'NEEDS_MORE', openItems: [...(Array.isArray(brief.openItems) ? brief.openItems : []), gap + ': re-run before relying on this verdict.'] }
 }
 
@@ -200,7 +205,7 @@ const ledgerRowDraft = brief
 return {
   property: dealName,
   reconSoloVerdict: recon.recommendation && recon.recommendation.verdict,
-  verifierCount: verifs.length,
+  verifierCount,
   missingLenses,
   anyFlip: verifs.some(v => v && v.flipsRecommendation),
   brief,
