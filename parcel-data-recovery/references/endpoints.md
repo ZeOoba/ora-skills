@@ -36,8 +36,8 @@ first time (Polk endpoint candidates + Dallas no-bulk-API confirmation).
   (the AGOL *item* is flagged deprecated in metadata; the *service* still runs current schema). See
   new Chesterfield section.
 - **Des Moines/Dallas IA researched for the first time this pass** — Polk County has a real ArcGIS
-  Server but it was unreachable from the research sandbox on 2026-07-12 (needs off-sandbox retest,
-  not yet ruled dead); Dallas County confirmed to have **no bulk API** — Beacon/Schneider only.
+  Server, unreachable from the research sandbox on 2026-07-12 but **live on 2026-12-22** (see the Des
+  Moines section); Dallas County confirmed to have **no bulk API** — Beacon/Schneider only.
 
 ## FEMA USA Structures — universal building-SF fallback
 For any county with no usable footprint/CAMA building source:
@@ -167,14 +167,12 @@ For any county with no usable footprint/CAMA building source:
   improvements.
 
 ## Des Moines / Dallas, IA metro — NEW, first research pass 2026-07-12
-- **Polk County (Des Moines):** candidate ArcGIS Server, search-indexed but **untested live this
-  pass — unreachable from the research sandbox, not yet ruled dead.** Isolated the failure to the
-  `gis4.polkcountyiowa.gov` subdomain specifically: the county's main site (`www.polkcountyiowa.gov`)
-  and unrelated AGOL services resolved fine on the same session, so this is a host-specific failure
-  (same signature as the Hamilton CAGIS outage), not a general block. Candidate endpoints to retest
-  off-sandbox:
-  - `https://gis4.polkcountyiowa.gov/server/rest/services/Public/Polk_County_Parcels/FeatureServer/1` (Cadastral Parcels)
-  - `https://gis4.polkcountyiowa.gov/server/rest/services/Auditor/Auditor_Export/FeatureServer/113` (`Tax_Parcels_Dimensions` — part of a larger Auditor_Export service group worth enumerating layer-by-layer once reachable)
+- **Polk County (Des Moines):** `gis4.polkcountyiowa.gov` is **live, open, no token** (retested
+  2026-12-22; it was unreachable on 2026-07-12). Building SF, year built and assessed value come from
+  `https://gis4.polkcountyiowa.gov/server/rest/services/All_Polk_Point/MapServer/107` (`gp`, `bldg_area`,
+  `year_built`, `total_full`): populated on 2,302 of 2,302 industrial rows (value on 2,301). `bldg_area` equalled
+  the retired export's SF on 46 of 49 single-parcel comps. Fields, polygons, owner mail and the codes to
+  use: `county-parcel-screen/references/county-endpoints.md`, POLK COUNTY section 0.
 - **Dallas County (IA):** **confirmed no bulk API** — runs on Beacon (Schneider Corporation),
   `https://beacon.schneidercorp.com/Application.aspx?AppID=909&LayerID=17429&PageTypeID=2&PageID=7823`.
   Session/JS-driven HTML search app, not a queryable REST layer; also unreachable via plain fetch this
@@ -190,8 +188,7 @@ For any county with no usable footprint/CAMA building source:
 - Baltimore-MD SDAT name-recovery; Henrico mail addresses; Madison/Dane WI NO-SF rows; Indianapolis
   collar true-GBA upgrade (Schneider/Beacon).
 - **Hamilton County OH values** (post-CAGIS-outage) — wedge.hcauditor.org scrape not yet built.
-- **Polk County IA** — needs off-sandbox live retest of `gis4.polkcountyiowa.gov` before building the
-  recovery script.
+- **Polk County IA** — endpoint live (retested 2026-12-22); the recovery script is not built.
 - **Dallas County IA** — needs a Beacon/Schneider scrape build (no REST path exists).
 - **Phase 9's 166 unverified parcels** — not addressed by this endpoint pass; requires direct
   workbook access (Code surface / OneDrive-synced copy) to identify which rows/counties they land in.
