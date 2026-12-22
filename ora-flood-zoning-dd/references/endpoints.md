@@ -62,7 +62,7 @@ LOJIC (Louisville/Jefferson County Information Consortium) — keyless ArcGIS RE
 | Kent Co MI | https://www.accesskent.com/GIS/ | U | GR zoning: codelibrary.amlegal.com/codes/grandrapids |
 | Henrico VA | https://gis.henrico.gov | U | — |
 | Chesterfield VA | https://www.chesterfield.gov/gis | U | — |
-| Polk Co IA | https://gis.polkcountyiowa.gov | U | — |
+| Polk Co IA | https://gis4.polkcountyiowa.gov/server/rest/services/Public/Polk_County_Parcels/FeatureServer/1 | V | Parcel polygons, read 2026-12-22; query by `Parcel_Number` (12-digit). Zoning not checked. |
 
 ## Lebanon County PA — South Londonderry Twp (NON-CANONICAL; verified 2026-10-27)
 | Service | URL | Status | Notes |

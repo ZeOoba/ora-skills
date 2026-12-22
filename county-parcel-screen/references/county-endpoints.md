@@ -523,7 +523,17 @@ ORA county-parcel-screen pipeline · verified 2026-06-09
 
 ## POLK COUNTY
 
-### 1. Polk County Assessor bulk commercial exports — PRIMARY (best assessor data of any county screened to date)
+### 0. CURRENT SOURCE since 2026-12-22 — county GIS, open, no token (NO SALE PRICES)
+Root: `https://gis4.polkcountyiowa.gov/server/rest/services` (ArcGIS 11.5, maxRecordCount 2000). All URLs and counts below were read live 2026-12-22. Everything joins on the 12-digit geoparcel (`gp` = `ParcelNumber` = `Parcel_Number`).
+- **Assessor attributes, one point per parcel:** `https://gis4.polkcountyiowa.gov/server/rest/services/All_Polk_Point/MapServer/107` (231,401 rows; 11,414 with `class IN ('Comm','Ind')`). Fields: `gp`, `address`, `titlehold`, `contractby`, `occupancy`, `bldg_area`, `year_built`, `sf` and `acres`, `class`, `land_full/bldg_full/total_full`, `jurisdict`, `nbhd`. Order pages by `uid`.
+- **Industrial = `occupancy IN (31,32,54,109) AND class IN ('Comm','Ind')`:** 2,302 rows, 2,286 parcels; `bldg_area` and `year_built` populated on all. 31 warehouse, 32 small warehouse, 54 industrial, 109 warehouse or office-warehouse. Meanings were checked against 64 comps saved from the retired export; code 21 (office) hides a few former 25C office-warehouse parcels (2 of 58 recent deeds). **Never use the layer's own `occdescr`: it is decoded with the wrong table** (hotels read "Cold Storage Facility").
+- **Last deed and last contract, one row per parcel:** `https://gis4.polkcountyiowa.gov/server/rest/services/Auditor/Auditor_Export/FeatureServer/147` (`ParcelNumber`, `AlternateParcel` = 14-digit `dp`, `LastDeededDate/Book/Page/InstrumentNumber`, `LastContractDate/...`). Dates are recording timestamps. This replaces `transfer_th1` for hold: 2,159 of the 2,286 industrial parcels (94%) carry a deed date, 1952 to 2026. It is a state, not a log, and has no price, grantor or validity code, so a re-titling cannot be told from a sale.
+- **Parcel polygons:** `https://gis4.polkcountyiowa.gov/server/rest/services/Public/Polk_County_Parcels/FeatureServer/1` (208,917 rows; `Parcel_Number`, `Alternate_Parcel`). Covers 2,005 of the 2,286 industrial parcels; the other 281 have none, nor a match in the Condominiums layer (6) (reason not known), so handle a missing polygon.
+- **Values and owner mailing address:** tables 4 (`Value`: class, assessed, full and taxable values, TIF) and 5 (`Owners Mail`: `Name`, `OwnerType` Deed / Mail To / Trustee / Contract, `Line1`, `City`, `State`, `Zip`) of the same service; table 5 covers all 2,286. It returns several rows per parcel: see `parcel-data-recovery/references/multi-row-join.md`.
+- **Lost with the export, no public replacement found:** sale price, seller, `quality` validity code, multi-segment sale history, `grade`, `condition`, `bldg_class`. Some GIS folders need a token and were not checked. The assessor's new site `polk.iowaassessors.com` answers 403 to automated requests; do not work around it.
+
+### 1. Polk County Assessor bulk commercial exports — RETIRED November 2026 (kept as the record of what the v01 run used)
+**Both URLs below now redirect (302) to the county's assessor page and return no data.** A CSV reader gets a web page, not an error, so check the content before parsing.
 - **Commercial inventory (countywide, one row per parcel):**
   `https://web.assess.co.polk.ia.us/info/web/exports/comm/inven/polk/POLKCOUNTY.csv` (~10 MB, 13,181 rows)
   Discovered via `https://web.assess.co.polk.ia.us/cgi-bin/web/tt/infoqry.cgi?tt=downloads/comm` (also per-jurisdiction and per-occupancy slices; parallel `downloads/res`, `downloads/ag` pages).
@@ -538,7 +548,7 @@ ORA county-parcel-screen pipeline · verified 2026-06-09
 - **Quirks:** occupancy codes carry trailing spaces — strip; inventory has **no sale price** (join sales on `dp`); `transfer_th1` dates exist pre-1987 with no matching sale row (NO-PRICE); WAF (Akamai/boomerang) tolerates python urllib with a plain UA; per-parcel pages at `/cgi-bin/web/tt/form.cgi?tt=cinvenform` (queryable web API forms also exist under `query.cgi`).
 
 ### 2. Polk County GIS
-- `gis.polkcountyiowa.gov` **does not resolve** from this environment. Not needed — assessor CSV carries x/y coordinates and full attributes. (County ArcGIS hub exists per references; re-probe in a browser pass if geometry needed.)
+- The live host is `gis4.polkcountyiowa.gov` (section 0). `gis.polkcountyiowa.gov` did not resolve in the 2026-06-09 run.
 
 ### 3. Polk County Treasurer (delinquency / tax sale)
 - 2026 annual tax sale: **June 15, 2026** (news: polkcountyiowa.gov/treasurer/news/2026-property-tax-sale-takes-place-june-15/). Terms PDF: `/media/hldayqk0/2026-tax-sale-terms-conditions.pdf`.
@@ -570,7 +580,8 @@ ORA county-parcel-screen pipeline · verified 2026-06-09
 - Assessment basis: base-year; multiply AV by the current PA DOR CLR factor for an assessor-implied market value.
 
 ## Blocked / dead
-- `gis.polkcountyiowa.gov`, `maps.dallascountyiowa.gov` — DNS fail in sandbox.
+- `gis.polkcountyiowa.gov` (use `gis4`, see POLK section 0), `maps.dallascountyiowa.gov` — DNS fail in sandbox.
+- `web.assess.co.polk.ia.us` CSV exports — retired November 2026, 302 to a web page.
 - Overpass API (overpass-api.de 406, kumi.systems timeout) — OSM landuse unavailable this pass.
 - iowataxauction.com (SRI) — login-gated lists.
 - waukee.org GIS 403; maps.wdm.iowa.gov 404 at /arcgis.
