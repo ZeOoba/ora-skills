@@ -22,7 +22,7 @@
 
 ## TARGET FOLDER
 
-**Primary:** SharePoint → Oxford Realty Advisors → Master Lease Database **Fallback:** Any folder path Gabriel specifies in the trigger message **Scope:** All subdirectories (process all markets: MD, Columbus OH, Kansas City MO, Indianapolis IN) **File types:** PDF, DOCX, DOC
+**First:** Any folder path Gabriel specifies in the trigger message **Otherwise (every unattended run):** SharePoint → Oxford Realty Advisors → Master Lease Database **Scope:** All subdirectories (process all markets: MD, Columbus OH, Kansas City MO, Indianapolis IN) **File types:** PDF, DOCX, DOC
 
 ---
 
@@ -40,7 +40,7 @@ SettingManual RunScheduled RunPause for individual lease ambiguityNeverNeverAuto
 2. **Process each file** — ingest → extract 30 fields → compute derived metrics → apply quality flags
 3. **Build XLSX workbook** — all 6 tabs per [SKILL.md](http://SKILL.md) spec
 4. **Save XLSX to SharePoint** — folder: `Oxford Realty Advisors > Lease Abstracts > [Year]`. File naming per ORA's three standing naming schemas (ratified 2026-06-10; ORA Cowork Global Operating Prompt v3.0, 2026-07-16 — do NOT unify; supersedes the archived v2.0/2026-06-11 doc of the same ratified rule). This is a session/analysis output → use `YYYY-MM-DD_[Topic]_[DocType]_v##.ext` in an `/outputs/` subfolder. (Supersedes the single unified "ORA File-Naming Standard 2026-05-14.md," which predates the 2026-06-10 three-schema ratification and is retained only as historical provenance.)
-5. **Upsert Notion Tenant Database** — first apply the SKILL.md STEP 7 rent-roll write gate (D32, v2.10): while OI-414 certification is not recorded the gate is CLOSED, nothing is written and every write goes to Tab 7 (Pending Human Check); then follow SKILL.md STEP 7 exactly: update only a single unambiguous match; write nothing on two-plus candidates, or on zero candidates where the portfolio-wide search finds a counterpart; create only when `EXECUTION_STATUS` = EXECUTED and the expiration is today or later; skip records Notion shows as newer than the lease document
+5. **Upsert Notion Tenant Database** — run SKILL.md STEP 6A (independent verification) first, then apply the SKILL.md STEP 7 rent-roll write gate (D32, v2.10): while OI-414 certification is not recorded the gate is CLOSED, nothing is written and every write goes to Tab 7 (Pending Human Check); then follow SKILL.md STEP 7 exactly: update only a single unambiguous match; write nothing on two-plus candidates, or on zero candidates where the portfolio-wide search finds a counterpart; create only when `EXECUTION_STATUS` = EXECUTED and the expiration is today or later; skip records Notion shows as newer than the lease document
 6. **Auto-send completion email** to [ggoldberg@oxfordra.net](mailto:ggoldberg@oxfordra.net) ONLY (see template below)
 7. **Log run** in Notion Operations Hub — "Lease Pipeline Run — \[Date\]" page
 

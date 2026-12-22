@@ -3,7 +3,7 @@ name: lease-abstraction-pipeline
 description: "Use to abstract one or many commercial leases (upload, folder, SharePoint, Drive) into ORA's structured fields and update the rent roll. Triggers: abstract this lease, extract lease terms, process the lease folder, run the lease pipeline, update rent roll from leases. Runs unattended; no pausing."
 ---
 
-# Lease Abstraction Pipeline — Oxford Realty Advisors (v2.10)
+# Lease Abstraction Pipeline — Oxford Realty Advisors (v2.10.1)
 
 ## BODY TRIGGERS
 
@@ -31,9 +31,11 @@ Autonomous batch extraction of 33 structured data fields from every lease in a t
 
 Locate the target folder. Default paths in order of priority:
 
-1. SharePoint: `Oxford Realty Advisors > Master Lease Database`
-2. Path specified by Gabriel in the trigger message
-3. `/mnt/uploads/` (if files uploaded directly to the current Cowork session) — see CLAUDE.md "Primary output path" for canonical mount conventions
+1. Path specified by Gabriel in the trigger message
+2. `/mnt/uploads/` (if files uploaded directly to the current Cowork session) — see CLAUDE.md "Primary output path" for canonical mount conventions
+3. SharePoint: `Oxford Realty Advisors > Master Lease Database` (the standing folder, used when neither of the above applies)
+
+If Gabriel named a path and it cannot be read, report that; do not process the standing folder instead.
 
 List all files. Log: total count, file types (PDF / DOCX / other), estimated scanned PDF count. Print inventory summary before processing begins.
 
@@ -228,7 +230,15 @@ Extract every field. Mark `NOT FOUND` if absent.
 | 4 — Expiration Heatmap | Count of expirations by quarter, next 5 years. Highlight quarters with 3+ expirations. |
 | 5 — Portfolio Analytics | WALT (by SF), avg rent PSF (weighted by SF), occupancy-weighted total rent, % with guaranty, % with ROFR, % NNN vs. gross, rent PSF std dev with outlier flags (>1.5 SD). |
 | 6 — Skipped Files | File name, reason, timestamp. |
-| 7 — Pending Human Check | While the STEP 7 rent-roll write gate is CLOSED: one row per Notion write the pipeline would have made (tenant, property, suite, field, current Notion value, abstracted value, source page, critical-field yes/no). A human approves or corrects each row before it is written. |
+| 7 — Pending Human Check | Unresolved STEP 6A findings, always. While the STEP 7 rent-roll write gate is CLOSED: one row per Notion write the pipeline would have made (tenant, property, suite, field, current Notion value, abstracted value, source page, critical-field yes/no). A human approves or corrects each row before it is written. |
+
+---
+
+## STEP 6A — INDEPENDENT VERIFICATION
+
+Before STEP 7, dispatch the read-only `lease-abstract-verifier` agent with `model: opus` set explicitly. Give it the abstracts and the paths of their source documents (lease, all amendments, side letters, guaranties), and nothing about how the abstract was built. For a scanned page, include the page image from STEP 2A; for a DOCX, include the extracted text, since the agent only reads files.
+
+Correct any field where the cited lease text shows the abstract is wrong, and rebuild the affected XLSX rows. Anything still unresolved goes to Tab 7 and is not written in STEP 7, whether the gate is open or closed. This does not pause the run. If the agent is not available on the current surface, say so in the STEP 8 notification and send every field to Tab 7 as unverified.
 
 ---
 
@@ -286,7 +296,7 @@ Not written: `Days to Expiration` is a read-only formula. Flag Count and Flag St
 
 The existing numeric `Parking Spaces` field is NOT written by this pipeline unless the lease states a fixed count. When `EXECUTION_STATUS` is anything other than EXECUTED, Fields 24 and 33 may still be written on create or into blank fields (the gate above), but the source note must say the copy is unexecuted. When `SOURCE_CLASS` is `ARCHIVE`, the source note says `ARCHIVE COPY`, the phrase `lease-renewal-pipeline`'s lease-source check reads. When it is `UPLOAD`, the source note says `UPLOAD COPY — canonical not compared`.
 
-Known gap (follow-up, not changed here): `lease-renewal-pipeline` currently reads only "ARCHIVE COPY or unexecuted", so it treats an `UPLOAD COPY` note as canonical until that consumer is updated.
+`lease-renewal-pipeline` treats an ARCHIVE COPY, UPLOAD COPY, unexecuted or blank source note as SOURCE UNVERIFIED, so keep these phrases exact.
 
 ---
 
@@ -366,6 +376,7 @@ See `references/extraction-edge-cases.md` for guidance on:
 
 ## Changelog
 
+- v2.10.1 (2026-12-22): STEP 1 uses the path Gabriel gives first, then uploads, then the standing SharePoint folder. New STEP 6A dispatches `lease-abstract-verifier` before any Notion write; unresolved findings go to Tab 7. Removed the UPLOAD COPY known gap, closed in lease-renewal-pipeline v1.5.1. No field, flag threshold, write-gate rule or governor constant changed.
 - v2.10 (2026-12-18): STEP 7 rent-roll write gate (decision D32; Gabriel, 2026-12-18, in-turn): abstracts feed the Tenant Database unattended only after OI-414 certification at 100% on critical fields (rent, term, options, recoveries) and ≥97% overall; until then every write is staged in the new Tab 7 (Pending Human Check) for a human check, and the STEP 8 notification reports the gate state. The run itself still completes unattended without pausing. No field definitions, extraction rules or governor constants changed (DSCR 1.25x, LTV 65% per property, 40% aggregate).
 - v2.9.1 (2026-11-14): Wording only: dollar figures in the body now read "USD n" with no dollar sign before a digit, because a skill invoked with arguments has every dollar-digit sequence in its body replaced by an argument token (`tools/lint_skill_dollar_args.py`). No value, rule, threshold or constant changed.
 - v2.9 (2026-11-05): STEP 7 rewritten against the live Tenant Database schema (checked 2026-11-05). The v2.8 mapping wrote property names the database does not have (`Property`, `Suite`, `Lease End`, `Current Rent (monthly)`, `Rent PSF`, `Renewal Options`, `Guaranty`, `Days Until Expiration`, `Flag Count`, `Flag Status`), and its rent rows would have overwritten current rent with Year-1 rent on every update. Now: the match key is `Tenant Name` + `Property Address` + `Suite / Unit`, using `rent-roll-reconciliation`'s Step 4 fuzzy name rule. Field 4 resolves to an existing `Property Address` option, or the tenant is flagged `DATA-GAP` and not written. `Monthly Rent` and `Rent PSF (Annual)` are written on create only, because the rent roll owns current rent, SF and escalation dates. `Personal Guaranty` and `Lease Type` now map onto their live select options. Added `Guarantor Name`, `Security Deposit`, and `Lease Status` on create only, because lease-renewal-pipeline's active scope excludes a row created with a blank status. `Days to Expiration` is a read-only formula and is not written; Flag Count and Flag Status stay in the XLSX (Tab 1). STEP 2 now defines `SOURCE_CLASS` (CANONICAL / ARCHIVE / UPLOAD), which estoppel-request-generation has consumed since its v1.2 but this pipeline never defined; it is carried in Tab 1 and in the STEP 7 source note. Field 31 does not classify into the malformed-looking 8th CAM Recovery Type option until Gabriel confirms its name. No extraction field, derived metric or quality-flag threshold changed. Review corrections applied the same day: the `Personal Guaranty` and `Security Deposit` rows were tightened. Second-round review corrections: matching skips retired rows, normalizes suites, applies rent-roll-reconciliation's suite-boundary and portfolio-wide search rules, and writes nothing on 0 or 2+ candidates; Field 2 goes to `Tenant Legal Entity Name` and `Tenant Name` is create-only; Lease Status is `Active` or blank, never derived `Expired`; lease dates are create or blank-only; rent on create is the period covering today; overwrites need `CANONICAL` + `EXECUTED`; `UPLOAD COPY` note added. Round-2 review corrections: two-plus candidates write nothing; zero candidates run the portfolio-wide search and create only if nothing is found; creating a row requires `EXECUTED` and a current expiration (Gabriel's ruling, "Executed + current only"); `SF` is written from Field 6 on create; the companion SCHEDULED_TASK.md step 5 now points at these rules, and its stale "2.2" and "v1.1" version stamps were dropped. No scored or governor constant changed.
