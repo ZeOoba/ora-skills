@@ -8,13 +8,10 @@ An exhibit can be present, referenced, correctly titled, and completely EMPTY �
 because reviewers read the body and skim the back matter, an empty exhibit survives
 round after round while the body increasingly depends on it.
 
-    Origin: 2026-08-01, Pursuit P-01 (Cincinnati-area). Exhibit B (Rent Roll) was a heading
-    and nothing else — no table, no image, no text — across four drafting rounds and
-    two law firms. Meanwhile §7 defined "Leases" by reference to it, and §15.1.2
-    confirmed the absence of renewal/purchase options "except as expressly set forth
-    on the rent roll attached as Exhibit B." The single provision protecting the
-    deal's value thesis pointed at a blank page. Exhibit A carried a parcel number
-    but no legal description; §15.1's knowledge-party definition was an open blank.
+    Origin: one 2026 acquisition. A rent-roll exhibit was a heading and nothing else — no
+    table, no image, no text — through several drafting rounds, while the body defined
+    "Leases" by reference to it. The legal-description exhibit had no legal
+    description, and a knowledge-party definition was an open blank.
 
 Four checks, all mechanical:
   1. EXHIBIT POPULATION  — does each exhibit contain anything at all?
