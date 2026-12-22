@@ -23,7 +23,7 @@ This skill OWNS the LOI-stage drafting decision. Do not delegate to `document-as
 |---|---|---|
 | "draft LOI for [property]", broker package uploaded | **DRAFT** | Versioned DOCX + PDF preview |
 | "ship the LOI", "send LOI to [broker]" | **SHIP** | DRAFT mode + Outlook draft for review (cc per thread context — no blanket cc of both principals; CC discipline 2026-06-10) |
-| "revise LOI", "update LOI", "tweak LOI" | **REVISE** | Apply edits, increment version, re-run QC |
+| "revise LOI", "update LOI", "tweak LOI" | **REVISE** | Apply edits, increment version, if the price changed, run Phase 1 step 6 before building (v1.20.3), re-run QC |
 | "compare LOI to [prior version]" | **COMPARE** | Side-by-side diff memo |
 
 When ambiguous, default to **DRAFT** and ask one clarifying question only if a material economic term is missing.
