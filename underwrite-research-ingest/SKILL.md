@@ -3,7 +3,7 @@ name: underwrite-research-ingest
 description: "Use when new third-party material (CoStar report, Phase I ESA, market research, broker notes, assessor record) must be folded into an existing ORA deal model and IC memo as a new version."
 ---
 
-# Underwrite Research Ingest (v1.1)
+# Underwrite Research Ingest (v1.1.1)
 
 Purpose: fold a new source into a deal that already has a model and an IC memo, as a new version, with the same checks every time. This skill is the workflow. It does not restate doctrine: scoring, floors and Stage -1 rules live in `acquisition-underwriting`; CoStar report tests (divergence, rent basis, size fit, pipeline, internal consistency, exit-cap evidence count) live in `submarket-spatial-analysis`; after-tax lives in `cost-seg-tax-layer`. Cite those, do not copy them.
 
@@ -75,14 +75,14 @@ Patch the memo build script with replacements that assert the anchor exists (fai
 Never write "What moved from vNN" in §1–12; that history belongs in Appendix B. Do not repeat a bold lead-in inside the paragraph text. Rebuild, convert to PDF, grep the text for duplicated phrases, and read at least three rendered pages.
 
 ### 8. QC gate
-- The model and memo pass the `acquisition-underwriting` release gate before release. The gate covers recalculation with 0 errors, tie-out, format lint and the memo page check with `--v3-required`.
+- The model and memo pass the `acquisition-underwriting` release gate before release. The gate covers recalculation with 0 errors, tie-out, format lint, the memo page check with `--v3-required`, and the independent verifier's PASS line.
   - **Model in layout v2:** `scripts/release_check.py`.
-  - **Kit run:** ora-mf-kit `release_gate.py`, plus `scripts/docx_page_check.py <memo> --v3-required` while the kit gate does not pass the v3 flag itself.
-  - **Classic-layout model outside a kit run:** `release_check.py` always lints as layout v2 and fails a classic workbook on its missing tabs. Run the same four checks one by one instead: recalc, `uw_tieout.py`, `scripts/xlsx_format_lint.py <model> --layout legacy`, and `scripts/docx_page_check.py <memo> --v3-required`. The lint still requires every PASS / FLAG status cell to carry the `ora_model_kit.pass_fail_cf` rules, which a classic model predates, so run `pass_fail_cf` on its status cells (after removing any older colour rules on them) before the lint.
+  - **Kit run:** ora-mf-kit `release_gate.py`, plus `scripts/docx_page_check.py <memo> --v3-required` while the kit gate does not pass the v3 flag itself, plus `scripts/release_check.py --check-verifier <memo>`, which the kit gate does not run.
+  - **Classic-layout model outside a kit run:** `release_check.py` always lints as layout v2 and fails a classic workbook on its missing tabs. Run the same five checks one by one instead: recalc, `uw_tieout.py`, `scripts/xlsx_format_lint.py <model> --layout legacy`, `scripts/docx_page_check.py <memo> --v3-required`, and `scripts/release_check.py --check-verifier <memo>` (exit 0 required). The lint still requires every PASS / FLAG status cell to carry the `ora_model_kit.pass_fail_cf` rules, which a classic model predates, so run `pass_fail_cf` on its status cells (after removing any older colour rules on them) before the lint.
 - Memo figures reconcile to the model tabs; verdict wording is consistent everywhere it appears.
 - Provenance tags are present in the facts table (tiers P/B/A/R) and in the memo (v3 tags, step 1).
 - Doctrine base and governors unchanged; the recommended base is flagged as pending Gabriel.
-- For high-stakes deals, hand the check to a separate agent that has not seen the build.
+- **Independent verifier, mandatory on every version** (`acquisition-underwriting`, QC GATE, "Independent re-verification"): dispatch `underwriting-checker`, which built neither the model nor the memo, with its model pinned as that rule directs. Resolve or record each finding, then put its PASS line in memo Appendix A. Unresolved findings block delivery; without the PASS line the memo is labelled DRAFT. A later change to a headline figure, walk, floor line or recommendation re-runs it.
 
 ### 9. Deliver
 Send the new model and memo with SendUserFile; append a dated update block to the project doc (do not rewrite history); state in the reply what changed, what did not, the decisions Gabriel owns, and the open data pulls. End substantive sessions with no more than five workflow-optimization bullets.
@@ -94,6 +94,7 @@ New model version, new memo version, updated project doc, and a short reply: ver
 a Madison WI flex underwrite (model and memo v02 to v04, October 2026): the same hand patching ran three times (CoStar, Phase I, market research). Failures this skill prevents: a patch that aborted on a missing anchor, a replacement that silently did nothing, duplicated lead-ins, a source's value-per-SF method that omitted reserves and vacancy leakage, a proprietary-versus-public cap count that looked like a conflict, and an owner-versus-broker characterization that needed a title check rather than a pick.
 
 ## VERSIONING
+- v1.1.1 (2026-12-22): the independent verifier is mandatory on every version, not only on high-stakes deals (`acquisition-underwriting` v4.79, D33), and the classic-layout and kit routes run `release_check.py --check-verifier`. No governor constant changed.
 - v1.1 (2026-12-11): this skill now follows `acquisition-underwriting` v4.72.
   - **Model patch:** follows workbook layout v2. Named cases go on `Scenarios`, inputs on `Assumptions` and `Inputs`, the version log on `QC & Sources`.
   - **Memo patch:** follows IC memo format v3, and converts an older memo at its next revision. The insertion map now uses the v3 sections, with no dated insert sections and history only in Appendix B. Decisions go to §1 and §12, not QUESTIONS FOR GABRIEL.
