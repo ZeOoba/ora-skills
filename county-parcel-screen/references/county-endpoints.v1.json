@@ -43,15 +43,15 @@
       "state": "OH",
       "county_name": "Hamilton",
       "status": "VERIFIED",
-      "verified_date": "2026-07-19",
+      "verified_date": "2026-12-22",
       "arcgis": {
-        "service_url": "https://services.arcgis.com/JyZag7oO4NteHGiq/arcgis/rest/services/Open_Data/FeatureServer/51",
-        "layer_id": 51,
-        "layer_name": "Hamilton_County_Parcel_Polygons",
+        "service_url": "https://cagisonline.hamilton-co.org/arcgis/rest/services/Countywide_Layers/QueryLayers/MapServer/1",
+        "layer_id": 1,
+        "layer_name": "Parcel",
         "type": "Feature Layer",
         "geometry_type": "esriGeometryPolygon"
       },
-      "notes": "Mirror also live at cagisonline.hamilton-co.org/arcgis/rest/services/Countywide_Layers/QueryLayers/MapServer/1 (not re-tested this pass). In-layer delinquency (DELQ_TAXES); no building SF anywhere in REST."
+      "notes": "Hand-patched 2026-12-22 (this entry only): the former service_url, services.arcgis.com/JyZag7oO4NteHGiq Open_Data/FeatureServer/51, is dead (ArcGIS error 400 'Invalid URL'); replaced by the CAGIS mirror already recorded here, live-checked the same day. SALDAT is an Excel date serial, not epoch ms. In-layer delinquency (DELQ_TAXES); no building SF anywhere in REST."
     },
     "butler_oh": {
       "market": "Cincinnati OH",

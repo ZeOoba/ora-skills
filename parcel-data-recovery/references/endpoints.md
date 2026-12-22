@@ -30,7 +30,8 @@ first time (Polk endpoint candidates + Dallas no-bulk-API confirmation).
   `cagis.hamilton-co.org`, `cagisportal.hamilton-co.org`, `cagisonline.hamilton-co.org` including a
   search-confirmed *existing* live sub-service (`HCSWD_Stormwater`) — all unreachable. Control test
   against Franklin OH / Butler OH on-prem ArcGIS Servers succeeded on the identical call pattern,
-  ruling out a general network issue. See new Hamilton section below for the OGRIP+FEMA bypass.
+  ruling out a general network issue. **Update 2026-12-22:** `cagisonline.hamilton-co.org` answers again
+  on one tested layer; the other two hosts were not re-tested. See new Hamilton section below for the OGRIP+FEMA bypass.
 - **Chesterfield VA `ASSESSED` was never removed — it was split** into `TotalAssessment`,
   `FairMarketValue`, `LandUseValue`, `ImprovementValue` on a live, non-deprecated-in-practice service
   (the AGOL *item* is flagged deprecated in metadata; the *service* still runs current schema). See
@@ -83,8 +84,15 @@ For any county with no usable footprint/CAMA building source:
 
 ## Hamilton County, OH (Cincinnati) — ~185 (Top-150 + leads)
 
-**CAGIS native endpoint — CONFIRMED DOWN as of 2026-07-12 (re-tested, not assumed).**
-- **Parcels+values (blocked):** CAGIS `…/COUNTYWIDE/AuditorParcelInformation/MapServer/15` (join
+**CAGIS native endpoint — one host answers again (tested 2026-12-22); the rest last seen down 2026-07-12.**
+- **Parcels+values (live 2026-12-22):**
+  `https://cagisonline.hamilton-co.org/arcgis/rest/services/Countywide_Layers/QueryLayers/MapServer/1`
+  (layer "Parcel", `maxRecordCount` 2000). A `CLASS=350` query returned rows. Fields include
+  `PARCELID`, `MKTLND`, `MKTIMP`, `MKT_TOTAL_`, `DELQ_TAXES`, `ACREDEED`, `CLASS`, `SALDAT`,
+  `ANNUAL_TAX`. No building SF. Only this layer was tested: `cagis.hamilton-co.org`,
+  `cagisportal.hamilton-co.org` and the two services below were not, so their 2026-07-12 status stands.
+  Confirm the value basis per Iron rule 10 before use.
+- **Parcels+values, older service (blocked 2026-07-12):** CAGIS `…/COUNTYWIDE/AuditorParcelInformation/MapServer/15` (join
   `PARCELID` 12-digit; `MKT_TOTAL_VAL`, `DELQ_TAXES`, `ACREDEED`, `LUCLASS`). Tested three CAGIS
   domain variants 2026-07-12 (`cagis.hamilton-co.org`, `cagisportal.hamilton-co.org`,
   `cagisonline.hamilton-co.org`) — all unreachable, including a confirmed-live sibling service
@@ -104,7 +112,8 @@ For any county with no usable footprint/CAMA building source:
   are stripped from the exposed `fields[]` on both `Parcels` (layer 0) and the related `Cama` table
   (layer 1, joined by `StateLinkId`). Geometry + land area only.
 - **Building SF:** FEMA USA Structures (above), majority-in intersect against the OGRIP geometry.
-- **Values (still open):** not resolved this pass. Candidate path: Hamilton County Auditor's separate
+- **Values:** try the live `cagisonline` parcel layer above first (2026-12-22). Not resolved in the
+  2026-07-12 pass; fallback candidate path: Hamilton County Auditor's separate
   "wedge" property-search site (`wedge3.hcauditor.org`, confirmed indexed) via per-parcel scrape —
   same shape as the Warren County OH `iasWorld` scrape below. Not yet built.
 

@@ -3,7 +3,7 @@ name: "county-parcel-screen"
 description: "Use for off-market sourcing from county parcel data in any ORA target market or new county: parcel or ring screen, owner outreach or cold-call lists, delinquent-tax, estate and long-hold owners, motivated sellers. Recorded sales: county-sales-monitor; a single known target: verified-deal-recon."
 ---
 
-# county-parcel-screen (v1.8.3)
+# county-parcel-screen (v1.8.4)
 
 ## BODY TRIGGERS
 
@@ -404,6 +404,7 @@ volume + quarterly re-runs + signal-led call order is the strategy.
 - versions/CHANGELOG-v1.0-v1.3.md - full changelog text.
 
 ## Changelog
+- **v1.8.4 (2026-12-22):** Hamilton OH registry entry (`county-endpoints.md` and `.v1.json`): the dead AGOL URL is replaced by the CAGIS mirror already recorded there, live-checked the same day; `SALDAT` corrected to an Excel date serial and three field names to the live layer's. No score, band, weight or screening rule changed.
 - **v1.8.3 (2026-12-22, Gabriel-directed):** Polk IA endpoints replaced: the assessor CSV exports were retired in November 2026, so `county-endpoints.md`, `county-endpoints.v1.json` (`polk_ia` now VERIFIED, polygon layer) and `hold-data-availability.md` point to the open county GIS on `gis4.polkcountyiowa.gov`. Polk hold data drops to a last-deed date with no price or validity code. No score, band, weight, screening pattern or constant changed.
 - **v1.8.2 (2026-12-13):** ORA-affiliated owner name removed from two reference notes (public repo). No procedure, check, figure or governor constant changed.
 - **v1.8.1 (2026-12-07):** Private-data redaction (public repo): private owner names, lead parcel ids and lead-specific figures removed from references, comments and self-tests; private-owner self-test names are synthetic, institutional names and bare id-format examples stay. `scripts/apex_owner_pull.py --smoke` reads its live cases from the untracked `data/apex-smoke.local.json` beside the pipeline guard (override `ORA_APEX_SMOKE`) and fails if it is missing. `scripts/indy_rp_offsets.py` finds its landmarks by pattern. No score, band, weight, screening pattern or constant changed.

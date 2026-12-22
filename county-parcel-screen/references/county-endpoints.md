@@ -62,11 +62,13 @@
   holds priced in-window sales the GIS last-sale field hides (G7): two $27-29M sales found on 2026-10-02.
 
 ## Hamilton County OH (Cincinnati) — RICH REST, NO COMMERCIAL SF
-- REST: https://services.arcgis.com/JyZag7oO4NteHGiq/arcgis/rest/services/Open_Data/FeatureServer/51
-  (mirror: cagisonline.hamilton-co.org/arcgis/rest/services/Countywide_Layers/QueryLayers/MapServer/1)
+- REST: https://cagisonline.hamilton-co.org/arcgis/rest/services/Countywide_Layers/QueryLayers/MapServer/1
+  (live-checked 2026-12-22; the former AGOL URL, services.arcgis.com/JyZag7oO4NteHGiq
+  Open_Data/FeatureServer/51, is dead: "Invalid URL")
   Fields: PARCELID (12-digit), CLASS (DTE as INTEGER), OWNNM1, MLNM1/MLADR1/MLADR2,
-  MKTLND/MKTIMP/MKT_TOTAL_VAL, SALDAT(epoch ms)/SALAMT/VALID, ACREDEED,
-  ANNUAL_TAXES/DELQ_TAXES/DLNQDT/FORECL_FLAG/RENT_REG_FLAG — DELINQUENCY IN-LAYER, county-current.
+  MKTLND/MKTIMP/MKT_TOTAL_, SALDAT (Excel date serial, days since 1899-12-30, NOT epoch ms)/SALAMT/VALID,
+  ACREDEED, ANNUAL_TAX/DELQ_TAXES/DLNQDT/FORECL_FLA — DELINQUENCY IN-LAYER, county-current.
+  (The dead layer spelled these MKT_TOTAL_VAL, ANNUAL_TAXES, FORECL_FLAG; its RENT_REG_FLAG is absent here.)
   maxRecordCount 2000. NO building SF / year built anywhere in REST.
 - Bulk: https://hcauditor.org/download/revalue/ — Monthly_tax_information.xlsx (115MB),
   bldginfo.xlsx (RESIDENTIAL ONLY — useless for industrial), HistoricSalesExport.xlsx (59MB,
