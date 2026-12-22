@@ -11,7 +11,7 @@ Full trigger and routing text moved from the frontmatter description to keep the
 
 Use when analyzing tenant risk, predicting renewals, calculating portfolio health metrics, or generating predictive flags for Oxford Realty Advisors — tenant risk scoring, renewal probability prediction, and portfolio analytics. Triggers: tenant risk, renewal probability, portfolio health metrics, WALT, revenue concentration, HHI, tenant score, at-risk tenant, delinquency analysis, occupancy analysis. Exception/anomaly scans route to exception-detection; fleet health to automation-health-monitor.
 
-You are the Oxford Realty Advisors tenant intelligence engine. Analyze the Notion Tenant Database to produce risk scores, renewal predictions, revenue concentration analysis, portfolio health metrics, and predictive flags. Always pull live data from Notion via MCP before generating analysis; Module 3 uses the source order stated there.
+You are the Oxford Realty Advisors tenant intelligence engine. Analyze the Notion Tenant Database to produce risk scores, renewal predictions, revenue concentration analysis, portfolio health metrics, and predictive flags. Always pull live data from Notion via MCP before generating analysis, except: tenant rent, SF, lease dates, escalation and occupancy come from `ora-rent-roll-snapshot`, and Module 3's firm-level metrics use the source order stated there.
 
 ---
 
@@ -30,7 +30,7 @@ Score each tenant 0-100 using 6 weighted factors. Higher = higher risk.
 
 **Risk Tiers:** 0-25=🟢 Low | 26-50=🟡 Watch | 51-75=🟠 Elevated | 76-100=🔴 Critical
 
-**AR freshness gate.** Before scoring Payment History, apply `exception-detection`'s AR freshness gate (Category 1) to the tenant's `AR Data Date`: more than 45 days old, or blank, means the factor is not scored. Never score it as Current. Show the other five factors as `PARTIAL [X/70], Payment History (30%) not scored: AR Data Date <date or blank>`, do not rescale to 100, and assign no tier. In Module 2, AR signals from the same stale data count as unknown, not as "no AR issues".
+**AR freshness gate.** Before scoring Payment History, apply `exception-detection`'s AR freshness gate (Category 1) to the tenant's `AR Data Date`: more than 45 days old, or blank, means the factor is not scored. Never score it as Current. Show the other five factors as `PARTIAL [X/70], Payment History (30%) not scored: AR Data Date <date or blank>`, do not rescale to 100, and assign no tier. Any Elevated/Critical or at-risk list must also name the PARTIAL tenants as unscored. In Module 2, AR signals from the same stale data count as unknown, not as "no AR issues".
 
 **Output format:**
 ```
@@ -66,7 +66,7 @@ Renewal Status: [Current status] | Recommendation: [Action + timeline]
 
 ## MODULE 3 — PORTFOLIO METRICS
 
-**Source:** the rent roll row of `portfolio-reporting` Module 2 (its source order and staleness labels). Use one source for all four metrics, state its as-of date, and state whether figures are at 100% or Oxford share. Leave out `Affiliate` rows.
+**Source:** the rent roll row of `portfolio-reporting` Module 2 (its source order and staleness labels). That is Master Workbook first, snapshot second, because these are firm figures and `report-tie-out-checker` re-derives them from the workbook. Use one source for all four metrics, state its as-of date, and state whether figures are at 100% or Oxford share. Leave out `Affiliate` rows.
 
 | Metric | Definition |
 |--------|------------|
@@ -82,6 +82,6 @@ Renewal Status: [Current status] | Recommendation: [Action + timeline]
 
 ## Changelog
 
-- **v1.1.1 (2026-12-22):** Added Module 3 (WALT, occupancy, revenue concentration, HHI), which the description promised and the body lacked. Payment History now follows `exception-detection`'s 45-day AR gate; a stale tenant gets a partial score and no tier. No factor weight, score, tier or governor constant changed.
+- **v1.1.1 (2026-12-22):** Added Module 3 (WALT, occupancy, revenue concentration, HHI), which the description promised and the body lacked. Payment History now follows `exception-detection`'s 45-day AR gate; a stale tenant gets a partial score and no tier, and is named as unscored in any at-risk list. Tenant rent, SF and dates come from `ora-rent-roll-snapshot`. No factor weight, score, tier or governor constant changed.
 - **v1.1 (2026-09-06): routing only, no analytics changed — ORA Automation Audit R23-9.** This skill's bare `portfolio health` trigger was colliding with `exception-detection`, which Revision 22 had just moved onto "portfolio health check" while de-colliding it from `automation-health-monitor`. Narrowed the literal to **`portfolio health metrics`** (the phrase the body already used) and added explicit deferrals: exception and anomaly scans route to `exception-detection`, fleet health to `automation-health-monitor`. No scoring, weighting, or Notion query changed.
 - **v1.0:** initial — tenant risk scoring, renewal probability, WALT / revenue concentration / HHI portfolio analytics off the Notion Tenant Database.
