@@ -19,9 +19,9 @@ Gabriel's per-deploy confirmation BEFORE the merge, never after. The release
 chain (gates, permission, merge, verification, rollback) is owned by `/ship`
 (`~/.claude/commands/ship.md`, oxfordra.net target); if this file and `/ship`
 differ, follow `/ship`, with one exception. **On how production is deployed,
-this file wins:** the route is Gabriel merging the PR (step 7). The `/ship`
-target line "deploy Netlify MCP → `npx netlify-cli` fallback" is not the
-production route: never start a production deploy with the Netlify MCP, which
+this file wins:** the route is Gabriel merging the PR (step 7). Older
+copies of `/ship` list "deploy Netlify MCP" first; that is not the production
+route: never start a production deploy with the Netlify MCP, which
 is for checking deploys only.
 
 **Canonical source is the git repo; what ships is its built `dist/`.** The
