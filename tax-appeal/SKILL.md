@@ -3,7 +3,7 @@ name: tax-appeal
 description: "Use to evaluate whether an ORA property tax assessment should be appealed and to run the appeal: assessment, assessed value, tax reduction, protest or grievance, income-approach valuation, or an uploaded tax bill or assessment notice. Rate and base lookups alone go to ora-millage-lookup."
 ---
 
-# Property Tax Appeal Decision Engine (v1.4.2)
+# Property Tax Appeal Decision Engine (v1.4.3)
 
 ## BODY TRIGGERS
 
@@ -26,7 +26,9 @@ When a tax assessment is provided (uploaded bill, manual input, or Notion lookup
 | Current assessed value | Tax bill or county assessor website |
 | Prior year assessed value | Tax bill or county assessor website |
 | Tax rate / millage | Tax bill or county lookup |
-| Annual tax amount | Tax bill (calculated: assessed value × millage) |
+| Assessment ratio (assessed value as a share of market value) | County record, or the state's primary source (see Section 3) |
+| Taxable base, rate and rate unit | `ora-millage-lookup` |
+| Annual tax amount | Tax bill (check: taxable base × rate should reproduce it) |
 | Assessment date | Tax bill |
 | Appeal deadline | Jurisdiction-specific (see Section 5) |
 | Current in-place NOI | Notion Property Financials or user input |
@@ -89,12 +91,23 @@ Cost Approach Value = Land Value + (Replacement Cost - Depreciation)
 
 ## 3. APPEAL DECISION MATRIX
 
+**Convert to market value before comparing.** Section 2 produces full market value, but many states assess at a fraction of it.
+
+```
+Assessor's Market Value = Assessed Value / Assessment Ratio
+```
+
+- If the county record states its own market (appraised, true) value, use that and check it against the formula.
+- **Ohio: 35%.** Ohio Adm. Code 5703-25-05(B) sets taxable value at 35% of true value in money; ORC 5715.01(B) caps it there (codes.ohio.gov, both retrieved 2026-12-22).
+- Any other state: read the ratio from the county record or the state's primary source and cite it with its date. If it cannot be confirmed, write RATIO UNCONFIRMED and follow the rule under Decision Thresholds.
+- **Example (Ohio):** assessed value USD 350,000 / 0.35 = USD 1,000,000 market value. Against an income approach of USD 800,000 the gap is 25%, so the criterion scores. Comparing USD 350,000 with USD 800,000 would have hidden it.
+
 Score the appeal opportunity on a 12-point scale:
 
 | Criterion | Points | Condition |
 |-----------|--------|-----------|
-| Income approach gap | +3 | Assessed value > income approach (mid) by >15% |
-| Sales comp gap | +3 | Assessed value > comparable sales value by >15% |
+| Income approach gap | +3 | Assessor's market value > income approach (mid) by >15% |
+| Sales comp gap | +3 | Assessor's market value > comparable sales value by >15% |
 | YoY spike | +2 | Assessment increased >10% YoY without physical improvement |
 | Dollar savings | +2 | Potential annual tax savings > USD 5,000 |
 | Timeline | +1 | Appeal deadline is >30 days away |
@@ -107,13 +120,27 @@ Score the appeal opportunity on a 12-point scale:
 | **5-7** | **MODERATE — Analyze Further** | Refine valuation, consider attorney cost vs. savings |
 | **0-4** | **WEAK — Likely Not Worth It** | Document analysis, revisit next reassessment cycle |
 
+**RATIO UNCONFIRMED suspends the verdict.** The two gap criteria and the dollar-savings criterion (8 of the 12 points) cannot be tested, so the thresholds do not apply. Report "NOT SCORED: RATIO UNCONFIRMED", list the criteria that were tested, and get the ratio. Do not call the appeal STRONG, MODERATE or WEAK, and do not generate the package. Still show the filing deadline.
+- **Example:** a YoY spike (+2) and a deadline more than 30 days away (+1) make 3 points. That is not WEAK, because 8 points were never tested. The result is NOT SCORED.
+
 ### ROI Calculation
 ```
-Estimated Annual Savings = (Current Tax) - (Proposed Value × Millage)
+Taxable Base = Market Value × Assessment Ratio, adjusted for any exemption, phase-in or limit on taxable value
+Tax on Value = Taxable Base × Effective Rate, then limited by any cap on the tax itself
+Estimated Annual Savings = Tax on Value (current) - Tax on Value (proposed)
 Appeal Cost = Attorney fees ($2,000-5,000 typical) + filing fees + appraisal ($1,500-3,000 if needed)
 Payback Period = Appeal Cost / Annual Savings
 3-Year ROI = (Annual Savings × 3 - Appeal Cost) / Appeal Cost × 100
 ```
+
+Take the rate, its unit and the current taxable base from `ora-millage-lookup`, and first reproduce the value-based part of the current bill with them. If it does not reproduce, resolve that before stating any savings. Never multiply market value by the rate unless the ratio is 100%.
+
+- **Leave out charges that do not follow value.** Special assessments (ditch, sewer, lighting, improvement districts), fees, penalties and prior balances stay the same after an appeal, unless the county confirms that a charge is set on assessed value. Take them off the bill before comparing.
+  - *Example:* a USD 25,700 bill with a USD 1,200 special assessment has USD 24,500 of tax on value. If the new tax on value is USD 19,600, the saving is USD 4,900, not USD 6,100.
+- **Ohio: use the effective rate, not the voted (gross) rate.** Commercial and industrial property gets its own reduction factors under ORC 319.301, applied levy by levy. Use the parcel's own effective rate for that class and tax year. The statewide averages for tax year 2024 were 100.7 mills before the factors and 66.69 after (Ohio Department of Taxation, Annual Report FY 2025, p. 130, retrieved 2026-12-22); they show the size of the error and are not a rate to use.
+  - *Example (made-up rates):* market value USD 1,000,000 to USD 800,000 takes taxable value from USD 350,000 to USD 280,000. At 70 effective mills the saving is USD 4,900. At 100 voted mills it would read USD 7,000.
+- **Indiana: the cap limits the tax, not the base.** The credit removes tax above a percentage of gross assessed value: 1% homestead; 2% other residential, long-term care and agricultural land; 3% nonresidential real property and personal property (DLGF Property Tax Caps fact sheet, April 2024, in.gov, retrieved 2026-12-22). ORA's industrial and flex buildings are nonresidential, so 3%; confirm the class on the parcel's tax bill. Work out the capped tax before and after, then subtract. Voter-approved referendum tax sits outside the cap, so calculate it separately and add it to both sides.
+  - *Example:* a 3.5% rate with no referendum part, and gross assessed value from USD 1,000,000 to USD 800,000. Before: the lower of USD 35,000 and USD 30,000 is USD 30,000. After: the lower of USD 28,000 and USD 24,000 is USD 24,000. The saving is USD 6,000. Taking the uncapped USD 28,000 from the capped USD 30,000 gives USD 2,000, which is wrong.
 
 Flag if payback period > 2 years (marginal return).
 
@@ -168,12 +195,15 @@ Reference the Gibbs Firm (Oxford's property tax counsel) for jurisdictions requi
 > only the deadline stood between ORA and the reduction. Same discipline as `ora-flood-zoning-dd` Step 6A
 > (entitlements) and `ora-millage-lookup` (rate pulls).
 
+**A state not listed below, or a deadline whose primary source cannot be read:** write DEADLINE UNCONFIRMED and stop before advising on timing, until the statute or the state's own form has been read and cited with its date.
+
 ### Ohio — Franklin County (Columbus properties)
 - **Board:** Franklin County Board of Revision
 - **Cycle:** Annual assessment, triennial reappraisal
-- **Deadline:** March 31 of the tax year (file complaint with BOR)
+- **Deadline:** March 31 of the year AFTER the tax year, or the closing date of first-half tax collection for that tax year, whichever is later. Tax year 2026 is due by March 31, 2027 or that closing date. File with the county auditor. Source: ORC 5715.19(A)(1), codes.ohio.gov, version effective 2026-03-20, retrieved 2026-12-22.
 - **Process:** Informal hearing → Board of Revision → Board of Tax Appeals → Court
-- **Notes:** Ohio allows complaints for ANY year in the triennial cycle. Over-assessments can be challenged using income approach. Use web_search to verify current deadlines.
+- **One complaint per interim period:** a party that already filed on a parcel for an earlier tax year in the same interim period (from one reappraisal or update year until the next) cannot file again, unless one of these happened after the earlier complaint's tax lien date and was not considered in it: an arm's-length sale, a casualty loss, a substantial improvement, or an occupancy change of at least 15% with a substantial economic impact on the property. Source: ORC 5715.19(A)(2), same retrieval. **Withdrawn complaint:** the bar does not apply if that party withdrew the earlier complaint before the board heard it (ORC 5715.19(A)(5), same retrieval). *Example:* a tax year 2024 complaint withdrawn before its hearing does not stop a tax year 2025 complaint in the same interim period; one withdrawn after the hearing does. Check for an earlier filing first, and choose the year with the strongest evidence.
+- **Notes:** Over-assessments can be challenged using income approach.
 
 ### Maryland (DC Metro / Baltimore properties)
 - **Board:** Maryland State Department of Assessments and Taxation (SDAT)
@@ -185,7 +215,7 @@ Reference the Gibbs Firm (Oxford's property tax counsel) for jurisdictions requi
 ### Indiana (Indianapolis properties)
 - **Board:** County Assessor → Property Tax Assessment Board of Appeals (PTABOA)
 - **Cycle:** Annual trending, full reassessment every 5 years (was 4)
-- **Deadline:** June 15 (or 45 days after notice, whichever is later)
+- **Deadline (real property, Form 130):** depends on when the county mailed the Form 11 notice of assessment. Mailed before May 1 of the assessment year: June 15 of that year. Mailed on or after May 1: June 15 of the year the tax bill is mailed. Source: State Form 53958 (R9 / 4-26), citing IC 6-1.1-15-1.1, and the DLGF Assessment Appeals fact sheet, both in.gov, retrieved 2026-12-22. The 45-day rule on that form is for personal property.
 - **Process:** Informal with assessor → PTABOA → Indiana Board of Tax Review → Tax Court
 - **Notes:** Indiana uses a cost approach as the starting point but accepts income approach for commercial.
 
@@ -215,6 +245,7 @@ Output as XLSX per ORA's three standing naming schemas (ratified 2026-06-10; ORA
 
 ## Changelog
 
+- v1.4.3 (2026-12-22): Ohio and Indiana filing deadlines corrected, and Ohio's one-complaint-per-interim-period rule replaces the claim that any year can be appealed; each is cited to its primary source. Assessed value is converted to market value before the gap tests, and savings compare the tax on value before and after through `ora-millage-lookup`: fixed charges left out, the effective rate in Ohio, the capped tax in Indiana. The withdrawn-complaint exception in Ohio is included. An unconfirmed ratio suspends the verdict. An unlisted state stops at DEADLINE UNCONFIRMED. No point value, score threshold or governor constant changed.
 - v1.4.2 (2026-12-22): Origin notes generalised (public repo). No procedure, check, figure or governor constant changed.
 - v1.4.1 (2026-11-14): Wording only: dollar figures in the body now read "USD n" with no dollar sign before a digit, because a skill invoked with arguments has every dollar-digit sequence in its body replaced by an argument token (`tools/lint_skill_dollar_args.py`). No value, rule, threshold or constant changed.
 - v1.4 (2026-11-05): §7 deadline tracking repointed from `ora-pm-ledger`, which is currently not running (disabled since the 2026-09-22 fleet pause, which the stalled 2026-09-28 resume did not undo; Gabriel deferred its status 2026-10-30), to `outlook-calendar-sync`, which puts dated deadlines and hearings on Gabriel's Outlook calendar. No scoring, threshold, or valuation math changed. Review corrections applied the same day: the pause date was corrected, and filing deadlines now also get a reminder-task proposal and a `monthly-close` checklist line. No scored or governor constant changed.

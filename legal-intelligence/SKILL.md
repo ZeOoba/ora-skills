@@ -3,7 +3,7 @@ name: legal-intelligence
 description: "ORA legal analysis and clause library: review, compare, redline or negotiate leases, PSAs, loan docs, solar leases and vendor contracts on counterparty paper, incl. SNDA and estoppel-clause analysis. PSA drafts enter via deal-execution; estoppel certificate drafting: estoppel-request-generation."
 ---
 
-# Legal Intelligence — Oxford Realty Advisors (v1.4.4)
+# Legal Intelligence — Oxford Realty Advisors (v1.4.5)
 
 ## BODY TRIGGERS
 
@@ -104,7 +104,7 @@ For any Purchase and Sale Agreement:
 
 ## MODULE 4: CLAUSE LIBRARY
 
-Oxford's preferred clause language for key provisions:
+Oxford's preferred clause language for key provisions. For leases, `lease-form-qc`'s "Ratified standing positions" govern; where this library is silent or differs, use those.
 
 ### RENT ESCALATION
 - **Standard fixed:** 3.0% annual increase on each anniversary of commencement date
@@ -114,7 +114,7 @@ Oxford's preferred clause language for key provisions:
 ### DEFAULT AND REMEDY
 - Monetary default cure period: 5 calendar days after written notice
 - Non-monetary default cure period: 30 days after written notice (extended for diligent cure in progress)
-- Late fee: 5% of overdue amount after 5-day grace period
+- Late fee: per `lease-form-qc` ratified position 4. For a notice to an existing tenant, take the late fee and grace period from that tenant's own lease, never from a default
 - Interest on overdue amounts: lesser of 18% per annum or maximum rate permitted by law
 - Landlord remedies on default: termination of lease + acceleration of all remaining rent + repossession + actual damages + attorneys' fees
 
@@ -133,6 +133,7 @@ Oxford's preferred clause language for key provisions:
 - Certificates provided to Oxford within 10 days of policy inception and annually thereafter
 
 ### PERSONAL GUARANTY
+ORA's position is co-tenancy, not a guaranty (`lease-form-qc` ratified position 2): individuals join as joint-and-several co-tenants. The options below are fallbacks for counterparty paper only, never for ORA's own lease form. A guaranty on an existing ORA lease (tenant substitution) goes through `lease-addendum`.
 - **Full guaranty option:** Full, unconditional, irrevocable personal guaranty of all lease obligations for the full term
 - **Burn-off option:** Full guaranty for first 24 months; burns off if no uncured monetary default as of month 24
 - **Rolling option:** Guaranty covering next 12 months of base rent, rolling forward monthly; no burn-off
@@ -166,7 +167,7 @@ Common deletion attempts — HOLD FIRM on all three:
 
 ### SMALL INDUSTRIAL TENANTS
 Common tenant pushback areas:
-- Personal guaranty (can concede burn-off but not full waiver for new tenants)
+- Personal guaranty, where counterparty paper uses one instead of co-tenancy (can concede burn-off but not full waiver for new tenants)
 - CAM reconciliation transparency (can concede annual statement; cannot concede audit right)
 - Insurance minimums (can reduce umbrella to USD 2M for small tenants; cannot waive additional insured)
 
@@ -224,6 +225,7 @@ Counsel COMMENTS are a fourth case and are equally invisible to a tracked-change
 
 ## Changelog
 
+- v1.4.5 (2026-12-22): Clause library late fee and personal guaranty now defer to `lease-form-qc`'s ratified positions 4 and 2, which they contradicted. The three guaranty options stay as fallbacks for counterparty paper. Notices to an existing tenant use that tenant's own lease terms. No governor constant changed.
 - v1.4.4 (2026-12-22): Origin notes generalised (public repo). No procedure, check, figure or governor constant changed.
 - v1.4.3 (2026-12-13): One company name removed from the trigger phrases (public repo). Loan-document requests still route here by "loan docs", "promissory note" and "deed of trust".
 - v1.4.2 (2026-11-14): Wording only: dollar figures in the body now read "USD n" with no dollar sign before a digit, because a skill invoked with arguments has every dollar-digit sequence in its body replaced by an argument token (`tools/lint_skill_dollar_args.py`). No value, rule, threshold or constant changed.

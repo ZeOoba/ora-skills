@@ -245,7 +245,17 @@ class Accept(Tmp):
 
 class Phase1EquivalenceTests(unittest.TestCase):
     """The Phase-1 power-rights edits, re-run through the built-in ops, reproduce
-    the committed Phase-1 v2.8 / v3.1 TEMPLATE fixtures exactly."""
+    the committed v2.8 / v3.1 TEMPLATE fixtures exactly, except the landlord signature block:
+    the live masters were edited in place on 2026-11-25 (Manager -> Authorized Signatory). That
+    one run is replayed below, count asserted, so any other difference still fails."""
+
+    SIGNATURE_EDIT = {
+        "ORA_MasterLease_ShallowBayIndustrial_v2.8_TEMPLATE.docx":
+            (b'<w:t xml:space="preserve"> Manager</w:t>', b'<w:t xml:space="preserve"> Authorized Signatory</w:t>'),
+        "ORA_MasterLease_ShallowBay_MultiTenantMG_v3.1_TEMPLATE.docx":
+            (b'<w:t xml:space="preserve">Title:  Manager</w:t>',
+             b'<w:t xml:space="preserve">Title:  Authorized Signatory</w:t>'),
+    }
 
     CASES = [("power-rights_v2.7-to-v2.8.json", "ORA_MasterLease_ShallowBayIndustrial_v2.7_TEMPLATE.docx",
               "ORA_MasterLease_ShallowBayIndustrial_v2.8_TEMPLATE.docx", 29, 68),
@@ -265,8 +275,12 @@ class Phase1EquivalenceTests(unittest.TestCase):
                     with zipfile.ZipFile(clean) as a, zipfile.ZipFile(FIX / expected) as b:
                         self.assertEqual(a.namelist(), b.namelist())
                         for n in a.namelist():
-                            self.assertEqual(a.read(n), b.read(n), f"{expected}: {n} differs")
-                    self.assertEqual(texts(clean), texts(FIX / expected))
+                            built = a.read(n)
+                            if n == "word/document.xml":
+                                old, new = self.SIGNATURE_EDIT[expected]
+                                self.assertEqual(built.count(old), 1, f"{expected}: signature run")
+                                built = built.replace(old, new)
+                            self.assertEqual(built, b.read(n), f"{expected}: {n} differs")
                     r = subprocess.run([sys.executable, "-I", "-B", str(LEASE_QC), str(clean), "--json"],
                                        capture_output=True, text=True)
                     self.assertEqual(r.returncode, 0, r.stdout[-1500:] + r.stderr)

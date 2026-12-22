@@ -3,7 +3,7 @@ name: "masterlease-revision-cycle"
 description: "Use to run ORA's end-to-end master lease revision: adjudicate external LLM reviews of the master, implement them, rebase the property templates and close out the ledger. Triggers: run the revision cycle, rev the master, adjudicate and build, implement lease review feedback."
 ---
 
-# Master Lease Revision Cycle — Oxford Realty Advisors (v1.2)
+# Master Lease Revision Cycle — Oxford Realty Advisors (v1.2.1)
 
 ## BODY TRIGGERS
 
@@ -19,9 +19,12 @@ skills it chains — never duplicate their procedures here.
 
 ## Preconditions
 
-- Canonical master = highest `ORA_MasterLease_ShallowBayIndustrial_v*.docx` in
-  `Business/Leases All properties/` (never a cached copy — drift rule in
-  masterlease-jurisdiction-rebase).
+- Canonical masters: start from `MASTER-LEASE-TEMPLATE-POINTER.md` (in `Business/Leases All
+  properties/Claude Lease Project Outputs/`), which names the master for each of the two form lines:
+  NNN long form (`ORA_MasterLease_ShallowBayIndustrial_v*.docx`, v2.x) and multi-tenant modified gross
+  short form (`ORA_MasterLease_ShallowBay_MultiTenantMG_v*.docx`, v3.x). Never a cached copy (drift
+  rule in masterlease-jurisdiction-rebase). State which lines the change touches before Phase 0,
+  and run Phases 1 to 3 once per line.
 - Review packet: external reviewers must have been given the master **and Exhibit B
   (Rules & Regulations) together** (lease-form-qc v2.3 review-packet rule). If a
   supplied review shows no Exhibit B awareness, its operational-package points are
@@ -63,7 +66,8 @@ the cycle accepted exhibit micro-adds (version bump). Park finals in `Business/L
 scratch (workspace-hygiene rules).
 
 **Phase 2 — Rebase** property templates:
-`rebase.py --master <new master, accepted-changes copy> --all --out <scratch>`.
+`rebase.py --master <new master, accepted-changes copy> --all --out <scratch>`, once for each new
+master. `--all` emits only the properties on that master's line, so a change to both lines needs two runs.
 Anchor-drift failures are the system working: rekey per the never-loosen rule,
 note in the rebase skill changelog. Re-verify each output independently
 (lease_qc 0-failures + presence of every new edit marker; NNN structure intact
@@ -78,7 +82,7 @@ extend `lease_qc.py` with a check per new standard provision (new F-class,
 green before a master is parked** — a check that cannot fail on the new paper is an empty pass
 (the 2026-10-08 v3.0 "0/60" had eleven). Re-benchmark (prior-version-derived lease fails exactly the new
 checks; new-version-derived = 0); swap the rebase parity fixture to the new master
-and run its test suite green; update `MASTER-LEASE-TEMPLATE-POINTER.md`; bump and
+and run its test suite green. Do the checks, re-benchmark and fixture swap once per line changed. Then update `MASTER-LEASE-TEMPLATE-POINTER.md`; bump and
 repackage both skills as `.skill` installers (present for Save-skill click);
 append the repo-reconciliation note to `PENDING_REIMPORT.md` (ora-skills source
 lives on the Code surface).
@@ -91,7 +95,9 @@ MD/MO overlay confirmation.
 **Phase 5 — Close out**: event-log entry; archive the adjudication memo to the
 Notion Knowledge Base (conversation-archival); move the superseded master and
 Exhibit B revisions to `/archive/`; executed leases stay on vintage forms — new
-deals draft from the new master only.
+deals draft from the new master only. **Do not close** while a live master's hash differs from its
+fixture in `masterlease-jurisdiction-rebase/scripts/fixtures/`: the content was edited without the
+Phase 3 fixture swap.
 
 ## Hard rules carried from the component skills
 
@@ -99,12 +105,17 @@ deals draft from the new master only.
   provisions, phantom typos, stale-copy reviews).
 - Tenant-side edits are rejected wholesale on landlord paper; settled gates are
   not re-opened by a new review repeating them.
+- No in-place content edits to a master under an unchanged version number. Any content edit, the
+  signature block included, takes a version bump and the Phase 3 fixture swap.
 - Asserted-count substitutions only; ANCHOR DRIFT fails loudly; never loosen.
 - Nothing lands in the OneDrive business folder except finals and run memos.
 - Never delete — `/archive/`.
 
 ## Changelog
 
+- **v1.2.1 (2026-12-22):** Covers both form lines: the canonical masters come from the pointer file, and Phases 1 to 3
+  run once per line (the old precondition never selected the multi-tenant master). A content edit now needs a version
+  bump and fixture swap, and Phase 5 stops if a live master differs from its fixture.
 - **v1.2 (2026-12-19):** Filing locations corrected to match the folder and its pointer file: Exhibit B and the
   property templates live at the root of `Business/Leases All properties/`, with the masters. Redlines, memos and run
   memos go to `Claude Lease Project Outputs/`. No phase, gate or rule changed.

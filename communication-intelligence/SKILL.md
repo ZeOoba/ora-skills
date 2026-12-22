@@ -3,7 +3,7 @@ name: communication-intelligence
 description: "Use to draft a written communication to an external counterparty (broker, vendor, lender, attorney): write an email, draft a reply, follow up, reach out, notify, with relationship context from Notion, HubSpot and history. Tenant communications go to tenant-email."
 ---
 
-# Communication Intelligence — Oxford Realty Advisors (v1.6.1)
+# Communication Intelligence — Oxford Realty Advisors (v1.6.2)
 
 ## BODY TRIGGERS
 
@@ -120,21 +120,23 @@ When drafting landlord communications, use the correct entity:
 
 ## MODULE 3: COMMUNICATION TYPE TEMPLATES
 
-### Rent Delinquency — Stage 1 (Reminder, 1–5 days late)
+**Rent delinquency, all stages:** the schedule and the AR freshness gate are `document-assembly`'s (Templates 8–11: Day 3, 10 and 30, then attorney referral). Apply that gate before stating any amount owed. Take the late fee and grace period from that tenant's own lease, never from a default; if the lease terms are not in hand, stop and ask.
+
+### Rent Delinquency — Stage 1 (Reminder, Day 3)
 Subject: Rent Reminder — [Property Address], Suite [X]
 - Reference lease section for rent due date
 - State exact amount owed and due date
 - Request payment within 5 business days
 - Include payment instructions
 
-### Rent Delinquency — Stage 2 (Formal Notice, 6–14 days late)
+### Rent Delinquency — Stage 2 (Formal Notice, Day 10)
 Subject: Notice of Unpaid Rent — [Property Address], Suite [X]
 - Cite lease section number explicitly
-- State exact amount owed including late fee (5% after 5-day grace)
+- State exact amount owed including the late fee under this tenant's lease (cite the section, the rate and the grace period)
 - Issue formal cure notice with specific cure deadline
 - State that failure to cure may result in further action under the lease
 
-### Rent Delinquency — Stage 3 (Demand, 15–30 days late)
+### Rent Delinquency — Stage 3 (Demand, Day 30)
 Subject: Formal Demand for Payment — [Property Address]
 - No pleasantries
 - State total amount owed (rent + late fees + interest)
@@ -224,6 +226,7 @@ Tenant-directed comms ("tenant notice" and similar) route to `tenant-email` inst
 
 ## Changelog
 
+- v1.6.2 (2026-12-22): Delinquency templates no longer state a default late fee; the fee and grace period come from the tenant's own lease. Stages now follow `document-assembly`'s Day 3 / 10 / 30 schedule and its AR freshness gate.
 - v1.6.1 (2026-11-14): Wording only: dollar figures in the body now read "USD n" with no dollar sign before a digit, because a skill invoked with arguments has every dollar-digit sequence in its body replaced by an argument token (`tools/lint_skill_dollar_args.py`). No value, rule, threshold or constant changed.
 - v1.6 (2026-11-03): the Deal Outreach to Broker criteria line names the Amendment H portfolio path (2–5 buildings sold together, up to USD 15M) and marks USD 1M as the sourcing filter, with the USD 500K screen floor named (Gabriel in-turn 2026-11-03: two floors). No other template, routing or trigger change.
 - v1.5 (2026-09-30): added Module 6 — dispatch the read-only `comms-qc-reviewer` agent for an independent Voice Register + Property-LLC signature check before handoff. The agent existed but no skill dispatched it (2 real dispatches in ~4 weeks of transcripts). No template, routing or trigger change.
