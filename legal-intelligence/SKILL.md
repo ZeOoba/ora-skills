@@ -3,7 +3,7 @@ name: legal-intelligence
 description: "ORA legal analysis and clause library: review, compare, redline or negotiate leases, PSAs, loan docs, solar leases and vendor contracts on counterparty paper, incl. SNDA and estoppel-clause analysis. PSA drafts enter via deal-execution; estoppel certificate drafting: estoppel-request-generation."
 ---
 
-# Legal Intelligence — Oxford Realty Advisors (v1.4.4)
+# Legal Intelligence — Oxford Realty Advisors (v1.4.5)
 
 ## BODY TRIGGERS
 
@@ -198,7 +198,7 @@ Counsel COMMENTS are a fourth case and are equally invisible to a tracked-change
 
 **Read the compare-tool summary block first when one is present.** It names the BASE document the counterparty compared against and gives the tool's own change tally. The base is what determines which provisions were *accepted* as opposed to merely uncommented — and if it names anything other than the draft ORA actually sent, the counterparty reviewed stale paper and the round must be re-based before any analysis. Cite the tool's tally externally, not the script's run counts; the two count differently and the tool's number is the one opposing counsel will quote.
 
-> Origin: 2026-07-31, Pursuit P-01 (Cincinnati-area) — seller's counsel delivered a Litera Compare output with 0 tracked changes and 29 real revisions.
+> Origin: one 2026 acquisition — seller's counsel delivered a Litera Compare output with 0 tracked changes and 29 real revisions.
 
 ### Then produce the comparison
 
@@ -225,7 +225,8 @@ Counsel COMMENTS are a fourth case and are equally invisible to a tracked-change
 
 ## Changelog
 
-- v1.4.4 (2026-12-22): Clause library late fee and personal guaranty now defer to `lease-form-qc`'s ratified positions 4 and 2, which they contradicted. The three guaranty options stay as fallbacks for counterparty paper. Notices to an existing tenant use that tenant's own lease terms. No governor constant changed.
+- v1.4.5 (2026-12-22): Clause library late fee and personal guaranty now defer to `lease-form-qc`'s ratified positions 4 and 2, which they contradicted. The three guaranty options stay as fallbacks for counterparty paper. Notices to an existing tenant use that tenant's own lease terms. No governor constant changed.
+- v1.4.4 (2026-12-22): Origin notes generalised (public repo). No procedure, check, figure or governor constant changed.
 - v1.4.3 (2026-12-13): One company name removed from the trigger phrases (public repo). Loan-document requests still route here by "loan docs", "promissory note" and "deed of trust".
 - v1.4.2 (2026-11-14): Wording only: dollar figures in the body now read "USD n" with no dollar sign before a digit, because a skill invoked with arguments has every dollar-digit sequence in its body replaced by an argument token (`tools/lint_skill_dollar_args.py`). No value, rule, threshold or constant changed.
 - v1.4.1 (2026-10-29): Spelled out the cross-skill path of `extract_revisions.py`. This was a reference-path clarification only (wording; no change to procedures, scored or governor constants): NO change to scored or governor constants.
@@ -234,7 +235,7 @@ Counsel COMMENTS are a fourth case and are equally invisible to a tracked-change
   narrowed to clause-analysis-only, with an explicit pointer to `estoppel-request-generation` for drafting/generating a
   certificate — the two skills previously claimed the identical bare trigger words with no tie-break, risking a "draft
   the estoppels" request routing here instead of to the purpose-built skill.
-- v1.2 (2026-08-01): Module 6 gains **Step 0 — revision-encoding detection**, run before any comparison. The engine implicitly assumed OOXML tracked changes; Litera Compare / Workshare / Word-compare outputs contain none and encode revisions as strikethrough and coloured-underline formatting, so the prior approach returned "no changes" on a fully redlined document (Pursuit P-01 (Cincinnati-area), 2026-07-31 — 0 tracked changes, 29 real revisions). Step 0 routes to `deal-execution/scripts/extract_revisions.py`, requires the compare summary's BASE document be read and validated against what ORA actually sent, and warns that underline alone does not identify insertions (headings are underlined too — the discriminator is an explicit non-neutral colour, derived from the document's own palette). New Module 6 output rule 7: state the detected encoding alongside the document type. Module 3's three critical provisions now carry an instruction to check them by operative language and on OUTBOUND drafts, deferring to `deal-execution` Workflow 2B in an active deal.
+- v1.2 (2026-08-01): Module 6 gains **Step 0 — revision-encoding detection**, run before any comparison. The engine implicitly assumed OOXML tracked changes; Litera Compare / Workshare / Word-compare outputs contain none and encode revisions as strikethrough and coloured-underline formatting, so the prior approach returned "no changes" on a fully redlined document (one 2026 acquisition — 0 tracked changes, 29 real revisions). Step 0 routes to `deal-execution/scripts/extract_revisions.py`, requires the compare summary's BASE document be read and validated against what ORA actually sent, and warns that underline alone does not identify insertions (headings are underlined too — the discriminator is an explicit non-neutral colour, derived from the document's own palette). New Module 6 output rule 7: state the detected encoding alongside the document type. Module 3's three critical provisions now carry an instruction to check them by operative language and on OUTBOUND drafts, deferring to `deal-execution` Workflow 2B in an active deal.
 - v1.1 (2026-06-11): dead title-commitment-redline deferral removed; title commitments handled in-skill.
 
 ## TRIGGER PHRASES

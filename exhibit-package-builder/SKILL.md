@@ -5,7 +5,7 @@ description: "Build a signature-ready Combined PDF: front instrument + exhibit c
 
 # Exhibit Package Builder
 
-Builds the "Combined PDF" that goes out for signature: the instrument being signed, followed by an exhibit that reproduces each underlying instrument (lease, amendments, guaranty, plans) complete and unaltered. Each exhibit page is stamped so a returned scan identifies itself page by page. Proven on Pursuit P-01 (Cincinnati-area) (Estoppel V3 Combined, two tenant packages of 28 pp and 18 pp, 10/15/2026).
+Builds the "Combined PDF" that goes out for signature: the instrument being signed, followed by an exhibit that reproduces each underlying instrument (lease, amendments, guaranty, plans) complete and unaltered. Each exhibit page is stamped so a returned scan identifies itself page by page. Proven on two real tenant estoppel packages (28 pp and 18 pp, 2026).
 
 **Use for:** estoppel Exhibit A, SNDA / consent / amendment exhibits, lender or title deliverables that must attach "true and complete copies". **Not for:** drafting the front instrument itself (estoppels → estoppel-request-generation; amendments → lease-addendum; LOIs → loi-generation).
 

@@ -3,7 +3,7 @@ name: loi-generation
 description: "Sole path for ORA letters of intent: draft, revise or compare an LOI, or an offer once an underwrite advances. Short house form with state overlays, 1031 and entity-interest purchases; refuses without the walk price from acquisition-underwriting. Triggers: draft LOI, letter of intent, offer."
 ---
 
-# LOI Generation — Oxford Realty Advisors (v1.20.2)
+# LOI Generation — Oxford Realty Advisors (v1.20.3)
 
 ## BODY TRIGGERS
 
@@ -278,7 +278,7 @@ If any check fails, fix and re-run. Do not present a failing file.
 5. Log to Notion Acquisition Pipeline Tracker (`bcfe4a03`): `LOI Status` = "Submitted"; the dedicated **`LOI Expiration Date`** date field = `{{OFFER_EXPIRATION_DATE}}` (**never only into `Next Action` prose** — `ora-deal-aging-sla` STEP 3c reads the column); link to file; one-line terms summary in `Next Action`; **`Last Activity` = today (date-only)** (what `ora-deal-command-board` reads for staleness); **`Next Action Date`** = the date ORA must next act on (normally the seller-response deadline; NULL if none — never default it to the expiration). **Keep the two dates distinct even when they coincide.** **Read references/notion-logging.md before writing the Notion row** for the full rule text and its GS-F origin.
 
 ### Phase 6b — Deal Terms Register (MANDATORY — at draft AND at execution)
-The register is the deal's tracking point for every material term — especially terms agreed OUTSIDE the LOI (easements, parcel exclusions, verbal agreements, strategy-driven omissions), which exist in NO binding document until the PSA captures them. Origin (Pursuit P-01 easement gap, 2026-06-11): references/notion-logging.md.
+The register is the deal's tracking point for every material term — especially terms agreed OUTSIDE the LOI (easements, parcel exclusions, verbal agreements, strategy-driven omissions), which exist in NO binding document until the PSA captures them. Origin: references/notion-logging.md.
 
 1. **At draft time**: create `DEAL-TERMS-REGISTER.md` in the deal folder (status DRAFT). Sections:
    - **Off-LOI terms** — every term agreed in negotiation but deliberately or accidentally not in the LOI. ASK the user explicitly: "What was agreed with the seller that is NOT in this LOI?" Each item gets: source (memo/notes/call), **Must land in** (PSA / DD / closing docs), **Status** (OPEN/RESOLVED).
@@ -380,6 +380,7 @@ Notion (`notion-search`/`notion-fetch`/`notion-update-page` — Pipeline Tracker
 
 ## VERSIONING
 
+- v1.20.3 (2026-12-22): Origin notes generalised (public repo). No procedure, check, figure or governor constant changed.
 - v1.20.2 (2026-12-17): Entity-election toggle: entity records added to Due Diligence via `{{DD_DELIVERY_ADDITIONS}}` when the election is on (Rule 0). No QC check, token or template changed. Ratifier: Gabriel, in-turn 2026-12-17 ("Do these", patch v4.78 item 4).
 - v1.20.1 (2026-12-13): Counsel's name removed from `references/short-form.md` (public repo). No rule changed.
 - v1.20 — 2026-11-23, consumer sweep for `acquisition-underwriting` v4.58 (RE-4.58-1): `Walk Price` definition and QC #23 (SKILL.md and `references/qc-gate.md`) state that a Component Lens deal's walk is the binding (lower) walk, the Base walk is never the comparator, and a stored walk on a lens-trigger deal without a `COMPONENT LENS` line, or a v4.57 lens walk, is re-solved (and any exception re-ratified) first. No phase, gate, template or governor change.

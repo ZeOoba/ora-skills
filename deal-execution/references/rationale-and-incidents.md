@@ -6,25 +6,25 @@ Moved out of `SKILL.md` on 2026-09-22 (body split). Provenance only — every op
 
 6. File naming: per ORA's three standing naming schemas (ratified 2026-06-10; ORA Cowork Global Operating Prompt v3.0, 2026-07-16 — do NOT unify; supersedes the archived v2.0/2026-06-11 doc of the same ratified rule). PSA deliverables are deal-bound → use the deal-file schema `[Address] [Purpose] [MM-YYYY]`. (Supersedes the single unified "ORA File-Naming Standard 2026-05-14.md," which predates the 2026-06-10 three-schema ratification and is retained only as historical provenance.)
 
-## Workflow 2 Step 0 — origin (2026-07-31, Pursuit P-01 (Cincinnati-area))
+## Workflow 2 Step 0 — origin
 
-> Origin: 2026-07-31, Pursuit P-01 (Cincinnati-area). Seller's counsel delivered a Litera Compare output with 0 tracked changes and 29 real revisions. Its summary block named the base as ORA's own 07-22 clean draft — which is what established that seller had accepted the entire package (estoppel article, uncapped monetary-lien release, BOR rights, all sixteen representations) rather than simply not responding.
+> Origin: one 2026 acquisition. Seller's counsel delivered a Litera Compare output with 0 tracked changes and 29 real revisions. Its summary block named the base as ORA's own clean draft, which showed what the other side had accepted rather than simply not responded to.
 
-## Workflow 2A — origin (2026-06-11, Pursuit P-01 (Cincinnati-area))
+## Workflow 2A — origin
 
-When ANY PSA draft arrives that this skill did not generate — own counsel's initial draft, seller counsel's first draft, or a counter-draft — review it BEFORE it circulates. Own-counsel drafts get the same scrutiny as seller paper: a recycled template that ships today is an executed contract next month. (Origin: 2026-06-11, Pursuit P-01 (Cincinnati-area) — own counsel's draft carried a $50K deposit error, 9 LOI-conformance failures, and omitted the deal's linchpin easement, which existed in no binding document.)
+When ANY PSA draft arrives that this skill did not generate — own counsel's initial draft, seller counsel's first draft, or a counter-draft — review it BEFORE it circulates. Own-counsel drafts get the same scrutiny as seller paper: a recycled template that ships today is an executed contract next month. (Origin: one 2026 acquisition — own counsel's draft carried a deposit error and LOI-conformance failures, and omitted a key easement that existed in no binding document.)
 
-## Workflow 2B — origin (2026-08-01, Pursuit P-01 (Cincinnati-area))
+## Workflow 2B — origin
 
-> Origin: 2026-08-01, Pursuit P-01 (Cincinnati-area). The 7/21 review memo recommended fifteen changes across four severity tiers. The draft transmitted to seller's counsel on 7/22 carried the §4.1/§31 restructure and the estoppel article — and dropped **nine** of the remaining recommendations: the willful-default carve-out, the MAC clause, the minimum-occupancy condition, the memorandum-of-contract right, interest-bearing escrow, the 5% casualty threshold, the 30-day Phase II extension with deposit refundability, the expanded §2.5 refund grounds, and 12-month representation survival. **Four** were ORA's own mandatory buyer-protective provisions (MAC, vacancy delivery cross-default, memorandum of contract, willful default carve-out — the bring-down certificate and interim operating covenants did survive); three were executed-LOI terms; two were ORA standing positions. **Seller never rejected any of them — they were never put to seller.** The 7/22 draft also still carried a July 1 offer-expiration date that had lapsed three weeks earlier; seller's counsel corrected it unilaterally. A review that produces recommendations nobody verifies is indistinguishable from no review at all.
+> Origin: one 2026 acquisition. A review memo recommended changes across four severity tiers. The draft transmitted to the other side dropped most of them, including ORA's own mandatory buyer-protective provisions, executed-LOI terms and ORA standing positions. **The other side never rejected any of them — they were never sent.** The draft also still carried an offer-expiration date that had already lapsed. A review that produces recommendations nobody verifies is indistinguishable from no review at all.
 
 ## Check B — why the mandatory 6 vanish quietly
 
 These are the provisions most likely to vanish quietly, because they are ORA-added rather than template-native — nothing in the underlying document complains when they are missing. Grep the draft for each by its operative language, not by section number.
 
-## Notion pipeline stamping — origin (Pursuit P-01 (Cincinnati-area), 2026-07-17)
+## Notion pipeline stamping — origin
 
-This is load-bearing for the weekly `ora-deal-command-board`, which reads `Last Activity` (not Notion's system last-edited timestamp) to decide staleness. PSA negotiation that happens off-Notion must still bump `Last Activity`, or the deal false-flags STALLED while under active work. **Origin: Pursuit P-01 (Cincinnati-area), 2026-07-17 — the row sat at a frozen 6/11 timestamp through weeks of live PSA negotiation and false-flagged STALLED on the Monday board.** Do NOT rely on the board to stamp this itself — the board is read-only by charter (a board that stamped activity would reset its own stall clock merely by surfacing a deal).
+This is load-bearing for the weekly `ora-deal-command-board`, which reads `Last Activity` (not Notion's system last-edited timestamp) to decide staleness. PSA negotiation that happens off-Notion must still bump `Last Activity`, or the deal false-flags STALLED while under active work. **Origin: one 2026 acquisition — the row sat at a frozen timestamp through weeks of live PSA negotiation and false-flagged STALLED on the Monday board.** Do NOT rely on the board to stamp this itself — the board is read-only by charter (a board that stamped activity would reset its own stall clock merely by surfacing a deal).
 
 ## Notion pipeline stamping — why `Next Action Date` matters here and who reads it
 
