@@ -393,19 +393,21 @@ def scan(path, m3b=False, m4=False, allow_tokens=False, state=None, overlay=None
     results = run_checks(ctx, CHECKS)
     results.sort(key=lambda r: (SEV_ORDER[r["severity"]], int(r["id"])))
 
-    for note in dict.fromkeys(_schedule(ctx).notes):   # what the rent check did not compare; not a failure
+    notes = list(dict.fromkeys(_schedule(ctx).notes))  # what the rent check did not compare; not a failure
+    for note in notes:
         print(f"  [NOTE ] 3   {note}")
+    open_items = f"{len(notes)} item{'' if len(notes) == 1 else 's'} NOT compared"
     if not results:
-        print(f"  ---- 0 of {len(CHECKS)} checks failed")
+        print(f"  ---- 0 of {len(CHECKS)} failed, {open_items}")
         return False
     for r in results:
         print(f"  [{r['severity']:<5}] {r['id']:<3} FAIL  {r['title']}")
         if r["detail"] != r["title"]:
             print(f"              {r['detail']}")
     counts = {s: sum(1 for r in results if r["severity"] == s) for s in SEV_ORDER}
-    print(f"  ---- {len(results)} of {len(CHECKS)} checks failed "
+    print(f"  ---- {len(results)} of {len(CHECKS)} failed "
           f"(BLOCK {counts.get('BLOCK', 0)} / HIGH {counts.get('HIGH', 0)} / "
-          f"MED {counts.get('MED', 0)} / LOW {counts.get('LOW', 0)})")
+          f"MED {counts.get('MED', 0)} / LOW {counts.get('LOW', 0)}), {open_items}")
     return any(r["severity"] == "BLOCK" for r in results)
 
 

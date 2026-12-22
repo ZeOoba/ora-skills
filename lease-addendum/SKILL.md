@@ -91,8 +91,12 @@ schedule as a table (ORA's own corpus already does this for every escalating add
   shorter one. A six-month row with a full annual figure is a BLOCK. Periods run on with no gap or overlap.
 - **State the escalation rate as one number a year** in the Base Rent clause (`3%`, or `three percent (3%)`). State an
   option-year or other reset rent, or an abatement, in a clause that names the period.
-- **Every rent figure in the clause is checked:** against its row, and monthly x 12 against annual, with or without a
-  table. The clause start must match the first row, and the last row must end on the new termination date.
+- **The rent figures in the clause are checked:** against their rows, and monthly x 12 against annual, with or without a
+  table. The clause start must match the first row, and the last row must end on the new termination date. "What check 3
+  does not compare" (QC gate) lists the exceptions.
+- **A row that shows no rent** needs a clause that abates Base Rent for that whole period, by dates or number of months.
+- **A stated rent that departs from the stated rate** outside an option term must say so: "reset", or "notwithstanding /
+  in lieu of / instead of the increase". Otherwise it is a BLOCK.
 - **Compounding, not simple**, unless the addendum expressly states otherwise. ORA's own
   practice is 3% compounding on the Lease-Year anniversary in every escalating deal reviewed —
   confirm the actual negotiated rate and basis before drafting, don't default silently.
@@ -189,11 +193,28 @@ the safest period wording. These always block, because the script does not decid
 rates, simple or unstated increases, a total row, one row for several lease years under a rate,
 part-month proration, rent tables that do not run on from one another, a rent change with no stated
 rate, an increase tied to CPI, market rent or an undefined rate, an increase that is not yearly from the
-second year, an open-ended or worded last row, and rents for several units in one clause. The only
+second year, an open-ended or worded last row, rents for several units in one clause, and a table with
+cost words in its headings or title when no rent table was read (head the rent columns "Monthly Rent" and
+"Annual Rent"; an addendum whose only table is a cost estimate needs the waiver). The only
 other way past either check is Gabriel's written waiver, recorded in the QC report with the reason.
 
-A `[NOTE ] 3` line does not block. It names something the script did not compare, such as a missing
-termination date, an option rent with no row, or a cost table it did not read as rent. Confirm each by hand.
+**What check 3 does not compare.** A `[NOTE ] 3` line does not block, but it is open work. The last line counts
+them: `0 of 16 failed, 2 items NOT compared`. Resolve each one by hand and record it in the QC report before the
+draft goes to Gabriel. A note prints for:
+
+- numbered rows (`Lease Year 1`) when no clause dates the first one, or no readable new termination date;
+- a stated reset, or any stated rent that is not an increase at the stated rate;
+- an option rent with no row, or with no earlier rent to compare it with;
+- an abatement given as a number of months with no dates;
+- rent amounts in words against their figures;
+- a per-SF rate when no floor area is stated;
+- a percentage or index in a rent sentence that does not read as an increase;
+- a cost-headed table beside a rent table;
+- monthly rent x months and the stated total that differ by up to the USD 1.00 tolerance (over USD 0.12).
+
+No note prints for these, so read them by hand every time: a rent the clause calls current, existing or prior; the
+end date of a single rent given in prose with no table and no end date; percentages in words that sit beside a
+different figure outside an increase; and rent wording the script does not recognise as rent.
 
 **Accepted binding wording (check 2).** The clause must be about Base Rent (or rent) and use a verb such as
 pay, payable, shall, is or increase. It passes in any of these ways:
@@ -282,9 +303,11 @@ paragraph the correct numbering/style rather than defaulting to Normal).
    the classification in the draft header before writing a single clause.
 3. **Verify ordinal** against the lease file (rule 6) before naming the document.
 4. **Draft** — Doctrine rules 1–7, modules selected, guaranty exhibit if M3b.
-5. **QC gate** — `scripts/addendum_qc.py`; fix and re-run until zero BLOCKs.
+5. **QC gate** — `scripts/addendum_qc.py`; fix and re-run until zero BLOCKs. Then resolve every `[NOTE ]` line by hand
+   and record each in the QC report: the note, what was checked, the result. The last line's "items NOT compared"
+   count must equal the notes recorded.
 6. **Build DOCX + PDF** — mechanics above; verify pagination by rendering and reading back.
-7. **Present** — never as ready with an open BLOCK; DRAFT ONLY, no outbound send.
+7. **Present** — never as ready with an open BLOCK or an unrecorded note; DRAFT ONLY, no outbound send.
 
 ## Failure modes — when NOT to use this skill
 
@@ -301,7 +324,7 @@ paragraph the correct numbering/style rather than defaulting to Normal).
 
 ## Changelog
 
-- **v1.2.3 (2026-12-22):** QC checks 2 (row with no operative clause) and 3 (rent arithmetic) are now BLOCK in the script, the table and the text. At HIGH the script still exited 0, so a draft with wrong rent arithmetic passed the gate. The report now prints the reason under a failed check. M3b check numbers corrected. The rent table is now read by cell and column heading (`scripts/rent_schedule.py`): rows that were skipped as unreadable now block, as do gaps, overlaps, rent before the clause starts and a partial-year row with a full annual figure. Period-total stubs, per-SF columns, stated option resets and stated abatements no longer block. Every rent figure in the clause, rents given only in prose, the clause start and the last row's end are now checked too; a table under a cost heading is named, never dropped; an increase with no single yearly rate blocks; a crash in a rent check blocks. More binding wording is accepted ("Accepted binding wording"). No tolerance, rounding rule or governor constant changed.
+- **v1.2.3 (2026-12-22):** QC checks 2 (row with no operative clause) and 3 (rent arithmetic) are now BLOCK in the script, the table and the text. At HIGH the script still exited 0, so a draft with wrong rent arithmetic passed the gate. The report now prints the reason under a failed check. M3b check numbers corrected. The rent table is now read by cell and column heading (`scripts/rent_schedule.py`): rows that were skipped as unreadable now block, as do gaps, overlaps, rent before the clause starts and a partial-year row with a full annual figure. Period-total stubs, per-SF columns, stated option resets and stated abatements no longer block. Every rent figure in the clause, rents given only in prose, the clause start and the last row's end are now checked too; a table under a cost heading is named, never dropped; an increase with no single yearly rate blocks; a crash in a rent check blocks. More binding wording is accepted ("Accepted binding wording"). A stated rent departs from the rate only on explicit reset wording; a row with no rent needs an abatement of rent for that period; the last line counts the items not compared, and each must be recorded in the QC report. No tolerance, rounding rule or governor constant changed.
 - **v1.2.2 (2026-12-13):** Tenant names removed from script comments and the QC test fixtures (public repo). Builder output and QC results unchanged. No procedure, check, figure or governor constant changed.
 - **v1.2.1 (2026-11-14):** Wording only: dollar figures in the body now read "USD n" with no dollar sign before a digit, because a skill invoked with arguments has every dollar-digit sequence in its body replaced by an argument token (`tools/lint_skill_dollar_args.py`). No value, rule, threshold or constant changed.
 - **v1.2** (2026-11-08) — QC item 3 (rent arithmetic) escalation tolerance tightened (audit

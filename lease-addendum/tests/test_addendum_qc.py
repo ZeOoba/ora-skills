@@ -393,7 +393,7 @@ class TestUnreadableGate(TempDirCase):
 
     def test_unreadable_result_is_not_reported_as_clean(self):
         rc, out = run_cli(str(PDF_FIXTURE))
-        self.assertNotIn("0 of 16 checks failed", out)
+        self.assertNotIn("0 of 16 failed", out)
         self.assertNotEqual(rc, 0)
 
     def test_pdf_is_detected_as_pdf_format(self):
@@ -1053,7 +1053,8 @@ class TestRentScheduleCases(TempDirCase):
         ("C clause rent differs from row 1", "Commencing January 1, 2026, Base Rent is $1,100.00 per month. " + R3, [HEAD, Y1, Y2], "3", "rent clause for that start date"),
         ("C annual and monthly swapped", R3, [HEAD, ("1/2026-12/2026", "$1,000.00", "$12,000.00")], "3", "not $1,000.00"),
         ("C total row", R3, [HEAD, Y1, Y2, ("Total", "$24,360.00", "")], "3", "could NOT be verified"),
-        ("C cost table is not rent", [R3], [("Estimated Operating Costs", "Annual", "Monthly"), ("2026", "$6,000.00", "$700.00")], None, ""),
+        ("C cost table, no rent table", [R3], [("Estimated Operating Costs", "Annual", "Monthly"), ("2026", "$6,000.00", "$700.00")],
+         "3", "no rent table was found"),
     ]
 
     def _check(self, path, check, text):
@@ -1067,7 +1068,7 @@ class TestRentScheduleCases(TempDirCase):
         for i, (name, lead, rows, check, text) in enumerate(self.CASES):
             with self.subTest(name):
                 paras = [lead] if isinstance(lead, str) else lead
-                if name == "C cost table is not rent":        # beside a correct rent schedule
+                if name == "C cost table, no rent table":     # nothing shows it is not the rent schedule
                     path = make_docx(self.tmp / f"{i}.docx", [
                         "Tenant pays the estimated costs below.", *TestRentDefectsStopTheDraft.OTHER], table_rows=rows)
                 else:

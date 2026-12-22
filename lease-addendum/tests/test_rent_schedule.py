@@ -22,6 +22,10 @@ S = "Base Rent shall be payable in accordance with the following schedule"
 R3 = S + ", escalating at 3.00% annually:"
 NO_RATE, WRONG, UNSURE, CLAUSE = "no escalation rate", "does not compound", "could NOT be verified", "rent clause"
 
+FREE = "no clause abates"
+Z12 = [("1/2025-12/2025", "$0.00", "$0.00")]            # a year, and a quarter, before row A with no rent
+Z3 = [("10/2025-12/2025", "$0.00", "$0.00")]
+
 
 def house(annual="$12,000.00", monthly="$1,000.00", start="January 1, 2026", up="January 1, 2027",
           rate="three percent (3%)", tail=", as set forth in the rent schedule below"):
@@ -234,6 +238,82 @@ CASES = [
      "$12,360.00."], None, ""),
     ("W reimbursement is not a rent", [house(), [H, A, B], "Tenant shall reimburse Landlord $2,500.00 for repairs with the next "
      "payment of Rent."], None, ""),
+    # R4-1: only explicit reset wording lets a stated rent differ from the stated rate
+    *[(f"R4 step of 50% beside '{words}'", [f"Beginning January 1, 2027, monthly Base Rent shall be $1,500.00, {words}.",
+       "Commencing January 1, 2026, " + R3, [H, A, X]], check, text)
+      for words, check, text in (
+          ("payable by ACH instead of check", "3", "which governs"), ("payable during the extension", "3", "which governs"),
+          ("payable on renewal", "3", "which governs"), ("payable monthly except on holidays", "3", "which governs"),
+          ("payable in lieu of notice", "3", "which governs"), ("notwithstanding any notice", "3", "which governs"),
+          ("which is a reset of the rent", None, "confirm the reset is agreed"),
+          ("notwithstanding the increase stated below", None, "confirm the reset is agreed"),
+          ("in lieu of the annual increase", None, "confirm the reset is agreed"))],
+    # R4-2: an abatement must be about rent and cover the row that shows no rent
+    *[(f"R4 zero row, '{words}'", [words, R3, [H, *zero, A, B]], check, text)
+      for zero, words, check, text in (
+          (Z12, "Each party waives trial by jury.", "3", FREE), (Z12, "Landlord waives late fees on Rent.", "3", FREE),
+          (Z12, "Base Rent is abated for one month.", "3", FREE), (Z12, "Base Rent is abated for January 2025.", "3", FREE),
+          (Z12, "Operating Costs are abated from January 1, 2025 through December 31, 2025.", "3", FREE),
+          (Z12, "Rent is payable without abatement from January 1, 2025 through December 31, 2025.", "3", FREE),
+          (Z12, "Base Rent is abated from January 1, 2025 through December 31, 2025.", None, ""),
+          (Z12, "Base Rent is abated for the first twelve (12) months.", None, ""),
+          (Z12, "Landlord waives Base Rent for 2 months.", "3", FREE),
+          (Z12, "No Base Rent is due for the period from January 2025 to December 2025.", None, ""),
+          (Z3, "Base Rent is abated for October, November and December 2025.", None, ""),
+          (Z3, "Base Rent is abated for October and November 2025.", "3", FREE),
+          (Z3, "Tenant shall have three (3) months of free rent beginning October 1, 2025.", None, ""),
+          (Z3, "Tenant shall have three (3) months of free rent beginning September 1, 2025.", "3", FREE),
+          (Z3, "Base Rent is abated October 1 through December 31, 2025.", None, ""))],
+    *[(f"R4 zero Lease Year, abated for Lease Year {n}", [f"Base Rent is abated for Lease Year {n}.", R3, [
+        LY, ("Lease Year 1", "$0.00", "$0.00"), ("Lease Year 2", *A[1:]), ("Lease Year 3", *B[1:])]], check, text)
+      for n, check, text in ((1, None, ""), (2, "3", FREE))],
+    # R4-3: a cost word in the headings of the only table
+    *[(f"R4 only table headed '{head}'", [R3, [("Lease Period", head, "Annual"), A, X]], "3", UNSURE)
+      for head in ("Monthly (incl. CAM)", "Monthly Installment (excl. taxes)")],
+    ("R4 cost-headed table, no schedule named", ["Tenant shall pay Base Rent monthly.", [
+        ("Lease Period", "Monthly (incl. CAM)", "Annual"), A, X]], "3", UNSURE),
+    ("R4 cost-headed table beside a rent table", [R3, [H, A, B], "Estimates:", [("Lease Period", "Monthly CAM", "Annual CAM"), A]],
+     None, "not read as rent"),
+    # R4-4: ordinary wording that was not read
+    ("R4 in lieu of the existing rent, wrong", ["In lieu of the existing rent, Tenant shall pay Base Rent of $1,500.00 per month, "
+     "being $12,000.00 per year."], "3", "a month x 12"),
+    ("R4 in lieu of the existing rent, against the table", ["In lieu of the existing rent, Tenant shall pay Base Rent of $1,500.00 "
+     "per month. " + R3, [H, A, B]], "3", CLAUSE),
+    ("R4 in lieu of the existing rent, right", ["In lieu of the existing rent of $950.00 per month, Tenant shall pay Base Rent of "
+     "$1,000.00 per month. " + R3, [H, A, B]], None, ""),
+    ("R4 existing rent replaced with a new one", ["The existing Base Rent of $950.00 per month is replaced with $1,500.00 per month. "
+     + R3, [H, A, B]], "3", CLAUSE),
+    *[(f"R4 '{amount}' is read, {kind}", [f"Tenant shall pay Base Rent of {amount} per month. " + R3, [H, A, B]], check, text)
+      for kind, check, text, amounts in (("wrong", "3", CLAUSE, ("USD 1,500", "1,500 dollars", "US$1,500")),
+                                         ("right", None, "", ("USD 1,000", "1,000 dollars")))
+      for amount in amounts],
+    ("R4 cents over 100 are not an amount", ["Tenant shall pay Base Rent of One Thousand and 00/100 Dollars ($1,000.00) per month. "
+     + R3, [H, A, B]], None, "in words"),
+    *[(f"R4 '{words}' in the next sentence, {kind}", [f"Tenant shall pay Base Rent of $1,000.00 per month. {words}{amount}."],
+       check, text)
+      for words in ("The annual total is ", "This totals ", "Total annual rent: ")
+      for kind, amount, check, text in (("wrong", "$18,000.00 per year", "3", "a month x 12"),
+                                        ("right", "$12,000.00 per year", None, ""))],
+    *[(f"R4 '{words}', {kind}", [f"Base Rent {words}. {S}:", [H, A, row]], check, text)
+      for words in ("rises by 3% each year", "shall rise 3% annually", "goes up by 3% each year",
+                    "for each Lease Year shall be 103% of the prior year's Base Rent")
+      for kind, row, check, text in (("wrong", X, "3", WRONG), ("flat", F, "3", WRONG), ("right", B, None, ""))],
+    ("R4 goes up by the CPI change", [f"Base Rent goes up by the CPI change each year. {S}:", [H, A, F]], "3", UNSURE),
+    ("R4 a percentage that cannot be placed", [f"Base Rent for each Lease Year is 97% of the published index rent. {S}:", [H, A, F]],
+     None, "97%"),
+    ("R4 'give rise to' is not an increase", [R3, [H, A, B], "Nonpayment of Rent may give rise to a default."], None, ""),
+    ("R4 holdover rent is not an escalation", [R3, [H, A, B], "If Tenant holds over, Base Rent shall increase to 150% of the Base "
+     "Rent then payable."], None, ""),
+    ("R4 holdover increase is not a second rate", [R3, [H, A, B], "If Tenant holds over, Base Rent shall increase by 50%."], None, ""),
+    # R4-4: what was not compared is counted on the last line
+    ("R4 last line, nothing outstanding", [term("December 31, 2027"), house(), [H, A, B]], None,
+     "0 of 16 failed, 0 items NOT compared"),
+    ("R4 last line, one note", [house(), [H, A, B]], None, "0 of 16 failed, 1 item NOT compared"),
+    ("R4 last line, two notes", [R3, [LY, L1, L2], term("December 31, 2027"), "Tenant has one option to renew at Base Rent of "
+     "$2,000.00 per month."], None, "0 of 16 failed, 2 items NOT compared"),
+    ("R4 last line of a failed report", [house(), [H, A, X]], "3", "1 item NOT compared"),
+    ("R4 difference inside the USD 1.00 tolerance", [term("December 31, 2027"), R3, [H, (A[0], A[1], "$12,000.90"), B]],
+     None, "$0.90"),
     # N: wording that must not bind a schedule
     ("N address set forth below", ["Tenant shall pay Base Rent to the address set forth below.", [LY, A]], "2", "no clause binds"),
     ("N costs follow the schedule", ["Operating Costs are payable in accordance with the following schedule:", [H, A]], "2",
