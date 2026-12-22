@@ -209,6 +209,11 @@ window, **and also** diff the full recent-sales key set against the prior run's
 persisted key set, and surface late arrivals in a separate `LATE-POSTED` block
 with their true sale date. Key = county + parcel ID + sale date + price.
 
+**Steps 2-7 describe the weekly job (§9), not the digest.** They record what the
+job's engine pulls, filters, flags and computes, so you can read its rows. A
+digest run never pulls a county: go from Step 1 to Step 8 and read the
+"(Weekly)" databases.
+
 ### 2. Pull the universe, per county
 Scope is Tier A only (Franklin OH, Baltimore Co MD, Polk IA (no source since 2026-11, §9), Cook IL, Indianapolis cluster IN) — the
 mappings below for other counties are carried forward for the documented
@@ -478,15 +483,17 @@ seller read as a published grantor — the Franklin Seller is the prior owner on
 parcel, labelled as inferred, and is never a classification input.
 
 ## References
-- **Notion database (LIVE, created 2026-08-15):** `County Sales Comps` —
+- **Legacy Notion database (HISTORICAL, created 2026-08-15; frozen, never write to
+  it, do not read it for current data):** `County Sales Comps`, replaced by the
+  weekly databases below —
   https://app.notion.com/p/311cf71222d14a56aa33da354cb3a1ea, data source
   `collection://63a5e6b3-2655-4e0c-9843-3102d78adc0d`, nested under Knowledge
-  Base → Knowledge & Archive → Oxford Real Assets Operations Hub. Schema:
-  Property Address (title), County/State/Market (select, currently only the 3
-  Tier A values — add options when Tier B expands), Parcel ID, Sale Date,
+  Base → Knowledge & Archive → Oxford Real Assets Operations Hub. Schema
+  as it was: Property Address (title), County/State/Market (select, the 3
+  original Tier A values), Parcel ID, Sale Date,
   Sale Price, Building SF, SF Source, Price PSF, Buyer, Seller, Use Code, Use
-  Description, Flags (multi-select), Source, Run Date. Upsert key = County +
-  Parcel ID + Sale Date + Sale Price (match before insert, never blind-append).
+  Description, Flags (multi-select), Source, Run Date. Rows were keyed on County +
+  Parcel ID + Sale Date + Sale Price.
 - **Weekly databases (LIVE since 2026-12-14; nested under Knowledge Base `3386ecd8`):**
   - `County Sales Comps (Weekly)` — database `4366ecd8-9e59-8186-a59a-c4c9f68a74fc`,
     data source `collection://4366ecd8-9e59-81a5-87ab-000bfdf2feee`. One row per
@@ -536,7 +543,9 @@ sales, so ratio-based arm's-length tests must be per-county, never global.
 
 - **v0.14.1 (2026-12-22):** Step 8 contradicted §9: it still said to create the
   comps database and upsert rows by hand. It now says the digest only reads the
-  two "(Weekly)" databases and only the weekly job writes. Hamilton OH registry
+  two "(Weekly)" databases and only the weekly job writes. Steps 2-7 are marked as
+  the weekly job's, and the legacy database text (References, Ratified decision 2)
+  as historical. Hamilton OH registry
   note updated. v0.12 compressed under the retention rule. No county, tier, flag,
   SF cap or use-code list changed.
 - **v0.14 (2026-12-14, Gabriel-directed):** The store moved from the hosted Notion
@@ -570,9 +579,10 @@ sales, so ratio-based arm's-length tests must be per-county, never global.
 ## Ratified decisions (all seven original open questions — 2026-08-15)
 
 1. **Cadence:** monthly, 30-day trailing window.
-2. **Delivery:** Notion database (`County Sales Comps`, under Knowledge Base
-   `3386ecd8`), not a workbook — accumulates row-over-row, upsert-keyed on
-   `county + parcel_id + sale_date + price`.
+2. **Delivery:** Notion database, not a workbook — accumulates row-over-row.
+   HISTORICAL: the database named in 2026-08 was the legacy `County Sales Comps`,
+   now frozen. The store is the two "(Weekly)" databases, written only by the
+   weekly job (§9).
 3. **Launch scope:** Tier A only — Franklin OH, Baltimore Co MD, Polk IA.
    Tier B/C and Louisville/Jefferson Co KY are a documented later expansion.
 4. **First-run lookback:** 12 months, all three Tier A counties.
