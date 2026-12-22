@@ -214,7 +214,9 @@ draft goes to Gabriel. A note prints for:
 
 No note prints for these, so read them by hand every time: a rent the clause calls current, existing or prior; the
 end date of a single rent given in prose with no table and no end date; percentages in words that sit beside a
-different figure outside an increase; and rent wording the script does not recognise as rent.
+different figure outside an increase; an increase stated in a sentence that also mentions holdover ("Base Rent,
+including during any holdover, shall increase annually by CPI"); a rent step the clause calls "fixed amounts",
+whose size is not compared with the table; and rent wording the script does not recognise as rent.
 
 **Accepted binding wording (check 2).** The clause must be about Base Rent (or rent) and use a verb such as
 pay, payable, shall, is or increase. It passes in any of these ways:
