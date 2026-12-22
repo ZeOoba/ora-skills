@@ -3,7 +3,7 @@ name: "lease-generation"
 description: "Use to turn an LOI, term sheet or typed deal terms into an execution-ready new lease on ORA paper, with a redline and LOI conformance memo. Triggers: generate the lease, draft the lease from this LOI, new lease for a suite. Not amendments (lease-addendum) or grading (lease-form-qc). Draft only."
 ---
 
-# lease-generation — LOI/term sheet → execution-ready ORA lease (v1.8)
+# lease-generation — LOI/term sheet → execution-ready ORA lease (v1.8.1)
 
 ## BODY TRIGGERS
 
@@ -23,7 +23,7 @@ Proven end-to-end on 2207 Northwood Suite 15A / Acme Widget Technology LLC (2026
 to every LOI term, with a validator-clean tracked-change redline from the same op list.
 
 ## Ratified positions (lease-form-qc, 2026-08-03) — apply by default, log every departure
-1 modified gross w/ base year = calendar year of Commencement Date · 2 individuals join as **joint-and-several co-tenants, never a guaranty** · 3 deposit = 1.0× monthly · 4 late fee 10% + 18% default interest with usury savings clause · 5 flat Hazardous Materials ban, no carve-out · 6 no extension option by default.
+1 modified gross w/ base year = calendar year of Commencement Date · 2 individuals join as **joint-and-several co-tenants, never a guaranty** · 3 deposit = 1.0× monthly by default, up to 3.0× by credit (when to go above 1×: `lease-form-qc` position 3; record the reason) · 4 late fee 10% + 18% default interest with usury savings clause · 5 flat Hazardous Materials ban, no carve-out · 6 no extension option by default.
 An LOI can compel a departure (a gross deal, an option). Record it in the register's `ratified_position_departures` and in the memo. Never depart silently and never re-ask a settled position.
 
 ## Hard rules
@@ -130,6 +130,8 @@ notice-to-quit waiver, state-specific items).
 - `package-and-stage-skill`: package into ora-skills via tools/package_skills.py.
 
 ## Changelog
+- v1.8.1 (2026-12-22) — ratified position 3 now matches `lease-form-qc` as re-ratified 2026-12-10: deposit 1.0× by default,
+  up to 3.0× by credit. It read as a fixed 1.0×. No lease wording, engine, schema or gate change.
 - v1.8 (2026-12-19) — tools only, no lease wording changed. `xref_audit.py` reports an unfilled module `{PARAM}`, a
   leftover `{a|b}` choice, long square blanks and drafting notes (`[UNIT ADDRESS — …]`, `[OPTIONAL MODULE …]`) and half
   a blank, and now reads tables, where a `[TOKEN]` was missed before. The required counsel-review note is LOW, not a BLOCK.
