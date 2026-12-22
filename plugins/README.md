@@ -3,33 +3,21 @@
 Some ORA skills reach the Cowork runtime as members of a **plugin bundle**, not as
 standalone Save-skill installs. This directory version-controls those bundles.
 
-**Currently empty by design (2026-08-05), not by default.** The one bundle that
-ever lived here, `ora-operations-extensions` (`deal-retirement` +
-`submarket-spatial-analysis`), was retired by Gabriel in commit `2f4f831` — a
-manifest-only overlay with a lifetime invocation count of 1, against 128 for the
-anthropic-skills catalog and 1240 for superpowers. Retiring the manifest removed
-no skill: both members already lived (and still live) as standalone top-level
-repo dirs, so `plugin_of()` now correctly returns `None` for every skill and they
-install via standalone Save-skill. The archived manifest is at
-`_archive/plugins/ora-operations-extensions/` in Gabriel's local archive, not in this repo, for reference only — do not restore
-it without a fresh Gabriel decision. **`package-and-stage-skill` Step 0 reads
-`plugin_of(skill)` returning `None` as "not bundled" — today that answer is
-correct for every skill, but it is currently a vacuous truth from an empty
-`plugins/` dir, not a per-skill confirmed-standalone check.** If a new plugin
-bundle is ever added here, Step 0 will start discriminating again automatically
-(no code change needed); until then, treat "not bundled" as "no bundles exist
-right now," not as evidence a specific skill was ever evaluated against one.
+**Currently empty by design.** The one bundle that lived here, `ora-operations-extensions`, was retired
+on 2026-08-05. It was only a manifest, so retiring it removed no skill: its members were already
+standalone top-level folders, and those still live install that way. `tools/test_build_plugin.py` lists them and checks that each is still live or
+was deliberately retired. The archived manifest is in the owner's local archive, not in this repo; do not
+restore it without a fresh decision from the owner.
 
-## History (2026-07-16 — the bundle that used to live here)
+With no bundles, `plugin_of(skill)` returns `None` for every skill, which `package-and-stage-skill` Step 0
+reads as "not bundled". Today that only means "no bundles exist", not that a given skill was checked against
+one. If a bundle is added here, the check starts to discriminate again with no code change.
 
-`deal-retirement` and `submarket-spatial-analysis` were bundled in the
-`ora-operations-extensions` plugin. When their SKILL.md was committed, the
-post-commit ledger routed them through the standalone Save-skill remedy — the
-WRONG target: a Save-skill `.skill` installs a shadow standalone copy and leaves
-the plugin's loaded copies stale. The bundle also had no source in the repo; the
-only bundle structure was the installed copy, so it wasn't version-controlled.
-This is why the pattern below exists — it is no longer demonstrated by a live
-example in this directory (see the retirement note above).
+## Why bundles are tracked here
+
+A skill that Cowork loads from a plugin must be updated by rebuilding that plugin. A standalone Save-skill
+import would install a second, shadow copy and leave the plugin's own copy stale. Keeping the manifest in
+the repo lets the tools tell the two cases apart.
 
 ## The pattern
 
@@ -37,7 +25,8 @@ example in this directory (see the retirement note above).
 - `plugin-build.json` is the build manifest: plugin metadata plus a `skills` array
   naming the member skills. Member SKILL.md content is NOT duplicated here — it is
   pulled from each skill's canonical top-level repo dir at build time (same
-  `is_bundled()` + `SHARED_ROOT_DEPS` fan-out the `.skill` packager uses).
+  `is_bundled()` + `SHARED_ROOT_DEPS` fan-out the `.skill` packager uses, plus any
+  private files a member needs, so never commit a built bundle).
 - `README.md` (optional) ships as the bundle's README.
 - `tools/build_plugin.py` reads the manifest and produces the `.plugin`.
 - `tools/package_skills.py` reads every `plugin-build.json` at import to expose
