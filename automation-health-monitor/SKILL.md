@@ -242,7 +242,7 @@ Importers in `oxford-command-center` write one small JSON file per cross-repo fe
 - `pending` link with no file: `NO-FEED (pending)` (ℹ️), quoting its `next_step` when the list is readable. It is built but not switched on.
 - `off` link: no row, whether or not an old file remains.
 - A file for a feed not in the list is judged like any other, never skipped, and gets ℹ️ `FEED-UNLISTED`.
-- `links.json` missing, not valid JSON or on another schema: `LINKS-UNREADABLE` (⚠️). Fall back to expecting `recorded-sales` as live and `pm-export` as pending, and treat those two as the list.
+- `links.json` missing, not valid JSON, on another schema, with no links, or with a link whose `state` is not `live`, `pending` or `off`: `LINKS-UNREADABLE` (⚠️). Fall back to expecting `recorded-sales` as live and `pm-export` as pending, and treat those two as the list.
 
 If this surface cannot read `C:\Users\Owner\.ora-private\` at all (Cowork sandbox), record one ℹ️ `FEEDS-NOT-READABLE (<surface>)` line and move on; never infer feed state. A missing `status` folder inside a readable `.ora-private` is not this case: apply the rules above.
 
@@ -257,9 +257,9 @@ Judge each file from its contents, never from the file's modified time. Take `ag
 | `STALE-DATA` | `as_of` is more than 45 days before today (same threshold as the daily brief; for `recorded-sales` it means the monitor itself has not run) | ⚠️, appended to the row |
 | fresh | none of the above | ✅ |
 
-`recorded-sales` `as_of` is the county-sales monitor's newest Coverage Run Date (the import run date only when the pull carried no Coverage row), not the newest sale. The county-sales job check in Step 1.75 owns the source side: when it already reports a `JOB-*`, `COVERAGE-*` or `COUNTY-*` finding, put the `recorded-sales` row under the same incident instead of raising a second one.
+`recorded-sales` `as_of` is the county-sales monitor's newest Coverage Run Date (the import run date only when the pull carried no Coverage row), not the newest sale. The county-sales job check in Step 1.75 owns the source side: when it already reports a `JOB-*`, `COVERAGE-*` or `COUNTY-*` finding, put the `recorded-sales` row under the same incident instead of raising a second one. Exception: `FEED-MISSING` always keeps its own row, because a missing file is an importer fault.
 
-Report every row in the off-fleet subsection, ⚠️ first, each with its icon and flag code, e.g. `⚠️ recorded-sales FEED-MISSING (live link, no status file) · ✅ recorded-sales fresh (as of 2026-12-21, 1059 rows) · ℹ️ pm-export NO-FEED (pending)`. A feed with several flags gets one row listing them all. This step is report-only: ⚠️ rows go to the Notion status page and never trigger the Step 4 alert email on their own. Never call an import script or edit `~/.ora-private/`.
+Report every row in the off-fleet subsection, ⚠️ first, each with its icon and flag code, e.g. `⚠️ recorded-sales FEED-MISSING (live link, no status file) · ✅ example-feed fresh (as of 2026-12-21, 100 rows) · ℹ️ pm-export NO-FEED (pending)`. A feed with several flags gets one row listing them all. This step is report-only: ⚠️ rows go to the Notion status page and never trigger the Step 4 alert email on their own. Never call an import script or edit `~/.ora-private/`.
 
 ### Step 2 — Search Notion for evidence of execution
 
