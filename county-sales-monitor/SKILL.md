@@ -3,7 +3,7 @@ name: "county-sales-monitor"
 description: "Use for a recurring digest of recently recorded industrial sales and transfers under 150,000 SF across ORA target counties, or new comps for the Notion comps database. Triggers: recent industrial sales, what traded, sales feed, new comps since a date. Market intelligence, not off-market sourcing."
 ---
 
-# county-sales-monitor (v0.14)
+# county-sales-monitor (v0.14.1)
 
 ## BODY TRIGGERS
 
@@ -125,8 +125,8 @@ county verified individually before it's trusted in a real digest.
 
 - **Hamilton OH** (Cincinnati; added v0.13, 2026-11-14) — CAGIS countywide
   parcel MapServer mirror (`cagisonline.hamilton-co.org/arcgis/rest/services/
-  Countywide_Layers/QueryLayers/MapServer/1`). The AGOL FeatureServer/51 URL in
-  `county-endpoints.md` is dead; patch the registry. Industrial classes are Ohio
+  Countywide_Layers/QueryLayers/MapServer/1`). The former AGOL FeatureServer/51 URL
+  is dead; `county-endpoints.md` was patched 2026-12-22. Industrial classes are Ohio
   DTE 3xx (300-399; includes 300 land, as in Franklin). `SALDAT` is an Excel date
   serial (days since 1899-12-30), NOT epoch ms, so the window filter is on the
   serial; about 12 legacy USD 0 rows decode to 2088-2098 and are dropped (WARN only
@@ -323,20 +323,15 @@ as a verified null is a failure (ORA doctrine).
 
 ### 8. Deliver
 **Ratified 2026-08-15: the Notion database is the system of record, not a
-workbook.** Each transaction is one page/row in a dedicated Notion database
-(propose `County Sales Comps` under the Knowledge Base parent `3386ecd8` —
-confirm exact placement with Gabriel before first creation via
-`notion-create-database`, then upsert rows with `notion-create-pages` /
-`notion-update-page` on later runs). Properties mirror the row spec table in
-Step 7 (`property_address`, `county`, `state`, `market`, `parcel_id`,
-`sale_date`, `sale_price`, `bldg_sf`, `sf_source`, `price_psf`, `buyer`,
-`seller`, `use_code`, `flags`, `source`), plus a `run_date` property so
-repeated runs are traceable. Upsert key = `county + parcel_id + sale_date +
-price` (same key as the Step 1 late-posted diff) — a re-seen transaction
-updates in place, it never duplicates a row.
+workbook.** That store is the two "(Weekly)" databases under References. **Only
+the weekly job (§9) writes to them; the digest reads them.** Never create a
+comps database, and never add, update or delete a row by hand, in the "(Weekly)"
+databases or the legacy `County Sales Comps`. Build the digest by querying them
+read-only over the Step 1 window. If they cannot be read, say what blocked the
+run; do not pull the counties by hand and write rows instead.
 
-This makes the database itself the growing comp base: it accumulates
-row-over-row across every monthly run rather than resetting each time, so
+The database is the growing comp base: it accumulates row-over-row across every
+weekly job run rather than resetting each time, so
 "what traded in Franklin OH over the last year" becomes a live query against
 accumulated rows, not a pile of separate files to reconcile by hand.
 
@@ -539,6 +534,11 @@ sales, so ratio-based arm's-length tests must be per-county, never global.
 
 **Per-entry length cap (same pass, and the reason the count cap alone is not enough).** The 6-entry rule bounds how MANY entries are inline, never how LARGE each is. Cap each full inline entry at **~2,000 characters**. An entry that would exceed it states its finding and verdict inline and puts the detail in the versions file or the relevant memory file. Check both caps in the pass that adds an entry.
 
+- **v0.14.1 (2026-12-22):** Step 8 contradicted §9: it still said to create the
+  comps database and upsert rows by hand. It now says the digest only reads the
+  two "(Weekly)" databases and only the weekly job writes. Hamilton OH registry
+  note updated. v0.12 compressed under the retention rule. No county, tier, flag,
+  SF cap or use-code list changed.
 - **v0.14 (2026-12-14, Gabriel-directed):** The store moved from the hosted Notion
   Worker to a weekly GitHub Actions job and two new "(Weekly)" databases; all 842
   comps and 116 coverage rows were copied and compared field by field. Polk IA
@@ -553,10 +553,7 @@ sales, so ratio-based arm's-length tests must be per-county, never global.
   coverage goes WARN when newer Tax Accounting folders hold no Transfer files and
   the Transfer drop in use is older than 45 days. No doctrine constant changed.
 - **v0.12.1 (2026-11-14):** Wording only: dollar figures in the body now read "USD n" with no dollar sign before a digit, because a skill invoked with arguments has every dollar-digit sequence in its body replaced by an argument token (`tools/lint_skill_dollar_args.py`). No value, rule, threshold or constant changed.
-- **v0.12 (2026-11-05):** The Geography line said "the other eight ORA clusters
-  are Tier B/C". That was true while Tier A held three clusters; with Cook IL
-  (v0.10) and the Indianapolis cluster (v0.11) promoted it is six, so the line
-  now names no count. Wording only; no county, tier or price rule changed.
+- **v0.12 (2026-11-05):** Geography line names no Tier B/C cluster count (wording only). Full text: `versions/CHANGELOG-v0.11-v0.16.md`
 - **v0.11 (2026-10-30):** Indianapolis cluster IN promoted to Tier A (partial prices). Full text: `versions/CHANGELOG-v0.11-v0.16.md`
 - **v0.10 (2026-10-30):** Cook IL promoted to Tier A. Full text: `versions/CHANGELOG-v0.1-v0.10.md`
 - **v0.9.1 (2026-10-29):** Spelled out the cross-skill path of `dl_resume.py` (wording only). Full text: `versions/CHANGELOG-v0.1-v0.10.md`
