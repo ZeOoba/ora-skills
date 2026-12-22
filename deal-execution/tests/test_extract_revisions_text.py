@@ -189,7 +189,115 @@ class Detector(Base):
         self.assertIn("AMBIGUOUS", allout)
 
 
+    # ---- second review, 2026-12-22 ----
+    def test_whole_text_box_deleted_or_inserted(self):
+        for tag, mark in (("del", "DELETE"), ("ins", "INSERT"), ("moveFrom", "MOVE-FROM")):
+            box = f'<w:{tag} w:author="S"><w:r><w:pict><w:txbxContent>{p(r("Seller indemnity"))}</w:txbxContent></w:pict></w:r></w:{tag}>'
+            code, t, _ = self.text(p(box, r("Anchor")))
+            self.assertEqual(code, 0, tag)
+            self.assertIn("{{" + mark + ": Seller indemnity}}", t)
+
+    WORKSHARE = ["Document comparison by Workshare Compare on Tuesday, August 13, 2013", "Input:",
+                 "Document 1 ID", "file://base.docx", "Description", "base", "Document 2 ID",
+                 "file://new.docx", "Rendering set", "standard", "Legend:"]
+    TAIL = ["Statistics:", "Insertions", "150", "Deletions", "109", "Total changes", "263"]
+
+    def block(self):
+        return ("".join(p(r(x)) for x in self.WORKSHARE) + p(r("Insertion", DBL)) + p(r("Deletion", STRIKE))
+                + "".join(p(r(x)) for x in self.TAIL))
+
+    def test_workshare_block_is_recognised_and_its_legend_is_not_a_revision(self):
+        path = self.make(p(r("Clause.")) + self.block())
+        self.assertEqual(self.call(path, "--text")[0], 2)  # says compared, shows no change
+        path = self.make(p(r("refundable", STRIKE), r("firm", DBL)) + self.block())
+        d = json.loads(self.call(path, "--json")[1])
+        self.assertEqual((d["delete_runs"], d["insert_runs"]), (1, 1))
+        self.assertEqual(d["summary_block"]["compare_base"], "file://base.docx")
+        self.assertEqual(d["summary_block"]["tool_counts"]["Total Changes"], 263)
+
+    def test_clause_wording_just_above_a_real_block(self):
+        body = (p(r("Seller shall deliver a summary report.")) + p(r("refundable", STRIKE), r("firm", DBL))
+                + p(r("Summary report:")) + p(r("Litera Compare for Word Document comparison done on 1/2/2026"))
+                + p(r("Original DMS: base.docx")) + p(r("Legend", STRIKE)))
+        t = self.text(body)[1]
+        self.assertIn("{{DELETE: refundable}}{{INSERT: firm}}", t)
+        self.assertNotIn("{{DELETE: Legend}}", t)
+
+    def test_deleted_rows_inside_content_controls_and_nested_tables(self):
+        sdt = lambda x: f'<w:sdt><w:sdtContent>{x}</w:sdtContent></w:sdt>'
+        cell = '<w:tc>' + p(r("Suite B")) + '</w:tc>'
+        trpr = '<w:trPr><w:del w:author="S"/></w:trPr>'
+        nested = '<w:tc><w:tbl><w:tr>' + cell + '</w:tr></w:tbl>' + p() + '</w:tc>'
+        for row in (sdt(f'<w:tr>{trpr}{cell}</w:tr>'), f'<w:tr>{trpr}{sdt(cell)}</w:tr>',
+                    f'<w:tr>{trpr}{nested}</w:tr>'):
+            code, t, _ = self.text(f'<w:tbl>{row}</w:tbl>')
+            self.assertEqual(code, 0)
+            self.assertIn("{{ROW DELETED}} Suite B", t)
+
+    def test_deleted_cell_is_marked(self):
+        cell = '<w:tc><w:tcPr><w:cellDel w:author="S"/></w:tcPr>' + p(r("Suite C")) + '</w:tc>'
+        code, t, _ = self.text(f'<w:tbl><w:tr>{cell}</w:tr></w:tbl>')
+        self.assertEqual(code, 0)
+        self.assertIn("{{CELL DELETED}} Suite C", t)
+
+    def test_strike_carried_by_a_paragraph_style(self):
+        styles = f'<w:styles {NS}><w:style w:type="paragraph" w:styleId="Gone"><w:rPr><w:strike/></w:rPr></w:style></w:styles>'
+        t = self.text(p(r("old"), ppr='<w:pStyle w:val="Gone"/>'), extra={"word/styles.xml": styles})[1]
+        self.assertIn("{{DELETE: old}}", t)
+
+    def test_hyperlinks_in_a_compare_file(self):
+        for style in ("Hyperlink", "FollowedHyperlink", "InternetLink"):
+            plain = f'<w:rStyle w:val="{style}"/><w:u w:val="single"/><w:color w:val="0000FF"/>'
+            self.assertIn("}}site", self.text(p(r("gone", STRIKE), r("site", plain)))[1])
+        self.assertIn("{{INSERT: site}}", self.text(p(r("gone", STRIKE), r("site", '<w:rStyle w:val="Hyperlink"/>' + DBL)))[1])
+
+    def test_unread_or_easily_lost_content_is_visible(self):
+        code, t, whole = self.text(p(r("a"), '<w:r><w:ptab/></w:r>', r("b")) + '<w:altChunk/>')
+        self.assertEqual(code, 2)
+        self.assertIn("a\tb", t)
+        self.assertIn("[embedded document not converted]", whole)
+        only = p('<w:r><mc:AlternateContent><mc:Choice><w:drawing/></mc:Choice><mc:Fallback><w:pict><w:txbxContent>'
+                 + p(r("Fallback only")) + '</w:txbxContent></w:pict></mc:Fallback></mc:AlternateContent></w:r>')
+        self.assertIn("Fallback only", self.text(only)[1])
+
+    def test_numbering_switched_off(self):
+        t = self.text(p(r("Plain."), ppr='<w:numPr><w:numId w:val="0"/></w:numPr>'))[1]
+        self.assertNotIn("(auto-number)", t)
+
+
 class OutFile(Base):
+    def test_failures_never_look_clean(self):
+        good = self.make(p(r("Body.")))
+        self.assertEqual(self.call(good, "--text", "--out", os.path.join(self._t.name, "none", "a.txt"))[0], 3)
+        bad = os.path.join(self._t.name, "bad.docx")
+        with open(good, "rb") as f:
+            raw = bytearray(f.read())
+        for sig, at in ((b"PK\x03\x04", 6), (b"PK\x01\x02", 8)):  # set the encrypted flag
+            raw[raw.index(sig) + at] |= 1
+        with open(bad, "wb") as f:
+            f.write(raw)
+        self.assertEqual(self.call(bad)[0], 3)
+
+    def test_failed_conversion_does_not_leave_the_old_draft_readable(self):
+        out = os.path.join(self._t.name, "psa.txt")
+        self.call(self.make(p(r("Old draft."))), "--text", "--out", out)
+        bad = os.path.join(self._t.name, "new.docx")
+        with open(bad, "wb") as f:
+            f.write(b"not a zip")
+        self.assertEqual(self.call(bad, "--text", "--out", out)[0], 3)
+        with open(out, encoding="utf-8") as f:
+            t = f.read()
+        self.assertNotIn("Old draft.", t)
+        self.assertIn("CONVERSION FAILED", t)
+
+    def test_out_replaces_only_its_own_files(self):
+        out = os.path.join(self._t.name, "notes.txt")
+        with open(out, "w", encoding="utf-8") as f:
+            f.write("my notes")
+        self.assertEqual(self.call(self.make(p(r("Body."))), "--text", "--out", out)[0], 3)
+        with open(out, encoding="utf-8") as f:
+            self.assertEqual(f.read(), "my notes")
+
     def test_out_writes_utf8_itself(self):
         path = self.make(p(r("\u00a7 4.2 \u201cDeposit\u201d \u2264 5%")))
         out = os.path.join(self._t.name, "psa.txt")
