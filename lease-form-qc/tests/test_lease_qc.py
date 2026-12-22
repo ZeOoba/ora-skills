@@ -1443,6 +1443,265 @@ class TestLoiConformanceRegressionFixes(TempDirCase):
         row = lease_qc._check_rent(register, "Base Rent for Lease Year 1 shall be $3,458.99 per month.")
         self.assertNotEqual(row["status"], "CONFORMS", row)
 
+    SCHEDULE = {"rent": {"schedule": [
+        {"lease_year": 1, "period": "Months 1-12", "monthly": 2000.00},
+        {"lease_year": 2, "period": "Months 13-24", "monthly": 2060.00},
+        {"lease_year": 3, "period": "Months 25-36", "monthly": 2121.80}],
+        "escalation": {"type": "fixed_pct", "value": 3.0}}}
+    ESC = "Base Rent shall escalate at 3% per Lease Year. "
+
+    def _rent(self, text, register=None):
+        return lease_qc._check_rent(register or self.SCHEDULE, text)
+
+    def test_rent_compares_every_year_not_only_the_first(self):
+        """Audit 2026-12-21: a lease with the right Year 1 and wrong later years read CONFORMS."""
+        table = "Lease Year 1 | $24,000.00 | $2,000.00 Lease Year 2 | $24,720.00 | $2,060.00 Lease Year 3 | $%s | $%s"
+        self.assertEqual(self._rent(self.ESC + table % ("25,461.60", "2,121.80"))["status"], "CONFORMS")
+        row = self._rent(self.ESC + table % ("24,900.00", "2,075.00"))
+        self.assertEqual(row["status"], "CONFLICT", row)
+        self.assertIn("Lease Year 3", row["detail"])
+        self.assertIn("$2,075.00", row["detail"])
+        self.assertNotIn("Lease Year 2 states", row["detail"])
+
+    def test_rent_right_figures_on_the_wrong_years_conflict(self):
+        row = self._rent(self.ESC + "Lease Year 1 | $24,000.00 | $2,000.00 "
+                         "Lease Year 2 | $25,461.60 | $2,121.80 Lease Year 3 | $24,720.00 | $2,060.00")
+        self.assertEqual(row["status"], "CONFLICT", row)
+
+    def test_rent_month_ranges_and_multi_year_rows_are_read_by_lease_year(self):
+        row = self._rent(self.ESC + "Months 1-12 $24,000.00 $2,000.00 Months 13-24 $24,720.00 $2,060.00 "
+                         "Months 25-36 $24,720.00 $2,060.00")
+        self.assertEqual(row["status"], "CONFLICT", row)
+        flat = {"rent": {"schedule": [{"lease_year": y, "monthly": 2000} for y in (1, 2, 3)],
+                         "escalation": {"type": "none"}}}
+        self.assertEqual(self._rent("Lease Years 1-3 | $24,000.00 | $2,000.00", flat)["status"], "CONFORMS")
+
+    def test_rent_missing_later_row_is_partial_and_named(self):
+        row = self._rent(self.ESC + "Lease Year 1 | $24,000.00 | $2,000.00 Lease Year 2 | $24,720.00 | $2,060.00")
+        self.assertEqual(row["status"], "PARTIAL", row)
+        self.assertIn("Lease Year 3 ($2,121.80/month)", row["detail"])
+
+    def test_rent_formula_only_lease_conforms_when_the_register_follows_the_formula(self):
+        text = "Base Rent for Lease Year 1 shall be $2,000.00 per month. " + self.ESC
+        self.assertEqual(self._rent(text)["status"], "CONFORMS")
+        stepped = json.loads(json.dumps(self.SCHEDULE))
+        stepped["rent"]["schedule"][2]["monthly"] = 2300.00
+        row = self._rent(text, stepped)
+        self.assertEqual(row["status"], "PARTIAL", row)
+        self.assertIn("2,300.00", row["detail"])
+
+    def test_rent_option_rows_are_not_read_as_the_primary_term(self):
+        reg = json.loads(json.dumps(self.SCHEDULE))
+        reg["rent"]["schedule"].append({"lease_year": 4, "period": "Option Year 1 (Months 37-48)", "monthly": 2185.45})
+        text = (self.ESC + "Lease Year 1 | $24,000.00 | $2,000.00 Lease Year 2 | $24,720.00 | $2,060.00 "
+                "Lease Year 3 | $25,461.60 | $2,121.80 Option Year 1 | $26,225.40 | $2,185.45")
+        self.assertEqual(self._rent(text, reg)["status"], "CONFORMS", self._rent(text, reg))
+        row = self._rent(text.replace("2,185.45", "2,150.00"), reg)
+        self.assertEqual(row["status"], "PARTIAL", row)
+        self.assertIn("Option Year 1", row["detail"])
+
+    def test_rent_escalation_percent_must_be_the_rent_escalation(self):
+        one = {"rent": {"schedule": [{"lease_year": 1, "monthly": 2000}],
+                        "escalation": {"type": "fixed_pct", "value": 3}}}
+        base = "Base Rent for Lease Year 1 shall be $2,000.00 per month. "
+        for text in ("Base Rent shall escalate at 13% per Lease Year.", "Base Rent shall escalate at 4.3% annually.",
+                     "A late charge of 3% of the rent due applies.",
+                     "Controllable Operating Expenses included in rent shall not increase by more than 3%."):
+            self.assertEqual(self._rent(base + text, one)["status"], "PARTIAL", text)
+        for text in ("Base Rent shall increase by 3.0% on each anniversary.", "Annual Escalation: 3%",
+                     "Base Rent shall escalate by three percent (3%) each year."):
+            self.assertEqual(self._rent(base + text, one)["status"], "CONFORMS", text)
+
+    def _m04(self, monthlies):
+        """ORA's own paragraph wording (lease-generation clause module M-04)."""
+        rows = " ".join(f"Lease Year {i} (March 1, {2025 + i} \u2013 February 28, {2026 + i}): "
+                        f"Annual Base Rent ${m * 12:,.2f}; Monthly Rent ${m:,.2f}"
+                        for i, m in enumerate(monthlies, 1))
+        return (rows + " Annual Base Rent increases by three percent (3%) on the first day of each "
+                       "Lease Year after the first.")
+
+    def test_rent_rows_in_ora_paragraph_wording_are_compared(self):
+        self.assertEqual(self._rent(self._m04([2000, 2060, 2121.80]))["status"], "CONFORMS")
+        for wrong in ([2000, 1900, 1910], [2000, 2121.80, 2060]):
+            self.assertEqual(self._rent(self._m04(wrong))["status"], "CONFLICT", wrong)
+
+    def test_rent_rows_in_other_layouts_never_conform_when_wrong(self):
+        for text in ("Lease Year 1 | 3/1/2026 - 2/28/2027 | $24,000.00 | $2,000.00 "
+                     "Lease Year 2 | 3/1/2027 - 2/28/2028 | $22,800.00 | $1,900.00",
+                     "Lease Year 1: $2,000.00 per month Lease Year 2: $2,010.00 per month",
+                     "3/1/2026 - 2/28/2027 | $24,000.00 | $2,000.00 3/1/2027 - 2/28/2028 | $22,800.00 | $1,900.00",
+                     "Lease Year 1 $24,000.00 per annum | $2,000.00 Lease Year 2 $24,120.00 per annum | $2,010.00",
+                     "3/1/2026 - 2/28/2027 $2,000.00 3/1/2027 - 2/28/2028 $2,121.80 3/1/2028 - 2/28/2029 $2,060.00"):
+            self.assertNotEqual(self._rent(self.ESC + text)["status"], "CONFORMS", text)
+
+    def test_rent_other_tables_do_not_contradict_a_correct_schedule(self):
+        good = (self.ESC + "Lease Year 1 | $24,000.00 | $2,000.00 Lease Year 2 | $24,720.00 | $2,060.00 "
+                "Lease Year 3 | $25,461.60 | $2,121.80 ")
+        for more in ("Rent during the Option Period: Lease Year | Annual | Monthly Lease Year 1 | $26,225.40 | $2,185.45 "
+                     "Lease Year 2 | $27,012.24 | $2,251.02",
+                     "Estimated Operating Costs: Year 1 | $6,000.00 | $1,500.00",
+                     "Termination fee: Lease Year 2 $10,000.00 $2,500.00"):
+            self.assertEqual(self._rent(good + more)["status"], "CONFORMS", self._rent(good + more))
+        psf = self.ESC + ("Lease Year 1 | $12.00 | $24,000.00 Lease Year 2 | $12.36 | $24,720.00 "
+                          "Lease Year 3 | $12.73 | $25,461.60")
+        self.assertEqual(self._rent(psf)["status"], "CONFORMS")
+
+    def test_flat_register_does_not_pass_a_lease_that_escalates(self):
+        flat = {"rent": {"schedule": [{"lease_year": 1, "monthly": 2000}, {"lease_year": 2, "monthly": 2000}],
+                         "escalation": {"type": "none"}}}
+        base = "Base Rent for Lease Year 1 shall be $2,000.00 per month. "
+        self.assertEqual(self._rent(base + "Base Rent shall escalate at 5% per Lease Year.", flat)["status"], "PARTIAL")
+        self.assertEqual(self._rent(self._m04([2000, 2200]), flat)["status"], "CONFLICT")
+
+    def test_rent_escalation_ignores_caps_and_one_off_steps(self):
+        base = "Base Rent for Lease Year 1 shall be $2,000.00 per month. "
+        for text in ("Base Rent shall escalate at 2% per Lease Year. Controllable Operating Costs shall not "
+                     "escalate by more than 3% per year.", "Base Rent shall increase by 3% every other Lease Year.",
+                     "Base Rent shall increase by 3% one time only.", "Base Rent shall not increase by 3%."):
+            self.assertEqual(self._rent(base + text)["status"], "PARTIAL", text)
+
+    def test_rent_text_lease_year_in_the_register_is_still_compared(self):
+        reg = json.loads(json.dumps(self.SCHEDULE))
+        for r in reg["rent"]["schedule"]:
+            r["lease_year"] = str(r["lease_year"])
+        self.assertEqual(self._rent(self._m04([2000, 2121.80, 2060]), reg)["status"], "CONFLICT")
+
+    FLAT = {"rent": {"schedule": [{"lease_year": 1, "monthly": 2000}, {"lease_year": 2, "monthly": 2000}],
+                     "escalation": {"type": "none"}}}
+
+    def test_wrong_rent_in_any_layout_never_conforms(self):
+        """Second review 2026-12-21: each of these read CONFORMS."""
+        y1 = "Base Rent for Lease Year 1 shall be $2,000.00 per month. "
+        lead = ("Tenant shall pay Annual Base Rent, which is exclusive of Tenant's Proportionate Share of "
+                "Operating Costs, as follows: ")
+        for text in (lead + self._m04([2000, 1900, 1910]),
+                     self._m04([2000, 2060, 2121.80]).replace("Monthly Rent $2,060.00", "Monthly Rent $2,369.00"),
+                     self._m04([2000, 2060, 2121.80]).replace("Rent $24,720.00", "Rent $21,000.00"),
+                     self.ESC + y1 + "March 1, 2027 \u2013 February 28, 2028 | $22,800.00 | $1,900.00",
+                     self.ESC + y1 + "$1,900.00 for the second Lease Year.",
+                     self.ESC + y1 + "Lease Year Two: $1,900.00",
+                     self.ESC + y1 + "Lease Year 2 \u2013 1/1/2027: $1,900.00",
+                     y1 + "Base Rent shall increase by 3% every five years.",
+                     y1 + "Base Rent shall increase by 3% every six months.",
+                     y1 + "Base Rent shall increase by 3% each 24-month period.",
+                     y1 + "Base Rent shall increase by 3% on the first day of Lease Year 3.",
+                     "Escalation: 4% per Lease Year, compounded Base Year: Not applicable. " + self.ESC + y1,
+                     # Third review.
+                     y1 + self.ESC + "Rent during the Option Term: Option Year 1 | $30,000.00 | $2,500.00",
+                     "Base rental, exclusive of Operating Costs, is as follows: " + self._m04([2000, 1900, 1910]),
+                     y1 + self.ESC + "Base rental, exclusive of Operating Costs, is as follows: "
+                     "Lease Year 2 | $22,800.00 | $1,900.00 Lease Year 3 | $22,920.00 | $1,910.00",
+                     "Annual Base Rent and Monthly Rent for the Primary Term and any Option Term are as follows: "
+                     + self._m04([2000, 1900, 1910]),
+                     y1 + "Commencing with Lease Year 3, Base Rent shall increase by 3% annually.",
+                     y1 + "Beginning in month 25, Base Rent shall increase by 3% per year.",
+                     "Monthly Rent is $2,000.00 for the first Lease Year, $2,000.00 for the second Lease Year and "
+                     "$2,000.00 for the third Lease Year. " + self.ESC,
+                     y1 + self.ESC + "Lease Year Two: $4,700.00 per month",
+                     y1 + "On the first day of Lease Year 3 and of each Lease Year thereafter, Base Rent shall "
+                     "increase by 3%.",
+                     y1 + self.ESC + "The monthly installment due under this section after that is $1,900.00."):
+            self.assertIn(self._rent(text)["status"], ("PARTIAL", "CONFLICT"), text)
+        for text in ("3/1/2026 - 2/28/2027 | $24,000.00 | $2,000.00 3/1/2027 - 2/29/2028 | $26,400.00 | $2,200.00",
+                     self._m04([2000, 3500]).split(" Annual Base Rent increases")[0],
+                     self._m04([2000, 9000]).split(" Annual Base Rent increases")[0],
+                     "Monthly Rent is $2,000.00. Monthly Rent is $1,800.00 after that, payable within ten days.",
+                     y1 + "Monthly Rent shall increase by $100.00 on the first day of each Lease Year."):
+            self.assertIn(self._rent(text, self.FLAT)["status"], ("PARTIAL", "CONFLICT"), text)
+
+    def test_later_step_in_a_plain_number_table_is_seen(self):
+        reg = {"rent": {"schedule": [{"lease_year": y, "monthly": 2000} for y in range(1, 11)],
+                        "escalation": {"type": "none"}}}
+        table = "Year | Annual Base Rent | Monthly Rent " + " ".join(
+            "%d | $%s | $%s" % (y, "24,000.00", "2,000.00") for y in range(1, 7)) + " "
+        good = "".join("%d | $24,000.00 | $2,000.00 " % y for y in range(7, 11))
+        self.assertEqual(self._rent(table + good, reg)["status"], "CONFORMS")
+        self.assertEqual(self._rent(table + good.replace("24,000", "30,000").replace("2,000", "2,500"), reg)["status"],
+                         "PARTIAL")
+
+    def test_correct_ora_form_wording_conforms(self):
+        """Third review: M-04 filled with digits, and v3.0's Partial Month Rent line, read PARTIAL."""
+        good = self._m04([2000, 2060, 2121.80])
+        for pct in ("3 percent (3%)", "three percent (3%)", "3% (3%)"):
+            row = self._rent(re.sub(r"\S+ percent \(3%\)", pct, good))
+            self.assertEqual(row["status"], "CONFORMS", (pct, row))
+        for more in (" Partial Month Rent: prorated (if the Commencement Date is March 11, 2027: twenty-one (21) days, "
+                     "$1,354.84).", " Estimated additional rent for calendar year 2026 is $1,150.00 per month."):
+            row = self._rent(good + more)
+            self.assertEqual(row["status"], "CONFORMS", row)
+        self.assertEqual(self._rent(good + " Partial Month Rent: twenty-one (21) days, $1,454.84.")["status"], "PARTIAL")
+
+    def test_correct_wording_from_the_last_review_conforms(self):
+        table = ("Lease Year 1 | $24,000.00 | $2,000.00 Lease Year 2 | $24,720.00 | $2,060.00 "
+                 "Lease Year 3 | $25,461.60 | $2,121.80 ")
+        for text in (table + self.ESC + "This applies throughout the Primary Term and the Option Term, as reflected in "
+                     "the schedule above. Rent during the Option Period: Lease Year 1 | $27,822.60 | $2,318.55",
+                     table + "On the first day of Lease Year 2 and of each Lease Year thereafter, Base Rent shall "
+                     "increase by 3%.",
+                     "Base Rent shall be $2,000.00 per month and, on the first day of the second Lease Year and "
+                     "annually thereafter, shall increase by 3%."):
+            row = self._rent(text)
+            self.assertEqual(row["status"], "CONFORMS", (row, text))
+
+    def test_correct_rent_beside_other_figures_conforms(self):
+        lead = "Annual Base Rent, exclusive of Operating Costs, is as follows: "
+        for text in (lead + self._m04([2000, 2060, 2121.80]),
+                     self.ESC + "Lease Year | Base Rent | NNN | Total Monthly Lease Year 1 | $2,000.00 | $150.00 | "
+                     "$2,150.00 Lease Year 2 | $2,060.00 | $155.00 | $2,215.00 Lease Year 3 | $2,121.80 | $160.00 | $2,281.80",
+                     self._m04([2000, 2060, 2121.80]) + " Alterations costing less than $25,000.00 need no consent. "
+                     "Tenant shall pay a termination fee of $2,500.00. Security Deposit: $1,500.00."):
+            row = self._rent(text)
+            self.assertEqual(row["status"], "CONFORMS", row)
+
+    def test_year_split_into_two_rents_is_checked_by_hand(self):
+        reg = {"rent": {"schedule": [{"lease_year": 1, "period": "Months 1-6", "monthly": 1000},
+                                     {"lease_year": 1, "period": "Months 7-12", "monthly": 2000}]}}
+        self.assertEqual(self._rent("Months 1-6 | $2,000.00 Months 7-12 | $1,000.00", reg)["status"], "PARTIAL")
+
+    def test_rent_is_not_confirmed_by_a_deposit_of_the_same_size(self):
+        one = {"rent": {"schedule": [{"lease_year": 1, "monthly": 2000}]}}
+        text = "Base Rent shall be $1,900.00 per month. Tenant shall pay a Security Deposit of $2,000.00."
+        self.assertNotEqual(self._rent(text, one)["status"], "CONFORMS")
+
+    def test_deposit_beside_other_payments(self):
+        check = lambda t: lease_qc._check_security_deposit({"security_deposit": {"amount": 2000.0}}, t)["status"]  # noqa: E731
+        due = " Tenant shall pay the Security Deposit and the first installment of Monthly Rent of $2,000.00."
+        self.assertEqual(check("Security Deposit: $1,000.00." + due), "CONFLICT")
+        self.assertEqual(check("Security Deposit: $1,000.00. The Security Deposit is $2,000.00."), "PARTIAL")
+        self.assertEqual(check("Security Deposit: $2,000.00. Tenant shall pay $4,000.00 (the Security Deposit "
+                               "and the first month's Monthly Rent)."), "CONFORMS")
+
+    def test_umbrella_aggregate_is_not_the_general_aggregate(self):
+        check = lambda t: lease_qc._check_insurance({"insurance": {"cgl_aggregate": 2000000}}, t)["status"]  # noqa: E731
+        self.assertEqual(check("$1,000,000 per occurrence and $1,000,000 general aggregate, and umbrella liability "
+                               "of $2,000,000 per occurrence and $2,000,000 aggregate."), "CONFLICT")
+        self.assertNotEqual(check("CGL with $1,000,000 per occurrence. Pollution legal liability of $2,000,000 "
+                                  "in the aggregate."), "CONFORMS")
+        self.assertEqual(check("Commercial general liability of $1,000,000 per occurrence and $2,000,000 in the "
+                               "aggregate."), "CONFORMS")
+        self.assertEqual(check("general aggregate limit of $2,000,000, and umbrella liability of $5,000,000 in "
+                               "the aggregate."), "CONFORMS")
+
+    def test_security_deposit_must_be_stated_as_the_deposit(self):
+        """A deposit of one month's rent used to CONFORM on the rent figure alone."""
+        reg = {"security_deposit": {"amount": 2000.00}}
+        check = lambda text: lease_qc._check_security_deposit(reg, text)  # noqa: E731
+        rent = "Base Rent for Lease Year 1 shall be $2,000.00 per month. "
+        self.assertEqual(check(rent + "Tenant shall pay a Security Deposit of $1,000.00.")["status"], "CONFLICT")
+        self.assertEqual(check("Monthly Rent | $2,000.00 | Security Deposit | $1,000.00")["status"], "CONFLICT")
+        self.assertEqual(check(rent + "Tenant shall pay a Security Deposit equal to one month's rent.")["status"],
+                         "PARTIAL")
+        self.assertEqual(check("Tenant shall deposit $2,000.00 as a security deposit.")["status"], "CONFORMS")
+        self.assertEqual(check('Tenant shall deposit $2,000.00 (the "Security Deposit").')["status"], "CONFORMS")
+
+    def test_general_aggregate_is_not_matched_by_another_limit(self):
+        reg = {"insurance": {"cgl_aggregate": 2000000}}
+        check = lambda text: lease_qc._check_insurance(reg, text)["status"]  # noqa: E731
+        umbrella = " Umbrella liability of $2,000,000."
+        self.assertEqual(check("CGL with $1,000,000 per occurrence and $1,500,000 general aggregate." + umbrella), "CONFLICT")
+        self.assertEqual(check("CGL insurance in customary amounts." + umbrella), "PARTIAL")
+        self.assertEqual(check("CGL of $1,000,000 per occurrence and $2,000,000 in the aggregate."), "CONFORMS")
+
     def test_security_deposit_with_different_cents_is_not_masked(self):
         register = {"security_deposit": {"amount": 4587.50}}
         row = lease_qc._check_security_deposit(
@@ -1924,6 +2183,30 @@ class TestD2RentArithmetic(TempDirCase):
         rows = [(1, "51,705.00", "4,308.75"), (2, "52,000.00", "4,333.33")]
         p = make_docx(self.tmp / "exec_lease.docx", head + _sched(rows))
         self.assertIn("D2", _ids(_scan(p)))
+
+    def test_fails_a_row_that_contradicts_itself_with_no_stated_escalation(self):
+        head = [h for h in RENT_HEAD if "escalate" not in h]
+        good = [(1, "51,705.00", "4,308.75"), (2, "54,000.00", "4,500.00")]
+        p = make_docx(self.tmp / "exec_lease.docx", head + _sched(good))
+        self.assertNotIn("D2", _ids(_scan(p)))
+        p = make_docx(self.tmp / "exec_lease.docx", head + _sched([good[0], (2, "54,000.00", "4,000.00")]))
+        f = _ids(_scan(p))
+        self.assertIn("D2", f)
+        self.assertIn("Lease Year 2", f["D2"]["detail"])
+
+    def test_multi_year_rows_are_checked_against_themselves(self):
+        head = [h for h in RENT_HEAD if "escalate" not in h]
+        first = "Lease Year 1 | $51,705.00 | $4,308.75"
+        for row, fails in (("Lease Years 2-3 | $54,000.00 | $4,500.00", False),
+                           ("Lease Years 2-3 | $108,000.00 | $4,500.00", False),
+                           ("Months 13-36 | $108,000.00 | $4,500.00", False),
+                           ("Months 13-18 | $27,000.00 | $4,500.00", False),
+                           ("Lease Years 2-3 | $54,000.00 | $4,500.00 | $6,000.00 | $500.00", False),
+                           ("Lease Years 2-3 | $54,000 | $4,500", False),
+                           ("Lease Years 2-3 | $49,500.00 | $4,500.00 One month of Base Rent is abated.", False),
+                           ("Lease Years 2-3 | $54,000.00 | $4,000.00", True)):
+            p = make_docx(self.tmp / "exec_lease.docx", head + [first, row])
+            self.assertEqual("D2" in _ids(_scan(p)), fails, row)
 
     def test_space_separated_rows(self):
         p = make_docx(self.tmp / "exec_lease.docx", RENT_HEAD + [

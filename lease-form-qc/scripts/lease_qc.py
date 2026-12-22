@@ -1222,21 +1222,54 @@ def _d2(ctx):
     the BLI or the RENT text; any missing input skips just the test that
     needs it."""
     t = ctx["t"]
-    rows = []
-    for m in _ROW_RE.finditer(t):
+    rows, stepped, own = [], [], {}
+    found = list(_ROW_RE.finditer(t))
+    # Only beside the schedule: every ORA form has "abate" in its casualty clause.
+    near = t[max(0, found[0].start() - 300):found[-1].end() + 300] if found else ""
+    abated = re.search(r"\babat|\bfree\s+rent\b|\brent[- ]free\b", near, re.I)
+    for m in found:
         per = m.group(1)
         rng = re.search(r"(\d+)\s*-\s*(\d+)", per)
+        spanned = 1
         if rng and re.match(r"(?:Lease\s+)?Years", per, re.I) and int(rng.group(2)) > int(rng.group(1)):
-            break                            # multi-year row: verify only the rows before it
+            spanned = int(rng.group(2)) - int(rng.group(1)) + 1
         # A PSF column may sit beside annual and monthly, in either order:
         # the two LARGEST amounts are annual (max) and monthly (min).
-        amts = sorted((_cents(a.replace("$", "").replace(",", "").strip())
-                       for a in re.findall(_AMT, m.group(2))), reverse=True)[:2]
-        if len(amts) == 2 and amts[1] * 50 < amts[0]:
+        every = [_cents(a.replace("$", "").replace(",", "").strip()) for a in re.findall(_AMT, m.group(2))]
+        amts = sorted(every, reverse=True)[:2]
+        derived = len(amts) == 2 and amts[1] * 50 < amts[0]
+        if derived:
             amts = [amts[0], _cents(amts[0] / 12)]      # small figure is a PSF, not monthly
-        rows.append((re.sub(r"\s+", " ", per), amts[0], amts[-1]))
-    if not rows:
+        row = (re.sub(r"\s+", " ", per), amts[0], amts[-1])
+        if derived:
+            every = []                                  # no monthly is stated: nothing to compare
+        months = 12 * spanned
+        if rng and re.match(r"Months?", per, re.I):
+            months = int(rng.group(2)) - int(rng.group(1)) + 1
+        own[row] = (every, months)
+        if spanned > 1 or stepped:
+            # From the first multi-year row on, the year-to-year escalation test has no steps to
+            # follow; each row is still checked against itself.
+            stepped.append(row + (spanned,))
+        else:
+            rows.append(row)
+    if not rows and not stepped:
         return None
+
+    def mismatch(name, a, m, *_):
+        # A row that states annual and monthly must agree under either rounding method (half a cent
+        # a month; half a dollar when the monthly is a whole-dollar figure). A multi-year or
+        # month-range row may state the total for its period, and extra columns (CAM, PSF) are
+        # allowed: one reconciling pair is enough. An abated month makes the year's total differ.
+        amounts, months = own[(name, a, m)]
+        for hi in amounts:
+            for lo in amounts:
+                cent = Decimal("0.5") if lo == lo.to_integral_value() else Decimal("0.005")
+                if lo < hi and any(abs(hi - lo * n) <= cent * n for n in (12, months) if n > 1):
+                    return None
+        if abated or len(set(amounts)) < 2:
+            return None
+        return f"{name} annual ${a:,} != monthly ${m:,} x 12 = ${_cents(m * 12):,}"
 
     e = None
     for pat in (r"escalat\w*[^.%]{0,100}?(\d+(?:\.\d+)?)\s*%",
@@ -1251,7 +1284,9 @@ def _d2(ctx):
                     r"(?:square\s+foot|square\s+feet|RSF|SF)\b", t, re.I)
     rsf = re.search(r"Premises[^.]{0,200}?([\d,]{3,7})\s*(?:rentable\s+)?"
                     r"(?:square\s+feet|RSF|SF)\b", t, re.I)
-    problems = []
+    problems = [p for p in (mismatch(*r) for r in stepped) if p]
+    if not rows:
+        return "; ".join(problems) or None
     name1, a1, m1 = rows[0]
     if psf and rsf:
         rsf_n = Decimal(rsf.group(1).replace(",", ""))
@@ -1271,7 +1306,9 @@ def _d2(ctx):
                                 f"${bad[1]:,} / ${bad[2]:,}, not ${a1:,} / ${m1:,}")
             elif e is None and all((a, m) == (a1, m1) for _, a, m in later):
                 pass
-            # e absent and rows differ: escalation unknown -- cannot verify.
+            elif e is None:
+                # Escalation unknown: the steps cannot be verified, each row's own arithmetic can.
+                problems += [p for p in (mismatch(*r) for r in later) if p]
         else:
             controls = bool(re.search(r"schedule\s+(?:shall\s+)?control", t, re.I))
             sets, exp_i, exp_ii = [], [], []
@@ -2383,49 +2420,322 @@ def _check_options(reg, text):
     return {"status": "PARTIAL", "detail": f"only {hits} of {len(opts)} option(s) found"}
 
 
+_AMOUNT_RE = re.compile(r"\$\s*[\d,]*\d(?:\.\d+)?")
+# "Lease Year 3", "Lease Years 2-5", "Year 1 through Year 3", "Months 13-24", "Option Year 1".
+_RENT_LABEL_RE = re.compile(
+    r"\b(option\s+|extension\s+|renewal\s+)?(lease\s+years?|years?|months?)\s*(\d{1,3})(?!\d)"
+    r"(?:\s*(?:-|\u2013|\u2014|to|through)\s*(?:(?:lease\s+)?(?:years?|months?)\s*)?(\d{1,3})(?!\d))?", re.I)
+_DATED_ROW_RE = re.compile(
+    r"\d{1,2}/\d{1,2}/\d{2,4}\s*(?:-|\u2013|\u2014|to|through)\s*\d{1,2}/\d{1,2}/\d{2,4}[^$.;]{0,40}\$", re.I)
+_NOT_RENT = (r"operating|\bCAM\b|common\s+area|expense|\btax|terminat|allowance|\bfees?\b|\bcosts?\b|"
+             r"insurance|utilit|\blate\b|interest|default|deposit")
+_RENT_WORD = r"(?:(?<!additional )\brent(?:al)?\b|\bmonthly\s+installment)"
+_LATER_YEAR = (r"(?:(?:second|third|fourth|fifth|sixth|seventh|eighth|ninth|tenth)\s+(?:lease\s+)?year|"
+               r"\byears?\s+(?:two|three|four|five|six|seven|eight|nine|ten)\b)")
+_LATER_RENT_RE = re.compile(r"\$\s*[\d,]+(?:\.\d\d)?(?:(?!first\s+day)[^.;$]){0,40}?" + _LATER_YEAR + "|"
+                            + _LATER_YEAR + r"[^.;$]{0,40}\$\s*\d", re.I)
+_OPTION_WORDS = r"option|extension|extended|renewal"
+
+
+def _rent_rows(text):
+    """Labelled rows that state money, as (first_year, last_year, amounts, section); section is
+    "primary", "option", "other" (operating costs, a termination fee, ...) or "mixed" (its lead names
+    both), plus the row's (start, end). Reads a table, ORA's
+    M-04 paragraph lines ("Lease Year 1 (dates): Annual Base Rent $a; Monthly Rent $b") and prose."""
+    rows, section, run_end, previous = [], "primary", 0, None
+    labels = list(_RENT_LABEL_RE.finditer(text))
+    for i, m in enumerate(labels):
+        first, last = int(m.group(3)), int(m.group(4) or m.group(3))
+        if m.group(2).lower().startswith("month"):
+            if not m.group(4):
+                continue
+            first, last = (first - 1) // 12 + 1, (last - 1) // 12 + 1
+        if last < first or first < 1:
+            continue
+        if previous is None or m.start() - run_end > 160 or first < previous:
+            # A new block of rows: the words just before it say what the block is about.
+            lead = text[max(run_end, m.start() - 160):m.start()]
+            other = [x.end() for x in re.finditer(_NOT_RENT, lead, re.I)]
+            rent = [x.end() for x in re.finditer(_RENT_WORD, lead, re.I)]
+            if re.search(_OPTION_WORDS, lead, re.I) and not re.search(
+                    r"\b(?:primary|initial)\s+term|\bterm,?\s+including", re.split(r"\.\s+", lead)[-1], re.I):
+                section = "option"
+            elif other and not rent:
+                section = "other"
+            elif (other and rent[-1] < other[-1]) or (previous is not None and not lead.strip()):
+                section = "mixed"
+            else:
+                section = "primary"
+        previous, run_end = first, m.end()
+        stop = min(m.end() + 220, labels[i + 1].start() if i + 1 < len(labels) else len(text))
+        body = text[m.end():stop]
+        body = re.split(r"(?<=[^.\s])\.\s+(?=[A-Z(\"\u201c])|" + _NOT_RENT, body, maxsplit=1, flags=re.I)[0]
+        money = list(_AMOUNT_RE.finditer(body))
+        amounts = [Decimal(re.sub(r"[$,\s]", "", x.group(0))) for x in money]
+        if amounts:
+            run_end = m.end() + money[-1].end()        # what follows is the next block's heading
+            rows.append((first, last, amounts, "option" if m.group(1) else section, (m.start(), run_end)))
+    return rows
+
+
+def _is_rent(x, row):
+    """True when `x` is this register row's monthly or annual rent."""
+    month, year = _cents(row["monthly"]), row.get("annual")
+    return x == month or abs(x - month * 12) <= Decimal("0.06") or (
+        isinstance(year, (int, float)) and x == _cents(year))
+
+
+def _row_agrees(amounts, row):
+    """True: states this rent (any other figure in it is _unexplained_rents' business). False: states
+    a different one. "odd": states money that is nowhere near it. None: states none."""
+    month = _cents(row["monthly"])
+    amounts = [x for x in amounts if x and x * 20 >= month]          # zero (abated) and per-SF figures
+    if any(_is_rent(x, row) for x in amounts):
+        return True
+    if any(abs(x - y) <= y * Decimal("0.6") for x in amounts for y in (month, month * 12)):
+        return False
+    return "odd" if amounts else None
+
+
+_RENT_CONTEXT_RE = re.compile(
+    _RENT_WORD + r"|lease\s+year|\byears?\s+\w+|\bmonths?\s+\d|\d/\d{1,2}/\d{2}|"
+    r"(?:january|february|march|april|may|june|july|august|september|october|november|december)\s+\d", re.I)
+_RENT_LABELLED_RE = re.compile(
+    r"\b(?:base|monthly|annual|minimum)\s+rent\W{0,4}(?:(?:shall|will|is|be|of|equal|to|in|the|amount|payable)\s+){0,6}$",
+    re.I)
+
+
+def _unexplained_rents(text, schedule, rows):
+    """Figures stated as rent that the register does not have. CONFORMS needs this to be empty: it is
+    what catches a wrong rent in a layout _rent_rows cannot read."""
+    priced = [r for r in schedule if r.get("monthly")]
+    monthly = [_cents(r["monthly"]) for r in priced]
+    if not monthly:
+        return []
+    low, high = min(monthly) / 2, max(monthly) * 2
+    skip = [r[4] for r in rows if r[3] in ("option", "other")]
+    prorated = [month * d / of for month in monthly for of in (28, 29, 30, 31) for d in range(1, of)]
+    out, seen, rent_end = [], [], None                   # seen: (position, amount), in order
+    for m in _AMOUNT_RE.finditer(text):
+        x = Decimal(re.sub(r"[$,\s]", "", m.group(0)))
+        seen.append((m.start(), x))
+        if any(a <= m.start() < b for a, b in skip):
+            continue
+        # The next cell or row of a table whose previous figure was rent is rent too.
+        carried = rent_end is not None and re.fullmatch(r"[\s|\d/\u2013-]{0,60}", text[rent_end:m.start()])
+        if x and any(_is_rent(x, r) for r in priced):
+            rent_end = m.end()
+        if not x or any(_is_rent(x, r) for r in priced):
+            continue
+        before, after = text[max(0, m.start() - 90):m.start()], text[m.end():m.end() + 45]
+        before = re.split(r"\.\s+(?=[A-Z])", before)[-1]     # this sentence only
+        after = re.split(r"\.\s+(?=[A-Z])", after)[0]
+        labelled = _RENT_LABELLED_RE.search(before)
+        if not labelled:
+            if not (low <= x <= high or low * 12 <= x <= high * 12):
+                continue
+            if not (carried or _RENT_CONTEXT_RE.search(before) or _RENT_CONTEXT_RE.search(after)):
+                continue
+            other = [k.end() for k in re.finditer(_NOT_RENT + r"|additional\s+rent", before, re.I)]
+            rent = [k.end() for k in re.finditer(_RENT_WORD, before, re.I)]
+            if other and (not rent or rent[-1] < other[-1]):
+                continue
+            if not rent and re.match(r"[^.;|$]{0,30}(?:" + _NOT_RENT + ")", after, re.I):
+                continue
+        # The form's Partial Month Rent line: a register rent for part of a month, to the cent.
+        if re.search(r"partial\s+month|pro-?\s?rat|\(\d+\)\s*days?\b", before + after, re.I) and any(
+                abs(x - y) <= Decimal("0.05") for y in prorated):
+            continue
+        # A total column: a register rent plus the row's other charges.
+        beside = [y for at, y in seen[-5:-1] if m.start() - at <= 120]
+        extras = [y for y in beside if not any(_is_rent(y, r) for r in priced)]
+        if extras and any(x in (_cents(r["monthly"]) + sum(extras), _cents(r["monthly"]) + extras[-1],
+                                _cents(r["monthly"]) * 12 + sum(extras)) for r in priced):
+            continue
+        rent_end = m.end()
+        out.append(x)
+    return sorted(set(out))
+
+
+_LATE_START_RE = re.compile(
+    r"\b(?:commenc|beginn|start)\w*\b(?:(?!lease\s+year|month)[^.;|]){0,60}"
+    r"(?:lease\s+year\s+(?:[3-9]\b|\d\d|three|four|five|six)|month\s+(?:1[4-9]|[2-9]\d))|"
+    r"\b(?:commenc|beginn|start)\w*\b[^.;|]{0,30}\b(?:third|fourth|fifth|sixth)\s+(?:lease\s+)?year", re.I)
+_DOLLAR_STEP_RE = re.compile(
+    r"\brent\b[^.$%]{0,120}?(?:increas|escalat|\bstep)[^.$%]{0,60}\$\s*\d", re.I)
+_YEARLY_RE = re.compile(
+    r"\b(?:per|each|every|of\s+each)\s+(?:lease\s+|calendar\s+)?year\b|\bannually\b|\byearly\b|\bper\s+annum\b|"
+    r"\banniversary\b|\bannual\s+(?:rent\s+)?(?:increas|escalat|adjust)|\b(?:each|every)\s+(?:12|twelve)\b", re.I)
+_NOT_YEARLY_RE = re.compile(
+    r"\bevery\s+(?!lease|calendar|year|12|twelve)\w+|\beach\s+(?!12)\d|\beach\s+(?:other|second|third|fifth|five|six)\b|"
+    r"one[\s-]time|\bonce\b|biennial|\bfirst\s+day\s+of\s+lease\s+year\s+"
+    r"(?!2\b[^.]{0,30}(?:each|every|thereafter|annually))\d", re.I)
+
+
+def _rent_escalations(text):
+    """(yearly, other): percentages the lease states as rent escalations, and those whose timing is
+    not plainly once a year. A cost cap, a late charge, an option rate and a negated step are neither."""
+    yearly, irregular = set(), set()
+    for m in re.finditer(r"(?<![\d.])(\d+(?:\.\d+)?)\s*(?:%|percent\b)", text, re.I):
+        before = re.split(r"[%|;\n]|\.\s", text[max(0, m.start() - 160):m.start()])[-1]
+        after = re.split(r"[%|;\n]|\.(?:\s|$)", text[m.end():m.end() + 90])[0]
+        # The next Basic Lease Information label ("Base Year: Not applicable") starts another subject.
+        after = re.split(r"\b[A-Z][a-z]+(?: [A-Z]?[a-z]+){0,3}:", after)[0]
+        both = before + " " + after
+        subject = re.search(r"\brent\b|escalat", before, re.I)
+        if not re.search(r"escalat|increas|adjust|\bstep", both, re.I):
+            continue
+        if re.search(_OPTION_WORDS, both, re.I) or re.search(
+                r"\bnot\b|\bno\b|\bexceed", before[max(0, subject.start() - 12) if subject else 0:], re.I):
+            continue
+        other = re.search(_NOT_RENT, before, re.I) or (not subject and re.search(_NOT_RENT, after, re.I))
+        if other or not re.search(r"\brent\b|escalat", both, re.I):
+            continue
+        plain = (_YEARLY_RE.search(both) or re.match(r"\s*(?:\)\s*)?(?:annual|/\s*y)", after, re.I))
+        (yearly if plain and not _NOT_YEARLY_RE.search(both) and not _LATE_START_RE.search(both)
+         else irregular).add(
+            Decimal(m.group(1)).normalize())
+    return yearly, irregular
+
+
+def _follows_escalation(rows, pct):
+    """True if the register's own rows are Year 1 escalated by `pct` a year, to the cent under
+    either rounding method, so a lease that states only the formula states the same rent."""
+    e = Decimal(str(pct)) / 100
+    first = min(rows, key=lambda r: r.get("lease_year") or 1)
+    base = _cents(first["monthly"])
+    rounded, exact, year = base, base * 12, first.get("lease_year") or 1
+    by_year = {r.get("lease_year"): _cents(r["monthly"]) for r in rows}
+    for y in range(year + 1, max(k for k in by_year if k) + 1):
+        rounded, exact = _cents(rounded * (1 + e)), _cents(exact * (1 + e))
+        if y in by_year and by_year[y] not in (rounded, _cents(exact / 12)):
+            return False
+    return True
+
+
+def _rent_amount_positions(text, amount):
+    """Where `amount` is stated, leaving out a security deposit of the same size."""
+    out = []
+    for m in _AMOUNT_RE.finditer(text):
+        if Decimal(re.sub(r"[$,\s]", "", m.group(0))) != _cents(amount):
+            continue
+        if re.search(r"deposit[^.$]{0,120}$", text[max(0, m.start() - 130):m.start()], re.I):
+            continue
+        if re.match(r"\)?,?\s*(?:as|for|\()[^.$]{0,20}security\s+deposit", text[m.end():m.end() + 50], re.I):
+            continue
+        out.append(m.start())
+    return out
+
+
 def _check_rent(reg, text):
-    schedule = ((reg.get("rent") or {}).get("schedule")) or []
+    """EVERY row of the register's schedule, then the escalation. Until v2.12.13 only Year 1 was
+    compared, so a lease with the right first year and wrong later years read CONFORMS."""
+    rent = reg.get("rent") or {}
+    schedule = rent.get("schedule") or []
     if not schedule:
         return {"status": "MISSING", "detail": "register has no rent.schedule"}
-    monthly = schedule[0].get("monthly")
-    found_rent = _find_dollar_amount(text, monthly) if monthly is not None else None
-    esc = (reg.get("rent") or {}).get("escalation") or {}
-    esc_type = esc.get("type")
-    esc_found = False
-    esc_label = None
-    if esc_type == "fixed_pct" and esc.get("value") is not None:
-        esc_label = f"{esc['value']:g}%"
-        esc_found = bool(re.search(re.escape(esc_label), text))
-    elif esc_type == "none":
-        esc_found = True
-        esc_label = "flat (no escalation)"
+    # M-04 fills both blanks with digits: "3 percent (3%)" states one figure.
+    text = re.sub(r"(\d+(?:\.\d+)?)\s*(?:percent|%)\s*\(\s*\1\s*%\s*\)", r"\1%", text, flags=re.I)
+    lease_rows = _rent_rows(text)
+    unread = []
+    years = [int(r.get("lease_year") or i + 1) for i, r in enumerate(schedule)]
+    found, missing, conflicts, both, unpriced, loose, split = [], [], [], [], [], [], []
+    for year, row in zip(years, schedule):
+        option = bool(re.search(_OPTION_WORDS, str(row.get("period") or ""), re.I))
+        label = str(row["period"]) if option else f"Lease Year {year}"
+        if row.get("monthly") is None:
+            unpriced.append(label)
+            continue
+        siblings = [r for y, r in zip(years, schedule) if y == year and r.get("monthly") is not None]
+        if len({_cents(r["monthly"]) for r in siblings}) > 1 and label not in split:
+            split.append(label)                # two rents in one year: which months each covers is not read
+        stated_here = [x for x in lease_rows if x[0] <= year <= x[1]
+                       and (x[3] in ("primary", "mixed") or (option and x[3] == "option"))
+                       and not any(_is_rent(a, r) for a in x[2] for r in siblings if r is not row)]
+        verdicts = [(_row_agrees(x[2], row), x[2]) for x in stated_here]
+        # A block that also names other charges may not be rent at all: disagreeing is a question.
+        verdicts = [("odd" if ok is False and x[3] == "mixed" else ok, v)
+                    for (ok, v), x in zip(verdicts, stated_here)]
+        wrong = [x for ok, x in verdicts if ok is False]
+        odd = [x for ok, x in verdicts if ok == "odd"]
+        stated = f"{label} (${row['monthly']:,.2f}/month)"
+        if wrong:
+            note = (f"{label} states " + ", ".join(f"${x:,}" for x in wrong[0])
+                    + f" vs register's ${row['monthly']:,.2f}/month")
+            (both if any(ok is True for ok, _ in verdicts) else conflicts).append(note)
+        elif any(ok is True for ok, _ in verdicts):
+            found.append(label)
+        elif odd:
+            unread.append(f"{label} states " + ", ".join(f"${x:,}" for x in odd[0]) + f", not {stated}")
+        elif _rent_amount_positions(text, row["monthly"]):
+            found.append(label)
+            loose.append(row["monthly"])       # stated, but on no row that names its year
+        else:
+            missing.append(stated)
+    if conflicts:
+        return {"status": "CONFLICT", "detail": "; ".join(conflicts + both + unread)}
+
+    esc = rent.get("escalation") or {}
+    esc_type, esc_value = esc.get("type"), esc.get("value")
+    fixed = esc_type == "fixed_pct" and esc_value is not None
+    in_lease, irregular = _rent_escalations(text)
+    esc_ok = Decimal(str(esc_value)).normalize() in in_lease if fixed else None
+    if not found and not both and not unread:
+        return {"status": "PARTIAL" if esc_ok else "MISSING",
+                "detail": ("escalation language found but no" if esc_ok else "no")
+                          + " rent figure from the register's schedule was found"
+                          + (f"; register also specifies a '{esc_type}' escalation requiring "
+                             f"manual verification" if esc_type in ("cpi", "fixed_amount") else "")}
+    # Year 1 plus the formula is a complete statement of rent only when the register's rows follow
+    # the formula AND the lease prints no later rows of its own (those would have to be compared).
+    formula_only = (len(found) == 1 and found[0] == f"Lease Year {years[0]}" and missing and esc_ok
+                    and not unpriced and _follows_escalation(schedule, esc_value)
+                    and not any(x[3] == "option" or (x[1] > years[0] and (
+                        x[3] != "other" or any(_row_agrees([a], r) in (True, False) for a in x[2]
+                                               for r in schedule[:1]))) for x in lease_rows)
+                    and not _LATER_RENT_RE.search(text)
+                    and len(_DATED_ROW_RE.findall(text)) < 2)
+    gaps = ["the lease states two different rents: " + x for x in both] + unread
+    stray = _unexplained_rents(text, schedule, lease_rows)
+    if stray:
+        gaps.append("figures stated as rent that the register does not have: "
+                    + ", ".join(f"${x:,}" for x in stray[:6]))
+    if split:
+        gaps.append("the register has two rents in " + ", ".join(split) + "; check which months each covers")
+    if esc_type != "fixed_amount" and _DOLLAR_STEP_RE.search(text):
+        gaps.append("the lease states a dollar rent increase that the register does not have")
+    if missing and not formula_only:
+        gaps.append("not found in the lease: " + ", ".join(missing))
+    at = -1
+    for i, amount in enumerate(loose):
+        if i and amount == loose[i - 1]:
+            continue
+        at = next((x for x in _rent_amount_positions(text, amount) if x > at), None)
+        if at is None:
+            gaps.append("the rents appear in a different order than the register's years")
+            break
+    if unpriced:
+        gaps.append("register has no monthly figure for " + ", ".join(unpriced))
+    extra = sorted(in_lease - ({Decimal(str(esc_value)).normalize()} if fixed else set()))
+    if fixed and not esc_ok:
+        gaps.append(f"the register's {esc_value:g}% escalation was not found in a rent clause")
     elif esc_type in ("cpi", "fixed_amount"):
-        # NOT verified by this checker: a CPI-indexed or fixed-dollar-step
-        # escalation cannot be confirmed from a single text search the way
-        # a flat percentage can (there is no one string to look for). Was
-        # silently falling through to the "no escalation info" CONFORMS
-        # branch below -- a false CONFORMS for coverage never actually
-        # performed. Caught in independent re-review.
-        if found_rent:
-            return {"status": "PARTIAL",
-                    "detail": f"Year-1 rent {found_rent} found; the register's "
-                              f"'{esc_type}' escalation requires manual verification "
-                              f"(not text-matchable)"}
-        return {"status": "MISSING",
-                "detail": f"Year-1 rent figure not found; register also specifies a "
-                          f"'{esc_type}' escalation requiring manual verification"}
-    if found_rent and (esc_found or esc_label is None):
-        return {"status": "CONFORMS",
-                "detail": f"Year-1 rent {found_rent} found"
-                          + (f" with {esc_label} escalation" if esc_found and esc_label else "")}
-    if found_rent and not esc_found:
-        return {"status": "PARTIAL",
-                "detail": f"Year-1 rent {found_rent} found, but the register's "
-                          f"{esc_label or 'escalation'} was not found in the lease text"}
-    if not found_rent and esc_found:
-        return {"status": "PARTIAL",
-                "detail": "escalation language found but the Year-1 rent figure was not"}
-    return {"status": "MISSING", "detail": "neither Year-1 rent nor escalation language found"}
+        # No single string states these, so they are never reported as verified.
+        gaps.append(f"the register's '{esc_type}' escalation requires manual verification "
+                    f"(not text-matchable)")
+    if irregular:
+        gaps.append("rent escalation of " + ", ".join(f"{float(x):g}%" for x in sorted(irregular))
+                    + " is not stated as yearly")
+    if extra and esc_type not in ("cpi", "fixed_amount"):
+        gaps.append("the lease also states a rent escalation of "
+                    + ", ".join(f"{float(x):g}%" for x in extra) + " that the register does not have")
+    summary = (f"Year-1 rent ${schedule[0]['monthly']:,.2f} found; later years follow from the stated "
+               f"{esc_value:g}% escalation" if formula_only
+               else f"{len(found)} of {len(schedule)} rent schedule row(s) found")
+    if gaps:
+        return {"status": "PARTIAL", "detail": summary + "; " + "; ".join(gaps)}
+    return {"status": "CONFORMS",
+            "detail": summary + (f", with the {esc_value:g}% escalation" if fixed and not formula_only else "")}
 
 
 _EXPENSE_PHRASES = {
@@ -2482,22 +2792,45 @@ def _check_utilities(reg, text):
     return {"status": "PARTIAL", "detail": f"missing: {', '.join(missing)}"}
 
 
+def _anchored_amount_row(text, amount, what, patterns, clause=None):
+    """Compare `amount` with the figure stated FOR `what`; group 1 of each pattern is that figure.
+    Two different figures for it, or an equal figure somewhere else in the lease (one month's rent,
+    an umbrella limit), is PARTIAL, not a match."""
+    figures = {m.start(1): m.group(1) for p in patterns
+               for m in re.finditer(p, clause or text, re.I)}
+    figures = [figures[k] for k in sorted(figures)]
+    right = [f for f in figures if _find_dollar_amount(f, amount)]
+    wrong = [f for f in figures if not _find_dollar_amount(f, amount)]
+    if right and wrong:
+        return {"status": "PARTIAL",
+                "detail": f"lease states both {right[0]} and {wrong[0]} {what} vs register's "
+                          f"${amount:,.2f}; verify by hand"}
+    if right:
+        return {"status": "CONFORMS",
+                "detail": f"lease states {right[0]} {what}, matching register's ${amount:,.2f}"}
+    if wrong:
+        return {"status": "CONFLICT",
+                "detail": f"lease states {wrong[0]} {what} vs register's ${amount:,.2f}"}
+    if _find_dollar_amount(text, amount):
+        return {"status": "PARTIAL",
+                "detail": f"${amount:,.2f} appears in the lease, but not as the {what}; "
+                          f"verify the clause by hand"}
+    return {"status": "MISSING", "detail": f"no {what} figure of ${amount:,.2f} found"}
+
+
+_MONEY = r"(\$\s*[\d,]+(?:\.\d{2})?)(?![\d,]*\d)"
+
+
 def _check_security_deposit(reg, text):
-    sd = reg.get("security_deposit") or {}
-    amount = sd.get("amount")
+    amount = (reg.get("security_deposit") or {}).get("amount")
     if amount is None:
         return {"status": "MISSING", "detail": "register has no security_deposit.amount"}
-    found = _find_dollar_amount(text, amount)
-    if found:
-        return {"status": "CONFORMS",
-                "detail": f"lease states {found}, matching register's ${amount:,.2f}"}
-    m = re.search(r'[Ss]ecurity\s+[Dd]eposit[^.$]{0,80}\$\s*[\d,]+(?:\.\d{2})?', text)
-    if m:
-        stated = re.search(r'\$\s*[\d,]+(?:\.\d{2})?', m.group(0)).group(0)
-        return {"status": "CONFLICT",
-                "detail": f"lease states {stated} vs register's ${amount:,.2f}"}
-    return {"status": "MISSING",
-            "detail": f"no Security Deposit dollar figure of ${amount:,.2f} found"}
+    return _anchored_amount_row(text, amount, "Security Deposit", (
+        # "$1,800.00 as a security deposit", '$1,800.00 (the "Security Deposit")'; not a combined
+        # payment, "$4,000.00 (the Security Deposit and the first month's rent)".
+        _MONEY + r"\)?,?\s*(?:(?:as|for)\s+(?:a|the|its|Tenant's)\s+|\(\s*(?:the\s+)?[\"\u201c]?)"
+                 r"security\s+deposit(?!\s+(?:and|plus)\b)",
+        r"security\s+deposit(?:(?!\brent\b|installment|\bfee\b)[^.$]){0,120}?" + _MONEY))
 
 
 def _check_parking(reg, text):
@@ -2550,15 +2883,18 @@ def _check_insurance(reg, text):
     agg = (reg.get("insurance") or {}).get("cgl_aggregate")
     if agg is None:
         return {"status": "CONFORMS", "detail": "register specifies no insurance limits"}
-    found = _find_dollar_amount(text, agg)
-    if found:
-        return {"status": "CONFORMS", "detail": f"CGL aggregate {found} matches register"}
-    m = re.search(r'general\s+aggregate[^.$]{0,40}\$\s*[\d,]+', text, re.I)
-    if m:
-        stated = re.search(r'\$\s*[\d,]+', m.group(0)).group(0)
-        return {"status": "CONFLICT",
-                "detail": f"lease states {stated} vs register's ${agg:,.0f} CGL aggregate"}
-    return {"status": "MISSING", "detail": f"no ${agg:,.0f} CGL aggregate figure found"}
+    general = (_MONEY + r"\)?,?\s*(?:(?:in\s+the|for\s+the|as\s+the|annual)\s+)*general\s+aggregate",
+               r"general\s+aggregate(?:(?!umbrella|excess|products)[^.$;]){0,60}?" + _MONEY)
+    clause = text
+    if not any(re.search(p, text, re.I) for p in general):
+        # A bare "aggregate" is the CGL limit only in a sentence about CGL, outside other policies' words.
+        clause = " ".join(x for x in re.split(r"(?<=\.)\s+", text)
+                          if re.search(r"commercial\s+general|\bCGL\b", x, re.I))
+        clause = re.sub(r"(?:umbrella|excess|products|pollution|professional|auto)[^.;]{0,200}", " ",
+                        clause, flags=re.I)
+        general = (_MONEY + r"\)?,?\s*(?:(?:in\s+the|for\s+the|as\s+the|annual)\s+)*aggregate",
+                   r"annual\s+aggregate[^.$;]{0,60}?" + _MONEY)
+    return _anchored_amount_row(text, agg, "general aggregate", general, clause)
 
 
 def _check_broker(reg, text):
