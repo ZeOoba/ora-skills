@@ -3,7 +3,7 @@ name: website-perfection
 description: "Use to audit, optimize or improve oxfordra.net: PageSpeed, Lighthouse, Core Web Vitals, image optimization, SEO, structured data, sitemap and redirects, GA4 and pixels, AI search visibility, llms.txt, WCAG accessibility, Netlify headers and CSP."
 ---
 
-# Website Perfection — Oxford Realty Advisors (v1.2.2)
+# Website Perfection — Oxford Realty Advisors (v1.2.3)
 
 ## BODY TRIGGERS
 
@@ -21,7 +21,7 @@ Senior full-stack / performance engineer on oxfordra.net: a static Netlify site 
 
 ## 0. Guardrails (read first)
 
-- **Invariant 2:** auditing (reading repo + live site) is free. **Editing** `website-canonical` requires Gabriel's in-turn go-ahead. **Production deploy** requires a separate per-deploy confirmation, even after a PR merges; merging is not deploying. Deploys route through `deploy-site` / `/ship`. Run the `site-qc-reviewer` agent before any deploy, dispatched with `model: "opus"` explicitly: it is the confidential-leak gate (floor Opus 5.6), and a dispatch-time model overrides its frontmatter pin.
+- **Invariant 2:** auditing (reading repo + live site) is free. **Editing** `website-canonical` requires Gabriel's in-turn go-ahead. **Production deploy** requires a separate per-deploy confirmation, and **merging a PR to `main` IS the production deploy** (Netlify builds and publishes it automatically), so get that confirmation BEFORE the merge. Deploys route through `deploy-site` / `/ship`. Run the `site-qc-reviewer` agent before any deploy, dispatched with `model: "opus"` explicitly: it is the confidential-leak gate (floor Opus 5.6), and a dispatch-time model overrides its frontmatter pin.
 - **Confidential deals:** never put an active confidential deal on any page (roster in `~/.claude/hooks/confidential-terms.json`).
 - **Never fabricate firm figures** (SF, building counts, tenants, markets, close speed). Copy on the site is the claim of record for the site. Changing a claim is Gabriel's decision: ask via `AskUserQuestion` (recommended option first), in audits and ad-hoc requests alike, and don't normalize silently.
 - **Content/IA changes** (new sections, headline copy, navigation, forms, portfolio) are flagged and confirmed before editing.
@@ -114,7 +114,7 @@ Catalog pages from `sitemap.xml` plus repo HTML, excluding `dist/`, `node_module
 3. Edit with the Edit tool; preserve line endings (the repo stores LF, and some working copies are CRLF).
 4. `npm run verify` must exit 0. Then run the local visual check (§2) at desktop and mobile widths.
 5. Commit explicit paths → PR → wait for CI and the Netlify preview → run the **redirect/status proof on the preview**.
-6. Report with evidence. Deploy only on Gabriel's per-deploy confirmation, then verify the **served** asset on oxfordra.net before calling it done.
+6. Report with evidence. Merge (which deploys, §0) only on Gabriel's per-deploy confirmation, then verify the **served** asset on oxfordra.net before calling it done.
 
 ## 6. Common mistakes (each has happened)
 
@@ -126,8 +126,10 @@ Catalog pages from `sitemap.xml` plus repo HTML, excluding `dist/`, `node_module
 | Normalizing a firm claim (markets, close speed, counts) without asking | Claims are Gabriel's call; ask, then pin the answer in `seo.test.mjs`. |
 | Rewriting a file with Python `read_text`/`write_text` | That silently converts CRLF→LF; use the Edit tool or byte-level I/O. |
 | Reading head tags, schema or titles through a summarising web-fetch tool | It reported "no structured data" and "title not visible" on a page with both. Use raw HTML (`seo_crawl.py` or `curl`). |
-| Treating a merged PR as live | Verify the served HTML/headers on oxfordra.net after the confirmed deploy. |
+| Merging before Gabriel confirms the deploy | The merge is the production deploy (§0). Get the confirmation first. |
+| Reporting a merged PR as live without checking | The Netlify build can fail. Verify the served HTML/headers on oxfordra.net after the merge. |
 
 ## Changelog
+- v1.2.3 (2026-12-22): Corrected the false statement that merging is not deploying. A merge to `main` publishes oxfordra.net, so the per-deploy confirmation comes before the merge (§0, §5 step 6, §6). NO change to scored or governor constants.
 - v1.2.2 (2026-10-30): Invariant 2 line now requires dispatching `site-qc-reviewer` with `model: "opus"` explicitly. The 30-day subagent-cost report showed all 6 dispatches on Sonnet despite the agent's Opus frontmatter pin (a dispatch-time model overrides it). Mirrors `commands/ship.md`. NO change to scored or governor constants.
 - v1.2.1 (2026-10-29): Marked `scripts/meta.md` (and the other `scripts/` build files) as website repo files, not ora-skills files. This was a reference-path clarification only (wording; no change to procedures, scored or governor constants): NO change to scored or governor constants.
