@@ -3,7 +3,7 @@ name: "parcel-data-recovery"
 description: "Use to recover missing building SF, market value, year built or tax-delinquency data in an ORA off-market screen workbook from county sources and patch the master. Companion to county-parcel-screen. Triggers: UNSCREENABLE rows, DATA-GAP rows, CAMA extract, county GIS pull, Wyandotte KS."
 ---
 
-# Parcel Data Recovery — ORA Off-Market Screens (v1.14.1)
+# Parcel Data Recovery — ORA Off-Market Screens (v1.14.2)
 
 ## BODY TRIGGERS
 
@@ -77,7 +77,8 @@ Recovers the inputs that block P1 Buy Box economics (building SF, market value, 
 
 ## Changelog
 
-- **v1.14.1 (2026-12-22):** Step 5 now says where the placeholder rent grid, the Mkt/12 baseline and MaxP are defined (the newest master workbook's README tab and columns) and stops with `DATA-GAP` when they cannot be read. `references/endpoints.md` records that the Hamilton OH host `cagisonline.hamilton-co.org` answers again (one layer tested). Pointers and endpoint status only; no formula, gate threshold, RCT figure, scorecard weight or governor changed.
+- **v1.14.2 (2026-12-22):** Step 5 now says where the placeholder rent grid, the Mkt/12 baseline and MaxP are defined (the newest master workbook's README tab and columns) and stops with `DATA-GAP` when they cannot be read. `references/endpoints.md` records that the Hamilton OH host `cagisonline.hamilton-co.org` answers again (one layer tested). Pointers and endpoint status only; no formula, gate threshold, RCT figure, scorecard weight or governor changed.
+- **v1.14.1 (2026-12-22, Gabriel-directed):** `references/endpoints.md`: Polk IA `gis4` host retested live and its building SF, year built and value layer recorded. No figure, formula, QC gate or governor changed.
 - **v1.14 (2026-12-10):** Bundles the two July 2026 pending patches (Gabriel's merge-sprint prompt, 2026-12-10). `2026-07-11_PATCH_..._ConsolidatedFix_v01` was already merged as v1.1 (Iron rule 7, unit-assertion gate, endpoints v2), so nothing of it is re-applied. From `2026-07-12_PATCH_..._DedupHelper-FlagTaxonomy_v01`: Iron rule 9 now covers value/CAMA tables (largest summed value when no role field) and points to the new `references/multi-row-join.md` helper; new Iron rule 12 owner-delta flag taxonomy; filter/owner gate item 3. Reconciled against v1.2: the patch's largest-value and first-row fallbacks do not apply to owner/deed tables, which still quarantine. Data-hygiene only; no P1 formula, gate threshold, RCT figure or governor changed.
 - **v1.13 (2026-11-14):** Consumer sweep for acquisition-underwriting v4.53 (Gabriel in-turn 2026-11-14; RE-4.53-1): step 5 states that P1 credits land at USD 0 with `[DATA-GAP: land comps]` (county land fields are never a market land value), so the P1 discount is the v4.53 improvements-only discount and does not move. No figure, formula, QC gate or governor changed.
 - **v1.12.1 (2026-11-14):** Wording only: dollar figures in the body now read "USD n" with no dollar sign before a digit, because a skill invoked with arguments has every dollar-digit sequence in its body replaced by an argument token (`tools/lint_skill_dollar_args.py`). No value, rule, threshold or constant changed.

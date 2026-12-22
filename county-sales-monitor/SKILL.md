@@ -3,7 +3,7 @@ name: "county-sales-monitor"
 description: "Use for a recurring digest of recently recorded industrial sales and transfers under 150,000 SF across ORA target counties, or new comps for the Notion comps database. Triggers: recent industrial sales, what traded, sales feed, new comps since a date. Market intelligence, not off-market sourcing."
 ---
 
-# county-sales-monitor (v0.14.1)
+# county-sales-monitor (v0.15.1)
 
 ## BODY TRIGGERS
 
@@ -67,13 +67,18 @@ county verified individually before it's trusted in a real digest.
   "quiet" for its most recent 3-4 months — that is expected source behavior,
   not a coverage regression, and Step 8's regression check must not conflate
   the two (see Step 8 below).
-- **Polk IA** (Des Moines) — **NO SOURCE since November 2026 (see §9): the county
-  retired this export. What follows describes it as it was.** `POLKCOUNTY.csv` commercial sales export, 1987 to
-  current, but lagging (newest `initial_entry_date` 2026-07-30 as of
-  2026-10-01): `sale_date`, `price`, `instrument`
-  (Deed | Contract), `seller`, `buyer`, book/pg, plus the CAMA snapshot
-  (`gross_area` = building SF, occupancy). The best assessor source found to
-  date and the only one with clean grantor/grantee back three decades.
+- **Polk IA** (Des Moines) — **TRANSFERS ONLY, NO SALE PRICE since 2026-12-22**
+  (Tier A by launch scope, not by price). The assessor's CSV exports, which carried
+  prices, were retired in November 2026 (§9). The replacement is the county GIS: the
+  Auditor's parcel table for the last deed and last contract (recording date, book,
+  page), joined to the assessor's point layer for holder, address, building SF and
+  assessed value. URLs and fields: `county-endpoints.md`, Polk section. How to read a
+  row: price and $/SF blank; `sale_date` is the RECORDING date (median about 6 days
+  after the sale date on the saved comps); buyer is the current holder of record; no
+  seller; a parcel deeded twice in the window shows once (G7). Every row carries
+  `NONARMS` because the price is missing, which here means **price unknown, not proof
+  of a non-market sale**. Live 2026-12-22, 365 days: 89 transfers, newest 2026-12-17,
+  building SF on all 89, plus 50 deeds already saved with a price and not repeated.
 
 - **Cook IL** (Chicago–Greater Cook County; added v0.10, 2026-10-30, Gabriel
   in-turn instruction) — Cook County Assessor open data on Socrata, no auth.
@@ -203,7 +208,7 @@ the digest header — a digest without its window is uninterpretable later.
 **Recording lag is real and it is the main correctness trap.** County data drops
 lag the actual deed recording by days to weeks, and different counties refresh
 on different cadences (Franklin's tax-accounting files are periodic bulk drops;
-Polk's sales CSV lags: newest `initial_entry_date` was 2026-07-30 as of 2026-10-01, and the county retired it in November 2026, §9; Ottawa's is annual). A strict `sale_date IN
+Polk's GIS deed table is normally days old; Ottawa's is annual). A strict `sale_date IN
 window` query will permanently miss every deed that posted late. So: query the
 window, **and also** diff the full recent-sales key set against the prior run's
 persisted key set, and surface late arrivals in a separate `LATE-POSTED` block
@@ -218,12 +223,12 @@ excluded count, list `RATIO-REVIEW` rows separately, and print the per-county
 coverage block.
 
 ### 2. Pull the universe, per county
-Scope is Tier A only (Franklin OH, Baltimore Co MD, Polk IA (no source since 2026-11, §9), Cook IL, Indianapolis cluster IN) — the
+Scope is Tier A only (Franklin OH, Baltimore Co MD, Polk IA (transfers without price, §9), Cook IL, Indianapolis cluster IN) — the
 mappings below for other counties are carried forward for the documented
 expansion phase, not exercised in v0.2. Industrial use codes only, taken from
 county-parcel-screen's already-resolved mapping — Ohio DTE 300-series (`CLASSCD`/`CLASS` 3xx); Jackson MO Ascend
 `landuse_cd` 3200-3299; Dane WI SLUCM `2xxx-3xxx` + `6371/6373/6376/6379/6381`;
-Polk IA occupancy 46/25C/20A/48/44/20B; Cook IL class 593/583/663/673/893 (letter suffixes included); Indiana DLGF class 330/340/345/346/350/370; Henrico VA 406/675/453/495/670/470/472/
+Polk IA GIS occupancy 31/32/54/109 with class Comm or Ind (the retired export used 46/25C/20A/48/44/20B, which the saved comps still show); Cook IL class 593/583/663/673/893 (letter suffixes included); Indiana DLGF class 330/340/345/346/350/370; Henrico VA 406/675/453/495/670/470/472/
 326/328; Chesterfield VA 510/511/512/660/270/380/390/370/275/700; Hanover VA by
 `ZONING_LIST IN ('M-1','M-2','M-3')` inference. Self-storage / mini-warehouse
 codes are **excluded** everywhere they exist as a distinct code (Dane 6375,
@@ -266,6 +271,10 @@ Flag `NONARMS` when any of:
 - grantor and grantee share a surname or entity stem, or
 - `instrument = Contract` (Polk IA land-contract sales — economically real but
   not a cash comp; flag distinctly as `CONTRACT-SALE`).
+
+A blank price also raises `NONARMS`. For Polk IA rows saved from 2026-12-22 on, that
+is the only reason for the flag: count them in the digest as "transfers, price not
+published", never as non-arms-length sales or re-titlings.
 
 `NONARMS` rows appear in the digest with the flag visible and are excluded from
 any aggregate median $/SF the digest computes. Say the excluded count.
@@ -348,8 +357,9 @@ markets, median $/SF where derivable, plus any coverage regression (a Tier A
 county that returned nothing when it previously returned something is a
 **finding**, not an empty result) — with a link to the Notion database view.
 
-**Exception, Polk IA:** `SOURCE UNAVAILABLE` is expected (§9). Report it as a note
-("no source", never "no sales"), not as a finding.
+**Exception, Polk IA:** transfers without prices are expected (§9). Give the transfer
+count with "price not published" and no median $/SF. `ERROR` on Polk is a finding like
+any other county's; there is no longer an expected failure status.
 
 **Exception, Baltimore Co MD:** its TRADATE lag runs ~4+ months (see the
 Tier A coverage note above), so a run reporting few or zero new Baltimore Co
@@ -378,11 +388,14 @@ is also blank on SF-INCOMPLETE rows. The store stays current without the Desktop
 app or either scheduler fleet. The job does not email: the monthly digest remains
 a separate reader of those databases.
 
-**Polk IA has no source.** In November 2026 the county retired its CSV exports;
-the replacement site is behind a bot check (never work around it) and the county
-GIS publishes no sale prices. The job records `SOURCE UNAVAILABLE` for Polk. Say
-so in any digest; never read its missing sales as a quiet market. The 64 saved
-Polk comps stay, newest sale 2026-07-24.
+**Polk IA has transfers but no prices.** In November 2026 the county retired its CSV
+exports. The assessor's replacement site refuses automated requests (never work around
+it), and none of the county's open GIS services has a sale price. Since 2026-12-22 the
+job reads recorded transfers from the county GIS instead; the first scheduled run with
+them is 2026-12-28 UTC. Coverage rows up to 2026-12-21 still read `SOURCE UNAVAILABLE`,
+a status the job no longer writes: any dead source is now `ERROR` and fails the run.
+The 64 priced Polk comps saved from the old export stay (newest sale 2026-07-24) and no
+longer update; the job skips a deed already saved with a price, matched on book and page.
 
 **Franklin Transfer-file ingest (v0.7, deployed 2026-10-02).** Each cycle the
 worker lists the auditor's newest "YYYY-MM-DD Tax Accounting" folder, reads the
@@ -446,7 +459,7 @@ replacement-cost benchmark.
 ## Engineering notes (inherited — verify, don't re-learn the hard way)
 - bash sandbox: 45s per call. Use county-parcel-screen's `scripts/dl_resume.py` (`county-parcel-screen/scripts/dl_resume.py` in this repo; other skill, not bundled here)
   for files >40MB (Franklin `Transfer010.xlsx` is 43MB; Hamilton
-  `HistoricSalesExport.xlsx` is 59MB; the Polk sales CSV ~13MB is fine direct).
+  `HistoricSalesExport.xlsx` is 59MB).
   Unzip into a NEW subdirectory — the sandbox cannot overwrite files written by
   a previous call.
 - Excel bulk files: `pip install python-calamine`, pandas `engine="calamine"`.
@@ -455,8 +468,8 @@ replacement-cost benchmark.
   Normalize before joining and **assert the join matched** — a silent 0-match
   join looks exactly like a quiet week.
 - Some county report servers WAF-gate downloads (Butler 403s): send full browser
-  headers (UA + Accept + Referer + Sec-Fetch-*). Polk's Akamai WAF tolerates
-  plain urllib with a normal UA.
+  headers (UA + Accept + Referer + Sec-Fetch-*). Polk's
+  assessor site answers 403 to automated requests: do not work around it.
 - Date encodings vary: epoch ms (Richmond City `LAST_SALE_DATE`, Henrico
   `sale_date`), `'DD-MON-YY'` (Butler `SALEDT`), `YYYYMMDD` (Baltimore
   `TRADATE`), ISO-ish strings (Chesterfield). Normalize to ISO date on ingest.
@@ -544,13 +557,20 @@ sales, so ratio-based arm's-length tests must be per-county, never global.
 
 **Per-entry length cap (same pass, and the reason the count cap alone is not enough).** The 6-entry rule bounds how MANY entries are inline, never how LARGE each is. Cap each full inline entry at **~2,000 characters**. An entry that would exceed it states its finding and verdict inline and puts the detail in the versions file or the relevant memory file. Check both caps in the pass that adds an entry.
 
-- **v0.14.1 (2026-12-22):** Step 8 contradicted §9: it still said to create the
+- **v0.15.1 (2026-12-22):** Step 8 contradicted §9: it still said to create the
   comps database and upsert rows by hand. It now says the digest only reads the
   two "(Weekly)" databases and only the weekly job writes. Steps 2-7 are marked as
   the weekly job's, and the legacy database text (References, Ratified decision 2)
   as historical. Hamilton OH registry
   note updated. v0.12 compressed under the retention rule. No county, tier, flag,
   SF cap or use-code list changed.
+- **v0.15 (2026-12-22, Gabriel-directed):** Polk IA has a source again: recorded
+  transfers from the county GIS, without prices (`ora-county-sales-monitor` PR 19). New
+  GIS occupancy codes 31/32/54/109. `SOURCE UNAVAILABLE` is no longer an expected
+  status; a dead source is `ERROR` and fails the run. The `NONARMS` rule itself is
+  unchanged: a blank price already raised it, and the text now says how to read that for
+  Polk. v0.12 compressed under the retention rule. No doctrine, tier rule, SF cap or
+  governor constant changed.
 - **v0.14 (2026-12-14, Gabriel-directed):** The store moved from the hosted Notion
   Worker to a weekly GitHub Actions job and two new "(Weekly)" databases; all 842
   comps and 116 coverage rows were copied and compared field by field. Polk IA
@@ -564,8 +584,8 @@ sales, so ratio-based arm's-length tests must be per-county, never global.
   and rejected (see Tier B). Worker also gained a stale-feed alert: Franklin
   coverage goes WARN when newer Tax Accounting folders hold no Transfer files and
   the Transfer drop in use is older than 45 days. No doctrine constant changed.
-- **v0.12.1 (2026-11-14):** Wording only: dollar figures in the body now read "USD n" with no dollar sign before a digit, because a skill invoked with arguments has every dollar-digit sequence in its body replaced by an argument token (`tools/lint_skill_dollar_args.py`). No value, rule, threshold or constant changed.
-- **v0.12 (2026-11-05):** Geography line names no Tier B/C cluster count (wording only). Full text: `versions/CHANGELOG-v0.11-v0.16.md`
+- **v0.12.1 (2026-11-14):** Dollar figures reworded to "USD n" (wording only). Full text: `versions/CHANGELOG-v0.11-v0.16.md`
+- **v0.12 (2026-11-05):** The Geography line no longer names a count of Tier B/C clusters (wording only). Full text: `versions/CHANGELOG-v0.11-v0.16.md`
 - **v0.11 (2026-10-30):** Indianapolis cluster IN promoted to Tier A (partial prices). Full text: `versions/CHANGELOG-v0.11-v0.16.md`
 - **v0.10 (2026-10-30):** Cook IL promoted to Tier A. Full text: `versions/CHANGELOG-v0.1-v0.10.md`
 - **v0.9.1 (2026-10-29):** Spelled out the cross-skill path of `dl_resume.py` (wording only). Full text: `versions/CHANGELOG-v0.1-v0.10.md`
