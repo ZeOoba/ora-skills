@@ -225,7 +225,7 @@ class TestL24HeaderFooterResidue(TempDirCase):
              "exclusive right to sell the Property described in Exhibit A."],
             header_text="A PROPOSAL FOR listing agreement for sale",
             footer_text="123 Main Street, Columbus, OH 43215  |  "
-                        "Cushman & Wakefield  |  Page 1 of 6",
+                        "Example Brokerage  |  Page 1 of 6",
         )
         rc, out = run_cli(p)
         self.assertIn("] L24 ", out, out)
@@ -243,9 +243,9 @@ class TestL24HeaderFooterResidue(TempDirCase):
             ["LISTING AGREEMENT FOR SALE between Owner and Broker, an "
              "exclusive right to sell the Property described in Exhibit A, "
              "fully negotiated and ready for execution by both parties."],
-            header_text="Cushman & Wakefield  |  Listing Agreement for Sale",
-            footer_text="2000-2002 Zettler Rd, Columbus, OH 43207  |  "
-                        "Cushman & Wakefield  |  Page 1 of 6",
+            header_text="Example Brokerage  |  Listing Agreement for Sale",
+            footer_text="100-102 Example Way, Anytown, OH 43000  |  "
+                        "Example Brokerage  |  Page 1 of 6",
         )
         rc, out = run_cli(p)
         self.assertNotIn("] L24 ", out, out)
@@ -258,9 +258,9 @@ class TestL24HeaderFooterResidue(TempDirCase):
             ["LISTING AGREEMENT FOR SALE between Owner and Broker, an "
              "exclusive right to sell the Property described in Exhibit A, "
              "fully negotiated and ready for execution by both parties."],
-            header_text="Cushman & Wakefield  |  Listing Agreement for Sale",
-            footer_text="2000-2002 Zettler Rd, Columbus, OH 43207  |  "
-                        "Cushman & Wakefield  |  Page 1 of 6",
+            header_text="Example Brokerage  |  Listing Agreement for Sale",
+            footer_text="100-102 Example Way, Anytown, OH 43000  |  "
+                        "Example Brokerage  |  Page 1 of 6",
         )
         rc, out = run_cli(p, "--json")
         payload = json.loads(out)

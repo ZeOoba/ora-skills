@@ -1,8 +1,8 @@
 # Clause modules — ORA landlord lease form
 
 Parameterized, landlord-drafted modules for terms the ORA master does not yet carry as tokenized blocks.
-Each was drafted, validated (docx validate.py + lease-form-qc 1/52) and rendered on the 2207 Northwood
-Suite 15A lease (2026-09-07). Placement is by **heading title**, never by section number, so the module
+Each was drafted, validated (docx validate.py + lease-form-qc 1/52) and rendered on one real
+lease (2026-09). Placement is by **heading title**, never by section number, so the module
 survives renumbering. `{PARAM}` = fill from the deal-terms register. `**…**` = bold defined term (engine markup).
 
 Every module pairs the tenant's ask with the landlord conditions that bound it. Do not strip the conditions
@@ -17,7 +17,7 @@ Cures scanner A5a/A5b/A5c/F12. `"Term" means` phrasing is required — the scann
 
 Also in §1: stipulate SF — *"The rentable area of the Demised Premises and of the Project as stated in this Lease is stipulated and agreed by the parties for all purposes of this Lease and shall not be subject to remeasurement."*
 
-**As-is carve-out** — only when the lease includes Landlord Work (M-09); otherwise leave the form's sentence unchanged. Replace the whole as-is sentence in §1 with the version for the form. On a legacy form whose sentence differs in any way, including the v2.x sentence with an exception added at the end, keep its wording and defined terms and put the same "Except for Landlord’s obligation to perform …" lead-in before it, so that it reaches any no-work disclaimer. If that sentence carries its own exception for work, take the exception out of the sentence, and either move the work into M-09 or drop it on purpose, and note which in the memo; never lose it by overwriting. It excepts Landlord's duty to perform the work, not the finished work, so acceptance and defects stay under M-09's inspection terms. (Added 2026-12-19; not part of the Suite 15A validation run described above.)
+**As-is carve-out** — only when the lease includes Landlord Work (M-09); otherwise leave the form's sentence unchanged. Replace the whole as-is sentence in §1 with the version for the form. On a legacy form whose sentence differs in any way, including the v2.x sentence with an exception added at the end, keep its wording and defined terms and put the same "Except for Landlord’s obligation to perform …" lead-in before it, so that it reaches any no-work disclaimer. If that sentence carries its own exception for work, take the exception out of the sentence, and either move the work into M-09 or drop it on purpose, and note which in the memo; never lose it by overwriting. It excepts Landlord's duty to perform the work, not the finished work, so acceptance and defects stay under M-09's inspection terms. (Added 2026-12-19; not part of the validation run described above.)
 
 v3.x short form (one sentence covers both the acceptance and the no-alterations disclaimer):
 
@@ -34,7 +34,7 @@ Use whenever Landlord Work precedes delivery. Cures A10 (circular delay clause);
 
 **Before signing.** If signing slips, reset {TARGET_DATE} and the anticipated dates first. The outside date runs from the target, so a late signature uses up Landlord's time to finish the work. This module drops the v3.x late-signing clause. A floating 36-month term can run past three years on a mid-month start: on an Ohio lease, treat it as over three years for the acknowledgment.
 
-**Basic Lease Information, both forms.** Never put a fixed date there when this module is used. On v3.x the dates on that page control over the body, so a fixed Commencement Date would override the formula below. On v2.x the body controls, but the page must still match it. (Front-page lines, the v3.x Term and the two delay-clause edits added 2026-12-19; not part of the Suite 15A validation run described above.)
+**Basic Lease Information, both forms.** Never put a fixed date there when this module is used. On v3.x the dates on that page control over the body, so a fixed Commencement Date would override the formula below. On v2.x the body controls, but the page must still match it. (Front-page lines, the v3.x Term and the two delay-clause edits added 2026-12-19; not part of the validation run described above.)
 
 > Commencement Date: As provided in the Term section (anticipated to be {TARGET_DATE}; an estimate only)
 > Expiration Date: As provided in the Term section (anticipated to be {ANTICIPATED_EXPIRATION}; an estimate only)

@@ -3,7 +3,7 @@
 listing_qc.py — Oxford Realty Advisors brokerage listing agreement QC gate.
 
 Scans a broker listing agreement (sale, lease, or sale-and-lease) for the 25
-systemic defects catalogued in the C&W form register. Reads DOCX (via
+systemic defects catalogued in the seed form register. Reads DOCX (via
 word/document.xml), PDF (via pdftotext, with OCR fallback), or plain text.
 
 Usage:

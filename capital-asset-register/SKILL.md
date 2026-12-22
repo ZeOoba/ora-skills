@@ -3,7 +3,7 @@ name: capital-asset-register
 description: "Use to maintain ORA's per-property building asset register: nameplate capture, model and serial, age, remaining useful life and the replacement pipeline feeding the capital plan. Triggers: asset register, equipment register, how old is this unit, EUL, when does this need replacing, walk the roof."
 ---
 
-# Capital Asset Register (v1.0.1)
+# Capital Asset Register (v1.0.2)
 
 ## BODY TRIGGERS
 
@@ -17,7 +17,7 @@ from its own records: **what is installed, how old is it, and when does it need 
 
 ## Why this exists
 
-On 2026-09-17, two contractors bid a rooftop unit replacement at 9050 Red Branch Rd Unit K.
+In September 2026, two contractors bid a rooftop unit replacement at one ORA building.
 The existing unit's **age and manufacturer were unknown to ORA until a bidding contractor
 read the nameplate** — and its model and serial were never captured at all, by either
 bidder or by ORA. A 19-year-old asset on a 27-property portfolio reached end of life as a
@@ -182,8 +182,9 @@ Deliver as XLSX per the ORA Institutional Style Guide, named
 
 ## Changelog
 
+- **v1.0.2 (2026-12-22):** Worked examples and source notes generalised. No procedure, check, threshold, figure used by a tool, or governor constant changed.
 - **v1.0.1 (2026-11-14):** Wording only: dollar figures in the body now read "USD n" with no dollar sign before a digit, because a skill invoked with arguments has every dollar-digit sequence in its body replaced by an argument token (`tools/lint_skill_dollar_args.py`). No value, rule, threshold or constant changed.
-- **v1.0 (2026-09-17) — initial.** Created after the 9050 Red Branch Rd Unit K rooftop
+- **v1.0 (2026-09-17) — initial.** Created after a rooftop unit
   replacement, where the outgoing unit's age and manufacturer were unknown to ORA until a
   bidding contractor read the nameplate, and its model and serial were never captured.
   Schema frozen as `2026-09-17_BuildingAssetRegister_NotionDDL_v01.sql`; Notion creation

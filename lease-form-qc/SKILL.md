@@ -3,7 +3,7 @@ name: "lease-form-qc"
 description: "Pre-execution QC gate (PASS/FAIL) for leases on ORA's own landlord form, NNN or MG, before any lease goes to a tenant or broker. Also the sole path for grading an existing lease against its LOI (LOI-Lease Audit). Triggers: QC this lease, check before signing, does the lease match the LOI."
 ---
 
-# Lease Form QC — Oxford Realty Advisors own paper (v2.12.13; v2.12.1: A1/F21/F25 hardened, fixed Commencement Date passes F21; v2.12: A1/F21/F25 rescoped, L1 prepaid-rent and R1 readability on v3.x; v2.11: mutation suite — every check must be able to fail; v2.10: v3.0 short-form mode + `--form` + power-rights standard FP1–FP8; v2.9 F19–F21; v2.8 LOI-Lease Audit + --loi-audit)
+# Lease Form QC — Oxford Realty Advisors own paper (v2.12.14; v2.12.1: A1/F21/F25 hardened, fixed Commencement Date passes F21; v2.12: A1/F21/F25 rescoped, L1 prepaid-rent and R1 readability on v3.x; v2.11: mutation suite — every check must be able to fail; v2.10: v3.0 short-form mode + `--form` + power-rights standard FP1–FP8; v2.9 F19–F21; v2.8 LOI-Lease Audit + --loi-audit)
 
 ## BODY TRIGGERS
 
@@ -96,8 +96,7 @@ for a file that exited 2 — supply a text-layer copy, or install poppler-utils 
 tesseract.
 
 Benchmarks (scanner v2.9, 60 checks = 54 defect checks + T1–T4 + D1 + D2): untouched ORA-form lease
-fails the v2.8 count **+3** (F19–F21; measured 2026-10-06: 2016 Zettler 4.6.2026 lease 50→**53**, 2824 Banwick
-12-25 lease 52→**55** — the older ≈39–48 range predates T3/T4/D1/D2 and is no longer a benchmark); a v2.4.1-derived lease fails exactly F10–F13 (+F14–F21); a
+fails the v2.8 count **+3** (F19–F21; measured 2026-10-06: one executed lease 50→**53**, another 52→**55** — the older ≈39–48 range predates T3/T4/D1/D2 and is no longer a benchmark); a v2.4.1-derived lease fails exactly F10–F13 (+F14–F21); a
 v2.5-derived lease fails exactly **F14–F21**; a v2.6-derived lease fails exactly **F19–F21**;
 a v2.7-derived lease = **0 of 60** (v2.9, 2026-10-06: the v2.7 master and all six rebased
 property templates — MD-Columbia, MD-Easton, MD-Salisbury, MO-Raytown, OH-Columbus Morrison,
@@ -274,7 +273,7 @@ C1/C2) avoid the existing Class 6 `C1`/`C2`.
 
 ### Class 5e — v2.7 STANDARD PROVISIONS (added v2.9)
 
-Lessons from a 2026 negotiation at 9620 State 350, applied to the master on 2026-10-06.
+Lessons from a 2026 negotiation, applied to the master on 2026-10-06.
 
 - **F19** (HIGH) — NOTICES (B) still reads "if to Tenant, at the Demised Premises." **B7 cannot see
   this**: B7 passes as soon as any Tenant notice-address paragraph exists, while clause (B) keeps
@@ -289,7 +288,7 @@ Lessons from a 2026 negotiation at 9620 State 350, applied to the master on 2026
   (v2.12.1; v2.12 and earlier failed a bare fixed date). v2.7 shifts the Commencement Date to the
   first full month after full execution when the lease is not signed by the 15th of the preceding
   month (expiration, Lease Years, schedule and base year shift with it). In the standing counsel
-  scope. Expected to fire on vintage-form deal leases (e.g. that deal's v5 draft) — informational there.
+  scope. Expected to fire on vintage-form deal leases (e.g. an older-form draft) — informational there.
 
 **Class 5f (v3.0 short-form mode), Class 5g (power-rights standard FP1-FP8) and the Mutation suite:** moved VERBATIM (v2.12.3) to `references/short-form-power-rights-and-mutation-suite.md`; read it per the REFERENCE INDEX.
 

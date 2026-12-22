@@ -3,8 +3,8 @@ TRADE CONTRACT — REMEDIATED TARGET STATE
 
 PARTIES
 
-Purchaser: Technology Commons Owner, LLC, a Maryland limited liability company
-("Owner"). Thomas Park Management, LLC executes this instrument solely as
+Purchaser: Example Owner, LLC, a Maryland limited liability company
+("Owner"). Example Management, LLC executes this instrument solely as
 managing agent for and on behalf of Owner, as a disclosed agent, and assumes no
 personal liability hereunder. All warranties, indemnities and remedies granted
 to Purchaser run to Owner directly.
@@ -108,11 +108,11 @@ purposes of competitive bid comparison.
 
 This Agreement shall be governed by and construed and enforced in accordance with
 the substantive laws of the State of Maryland, with exclusive venue in the courts
-of Talbot County, Maryland.
+of Example County, Maryland.
 
 ACCEPTED:
 
-TECHNOLOGY COMMONS OWNER, LLC,
+EXAMPLE OWNER, LLC,
 a Maryland limited liability company
 
 By: ______________________________

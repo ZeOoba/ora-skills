@@ -5,7 +5,7 @@ Full-text entries rolled off the inline Changelog under the 6-entry retention ru
 ### v2.7 (2026-09-24) — LOI ↔ Lease Audit standalone mode
 
 Doctrine-only change (no scanner code touched; `checks_run` still 53). Systematizes the
-9620 State 350 run, where the question "do the LOI and the lease match up"
+2026-09 run, where the question "do the LOI and the lease match up"
 arrived with a broker-drafted lease and a tenant-redlined, tenant-signed LOI —
 outside `lease-generation`'s pipeline, so Gate 4 never ran, and outside anything the
 matrix checks (redline intake, unanswered tenant questions, terms beyond the LOI,

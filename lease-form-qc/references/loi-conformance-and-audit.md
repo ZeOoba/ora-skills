@@ -151,11 +151,8 @@ saved to the Leases project and mirrored to SharePoint when the destination is k
 5. **Recommended sequence** — defects fixed before release; positions decided; what to
    concede to hold what.
 
-Reference run: a lease at 9620 E. State Rte 350 Raytown
-(2026-09-24) — 17 conforming, 9 deviations (2 conformance defects: water
-metering contradicted an open tenant question; early access absent), 6 execution
-blockers. Memo: the 2026-09-24 9620 Raytown LOI-Lease Conformance memo, v01
-(Leases project).
+Reference run (2026-09): conforming terms, deviations and execution blockers were
+each reported separately.
 
 ### Shipped in v2.8
 

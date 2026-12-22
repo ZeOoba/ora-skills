@@ -3,7 +3,7 @@
 pma_qc.py — Oxford Realty Advisors property management agreement QC gate.
 
 Scans a third-party property management agreement (ORA or an ORA entity as
-Owner) for the 34 systemic defects catalogued in the KRG form register.
+Owner) for the 34 systemic defects catalogued in the seed form register.
 
 Usage:
     python3 pma_qc.py <agreement.docx|pdf|txt> [more ...] [--allow-tokens]

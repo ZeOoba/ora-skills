@@ -5,7 +5,7 @@ Oxford Realty Advisors document QC scanners.
 
 Factored out of pma_qc.py (2026-08-17) after discovering that listing_qc.py
 (listing-agreement-qc v1.0) scores a scanned, no-text-layer PDF as CLEAN — the
-KRG Management Agreement extracts to an empty string via pdftotext, an empty
+seed management agreement extracts to an empty string via pdftotext, an empty
 string trips zero checks, and a QC tool reporting "clean" on a document it
 never read is the worst possible failure mode for a pre-signature gate.
 pma_qc.py closed that gap with an OCR fallback + hard UNREADABLE floor. This

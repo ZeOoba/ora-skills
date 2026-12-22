@@ -1,5 +1,10 @@
 # lease-form-qc changelog — v2.12
 
+### v2.12.8 (2026-12-21) — the Word file is the gate; two PDF follow-ups
+- SKILL.md says the scan that counts before signing is the `.docx`, and a PDF report prints a NOTE (and a `note` key in `--json`) saying so. No check changed.
+- On a PDF, lines lifted as a page footer stay in the text most checks read, so a clause that repeats like a footer below a page number is still checked.
+- Tests: a page that ends a sentence keeps its paragraph break before the next page; on a narrow page FP4 passes a sound lease.
+
 ### v2.12.7 (2026-12-19) — footer form version and wrapped premises ZIP read on a PDF
 - The shared extractor gives no footer for a PDF, so the form version was unknown there: an old footer on a new form (F0, BLOCK) passed, and on v2.8 / v3.1 the power-rights checks were only PENDING. The tag is now read from the last lines of the pages, and must be on at least two; two different tags also fail F0. The printed footers are lifted out of the text, where they cut sentences in half, and T1 still reads them. A footer is lifted only when every line of it repeats on another page.
 - **A1** (BLOCK) read only to the end of the line, so a premises address that wraps lost its ZIP and a conflict passed. On a PDF, a full line is joined to the one it wraps onto; labels, notice and signature blocks are left alone. The power-rights checks, now enforced on a PDF, read joined paragraphs too. How a page breaks can still make FP1 or FP4 fail a lease that has the provision; check those two on the `.docx`.
@@ -52,7 +57,7 @@ Requested by the Leases project review. No governor or scored constant changed.
 **A1** now reads only premises/building/project address lines, ignores notice, signature and
 broker lines, and recognizes ZIPs in every ORA state (it previously counted every Ohio-range
 number in the document, so tenant home and broker ZIPs fired it, and MD/MO ZIPs were never
-seen); it still fails a wrong premises ZIP (2802 Banwick 43213 vs 43232). Excluded from the
+seen); it still fails a wrong premises ZIP (43213 vs 43232). Excluded from the
 frozen-oracle parity test by design (`_INTENDED_V212`), asserted by `TestV212Rescopes`.
 **F21** accepts "the later of [date] and full execution"; a bare fixed Commencement Date still
 fails, because that is the defect F21 exists for. **F25** accepts the Rules under any exhibit

@@ -3,7 +3,7 @@ name: "lease-generation"
 description: "Use to turn an LOI, term sheet or typed deal terms into an execution-ready new lease on ORA paper, with a redline and LOI conformance memo. Triggers: generate the lease, draft the lease from this LOI, new lease for a suite. Not amendments (lease-addendum) or grading (lease-form-qc). Draft only."
 ---
 
-# lease-generation — LOI/term sheet → execution-ready ORA lease (v1.8)
+# lease-generation — LOI/term sheet → execution-ready ORA lease (v1.8.1)
 
 ## BODY TRIGGERS
 
@@ -18,7 +18,7 @@ When a lease already exists (broker- or counsel-drafted, or a prior run) and the
 the LOI, do not enter this pipeline — run `lease-form-qc`'s LOI ↔ Lease Audit mode, which reuses this
 skill's register schema and `--loi-conformance` and adds the reverse pass and mechanics.
 
-Proven end-to-end on 2207 Northwood Suite 15A / Acme Widget Technology LLC (2026-09-06/07): legacy draft failed
+Proven end-to-end on one real Maryland flex lease (2026-09): legacy draft failed
 46/52 scanner checks and conformed to 7 of 16 LOI terms; the produced lease passed 51/52 (F5 Ohio-only), conformed
 to every LOI term, with a validator-clean tracked-change redline from the same op list.
 
@@ -123,13 +123,14 @@ notice-to-quit waiver, state-specific items).
 ## Handoffs (Code surface)
 - `masterlease-revision-cycle`: tokenize M-03 (option), M-05 (gross §4 variant), M-04 (schedule block), M-08
   (overnight parking), M-09 (landlord work + its exhibit), M-01 defs into the master (v2.7) so this skill becomes a pure
-  token fill + module toggle; rebase Northwood/MD and re-paper that building's 31 suites over time.
+  token fill + module toggle; rebase each remaining property template and re-paper its suites over time.
 - `lease-form-qc`: ~~FILENAME/DOCPROPERTY check, "LOI conformance" mode, and the v2.7 Code-surface list (T3 blanks,
   T4 exhibit stubs, BLI diff, schedule recompute, `open_items` carry-through, composed `--loi-audit`)~~ — shipped
   in lease-form-qc v2.8.
 - `package-and-stage-skill`: package into ora-skills via tools/package_skills.py.
 
 ## Changelog
+- v1.8.1 (2026-12-22) — Worked examples and source notes generalised. No procedure, check, threshold, figure used by a tool, or governor constant changed.
 - v1.8 (2026-12-19) — tools only, no lease wording changed. `xref_audit.py` reports an unfilled module `{PARAM}`, a
   leftover `{a|b}` choice, long square blanks and drafting notes (`[UNIT ADDRESS — …]`, `[OPTIONAL MODULE …]`) and half
   a blank, and now reads tables, where a `[TOKEN]` was missed before. The required counsel-review note is LOW, not a BLOCK.
@@ -177,4 +178,4 @@ notice-to-quit waiver, state-specific items).
   lease + LOI) to `lease-form-qc`'s LOI ↔ Lease Audit mode; this skill produces, that one grades. Handoff list
   updated for lease-form-qc v2.6/v2.7. No procedure, module, engine or schema change.
 - v1.0 (2026-09-07) — initial. Engine, xref audit, register schema, 13 modules, four-gate procedure. Built from the
-  Northwood 15A / Acme Widget Technology run.
+  first end-to-end run.

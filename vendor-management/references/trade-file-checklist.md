@@ -9,7 +9,7 @@ which is the moment the file has to be complete.
 | 1 | Conformed, countersigned contract | Signed by the ORA property entity per VC-1, not the manager alone. Both signature pages. |
 | 2 | The proposal as received, unmodified | The pre-markup version. Needed to show what changed. |
 | 3 | **Certificate of insurance** | Additional insured (Owner + managing agent), primary and non-contributory, waiver of subrogation. Diary the expiry — a COI that lapses mid-job is the same as no COI. |
-| 4 | **W-9** | Confirm the legal entity matches the contracting entity. Trade forms frequently contract in a d/b/a. The seed proposal is signed by an agent of *Brothers Standard Striping LLC* trading as two other names. |
+| 4 | **W-9** | Confirm the legal entity matches the contracting entity. Trade forms frequently contract in a d/b/a. The seed proposal is signed by an agent of an LLC trading as two other names. |
 | 5 | Scope exhibit / marked aerial | The contractor's own site map, retained as the scope of record. |
 | 6 | Pre-work condition photographs | ORA's own, dated, not the contractor's. Establishes what was already failing. |
 | 7 | Signed change orders | Per VC-8, Owner's signature in advance. No verbal or deemed change orders in the file. |

@@ -4,7 +4,7 @@ license: ORA Internal
 description: "ORA vendor relationships in two modes. MANAGE: prequalification, scoring, RFPs, W-9, COI, MSA, performance review, onboarding. QC: pre-signature defect scan of a single vendor proposal or service agreement, run before any is signed. Multi-bid leveling: capital-bid-comparison."
 ---
 
-# Vendor Management (v2.2.2)
+# Vendor Management (v2.2.3)
 
 ## BODY TRIGGERS
 
@@ -60,8 +60,8 @@ concentration audit.
 
 #### Prequalification (gate — run before any award, not after)
 
-The defect this exists to prevent: on the 2026-09-17 rooftop pair at 9050 Red Branch Rd
-Unit K, **both** HVAC bidders were asked for COI, license number and W-9 *after* bidding.
+The defect this exists to prevent: on one pair of rooftop unit
+bids, **both** HVAC bidders were asked for COI, license number and W-9 *after* bidding.
 Neither could have been awarded compliantly on the day the bids arrived.
 
 1. Collect and record in the Directory: `Trade`, `License No.`, `License State`, `License
@@ -164,22 +164,21 @@ leases, PSAs, loan documents and negotiated AIA-family construction contracts us
 
 ### Why this exists
 
-Trade paper is where ORA signs the most instruments and reads them the least. A USD 75,223
+Trade paper is where ORA signs the most instruments and reads them the least. A five-figure
 paving proposal is small enough to feel routine and large enough to carry a full one-sided
 risk allocation, and it arrives as a marketing PDF — logo, drone photograph, warranty
 matrix — which is not the shape the eye reads as a contract.
 
-Seed document: the **Standard Paving & Concrete proposal 26-9465-1**, dated 8/28/2026, for
-Technology Commons, 29000 Information Ln, Easton MD — mill patching (2,590 SY), sealcoat
-(10,100 SY) and striping, USD 75,223. Fourteen pages, of which four are photographs. It scans
+Seed document: one contractor's **paving proposal** for an ORA property in Maryland — mill
+patching, sealcoat and striping. Fourteen pages, of which four are photographs. It scans
 **26 of 27**.
 
 Three findings drove the design:
 
 1. **The binding defect was upstream of the warranty.** The question that produced this
    mode was "is the warranty standard." The one-year workmanship term is market. What was
-   not market: the Purchaser named on the instrument was **Thomas Park Management**, not
-   the ORA entity that owns Technology Commons — and the terms bar any non-party from
+   not market: the Purchaser named on the instrument was **the property manager**, not
+   the ORA entity that owns the property — and the terms bar any non-party from
    claiming a remedy. A warranty review that never checks the party block reviews a
    warranty that runs to someone else.
 2. **The largest exposures are absences.** No insurance article. No additional-insured
@@ -195,17 +194,17 @@ Scanner benchmarks (v1.0, 27 checks):
 
 | Document | Failures | Notes |
 |---|---|---|
-| Standard Paving 26-9465-1 (8/28/2026, as received) | **26 of 27** | 8 BLOCK · 9 HIGH · 8 MED · 1 LOW |
+| Seed paving proposal (as received) | **26 of 27** | 8 BLOCK · 9 HIGH · 8 MED · 1 LOW |
 | A fully remediated ORA trade contract | **0 of 27** | target state · `tests/remediated_fixture.txt` |
 
-The single pass is VC-18 governing law: Maryland law and Maryland venue for a Talbot County
+The single pass is VC-18 governing law: Maryland law and Maryland venue for a Maryland
 asset. On a seven-state portfolio that is worth confirming, not assuming — the trade's home
 form will often name its own state.
 
 ### The eighteen standing positions — PROPOSED, NOT RATIFIED
 
 `references/standing-positions.md` carries VC-1 … VC-18. **These are drafted from the
-Standard Paving review and have not been ratified by Gabriel.** Like `pma-qc`'s PM-1 …
+seed paving review and have not been ratified by Gabriel.** Like `pma-qc`'s PM-1 …
 PM-19 and unlike `listing-agreement-qc`'s ratified SP-1 … SP-16, they are a proposed canon:
 apply them as the review standard, present them as recommendations, and do not describe any
 of them as settled ORA policy until ratification is recorded here and in `event_log.md`.
@@ -372,10 +371,11 @@ Style Guide with the 16-point QC Gate applied.
 
 ## Changelog
 
+- **v2.2.3 (2026-12-22):** Worked examples and source notes generalised. No procedure, check, threshold, figure used by a tool, or governor constant changed.
 - **v2.2.2 (2026-12-13):** Counsel's name removed (public repo). No rule, check or constant changed.
 - **v2.2.1 (2026-11-14):** Wording only: dollar figures in the body now read "USD n" with no dollar sign before a digit, because a skill invoked with arguments has every dollar-digit sequence in its body replaced by an argument token (`tools/lint_skill_dollar_args.py`). No value, rule, threshold or constant changed.
 - **v2.2 (2026-09-21) — restored what the 2026-09-18 platform-side v2.1 edit dropped; nothing new added.** An independent comparison against v2.0 found six regressions and two false changelog statements. Restored: the `license: ORA Internal` frontmatter line; the QC trade list, the "Run QC before ANY proposal is signed" imperative and the defect exemplars in the description (routing words like roofing, HVAC, snow and janitorial had stopped matching this skill; the v2.0 merge provenance (vendor-contract-qc, R25-8) is left to the v2.0 Changelog entry because the 1024-char description budget has no room for it); the `capex-budgeting` reserve-study boundary row, kept beside the new `annual-cycle` row because they answer different questions (reserve vs annual budget); the VC-13 confidentiality-legend note, now in `capital-bid-comparison` Step 2, where bid comparison lives. Removed the dated Howard County bench fact from Prequalification step 5, leaving the dateless rule and moving the fact to the event log. Corrected the v2.1 changelog: `capex-budgeting` exists in the repo (absent only from the installed cache), and Steps 7 and 8 were never renumbered. Deliberately left as authored in v2.1: the prequalification gate, the two new QC gates, the multi-bid routing split, the named PM platforms replaced by the Property Register field. No QC check, standing position, script or reference file was altered.
-- **v2.1 (2026-09-17) — prequalification gate, two new gates, and multi-bid routing split out.** Added the MANAGE-mode **Prequalification** workflow against the 19 columns added to the Notion Vendor & Advisor Directory the same day (`Trade`, `Prequal Status`, license no./state/verified, COI carrier/expiry/additional-insured, GL per-occurrence and aggregate, umbrella, Workers Comp, W-9, MSA, home base, service radius, counties served, emergency response, last review). Before this the COI/W-9 Renewal workflow **could not execute** — the Directory had no `COI Expiry` field to scan, so a quarterly sweep would have returned nothing and read as clean. Added QC Step 6: the **utility-incentive gate** (>USD 10K equipment replacement) and the **roof-coordination gate** (any trade mobilizing onto a roof), both driven off the Building Asset Register; the old Step 6 bid-comparison stub was replaced by this new Step 6 (Steps 7 and 8 keep their numbers). Step 7 now writes nameplate and warranty data back to that register. Multi-bid work routes to the new `capital-bid-comparison`; the trigger phrases "compare these bids" and bare "bid" were removed from this skill's description to end the collision, and "prequalify" added. Added an `annual-cycle` boundary row (annual budget and the Nov 1 kickoff task); the `capex-budgeting` row was dropped here on the wrong premise that it did not exist, and is restored in v2.2. Recorded the Notion wrapper-vs-data-source id hazard in Inputs. Seed defect: both bidders on the 9050 Red Branch Rd Unit K rooftop pair were asked for COI, license and W-9 after bidding, and Howard County MD has no prequalified HVAC bench. No QC check, standing position, script or reference file was altered; `scripts/vendor_qc.py`, `scripts/ora_doc_qc.py`, `references/standing-positions.md` and `references/trade-file-checklist.md` are referenced unchanged.
+- **v2.1 (2026-09-17) — prequalification gate, two new gates, and multi-bid routing split out.** Added the MANAGE-mode **Prequalification** workflow against the 19 columns added to the Notion Vendor & Advisor Directory the same day (`Trade`, `Prequal Status`, license no./state/verified, COI carrier/expiry/additional-insured, GL per-occurrence and aggregate, umbrella, Workers Comp, W-9, MSA, home base, service radius, counties served, emergency response, last review). Before this the COI/W-9 Renewal workflow **could not execute** — the Directory had no `COI Expiry` field to scan, so a quarterly sweep would have returned nothing and read as clean. Added QC Step 6: the **utility-incentive gate** (>USD 10K equipment replacement) and the **roof-coordination gate** (any trade mobilizing onto a roof), both driven off the Building Asset Register; the old Step 6 bid-comparison stub was replaced by this new Step 6 (Steps 7 and 8 keep their numbers). Step 7 now writes nameplate and warranty data back to that register. Multi-bid work routes to the new `capital-bid-comparison`; the trigger phrases "compare these bids" and bare "bid" were removed from this skill's description to end the collision, and "prequalify" added. Added an `annual-cycle` boundary row (annual budget and the Nov 1 kickoff task); the `capex-budgeting` row was dropped here on the wrong premise that it did not exist, and is restored in v2.2. Recorded the Notion wrapper-vs-data-source id hazard in Inputs. Seed defect: both bidders on one rooftop unit pair were asked for COI, license and W-9 after bidding. No QC check, standing position, script or reference file was altered; `scripts/vendor_qc.py`, `scripts/ora_doc_qc.py`, `references/standing-positions.md` and `references/trade-file-checklist.md` are referenced unchanged.
 - **v2.0 (2026-09-11) — merged the standalone `vendor-contract-qc` skill in as QC mode (ORA Automation Audit R25-8, Gabriel in-turn).** The two skills' trigger phrases collided ("vendor contract" matched both, neither named the other as a sibling) with no CLAUDE.md tie-break arbitrating the pair — the first genuine collision since Revision 24's clean sweep. Merging removes the ambiguity by construction: routing is now MANAGE-vs-QC intent, decided inside one skill, not a cross-skill guess. `scripts/`, `references/` and `tests/` moved from `vendor-contract-qc/` into this skill's directory unchanged; `tools/package_skills.py`'s `SHARED_ROOT_DEPS` key repointed from `vendor-contract-qc` to `vendor-management`. Five references in `pma-qc` (`SKILL.md` ×4, `references/standing-positions.md` ×1) repointed from `vendor-contract-qc` to `vendor-management` so nothing dangles. `vendor-contract-qc/` archived to `_archive/2026-09-11_vendor-contract-qc-merged-into-vendor-management/`. No QC logic, check, or standing position changed — routing and packaging only.
 - **v1.0 (vendor-management, lifecycle-only) — initial.** MANAGE-mode workflows as built: onboarding, RFP/rebid, performance review, concentration audit, COI/W-9 renewal.
-- **v1.0 (vendor-contract-qc, standalone, 2026-09-09) — initial.** 27 checks, 18 proposed standing positions, trade-file checklist, Standard Paving seed defect register. Benchmarked at 26/27 (Standard Paving 26-9465-1) and 0/27 (remediated fixture). Two checks were corrected during benchmarking after false-positiving on the remediated fixture (V13 baseline-anchor phrasing, V26 governing-law phrasing) and one after false-negativing on the seed (V27 now scopes its capacity test to the acceptance block, so "duly authorized" in the modification clause can no longer mask an unidentified contracting entity).
+- **v1.0 (vendor-contract-qc, standalone, 2026-09-09) — initial.** 27 checks, 18 proposed standing positions, trade-file checklist, seed defect register. Benchmarked at 26/27 (seed paving proposal) and 0/27 (remediated fixture). Two checks were corrected during benchmarking after false-positiving on the remediated fixture (V13 baseline-anchor phrasing, V26 governing-law phrasing) and one after false-negativing on the seed (V27 now scopes its capacity test to the acceptance block, so "duly authorized" in the modification clause can no longer mask an unidentified contracting entity).

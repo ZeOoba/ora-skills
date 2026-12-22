@@ -3,7 +3,7 @@ name: capital-bid-comparison
 description: "Use when two or more contractor proposals for one building-system scope must be leveled, code-checked and risk-allocated into an award recommendation with RFI lists. Triggers: compare these proposals, bid leveling, apples to apples, which contractor. The winning bid goes to vendor-management QC."
 ---
 
-# Capital Bid Comparison (v1.1.1)
+# Capital Bid Comparison (v1.1.2)
 
 ## BODY TRIGGERS
 
@@ -21,21 +21,21 @@ anyway, and state what a second bid would test.
 
 ## Why this exists
 
-Seed pair: the **9050 Red Branch Rd Unit K rooftop replacement**, 2026-09-17. Two HVAC
-proposals, USD 1,100 apart on a ~USD 28K job — a 4.0% spread that read as a price decision and
+Seed pair: one **rooftop unit replacement** at an ORA flex building, 2026-09. Two HVAC
+proposals about 4% apart, a spread that read as a price decision and
 was not one.
 
-| | Hayden Mechanical | JEM Heating & A/C |
+| | Bidder A | Bidder B |
 |---|---|---|
-| As bid | USD 27,600 | USD 28,700 |
+| As bid | lower | about 4% higher |
 | Economizer, duct smoke detector, permit | included | **absent** |
 | Two-zone control, bypass damper, duct mods | **absent** | included |
-| Normalized | ~USD 30.6–32.6K | ~USD 30.8–32.5K |
+| Normalized | effectively equal | effectively equal |
 
 Three findings drove the design:
 
 1. **The spread was not the price, it was the scope.** Normalized, the two bids converge
-   inside USD 500. Every minute spent on the USD 1,100 was a minute not spent on the fact that
+   to within 2%. Every minute spent on the headline gap was a minute not spent on the fact that
    one bid omitted an economizer that IECC 2021 very likely requires and the other omitted
    the zone controls that are the tenant's actual complaint.
 2. **Absences do not appear in a price table.** The lower bid carried the code items; the
@@ -102,15 +102,15 @@ Never carry a threshold from one state to another.
 
 | Trade | Check |
 |---|---|
-| HVAC | Economizer (IECC 2021 C403.5 — 54,000 Btu/h threshold; Columbia MD is CZ4A). Return-air duct smoke detection (IMC 606, air-moving systems over 2,000 cfm — a 7.5-ton unit is ~3,000 cfm). DCV (C403.7.4, occupant-density triggered — verify the density, do not assume it). A2L refrigerant compliance (AIM Act, post-2025 manufacture). Mechanical permit. Roof-load certification where operating weight rises materially. Condensate and gas venting. |
+| HVAC | Economizer (IECC 2021 C403.5 — 54,000 Btu/h threshold; confirm the climate zone at the site). Return-air duct smoke detection (IMC 606, air-moving systems over 2,000 cfm — a 7.5-ton unit is ~3,000 cfm). DCV (C403.7.4, occupant-density triggered — verify the density, do not assume it). A2L refrigerant compliance (AIM Act, post-2025 manufacture). Mechanical permit. Roof-load certification where operating weight rises materially. Condensate and gas venting. |
 | Roofing | Uplift and fastening per ASCE 7 plus local wind speed. Insulation R per IECC C402. Secondary drainage. Fire classification. Permit. |
 | Paving | **ADA accessible route, stall count and van-accessible ratio.** Restriping changes stall geometry and is the most commonly missed compliance trap in the trade. |
 | Electrical | Adopted NEC edition. Load calculation. Service and disconnect labeling. Permit. |
 | Fire / life safety | NFPA 13 / 25 / 72 adopted editions. AHJ acceptance testing. Monitoring continuity during cutover. |
 
 Also check **who is pulling the permit**. Silence is not an exemption. A jurisdiction that
-has recently stood up a dedicated commercial mechanical permitting program — Howard
-County MD did in April 2025 — is actively enforcing. Unpermitted work surfaces at
+has recently stood up a dedicated commercial mechanical permitting program
+is actively enforcing. Unpermitted work surfaces at
 refinance, sale, insurance renewal and tenant estoppel, which is to say at the worst
 possible moments.
 
@@ -129,7 +129,7 @@ Gabriel to ignore the review.
 Run the **payment-leverage test** on every bid: compute the dollars paid before
 substantial completion and the dollars still retained at punch list. Report both in
 dollars, not percentages — "80% paid before the unit is set" reads differently as
-"USD 22,080 out the door with USD 5,520 of leverage left." Recommend retainage to passed
+"USD 8,000 out the door with USD 2,000 of leverage left." Recommend retainage to passed
 inspection.
 
 An **absent exclusion list is a finding, not a convenience.** Report it as ambiguity that
@@ -227,12 +227,13 @@ naming files `YYYY-MM-DD_[Property]_[Trade]-BidEval_v##.docx`.
 
 ## Changelog
 
+- **v1.1.2 (2026-12-22):** Worked examples and source notes generalised. No procedure, check, threshold, figure used by a tool, or governor constant changed.
 - **v1.1.1 (2026-11-14):** Wording only: dollar figures in the body now read "USD n" with no dollar sign before a digit, because a skill invoked with arguments has every dollar-digit sequence in its body replaced by an argument token (`tools/lint_skill_dollar_args.py`). No value, rule, threshold or constant changed.
 - **v1.1 (2026-09-21) — restored the VC-13 confidentiality-legend note** to Step 2. It sat in
   `vendor-management` v2.0's bid-comparison stub and was lost when that stub was removed in
   the v2.1 split-out. Additive only; no other section changed.
-- **v1.0 (2026-09-17) — initial.** Built from the 9050 Red Branch Rd Unit K rooftop pair
-  (Hayden USD 27,600 / JEM USD 28,700, 2026-09-17). Carries the standing normalization table
+- **v1.0 (2026-09-17) — initial.** Built from one pair of rooftop unit
+  proposals. Carries the standing normalization table
   (11 trades), the code-check matrix (5 trades), the three gates — prequalification,
   utility incentive over USD 10K, roof coordination — and the payment-leverage test.
   Instituted as the sibling of `vendor-management` QC mode: multi-bid leveling routes

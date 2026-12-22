@@ -1,16 +1,13 @@
-# Cushman & Wakefield listing form — defect register
+# Seed listing form — defect register
 
-Broker: **Cushman & Wakefield U.S., Inc.**
-Form origin: DOCX metadata `creator = cshows`, `Company = Cushman and Wakefield, Inc.`
-Team on ORA engagements: Zachary Rines, Benjamin Johnson, Domenic Skunda.
-Signatory: Kevin Hughes, Managing Principal.
+Form: a national brokerage's own listing agreement ("the seed form").
 
 Two ORA engagements observed on this form:
 
-| Engagement | Scope | Term | Executed |
-|---|---|---|---|
-| 3875-3883 E Livingston Ave | Sale + lease | 16 Apr 2026 – 31 Dec 2026 | Owner 21 Apr 2026 (Adobe Sign); broker 4 May 2026 (image, outside the Adobe transaction) |
-| 2000-2002 Zettler Rd | Sale only | 14 Aug 2026 – 31 Mar 2027 | Unexecuted as of 17 Aug 2026 |
+| Engagement | Scope | Executed |
+|---|---|---|
+| Listing A | Sale + lease | Yes — Owner through Adobe Sign; broker by signature image outside the Adobe transaction |
+| Listing B | Sale only | No, at the time of review |
 
 Sentence-level diff of the two: **every sale-side clause is verbatim identical.**
 The delta is confined to parties, property, dates, and the presence or absence of
@@ -20,7 +17,7 @@ the lease schedule.
 
 ## ORA markups already embedded in this form
 
-These five are non-standard C&W terms previously negotiated by ORA. They appear
+These five are non-standard terms previously negotiated by ORA. They appear
 in both agreements word-for-word. **Confirm each survives on every future
 engagement** — their absence is a regression, not a new negotiation.
 
@@ -37,7 +34,7 @@ engagement** — their absence is a regression, not a new negotiation.
 Scanner IDs map to `scripts/listing_qc.py`; positions map to
 `references/standing-positions.md`.
 
-| ID | Defect | Sev | Livingston | Zettler |
+| ID | Defect | Sev | Listing A | Listing B |
 |---|---|---|---|---|
 | L1 | Two conflicting definitions of gross sale price | BLOCK | ✗ | ✗ |
 | L2 | No excluded-prospect carve-out | BLOCK | ✗ | ✗ |
@@ -59,38 +56,31 @@ Scanner IDs map to `scripts/listing_qc.py`; positions map to
 | L24 | Running header reads "A PROPOSAL FOR" | LOW | — | ✗ |
 | L25 | Typographical (ZIP spacing, space before comma, "Each party represent") | LOW | ✗ | ✗ |
 
-Totals: **Livingston 14/25, Zettler 18/25.**
+Totals: **Listing A 14/25, Listing B 18/25.**
 
 ## Exposure arithmetic
 
-**Maximum engagement exposure (Zettler as drafted).** Primary term 14 Aug 2026 →
-31 Mar 2027, plus automatic 12-month holdover → 31 Mar 2028, plus the 270-day
-tail → late Dec 2028. **≈ 2 years 4½ months on a 7½-month listing.**
+**Maximum engagement exposure.** Add the primary term, the automatic 12-month
+holdover and the 270-day tail. On Listing B as drafted, a listing of well under a
+year could bind Owner for more than two years.
 
-**Commission schedule.** 6.00% of gross sale price with a cooperating broker
-(3.0 / 3.0 split); 4.00% with none.
-
-**What an omitted exclusion costs.** The subject parcel is a discrete 11,160 SF
-freestanding warehouse (Franklin County parcel 010-015487, 0.916 acres, class
-`COMMERCIAL WAREHOUSES`, acquired Feb 2021 for $1,000,000 = $89.61/SF). Its
-occupant has given notice. The highest-probability buyer is one of the fifteen
-ORA tenants immediately adjacent at 2018 Zettler Rd — several of whom already
-occupy more square footage than the subject building. On a $1.5M sale to a tenant
-ORA sourced itself, the unexcluded fee is **$60,000 at 4.00%** and **$90,000 at
-6.00%**.
+**What an omitted exclusion costs.** The highest-probability buyer of a small
+building is often a neighboring ORA tenant that has outgrown its suite. If ORA
+sources that buyer itself and the prospect was never excluded, the full scheduled
+commission is still owed: sale price x scheduled rate. Run that figure for the
+listing under review and put it in the report.
 
 ## Structural notes
 
 - **No redline record.** Both files arrive with the ORA markups baked in and zero
-  `<w:ins>`/`<w:del>` elements. There is no way to see what moved off the C&W
+  `<w:ins>`/`<w:del>` elements. There is no way to see what moved off the broker's
   standard form without the standard form. Request and archive it (deal-folder
   checklist item 8).
-- **Execution evidence.** The Livingston Adobe Sign Final Audit Report
-  (transaction `CBJCHBCAABAAmGMS6CT9bFxxVMPZqsdl_8aqSIP99J7w`) records document
-  creation by Eric Goldberg, dispatch to Gabriel Goldberg, and Gabriel's
-  e-signature on 2026-04-21 16:29:18 GMT — and nothing after. The broker's
-  signature is a graphic on page 3 dated 5/4/26, applied outside the transaction.
-  The audit report alone does not evidence C&W's execution.
-- **Diff is not a gate.** Two engagements a year apart produced an identical
+- **Execution evidence.** An Adobe Sign Final Audit Report records only
+  what passed through the Adobe transaction. On Listing A it shows Owner's
+  e-signature and nothing after; the broker's signature is a graphic applied
+  outside the transaction. The audit report alone does not evidence the broker's
+  execution.
+- **Diff is not a gate.** Two separate engagements produced an identical
   sale-side text. Comparing a new listing to the last executed one returns "no
   changes," which reads as clearance and is not. Run the absolute scan.
