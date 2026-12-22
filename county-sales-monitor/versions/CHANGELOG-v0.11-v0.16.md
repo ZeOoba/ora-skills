@@ -2,6 +2,10 @@
 
 Full-text entries rolled off the inline Changelog under the 6-entry retention rule. Repo-only; excluded from packaging. Open range: later compressions append here, newest first.
 
+- **v0.12 (2026-11-05):** The Geography line said "the other eight ORA clusters
+  are Tier B/C". That was true while Tier A held three clusters; with Cook IL
+  (v0.10) and the Indianapolis cluster (v0.11) promoted it is six, so the line
+  now names no count. Wording only; no county, tier or price rule changed.
 - **v0.11 (2026-10-30):** Indianapolis cluster IN (Marion, Hamilton, Boone,
   Hendricks, Johnson, Hancock) promoted to Tier A as a partial-price source. The
   Worker adapter is `src/counties/indiana.ts` + `src/sdf.ts`. Only priced

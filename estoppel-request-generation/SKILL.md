@@ -3,7 +3,7 @@ name: "estoppel-request-generation"
 description: "Use to draft and send tenant estoppel certificate requests pre-filled from abstracted lease data, putting every known lease defect to the tenant to cure. Triggers: draft or send estoppels, estoppel or SNDA forms, what should the estoppels say. Clause analysis: legal-intelligence. Draft only."
 ---
 
-# Estoppel Request Generation — Oxford Realty Advisors (v1.3)
+# Estoppel Request Generation — Oxford Realty Advisors (v1.3.1)
 
 ## BODY TRIGGERS
 
@@ -107,7 +107,7 @@ whole form.
 
 Where the deal needs the tenant's agreement to something the lease does not already give (a parking reconfiguration, a
 relocation right), put it in a separate one-paragraph consent signed at the same sitting, stating that neither instrument
-is conditioned on the other (Pursuit P-01 tenant parking consent, 2026-10-15).
+is conditioned on the other.
 
 ---
 
@@ -156,10 +156,11 @@ Then hold for Gabriel's confirmation before anything leaves ORA.
 
 ## Changelog
 
+- v1.3.1 (2026-12-22): Origin notes generalised (public repo). No procedure, check, figure or governor constant changed.
 - v1.3 (2026-10-16): STEP 1 takes the per-party **entity record** from `deal-execution` v1.10 Entity Verification
   (captions and signature blocks typed from the registry record). STEP 3 adds the separate-consent rule for tenant
-  agreements beyond the lease. STEP 5 and Cross-Skill route the Combined PDF to `exhibit-package-builder`. Origin: Pursuit
-  P-01 estoppel V3, 2026-10-15. Also commits v1.2, which existed only in the runtime cache (CACHE-AHEAD, rescued
+  agreements beyond the lease. STEP 5 and Cross-Skill route the Combined PDF to `exhibit-package-builder`. Origin: one 2026
+  acquisition's estoppel round. Also commits v1.2, which existed only in the runtime cache (CACHE-AHEAD, rescued
   2026-09-29); removes the trailing "v1.2" from its description (frontmatter_sweep: version text belongs in the H1, not
   the description); and restores the H1 version marker.
 - v1.2 (2026-09-28): source-class handling. The abstract this skill consumes is now 33 fields (was cited as 32) and carries `SOURCE_CLASS`. Archive copies of leases can differ from canonical; added a STEP 1 source check, a STEP 3 certification row and a tracking-table column so an estoppel is never pre-filled from an unverified archive copy as if it were the operative lease. No standing certification changed.
@@ -168,4 +169,4 @@ Then hold for Gabriel's confirmation before anything leaves ORA.
   request routing to the wrong one). Added a fallback to STEP 1 for when `deal-execution` Workflow 3's Lease-Chain
   Integrity hasn't run yet for a suite this skill is asked to cover, since this skill's own trigger can fire before
   Workflow 3 completes.
-- v1.0 (2026-08-21): initial. Built after the Pursuit P-01 (Cincinnati-area) lease review, where the estoppels were the natural cure for four separate defects — an unexecuted base lease amended by an executed First Amendment, a three-year renewal evidenced only by a handwritten margin note, an initialed manuscript change to a lease expiry, and a landlord named in the lease who was not the seller — none of which a blank-form estoppel would have reached.
+- v1.0 (2026-08-21): initial. Built after a 2026 acquisition lease review, where the estoppels were the natural cure for several separate defects (an unexecuted base lease, a renewal evidenced only by a margin note, a manuscript change to an expiry, a landlord who was not the seller) — none of which a blank-form estoppel would have reached.
