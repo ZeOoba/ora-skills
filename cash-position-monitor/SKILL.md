@@ -4,7 +4,7 @@ description: "On-demand ORA multi-entity cash consolidation across QuickBooks ac
 license: ORA Internal
 ---
 
-# Cash Position Monitor (v1.1)
+# Cash Position Monitor (v1.1.1)
 
 ## BODY TRIGGERS
 
@@ -24,19 +24,19 @@ Daily/weekly cash snapshot, reserve adequacy check, distribution decision, refi 
 
 ## Inputs
 
-- QuickBooks (cash-flow-quickbooks-account, profit-loss-quickbooks-account) — balances by account
+- Balances by account: a dated QuickBooks Desktop export (balance sheet or account balances) or bank statement for each entity. Never the QuickBooks Online tools: ORA's books are on QuickBooks Desktop, and P&L or cash-flow reports do not give account balances. Print the as-of date beside every account, and list every account with no export or statement as MISSING; never fill or estimate it.
 - Notion Operations Hub — reserve policy floors, distribution policy
-- Notion debt schedule — upcoming debt service obligations
+- Upcoming debt service: the live ORA Master Workbook `External Loans Summary` sheet first; the Notion debt schedule only as a fallback, with its last-refreshed date stated. Source order and the Oxford-share vs full-basis rule are in `debt-management` → Inputs; follow that copy.
 - LP database — pending capital calls, scheduled distributions
-- Vendor payable aging (QuickBooks A/P)
+- Vendor payable aging (QuickBooks Desktop A/P export, dated)
 
 ## Standard Workflows
 
 ### Weekly Snapshot
 
 The scheduled run is Block D of the `ora-am-brief` task (Mondays). That task spec is authoritative for the scheduled run; the steps below are the on-demand version. The former standalone `ora-cash-position-snapshot` task no longer exists.
-1. Pull current balances by account, by entity.
-2. Compute consolidated total.
+1. Collect balances by account, by entity, from the dated exports or statements (see Inputs), with each as-of date.
+2. Compute consolidated total. If any account is MISSING, label the total and every figure built on it PARTIAL and name the missing accounts.
 3. Compute operating reserve adequacy: cash − payables vs. policy floor.
 4. Compute distribution headroom: cash − (next 30-day debt service + reserve floors + payables).
 5. Compute week-over-week delta.
@@ -76,6 +76,7 @@ The scheduled run is Block D of the `ora-am-brief` task (Mondays). That task spe
 
 ## Dependencies
 
+- debt-management skill (debt service source order, Inputs section)
 - portfolio-reporting skill (NOI inputs)
 - xlsx skill (cash schedules)
 - docx skill (decision memos)
@@ -83,5 +84,6 @@ The scheduled run is Block D of the `ora-am-brief` task (Mondays). That task spe
 
 ## Changelog
 
+- **v1.1.1 (2026-12-22):** Balances now come from dated QuickBooks Desktop exports or bank statements per entity, not QuickBooks Online tools; missing accounts are listed and the total marked PARTIAL. Debt service reads the Master Workbook first, per `debt-management` Inputs. No scored or governor constant changed.
 - **v1.1 (2026-11-05):** The description and the Weekly Snapshot section said this skill powers `ora-cash-position-snapshot`. That task is not on either fleet; its work was folded into `ora-am-brief` Block D (Mondays). Both now point there. Step 8 said "Email Gabriel + Eric", which contradicted the email routing rule (scheduled outputs go to ggoldberg@ only; the Daily Brief cc is the sole exception) and the Block D spec ("Email to Gabriel (only)"); it now says Gabriel only. Whether to retire this skill is still open (catalog review F7). No scored or governor constant changed.
 - **v1.0:** initial.
