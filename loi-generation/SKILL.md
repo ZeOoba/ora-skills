@@ -216,6 +216,7 @@ Default: 7 calendar days from `{{LOI_DATE}}`, adjusted to the next business day 
 3. If property is already in Notion Acquisition Pipeline Tracker (`bcfe4a03`), pull existing fields.
 4. If broker email/contact missing, search HubSpot CRM for broker by name or firm.
 5. Run the Rule 0d parcel-record pre-flight and post the dated Parcel Pre-Flight block. A field-1 owner mismatch stops the run here.
+6. **Price and next-best-use stop (v1.20.3).** Run QC #23 (Purchase Price against the current walk) and QC #25 now, before any document is built. Either one failing stops the run here. The only override for #23 is the Exception Register entry that #23 itself describes, ratified and logged as it requires. Both run again in Phase 5; if the price changes before then, repeat this step first.
 
 ### Phase 2 — Apply decision logic
 1. Classify tenancy (vacant / arm's-length / affiliated / multi-tenant).
@@ -321,7 +322,7 @@ Write ORA's own offer into structured Notion fields the moment the LOI exists �
 
 ### Phase 7 — Optional SHIP mode
 If user requested ship:
-1. Re-confirm QC #23 against a walk solved under `acquisition-underwriting` v4.37 or later (an exception ratified against a pre-v4.37 walk does not pass) before drafting the email. Draft the email for Gabriel's review. (Composio `OUTLOOK_*` retired 2026-06-11 — connector removed, no fallback. The approved send, if Gabriel green-lights, runs via Outlook COM `C:\Users\Owner\.claude\scheduled-tasks\_shared\send-via-outlook.ps1`, the SOLE send path.)
+1. Re-confirm QC #23 against a walk solved under `acquisition-underwriting` v4.37 or later (an exception ratified against a pre-v4.37 walk does not pass) before drafting the email. Re-confirm QC #25 as well: an LOI drafted before v1.20.3 was never checked for next-best-use and does not ship until #25 passes. Draft the email for Gabriel's review. (Composio `OUTLOOK_*` retired 2026-06-11 — connector removed, no fallback. The approved send, if Gabriel green-lights, runs via Outlook COM `C:\Users\Owner\.claude\scheduled-tasks\_shared\send-via-outlook.ps1`, the SOLE send path.)
 2. To: `{{SELLER_BROKER_EMAIL}}` (pull from HubSpot).
 3. Cc: per thread context — no blanket cc of both principals (CC discipline, ratified 2026-06-10). Never `ze@oxfordra.net`.
 4. Subject: `LOI — [Property Street], [City], [State]`.
@@ -333,8 +334,8 @@ Runs ONLY when Gabriel states in-turn that this LOI was actually SENT, whether b
 1. Find the row in the Notion **Deal Sourcing Log** (`collection://9a6ae219-85a3-4621-899c-c757fd062f8b`) by deal name / normalized street address (`Deal Name / Address`), preferring the row Phase 6c wrote for this LOI. **More than one plausible row, or no confident match: ask Gabriel which row, naming the Phase 6c row. Do not guess.** Once Gabriel names the canonical row, any other row marked as a duplicate gets both flags per Phase 6c item 6. (This is stricter than Phase 6c item 1. Phase 6c writes draft-time fields, and this phase writes the field the sourcing scorecard counts as an LOI.)
 2. Set `LOI Sent Date` (`date:LOI Sent Date:start`, date only) = the date Gabriel gives (if he gives none, ask; do not assume today), and `LOI Outcome` = `PENDING`. If `ORA Offer Price` is blank (an unsent-LOI row), set it to the price in the sent LOI. If `LOI Outcome` already holds WON, LOST, SELLER-PULLED, WINNER-BUSTED or TERMINATED-DILIGENCE, or `LOI Sent Date` already holds a different date, stop and ask before overwriting. `EXPIRED-UNSENT` or empty becomes `PENDING`.
 3. **No row:** create one with the minimal fields: `Deal Name / Address`, `LOI Sent Date` and `LOI Outcome` = `PENDING`, plus `ORA Offer Price` when it is the figure in the sent LOI. Then tell Gabriel the row was created and that it lacks the Phase 6c Block A capture (`ORA Max Defensible Price` in particular) until Phase 6c is run on it.
-   **Then the Acquisition Pipeline Tracker** (`bcfe4a03`, v1.20.3): on this deal's row set `LOI Status` = "Submitted", `Last Activity` = today, and `Next Action Date` = the seller-response deadline if there is one. Never overwrite "Executed". More than one plausible row → ask; no row → tell Gabriel, do not create one here.
-4. Confirm the write back to Gabriel (both rows, date, outcome, LOI status). This phase writes only the fields named above, and never the Phase 6c item 7 never-write fields; a Phase 7b item 3 create re-queries first per Phase 6c item 6. It never edits a governor constant, a score or a walk price. Rationale: references/notion-logging.md.
+4. **Acquisition Pipeline Tracker (`bcfe4a03`, v1.20.3), always, whether item 3 fired or not:** on this deal's row set `LOI Status` = "Submitted", `Last Activity` = today, and `Next Action Date` = the seller-response deadline if there is one. Never overwrite "Executed". More than one plausible row → ask; no row → tell Gabriel, do not create one here.
+5. Confirm the write back to Gabriel (both rows, date, outcome, LOI status). This phase writes only the fields named above, and never the Phase 6c item 7 never-write fields; a Phase 7b item 3 create re-queries first per Phase 6c item 6. It never edits a governor constant, a score or a walk price. Rationale: references/notion-logging.md.
 
 ---
 
@@ -383,7 +384,7 @@ Notion (`notion-search`/`notion-fetch`/`notion-update-page` — Pipeline Tracker
 
 ## VERSIONING
 
-- v1.20.3 (2026-12-22): Phase 6 logs a saved LOI as `LOI Status` = "Drafting"; "Submitted" is written only at Phase 7b, after Gabriel confirms the send. New required input and QC item 25: the STAGE 2.4 next-best-use result, with Gabriel's sign-off when flagged. Removed a stale duplicate "23-point" line; v1.16 to v1.18.1 archived. No template, token, walk-price rule or governor constant changed.
+- v1.20.3 (2026-12-22): Phase 6 logs a saved LOI as `LOI Status` = "Drafting"; "Submitted" is written only at Phase 7b, after Gabriel confirms the send. New required input and QC item 25: the STAGE 2.4 next-best-use result, with Gabriel's sign-off when flagged. QC #23 and #25 now also run at Phase 1 step 6, before the document is built, and Phase 7 re-confirms both; #23's exception route is unchanged. Removed a stale duplicate "23-point" line; v1.16 to v1.18.1 archived. No template, token, walk-price rule or governor constant changed.
 - v1.20.2 (2026-12-17): Entity-election toggle: entity records added to Due Diligence via `{{DD_DELIVERY_ADDITIONS}}` when the election is on (Rule 0). No QC check, token or template changed. Ratifier: Gabriel, in-turn 2026-12-17 ("Do these", patch v4.78 item 4).
 - v1.20.1 (2026-12-13): Counsel's name removed from `references/short-form.md` (public repo). No rule changed.
 - v1.20 — 2026-11-23, consumer sweep for `acquisition-underwriting` v4.58 (RE-4.58-1): `Walk Price` definition and QC #23 (SKILL.md and `references/qc-gate.md`) state that a Component Lens deal's walk is the binding (lower) walk, the Base walk is never the comparator, and a stored walk on a lens-trigger deal without a `COMPONENT LENS` line, or a v4.57 lens walk, is re-solved (and any exception re-ratified) first. No phase, gate, template or governor change.
