@@ -34,13 +34,10 @@ OCR for a PDF, and returns UNREADABLE (exit 2) for anything that will not yield 
 Verified in tests/test_addendum_qc.py against a synthetic no-text-layer PDF fixture and a
 near-empty DOCX fixture.
 
-Checks 2 and 3 (the rent-schedule row parser, _rent_rows) read ctx["raw"] -- the shared module's
-un-normalized body text -- not ctx["t"]. ora_doc_qc.norm() collapses all whitespace, newlines
-included, and _rent_rows() depends on each table cell landing on its own line. ctx["t"] would
-silently zero out every parsed row, a silent false-negative in exactly the checks that verify
-rent-schedule arithmetic -- the same class of pitfall lease-form-qc's A2 hit with its re.M anchor.
-Pinned by tests/test_addendum_qc.py::TestRentTableParity against a frozen copy of the pre-retrofit
-line-based parser.
+Checks 2 and 3 read the rent schedule through scripts/rent_schedule.py (2026-12-22): a DOCX from
+its table cells, text line by line. They never read ctx["t"], because ora_doc_qc.norm() collapses
+newlines and would silently remove every row. The earlier line parser skipped any row it could not
+read; a rent row that cannot be read is now a BLOCK.
 
 Check 9 (ordinal consistency) previously depended on a `[[CORE_TITLE]] <title>` marker that
 text_of() spliced onto the body, then re-parsed back out with a regex -- the same pattern that
@@ -72,24 +69,16 @@ from pathlib import Path
 # packaged .skill.
 sys.path.append(str(Path(__file__).resolve().parent.parent.parent / 'tools'))
 
+import rent_schedule
 from ora_doc_qc import DEFAULT_MIN_WORDS, SEV_ORDER, extract, norm, run_checks
 
 TOKEN_RE = re.compile(r"\[[A-Z][A-Z0-9 /,.'&-]{2,}\]")
 Q = '["“”‘’«»]'
 
-MONEY_RE = re.compile(r"\$[\d,]+\.\d{2}")
 DATE_RE = re.compile(
     r"(January|February|March|April|May|June|July|August|September|October|November|December)"
     r"\s+\d{1,2},\s*(\d{4})"
 )
-BINDING_PHRASES = (
-    "in accordance with the following schedule",
-    "in accordance with the schedule below",
-    "in accordance with the schedule set forth",
-    "as set forth in the rent schedule",
-)
-
-
 def load_state_overlay():
     ref = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
                         "references", "state-overlay.json")
@@ -129,134 +118,28 @@ def _has_signature_block_for(t, name_fragment):
     return bool(re.search(r"\bBy:|\bIts:|_{5,}|Signature", window))
 
 
-PERIOD_LINE_RE = re.compile(r"^\s*\d{1,2}[/-]\d{4}\s*[-–]\s*\d{1,2}[/-]\d{4}\s*$")
-
-
-def _rent_rows(t):
-    """Extract rent-schedule table rows using <w:tc> cell boundaries (each cell lands on its own
-    line after text_of()'s tc-split). A row is a period-range cell followed within 4 cells by
-    exactly two money cells -- column order (monthly-first vs annual-first) varies across ORA's
-    own template family, so this does NOT assume an order; returns (smaller, larger) pairs and
-    lets the caller decide which should be 1/12 of the other. Prose sentences (which don't sit on
-    a table-cell line by themselves) are excluded by construction."""
-    lines = [ln.strip() for ln in t.splitlines()]
-    rows = []
-    i = 0
-    while i < len(lines):
-        if PERIOD_LINE_RE.match(lines[i]):
-            amounts = []
-            for j in range(i + 1, min(i + 5, len(lines))):
-                if MONEY_RE.fullmatch(lines[j]):
-                    amounts.append(float(lines[j].replace("$", "").replace(",", "")))
-                elif amounts or PERIOD_LINE_RE.match(lines[j]):
-                    break
-            if len(amounts) >= 2:
-                rows.append((min(amounts[:2]), max(amounts[:2])))
-        i += 1
-    return rows
-
-
 def check_circular_effective_date(t):
     return bool(re.search(r"on or before\s+the\s+(date|Effective Date)\s+of\s+(execution|this Addendum)", t, re.I))
 
 
-def check_rent_row_no_clause(t):
-    """A rent-schedule table exists (>=2 money-pair rows, or a 'RENT SCHEDULE' header) but the
-    operative Base Rent paragraph never binds to it with a phrase like 'in accordance with the
-    following schedule' -- meaning any stub/interim row in the table has no operative clause
-    obligating payment of it."""
-    has_table = len(_rent_rows(t)) >= 2 or "rent schedule" in t.lower()
-    if not has_table:
-        return False
-    return not any(p in t.lower() for p in BINDING_PHRASES)
+def _schedule(ctx):
+    """The rent schedule, read once per file: from the DOCX tables, else from the text."""
+    if "schedule" not in ctx:
+        is_docx = ctx["meta"]["format"] == "docx" and ctx.get("path")
+        ctx["schedule"] = rent_schedule.from_docx(ctx["path"]) if is_docx else rent_schedule.from_text(ctx["raw"])
+    return ctx["schedule"]
 
 
-ESCALATION_RATE_RE = re.compile(
-    r"(?:escalat\w*|increas\w*)[^.]{0,60}?(\d{1,2}(?:\.\d+)?)\s*%", re.I)
+def check_rent_row_no_clause(t, sched=None):
+    """Rent rows with no operative clause obliging payment, as a message, or False."""
+    return "; ".join(rent_schedule.clause_problems(sched or rent_schedule.from_text(t), t)) or False
 
 
-def _rent_schedule_window(t):
-    """Character span anchored on the same binding-phrase/'rent schedule' text that
-    check_rent_row_no_clause's has_table heuristic uses, extended generously to cover the
-    operative clause and the table itself. None if no such anchor exists.
-
-    Scoping the escalation-rate search to this window -- rather than the whole document,
-    ctx["raw"] -- keeps an unrelated clause elsewhere (e.g. "Tenant's share of Operating
-    Expenses shall increase 5% annually") from being picked up as the RENT escalation rate.
-    """
-    lower = t.lower()
-    positions = [lower.find(p) for p in BINDING_PHRASES if p in lower]
-    pos = min(positions) if positions else lower.find("rent schedule")
-    if pos < 0:
-        return None
-    # Backward margin stays SHORT (a short same-sentence lead-in like "escalating at 3%
-    # annually, Base Rent shall be payable in accordance..." -- a few dozen chars) rather
-    # than wide enough to reach into an entirely separate, unrelated preceding clause/
-    # paragraph.
-    return max(0, pos - 50), min(len(t), pos + 2000)
-
-
-def check_rent_arithmetic(t):
-    """Table rows only (see _rent_rows) -- order-agnostic: the larger of each row's two amounts
-    should be ~12x the smaller (annual = monthly * 12), regardless of which column is which).
-    Also checks year-over-year escalation when the operative clause states a rate: each row's
-    annual amount should compound onto the prior row's by (1 + rate). Returns a distinguishing
-    string (not a generic True) rather than PASS (False) when a rent schedule is clearly present
-    (check_rent_row_no_clause's has_table heuristic) but no rows parsed cleanly -- "nothing wrong
-    found" and "could not check" must never read identically (verified-null-vs-inferred-null)."""
-    rows = _rent_rows(t)
-    has_table = len(rows) >= 2 or "rent schedule" in t.lower()
-    if not rows:
-        if has_table:
-            return ("rent schedule detected but no rows parsed cleanly -- compounding could NOT "
-                    "be verified (not a clean pass); confirm the table format manually")
-        return False
-
-    for smaller, larger in rows:
-        if smaller > 0 and abs(smaller * 12 - larger) > 1.00:
-            return True
-
-    window = _rent_schedule_window(t)
-    rate_match = ESCALATION_RATE_RE.search(t[window[0]:window[1]]) if window else None
-    if rate_match and len(rows) >= 2:
-        rate = Decimal(rate_match.group(1)) / 100
-        # Cent-level test, mirroring lease-form-qc's _d2 (audit row
-        # addendum-escalation-tolerance-50bp, 2026-11-08). The old tolerance was
-        # max($1.00, 0.5% of the expected annual) -- wide enough that a 3.5% step under a
-        # stated 3% passed. Each row must now reproduce from the PRIOR row, within $0.01 per
-        # month of the year (12 cents on the annual), under one recognised rounding convention:
-        #   (i)   annual compounded:          round(prev_annual x (1+e), 2)
-        #   (ii)  monthly rounded each year:  round(prev_monthly x (1+e), 2) x 12
-        #   (iii) monthly whole-dollar:       round(prev_monthly x (1+e), 0) x 12
-        #   (iv)  annual whole-dollar:        round(prev_annual x (1+e), 0)
-        #   (v)   per-SF rate to the cent:    round(prev_annual / RSF x (1+e), 2) x RSF,
-        #         only when the document states a per-SF rate and an RSF whose product
-        #         is exactly the row-1 annual (see _per_sf_rsf; REFUTE round 2: taking the
-        #         first 'N square feet' let a project RSF widen the rounding step to $400).
-        # Rows are (smaller, larger) = (monthly, annual), order-agnostic as above.
-        tol = _ESCALATION_CENT_TOL * 12
-        rsf = _per_sf_rsf(t, Decimal(str(rows[0][1])))
-        for i in range(1, len(rows)):
-            prev_m, prev_a = (Decimal(str(v)) for v in rows[i - 1])
-            annual = Decimal(str(rows[i][1]))
-            step = 1 + rate
-            expected = [_cents(prev_a * step), _cents(prev_m * step) * 12,
-                        _dollars(prev_m * step) * 12, _dollars(prev_a * step)]
-            if rsf:
-                expected.append(_cents(_cents(prev_a / rsf) * step) * rsf)
-            if all(abs(annual - e) > tol for e in expected):
-                return (f"row {i + 1} annual rent {annual:,.2f} does not compound onto row {i} "
-                        f"at the stated {rate * 100:.2f}% escalation (expected {expected[0]:,.2f} "
-                        f"annual-compounded or {expected[1]:,.2f} monthly-rounded, within "
-                        f"${tol:.2f}; whole-dollar"
-                        + (" and per-SF" if rsf else "")
-                        + " conventions also tried) -- verify the rate or the rounding by hand")
-    return False
-
-
-# $0.01 per month of the lease year: the most a cent-rounding convention can move the
-# annual figure. Anything wider is a different rate, not a rounding variant.
-_ESCALATION_CENT_TOL = Decimal("0.01")
+def check_rent_arithmetic(t, sched=None):
+    """Monthly against annual or period total, periods, and compounding at the stated rate, as a
+    message, or False. "Could not check" is a message too, never a pass."""
+    problems = rent_schedule.arithmetic_problems(sched or rent_schedule.from_text(t), lambda annual: _per_sf_rsf(t, annual))
+    return "; ".join(problems) or False
 
 
 _RSF_RE = re.compile(r"(?<![\d,])(\d{1,3}(?:,\d{3})+|\d{3,7})\s*(?:rentable\s+)?(?:square\s+feet|RSF|SF)\b", re.I)
@@ -308,10 +191,6 @@ _EXPENSE_WORD_RE = re.compile(
 
 def _cents(value):
     return value.quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
-
-
-def _dollars(value):
-    return value.quantize(Decimal("1"), rounding=ROUND_HALF_UP)
 
 
 def check_party_consent(t, m3b):
@@ -433,16 +312,16 @@ def check_guaranty_attached(t, m3b):
 # Most checks are parameterized by CLI flags (m3b/m4/state/overlay) in addition
 # to text, so unlike lease_qc.py's mostly-uniform bool_check() port, these stay
 # direct ctx-aware closures over the original check_*() bodies (unchanged).
-# Checks 2/3 read ctx["raw"] (not ctx["t"]) -- see the module docstring.
+# Checks 2/3 read the parsed schedule, not ctx["t"] -- see the module docstring.
 CHECKS = [
     ("1", "HIGH", "Circular effective date", None,
      lambda ctx: True if check_circular_effective_date(ctx["t"]) else None),
     # 2 and 3 are BLOCK (2026-12-22): only a BLOCK makes the script exit non-zero, so at HIGH a
     # draft with wrong rent arithmetic passed the gate.
     ("2", "BLOCK", "Rent-table row with no operative clause", None,
-     lambda ctx: True if check_rent_row_no_clause(ctx["raw"]) else None),
+     lambda ctx: check_rent_row_no_clause(ctx["raw"], _schedule(ctx)) or None),
     ("3", "BLOCK", "Rent arithmetic / compounding verified", None,
-     lambda ctx: check_rent_arithmetic(ctx["raw"]) or None),
+     lambda ctx: check_rent_arithmetic(ctx["raw"], _schedule(ctx)) or None),
     ("4", "BLOCK", "Party-consent completeness (M3b)", None,
      lambda ctx: True if check_party_consent(ctx["t"], ctx["m3b"]) else None),
     ("5", "BLOCK", "Security deposit disposition stated (M3b)", None,
@@ -494,7 +373,7 @@ def scan(path, m3b=False, m4=False, allow_tokens=False, state=None, overlay=None
     core_title = _docx_title(path) if meta["format"] == "docx" else ""
     is_template = "TEMPLATE" in os.path.basename(path).upper()
     combined = body + (f"\n{core_title}" if core_title else "")
-    ctx = {"t": norm(combined), "raw": body, "meta": meta, "core_title": core_title,
+    ctx = {"t": norm(combined), "raw": body, "path": path, "meta": meta, "core_title": core_title,
            "m3b": m3b, "m4": m4, "state": state, "overlay": overlay or {},
            "allow_tokens": allow_tokens or is_template}
 

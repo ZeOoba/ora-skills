@@ -86,7 +86,11 @@ schedule as a table (ORA's own corpus already does this for every escalating add
 3-column, Lease Year / Monthly / Annual). Hard requirements:
 
 - **Arithmetic verified programmatically** — `scripts/addendum_qc.py` check 3 recomputes every
-  row; any mismatch is a **BLOCK**.
+  row; any mismatch, or any rent row it cannot read, is a **BLOCK**.
+- **What a row shows:** monthly rent, plus the annual rent for a 12-month row or the period total for a
+  shorter one. A six-month row with a full annual figure is a BLOCK. Periods run on with no gap or overlap.
+- **State the escalation rate as a number** in the Base Rent clause (`3%`). State an option-year or other
+  reset rent, or an abatement, in a clause that names the period.
 - **Compounding, not simple**, unless the addendum expressly states otherwise. ORA's own
   practice is 3% compounding on the Lease-Year anniversary in every escalating deal reviewed —
   confirm the actual negotiated rate and basis before drafting, don't default silently.
@@ -172,13 +176,16 @@ lease form. Log each use to `memory/rules.md`.
 
 ## QC gate
 
-`scripts/addendum_qc.py` — reads `word/document.xml` directly (zip + regex, no `python-docx`
-dependency for scanning), following the same pattern as `lease-form-qc/scripts/lease_qc.py`.
+`scripts/addendum_qc.py` — reads `word/document.xml` directly (no `python-docx` dependency for
+scanning; `scripts/rent_schedule.py` reads the rent table by its cells and column headings), following the same pattern as `lease-form-qc/scripts/lease_qc.py`.
 Severity BLOCK / HIGH / MED / LOW; non-zero exit on any BLOCK. Never present a draft as ready
 with an open BLOCK.
 
 **Checks 2 and 3 stop the draft.** Correct the schedule or the operative clause and re-run. If check 3
-says it could not verify the table, write each period cell as `M/YYYY - M/YYYY` and re-run. The only
+says a row could not be verified, the message names the row and what to confirm; `M/YYYY - M/YYYY` is
+the safest period wording. These always block, because the script does not decide them: two different
+rates, simple or unstated increases, a total row, one row for several lease years under a rate,
+part-month proration, and rent tables that do not run on from one another. The only
 other way past either check is Gabriel's written waiver, recorded in the QC report with the reason.
 
 | # | Check | Severity |
@@ -274,7 +281,7 @@ paragraph the correct numbering/style rather than defaulting to Normal).
 
 ## Changelog
 
-- **v1.2.3 (2026-12-22):** QC checks 2 (row with no operative clause) and 3 (rent arithmetic) are now BLOCK in the script, the table and the text. At HIGH the script still exited 0, so a draft with wrong rent arithmetic passed the gate. The report now prints the reason under a failed check. M3b check numbers corrected. No tolerance, rounding rule or governor constant changed.
+- **v1.2.3 (2026-12-22):** QC checks 2 (row with no operative clause) and 3 (rent arithmetic) are now BLOCK in the script, the table and the text. At HIGH the script still exited 0, so a draft with wrong rent arithmetic passed the gate. The report now prints the reason under a failed check. M3b check numbers corrected. The rent table is now read by cell and column heading (`scripts/rent_schedule.py`): rows that were skipped as unreadable now block, as do gaps, overlaps, rent before the clause starts and a partial-year row with a full annual figure. Period-total stubs, per-SF columns, stated option resets and stated abatements no longer block. No tolerance, rounding rule or governor constant changed.
 - **v1.2.2 (2026-12-13):** Tenant names removed from script comments and the QC test fixtures (public repo). Builder output and QC results unchanged. No procedure, check, figure or governor constant changed.
 - **v1.2.1 (2026-11-14):** Wording only: dollar figures in the body now read "USD n" with no dollar sign before a digit, because a skill invoked with arguments has every dollar-digit sequence in its body replaced by an argument token (`tools/lint_skill_dollar_args.py`). No value, rule, threshold or constant changed.
 - **v1.2** (2026-11-08) — QC item 3 (rent arithmetic) escalation tolerance tightened (audit

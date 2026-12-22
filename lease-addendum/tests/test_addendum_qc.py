@@ -247,7 +247,7 @@ def _new_verdicts(path, m3b=False, m4=False, allow_tokens=False, state=None, ove
     core_title = addendum_qc._docx_title(path) if meta["format"] == "docx" else ""
     is_template = "TEMPLATE" in os.path.basename(path).upper()
     combined = body + (f"\n{core_title}" if core_title else "")
-    ctx = {"t": norm(combined), "raw": body, "meta": meta, "core_title": core_title,
+    ctx = {"t": norm(combined), "raw": body, "path": path, "meta": meta, "core_title": core_title,
            "m3b": m3b, "m4": m4, "state": state, "overlay": overlay or {},
            "allow_tokens": allow_tokens or is_template}
     out = {}
@@ -323,10 +323,10 @@ def _table_xml(rows):
     """rows: [(period_text, amount_a, amount_b), ...] -> <w:tbl> XML with each
     cell on its own <w:p>, matching a real ORA rent-schedule table."""
     trs = []
-    for period, a, b in rows:
+    for row in rows:
         cells = "".join(
             f'<w:tc><w:p><w:r><w:t xml:space="preserve">{_esc(c)}</w:t></w:r></w:p></w:tc>'
-            for c in (period, a, b)
+            for c in row
         )
         trs.append(f"<w:tr>{cells}</w:tr>")
     return f"<w:tbl>{''.join(trs)}</w:tbl>"
@@ -511,8 +511,10 @@ class TestRentTableParity(TempDirCase):
         old = _original_verdicts(path)
         new = _new_verdicts(path)
         self.assertEqual(old["2"], new["2"])
-        self.assertEqual(old["3"], new["3"])
-        self.assertFalse(new["3"])
+        # Deliberate divergence (2026-12-22): each six-month row carries a full annual figure, which
+        # the old check accepted.
+        self.assertFalse(old["3"])
+        self.assertTrue(new["3"])
 
 
 # --------------------------------------------------------------------------
@@ -946,7 +948,7 @@ class TestRentDefectsStopTheDraft(TempDirCase):
         self.assertIn("does not compound", out)
 
     def test_unreadable_rent_table_exits_one(self):
-        rows = [("Lease Year 1", "$1,000.00", "$12,000.00")]
+        rows = [("Initial term", "$1,000.00", "$12,000.00")]
         rc, out = self._run("noparse.docx", "Base Rent is as set forth in the rent schedule below.", rows)
         self.assertEqual(rc, 1, out)
         self.assertIn("could NOT be verified", out)
@@ -961,6 +963,164 @@ class TestRentDefectsStopTheDraft(TempDirCase):
         text = (SKILL / "SKILL.md").read_text(encoding="utf-8")
         documented = dict(re.findall(r"^\| (\d+) \| .*\| (BLOCK|HIGH|MED|LOW) \|$", text, re.M))
         self.assertEqual(documented, {c[0]: c[1] for c in addendum_qc.CHECKS})
+
+
+def _pdf(path, lines):
+    from reportlab.pdfgen import canvas
+    c = canvas.Canvas(str(path))
+    c.setFont("Courier", 8)
+    y = 800
+    for line in lines:
+        c.drawString(40, y, line)
+        y -= 12
+    c.save()
+    return str(path)
+
+
+class TestRentScheduleCases(TempDirCase):
+    """Every case from the 2026-12-22 independent review: A = a wrong schedule that exited 0,
+    B = a correct one that was blocked, C = related cases. Each runs through the command line.
+    (name, lead paragraph(s), table rows, expected check id or None for a pass, text in the output)"""
+
+    SCHED = "Base Rent shall be payable in accordance with the following schedule"
+    R3 = SCHED + ", escalating at 3.00% annually:"
+    HEAD = ("Lease Period", "Base Annual Rent", "Base Monthly Rent")
+    MHEAD = ("Lease Period", "Monthly Base Rent")
+    Y1, Y2 = ("1/2026-12/2026", "$12,000.00", "$1,000.00"), ("1/2027-12/2027", "$12,360.00", "$1,030.00")
+    Y3 = ("1/2028-12/2028", "$12,730.80", "$1,060.90")
+    BAD2 = ("1/2027-12/2027", "$18,000.00", "$1,500.00")
+    CAP = "Operating Costs shall not increase by more than 5% per year."
+    CASES = [
+        # A1: the rate wording was not recognised
+        ("A1 with 3% annual increases", SCHED + ", with 3% annual increases:", [HEAD, Y1, BAD2], "3", "does not compound"),
+        ("A1 3% per annum, compounded", SCHED + ", at 3% per annum, compounded:", [HEAD, Y1, BAD2], "3", "does not compound"),
+        ("A1 rate in words", SCHED + ", increasing three percent annually:", [HEAD, Y1, BAD2], "3", "could NOT be verified"),
+        # A2: rows that did not parse were skipped
+        ("A2 Lease Year label", R3, [HEAD, Y1, Y2, ("Lease Year 3", "$19,000.00", "$1,060.90")], "3", "Lease Year 3"),
+        ("A2 month-name label", R3, [HEAD, ("January 2026 - December 2026", "$12,000.00", "$1,000.00"),
+                                     ("January 2027 - December 2027", "$18,000.00", "$1,500.00")], "3", "January 2027"),
+        ("A2 full-date label", R3, [HEAD, ("1/1/2026-12/31/2026", "$12,000.00", "$1,000.00"),
+                                    ("1/1/2027-12/31/2027", "$18,000.00", "$1,500.00")], "3", "1/1/2027"),
+        ("A2 whole-dollar amounts", R3, [HEAD, Y1, ("1/2027-12/2027", "$18,000", "$1,500")], "3", "does not compound"),
+        ("A2 space after dollar sign", R3, [HEAD, Y1, Y2, ("1/2028-12/2028", "$ 13,730.80", "$ 1,060.90")], "3", "1/2028"),
+        ("A2 unreadable label", R3, [HEAD, Y1, ("Second period", "$12,360.00", "$1,030.00")], "3", "could NOT be verified"),
+        ("A2 unreadable amount", R3, [HEAD, Y1, ("1/2027-12/2027", "$12.360,00", "$1,030.00")], "3", "could NOT be verified"),
+        ("A2 amount to be decided", R3, [HEAD, Y1, ("1/2027-12/2027", "TBD", "TBD")], "3", "could NOT be verified"),
+        # A3
+        ("A3 nothing parses, words absent", "Base Rent is payable as follows.",
+         [("Term", "Annual Rent", "Monthly Rent"), ("First period", "$12,000.00", "$1,500.00")], "3", "could NOT be verified"),
+        ("A3 monthly-only wrong step", R3, [MHEAD, ("1/2026-12/2026", "$1,000.00"), ("1/2027-12/2027", "$1,500.00")], "3", "does not compound"),
+        ("A3 single stub row, no clause", "The parties amend the Prime Lease.", [HEAD, ("7/2026-9/2026", "$3,000.00", "$1,000.00")], "2", "no clause binds"),
+        ("A3 Lease Year table, no clause", "The parties amend the Prime Lease.", [HEAD, ("Lease Year 1", "$12,000.00", "$1,000.00")], "2", "no clause binds"),
+        ("A3 stub before the clause starts", "Commencing October 1, 2026, " + R3,
+         [HEAD, ("7/2026-9/2026", "$3,000.00", "$1,000.00"), ("10/2026-9/2027", "$12,000.00", "$1,000.00")], "2", "starts before the rent clause"),
+        ("A3 gap", R3, [HEAD, Y1, ("3/2027-2/2028", "$12,360.00", "$1,030.00")], "3", "gap, overlap"),
+        ("A3 overlap", R3, [HEAD, Y1, ("12/2026-11/2027", "$12,360.00", "$1,030.00")], "3", "gap, overlap"),
+        ("A3 lease year skipped", R3, [HEAD, ("Lease Year 1", "$12,000.00", "$1,000.00"), ("Lease Year 3", "$12,360.00", "$1,030.00")], "3", "gap, overlap"),
+        ("A3 six months, full annual figure", SCHED + ":", [HEAD, ("1/2026-6/2026", "$12,000.00", "$1,000.00")], "3", "full 12-month figure"),
+        # B: correct schedules
+        ("B per-SF column before monthly", R3, [("Period", "Per SF", "Monthly Rent", "Annual Rent"),
+            ("1/2026-12/2026", "$12.00", "$1,000.00", "$12,000.00"), ("1/2027-12/2027", "$12.36", "$1,030.00", "$12,360.00")], None, ""),
+        ("B stub shows period total", R3, [HEAD, ("10/2025-12/2025", "$3,000.00", "$1,000.00"), Y1, Y2], None, ""),
+        ("B abatement row", ["Base Rent is abated for January and February 2026.", R3],
+         [HEAD, ("1/2026-2/2026", "$0.00", "$0.00"), ("3/2026-12/2026", "$10,000.00", "$1,000.00"), Y2], None, ""),
+        ("B option year reset", [R3, "Base Rent for the option term commencing January 1, 2028 shall be $1,200.00 per month."],
+         [HEAD, Y1, Y2, ("Option: 1/2028-12/2028", "$14,400.00", "$1,200.00")], None, ""),
+        ("B flat rent near a cost cap", [CAP, SCHED + ":", CAP], [HEAD, Y1, ("1/2027-12/2027", "$12,000.00", "$1,000.00")], None, ""),
+        ("B flat rent, cap in the same sentence", SCHED + ", and Operating Costs shall not increase by more than 5% per year.",
+         [HEAD, Y1, ("1/2027-12/2027", "$12,000.00", "$1,000.00")], None, ""),
+        ("B existing schedule unchanged", "The existing rent schedule in the Prime Lease is unchanged.", None, None, ""),
+        ("B interest on late rent", [R3, "Rent not paid when due bears interest at 18% per annum."], [HEAD, Y1, Y2], None, ""),
+        ("C schedule typed inside a clause cell", R3, [("Base Rent", "1/2026-12/2026 $1,000.00 $12,000.00\n1/2027-12/2027 "
+            "$1,500.00 $18,000.00 as agreed by the parties to this lease")], "3", "could NOT be verified"),
+        ("C one row for two years under a rate", R3, [HEAD, ("1/2026-12/2027", "$12,000.00", "$1,000.00")], "3", "one row per lease year"),
+        ("C simple increase", SCHED + ", increasing 3% annually, not compounded:", [HEAD, Y1, Y2], "3", "non-compounding"),
+        # C: the same readings must not open a new hole
+        ("C month-name labels, correct", R3, [HEAD, ("January 2026 - December 2026", "$12,000", "$1,000"),
+                                              ("January 2027 - December 2027", "$ 12,360.00", "$ 1,030.00")], None, ""),
+        ("C lease years, correct", R3, [HEAD, ("Lease Year 1", "$12,000.00", "$1,000.00"), ("Lease Year 2", "$12,360.00", "$1,030.00")], None, ""),
+        ("C monthly only, correct", R3, [MHEAD, ("1/2026-12/2026", "$1,000.00"), ("1/2027-12/2027", "$1,030.00")], None, ""),
+        ("C zero row, nothing abated", R3, [HEAD, ("1/2026-2/2026", "$0.00", "$0.00"), ("3/2026-12/2026", "$10,000.00", "$1,000.00")], "3", "no clause abates"),
+        ("C option reset not stated", R3, [HEAD, Y1, Y2, ("Option: 1/2028-12/2028", "$14,400.00", "$1,200.00")], "3", "does not compound"),
+        ("C per-SF column wrong", R3, [("Period", "Per SF", "Monthly Rent", "Annual Rent"),
+            ("1/2026-12/2026", "$12.00", "$1,000.00", "$12,000.00"), ("1/2027-12/2027", "$14.00", "$1,030.00", "$12,360.00")], "3", "per-SF"),
+        ("C missed increase", R3, [HEAD, Y1, Y2, ("1/2028-12/2028", "$12,360.00", "$1,030.00")], "3", "does not compound"),
+        ("C steps with no rate", SCHED + ":", [HEAD, Y1, BAD2], "3", "no escalation rate"),
+        ("C two rates", SCHED + ", escalating at 3% annually. Base Rent shall increase by 4% annually in the option term.", [HEAD, Y1, Y2], "3", "which rate"),
+        ("C unclear rate subject", SCHED + ". Base Rent, exclusive of Operating Costs, shall increase by 3% annually.",
+         [HEAD, Y1, ("1/2027-12/2027", "$12,000.00", "$1,000.00")], "3", "which rate"),
+        ("C schedule named but missing", "Base Rent is payable as set forth in the rent schedule below.", None, "3", "could NOT be verified"),
+        ("C clause rent differs from row 1", "Commencing January 1, 2026, Base Rent is $1,100.00 per month. " + R3, [HEAD, Y1, Y2], "3", "rent clause for that start date"),
+        ("C annual and monthly swapped", R3, [HEAD, ("1/2026-12/2026", "$1,000.00", "$12,000.00")], "3", "not $1,000.00"),
+        ("C total row", R3, [HEAD, Y1, Y2, ("Total", "$24,360.00", "")], "3", "could NOT be verified"),
+        ("C cost table is not rent", [R3], [("Estimated Operating Costs", "Annual", "Monthly"), ("2026", "$6,000.00", "$700.00")], None, ""),
+    ]
+
+    def _check(self, path, check, text):
+        rc, out = run_cli(path)
+        self.assertEqual(rc, 1 if check else 0, out)
+        if check:
+            self.assertRegex(out, rf"\[BLOCK\] {check} ")
+            self.assertIn(text, out)
+
+    def test_docx_cases(self):
+        for i, (name, lead, rows, check, text) in enumerate(self.CASES):
+            with self.subTest(name):
+                paras = [lead] if isinstance(lead, str) else lead
+                if name == "C cost table is not rent":        # beside a correct rent schedule
+                    path = make_docx(self.tmp / f"{i}.docx", [
+                        "Tenant pays the estimated costs below.", *TestRentDefectsStopTheDraft.OTHER], table_rows=rows)
+                else:
+                    path = make_docx(self.tmp / f"{i}.docx", [*paras, *TestRentDefectsStopTheDraft.OTHER], table_rows=rows)
+                self._check(path, check, text)
+
+    BUILD = {"ordinal": "Second", "landlord_entity": "Sample Landlord LLC", "tenant_entity": "Sample Tenant LLC",
+             "tenant_party_recital": "Sample Tenant LLC", "premises_address": "1 Sample Road, Columbus, Ohio 43000",
+             "prime_lease_date": "January 1, 2023", "prior_addenda": [{"ordinal": "First", "date": "January 1, 2024"}],
+             "new_termination_date": "September 30, 2029", "landlord_signatory": "Sample Signatory", "property_state": "Ohio"}
+    RENT = {"new_rate_start": "October 1, 2026", "annual": "$12,000.00", "monthly": "$1,000.00",
+            "escalation_start": "October 1, 2027", "escalation_rate": "3.00%"}
+    B1, B2 = ("10/2026 - 9/2027", "$12,000.00", "$1,000.00"), ("10/2027 - 9/2028", "$12,360.00", "$1,030.00")
+    STUB = {"start": "July 1, 2026", "end": "September 30, 2026", "amount": "$950.00"}
+    BUILDER_CASES = [
+        ("A1 builder, wrong second year", {}, [B1, ("10/2027 - 9/2028", "$18,000.00", "$1,500.00")], "3", "does not compound"),
+        ("A3 builder, stub row without a stub clause", {}, [("7/2026 - 9/2026", "$2,850.00", "$950.00"), B1, B2], "2", "starts before the rent clause"),
+        ("A3 builder, stub shows an annual figure", {"stub_period": STUB}, [("7/2026 - 9/2026", "$11,400.00", "$950.00"), B1, B2], "3", "full 12-month figure"),
+        ("C builder, stub differs from its clause", {"stub_period": STUB}, [("7/2026 - 9/2026", "$2,700.00", "$900.00"), B1, B2], "3", "rent clause for that start date"),
+        ("C builder, no table", {}, None, "3", "could NOT be verified"),
+        ("B builder, correct", {}, [B1, B2, ("10/2028 - 9/2029", "$12,730.80", "$1,060.90")], None, ""),
+        ("B builder, correct with stub", {"stub_period": STUB}, [("7/2026 - 9/2026", "$2,850.00", "$950.00"), B1, B2], None, ""),
+        ("C builder, first increase due later", {"escalation_start": "October 1, 2028"},
+         [B1, ("10/2027 - 9/2028", "$12,000.00", "$1,000.00"), ("10/2028 - 9/2029", "$12,360.00", "$1,030.00")], None, ""),
+    ]
+
+    def test_builder_cases(self):
+        import build_addendum_docx
+        for i, (name, rent, rows, check, text) in enumerate(self.BUILDER_CASES):
+            with self.subTest(name):
+                cfg = dict(self.BUILD, rent=dict(self.RENT, **rent, **({"schedule": rows} if rows else {})))
+                self._check(build_addendum_docx.build_addendum(cfg, str(self.tmp / f"b{i}.docx")), check, text)
+
+    PDF_CASES = [
+        ("A3 PDF, wrong step", ["1/2026-12/2026       $12,000.00        $1,000.00", "1/2027-12/2027       $18,000.00        $1,500.00"], "3", "does not compound"),
+        ("A3 PDF, wrong x12", ["1/2026-12/2026       $13,000.00        $1,000.00"], "3", "a month x 12"),
+        ("A2 PDF, unreadable label", ["1/2026-12/2026       $12,000.00        $1,000.00", "Year two rent        $18,000.00        $1,500.00"], "3", "could NOT be verified"),
+        ("B PDF, correct", ["1/2026-12/2026       $12,000.00        $1,000.00", "1/2027-12/2027       $12,360.00        $1,030.00"], None, ""),
+    ]
+
+    @unittest.skipUnless(shutil.which("pdftotext"), "pdftotext not installed")
+    def test_pdf_cases(self):
+        import textwrap
+        prose = [x for p in (self.R3, None, *TestRentDefectsStopTheDraft.OTHER, _FILLER) if p for x in [*textwrap.wrap(p, 95), ""]]
+        for i, (name, rows, check, text) in enumerate(self.PDF_CASES):
+            with self.subTest(name):
+                self._check(_pdf(self.tmp / f"p{i}.pdf", [*prose, "Lease Period         Base Annual Rent  Base Monthly Rent", *rows]), check, text)
+
+    def test_typed_paragraph_schedule(self):
+        for name, second, check in (("right", "$12,360.00\t$1,030.00", None), ("wrong", "$18,000.00\t$1,500.00", "3")):
+            with self.subTest(name):
+                self._check(make_docx(self.tmp / f"{name}.docx", [self.R3, "1/2026-12/2026\t$12,000.00\t$1,000.00",
+                            "1/2027-12/2027\t" + second, *TestRentDefectsStopTheDraft.OTHER]), check, "does not compound")
 
 
 class TestFullParitySweep(TempDirCase):
