@@ -3,7 +3,7 @@ name: daily-brief
 description: "Use for ORA's daily morning intelligence brief: CRE news, industrial transactions, rates, portfolio watch, ops tip, reading list, regulatory watch, competitive intelligence. Triggers: Daily Brief, News, morning brief, CRE news, what should I know today."
 ---
 
-# Daily Brief (v2.20)
+# Daily Brief (v2.21)
 
 ## BODY TRIGGERS
 
@@ -79,7 +79,7 @@ Before generating any brief content, run this 60-second integrity probe. The che
      - `powershell -ExecutionPolicy Bypass -File "C:\Users\Owner\.claude\scheduled-tasks\_shared\send-via-outlook.ps1" -To "ggoldberg@oxfordra.net" -Subject "[ALERT] Tenant DB schema integrity failure — [today's date]" -BodyFile "<path to HTML body file>" -BodyFormat html`
      - No cc. Alerts are automated outputs → ggoldberg@oxfordra.net ONLY (routing canon 2026-06-10; the cc-Eric exception applies solely to the Daily Brief email itself).
      - Body: HTML with error code/message, request ID, timestamp, missing-property names if applicable, and recommendation to inspect Notion UI.
-     - On non-zero exit: retry once, then record the send failure in the Step A Notion comment — do NOT halt the brief.
+     - On non-zero exit: never run the send again (the script does any safe retry itself); on exit 7 leave ONE unsent Outlook draft per `C:\Users\Owner\.claude\scheduled-tasks\_shared\EMAIL_DELIVERY.md` Step 4. Record the send failure in the Step A Notion comment — do NOT halt the brief.
    - **Step C:** Continue with the brief. Section 4b/4c will use the graceful-degradation pattern (Patch 4) automatically. Sections 1, 2, 3, 5, 6, 7, 8, 9 are unaffected.
 
 4. **Idempotency:** This probe runs every brief cycle. If the same failure recurs across multiple days, the daily emails will repeat — that is intentional. Suppress duplicate-day comments on the Operations Hub by checking for an existing same-day integrity-failure comment before posting (skip if already present).
@@ -409,8 +409,8 @@ Minimum 3 items; maximum 6. Prioritize items requiring action within 72 hours. I
 - When running as a scheduled task: send the HTML brief via Outlook COM — the SOLE send path (v2.5, 2026-06-11):
   1. Write the full HTML brief to a temp file (avoids command-line length limits and quoting issues).
   2. Desktop Commander `start_process`: `powershell -ExecutionPolicy Bypass -File "C:\Users\Owner\.claude\scheduled-tasks\_shared\send-via-outlook.ps1" -To "ggoldberg@oxfordra.net" -Cc "egoldberg@oxfordra.net" -Subject "ORA Daily Brief — [DAY, MONTH DATE YEAR]" -BodyFile "<temp file path>" -BodyFormat html`
-  3. The Daily Brief is the SOLE sanctioned cc to egoldberg@oxfordra.net (routing canon 2026-06-10). Every other automated output goes to ggoldberg@oxfordra.net only.
-  4. Exit codes: 0 = sent; non-zero → retry once, then flag the failure loudly in the Notion completion row (the automation-health-monitor producer-beacon check catches silent sends) — do NOT halt.
+  3. The Daily Brief is the SOLE sanctioned cc to egoldberg@oxfordra.net (routing canon 2026-06-10). The Weekly Principal Digest goes to egoldberg@oxfordra.net with ggoldberg@oxfordra.net cc'd (CLAUDE.md v4.0). Every other automated output goes to ggoldberg@oxfordra.net only.
+  4. Exit codes: 0 = sent; non-zero → never run the send again (the script does any safe retry itself); on exit 7 leave ONE unsent Outlook draft per `C:\Users\Owner\.claude\scheduled-tasks\_shared\EMAIL_DELIVERY.md` Step 4. Flag the failure loudly in the Notion completion row (the automation-health-monitor producer-beacon check catches silent sends) — do NOT halt.
 
 - **Routing (effective 2026-06-11):** Composio was fully RETIRED on 2026-06-11 (connector removed — there is NO Composio fallback). Rube EOL 2026-05-15; Gmail is disabled on the tenant. Outlook COM via `send-via-outlook.ps1` is the only send mechanism. Any remaining `OUTLOOK_SEND_EMAIL`, `COMPOSIO_*`, or `RUBE_*` invocation will hard-fail and must be migrated to the COM script.
 
@@ -422,12 +422,13 @@ Minimum 3 items; maximum 6. Prioritize items requiring action within 72 hours. I
 
 **Per-entry length cap (same pass):** cap each full inline entry at **~2,000 characters** — the count cap alone bounds how many entries are inline, never how large each is. Measured 2026-09-11: this skill's three entries run 290–944 chars, so the cap fits with headroom. An entry that would exceed it states its finding and verdict inline and cites `versions/` for the detail. This skill was flagged (R25-7) as the #3 realized-cost skill in the environment (146,039 word-loads) with no growth-bound mechanism at all — documentation discipline only, no news-filter, transaction-screen, or workflow logic changed.
 
+- **v2.21 (2026-12-22, Gabriel-directed, exit 7 draft rule):** Both email steps stop telling the run to resend: the send script retries internal mail itself and returns exit 7, after which the run leaves one unsent draft. Routing names the Weekly Principal Digest beside the Daily Brief. No source, news or schedule logic changed. Per the 6-entry rule, v2.17 compressed; full text in new `versions/CHANGELOG-v2.17.md`. No scored or governor constant changed.
 - **v2.20 (2026-12-22, Gabriel-directed, silent-link warning):** 4e reads the expected feeds from `~/.ora-private/cross-repo/links.json` and prints `SILENT, no status file` for a live link that has written nothing. Before, a missing status folder made 4e disappear without comment. Local files only; no source, delivery or news logic changed. Per the 6-entry rule, v2.16 compressed; full text in new `versions/CHANGELOG-v2.16.md`. No scored or governor constant changed.
 - **v2.19 (2026-12-18, cross-repo status feed item 6):** Section 4 gains 4e, one line per cross-repo data feed read from the importers' status files under `~/.ora-private/status/` (fresh, STALE N days, errors, or not readable from this surface). Local files only, no source or delivery logic changed. Per the 6-entry rule, v2.15 compressed; full text in new `versions/CHANGELOG-v2.15.md`. No scored or governor constant changed.
 - **v2.18.1 (2026-12-13):** Tenant names in the incident history and changelog files replaced with Tenant A/B/C (public repo). No procedure, check, figure or governor constant changed.
 - **v2.18 (2026-11-25):** Section 4 data-vintage banner: snapshot-sourced items older than 45 days (or with no readable date) get a STALE DATA line and per-row tags. Root incident: a paid-off note still shown as maturing from months-old snapshot data. No source list, routing or delivery logic changed.
 - **v2.17.1 (2026-11-14):** Wording only: dollar figures in the body now read "USD n" with no dollar sign before a digit, because a skill invoked with arguments has every dollar-digit sequence in its body replaced by an argument token (`tools/lint_skill_dollar_args.py`). No value, rule, threshold or constant changed.
-- **v2.17 (2026-09-29):** Parity — Chicago–Greater Cook County IL added to Sections 1-2 geographic scope (target-markets.json v1.11; acquisition-underwriting v4.25). No source list, filter, screening or delivery logic changed. (Numbered v2.17 on merge: v2.16 was taken by the 2026-09-30 token pass.)
+- **v2.17 (2026-09-29):** Parity: Chicago–Greater Cook County IL added to Sections 1-2 geographic scope. Full text: `versions/CHANGELOG-v2.17.md`.
 - **v2.16 (2026-09-30, ora-setup-audit token pass, Gabriel-directed):** Doc-only. Full text: `versions/CHANGELOG-v2.16.md`.
 - **v2.15 (2026-09-22, /insights sweep item 5):** Three output rules: run date computed once, Section 3 FRED CSVs parsed locally, Notion create-pages title search before any retry. Full text: `versions/CHANGELOG-v2.15.md`.
 - **v2.14 (2026-09-19):** Fixed, live-tested source list for Sections 1, 2, 7 and 9. Full text: `versions/CHANGELOG-v2.14.md`.

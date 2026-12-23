@@ -3,7 +3,7 @@ name: "outlook-calendar-sync"
 description: "Use to add or refresh dated items (deadlines, to-dos, hearings) on Gabriel's Outlook calendar via desktop Outlook COM when the M365 connector cannot write calendar events."
 ---
 
-# Outlook calendar sync (COM) (v1.1)
+# Outlook calendar sync (COM) (v1.2)
 
 Writes events to the default Outlook calendar of ggoldberg@oxfordra.net through the desktop Outlook COM object, on the linked Windows computer. Use it when the user says: add this to my calendar, sync the dashboard dates, put these deadlines on my calendar. The M365 connector's outlook_create_event fails with a missing Calendars.ReadWrite scope until an admin grants consent; try it first only if the user says consent was granted, otherwise go straight to COM.
 
@@ -77,7 +77,7 @@ foreach ($k in $byKey.Keys) { if (-not $seen[$k]) { "STALE (not in file, left in
 ```
 
 ## Scheduled sync (do not self-register)
-A recurring sync needs Outlook desktop open and a session that can read the dashboard's todo and timeline data. Register it ONLY through the create_scheduled_task MCP in a supervised session on the target surface (never splice scheduled-tasks.json). Task prompt: read the dashboard's current todo and timeline datasets, rebuild the events JSON with the grouping rule above, run the script with -WhatIf then for real, and report created/updated/stale counts to ggoldberg@oxfordra.net via send-via-outlook.ps1 (retry once on a non-zero exit, then flag loudly). Propose a weekday 7:30 am cadence and let the user choose. Confirm before first registration that the chosen surface can read the dashboard data; if it cannot, the task must read a JSON export instead.
+A recurring sync needs Outlook desktop open and a session that can read the dashboard's todo and timeline data. Register it ONLY through the create_scheduled_task MCP in a supervised session on the target surface (never splice scheduled-tasks.json). Task prompt: read the dashboard's current todo and timeline datasets, rebuild the events JSON with the grouping rule above, run the script with -WhatIf then for real, and report created/updated/stale counts to ggoldberg@oxfordra.net via send-via-outlook.ps1 (on a non-zero exit, never run the send again (the script does any safe retry itself); on exit 7 leave ONE unsent Outlook draft per `C:\Users\Owner\.claude\scheduled-tasks\_shared\EMAIL_DELIVERY.md` Step 4, and flag loudly). Propose a weekday 7:30 am cadence and let the user choose. Confirm before first registration that the chosen surface can read the dashboard data; if it cannot, the task must read a JSON export instead.
 
 ## Boundaries
 - Calendar writes only; no invites, no email to counterparties.
@@ -86,5 +86,6 @@ A recurring sync needs Outlook desktop open and a session that can read the dash
 - Mark any estimated date [FORECAST] in the body.
 
 ## Changelog
+- v1.2: the recurring-sync task prompt no longer resends its report email on failure; on exit 7 it leaves one unsent draft (`EMAIL_DELIVERY.md` Step 4).
 - v1.1: UPDATE now detects and applies changes to `busy` (BusyStatus), `loc` (Location) and `allday`; previously a change to any of them in the events file was silently ignored (the change check compared subject, start, end and body only, and BusyStatus was never reapplied). Added this version marker and changelog.
 - v1.0: captured verbatim from the Cowork runtime cache (ora-skills #158).
