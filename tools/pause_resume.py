@@ -184,7 +184,10 @@ STEPS:
    sole send path) to ggoldberg@oxfordra.net ONLY (no cc). Subject: "{fleet_label}
    routine fleet resumed (paused {pause_date} → {fire_date})". Body: ids
    re-enabled, any not-found/skipped ids, any that failed to flip after retry.
-   On COM send failure: retry once; if it still fails, do not halt.
+   On a non-zero exit, never run the send again: the script does any safe
+   retry itself. On exit 7, leave ONE unsent Outlook draft as EMAIL_DELIVERY.md Step 4
+   (same _shared folder) describes. On any failure, flag it as that step says and
+   do not halt.
 8. Do not fabricate any result. If list_scheduled_tasks or update_scheduled_task
    calls are unavailable in this session, stop and note that plainly (Rule 1).
 """
