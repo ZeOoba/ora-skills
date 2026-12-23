@@ -228,6 +228,159 @@ class ClassifySkill(FixtureTestCase):
         self.assertNotIn('scripts/shared.py', [rel for rel, _ in per_file])
 
 
+class RemovedOrRenamedInRepo(FixtureTestCase):
+    """A cache-only file whose content HEAD's own history holds at that path was removed or
+    renamed in the repo after the install. Nothing is unique to the cache.
+
+    WHY (2026-12-22): a PR renamed one reference file in two skills. Both read REPO-MISSING
+    ("no counterpart on any branch"), and the printed remedy was to commit the old file --
+    which would have put back text the rename PR had just generalised. capture_runtime_cache
+    acts on that verdict unattended."""
+
+    def setUp(self):
+        super().setUp()
+        _commit(self.repo, 'demo-skill/SKILL.md', 'name: demo-skill\n', 'init')
+        _commit(self.repo, 'demo-skill/references/old.md', 'body v1\n', 'add old.md')
+        _commit(self.repo, 'demo-skill/references/old.md', 'body v2\n', 'edit old.md')
+        _git(self.repo, 'mv', 'demo-skill/references/old.md', 'demo-skill/references/new.md')
+        _write(self.repo / 'demo-skill' / 'references' / 'new.md', 'body v3, generalised\n')
+        _git(self.repo, 'add', 'demo-skill/references/new.md')
+        _git(self.repo, 'commit', '-q', '-m', 'rename old.md to new.md')
+        _write(self.cache / 'demo-skill' / 'SKILL.md', 'name: demo-skill\n')
+
+    def _classify(self, body):
+        _write(self.cache / 'demo-skill' / 'references' / 'old.md', body)
+        return rfc.classify_skill('demo-skill', self.repo, self.cache)
+
+    def test_last_version_before_the_rename_is_repo_ahead(self):
+        verdict, per_file = self._classify('body v2\n')
+        self.assertEqual(verdict, 'REPO-AHEAD')
+        self.assertIn(('references/old.md', 'REPO-AHEAD'), per_file)
+
+    def test_an_older_version_is_repo_ahead_too(self):
+        self.assertEqual(self._classify('body v1\n')[0], 'REPO-AHEAD')
+
+    def test_an_edit_made_after_the_install_is_still_a_finding(self):
+        # The dangerous direction: a platform-side edit to a file the repo has since
+        # renamed is the only copy of that edit, and must keep alarming.
+        verdict, per_file = self._classify('body v2 plus a platform-side edit\n')
+        self.assertEqual(verdict, 'REPO-MISSING')
+        self.assertIn(('references/old.md', 'REPO-MISSING'), per_file)
+
+    def test_content_only_on_an_unmerged_branch_is_still_a_finding(self):
+        _git(self.repo, 'checkout', '-q', '-b', 'feat/x')
+        _commit(self.repo, 'demo-skill/references/old.md', 'branch-only body\n', 'branch')
+        _git(self.repo, 'checkout', '-q', 'main')
+        self.assertEqual(self._classify('branch-only body\n')[0], 'REPO-MISSING')
+
+    def test_known_content_under_a_name_never_committed_is_still_a_finding(self):
+        # History is matched per PATH: a file the repo never shipped at this path stays
+        # visible even when its body equals some other committed file.
+        _write(self.cache / 'demo-skill' / 'references' / 'copy.md', 'body v2\n')
+        self.assertEqual(rfc.classify_skill('demo-skill', self.repo, self.cache)[0],
+                         'REPO-MISSING')
+
+    def test_a_real_edit_in_the_same_skill_is_not_hidden(self):
+        _write(self.cache / 'demo-skill' / 'SKILL.md', 'name: demo-skill\nedited\n')
+        self.assertEqual(self._classify('body v2\n')[0], 'CACHE-AHEAD')
+
+    def test_shallow_clone_cannot_prove_removal(self):
+        # No usable history: keep the finding rather than guess it away.
+        with mock.patch.object(rfc, '_file_history_hashes', return_value=(None, None)):
+            self.assertEqual(self._classify('body v2\n')[0], 'REPO-MISSING')
+
+    def test_strict_sweep_passes_and_names_the_leftover(self):
+        import contextlib
+        import io
+        self._classify('body v2\n')
+        ledger, rescue_dir = self.tmp / 'ledger.md', self.tmp / 'rescue'
+        out, err = io.StringIO(), io.StringIO()
+        with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+            code = rfc.run(False, repo_root=self.repo, cache_root=self.cache,
+                           ledger_path=ledger, rescue_dir=rescue_dir, strict=True)
+        self.assertEqual(code, 0)
+        self.assertNotIn('!! REPO-FIRST', err.getvalue())
+        self.assertIn('demo-skill/references/old.md', out.getvalue())
+        self.assertIn('Do not commit', out.getvalue())
+        self.assertFalse(ledger.is_file())
+        self.assertFalse(rescue_dir.exists())
+
+    def test_capture_does_not_pick_it_up(self):
+        import capture_runtime_cache as crc
+        self.assertEqual(crc.files_to_capture(self._classify('body v2\n')[1]), [])
+
+    def test_mirror_sync_still_treats_the_skill_as_writable(self):
+        import sync_appdata_mirror as sam
+        self._classify('body v2\n')
+        self.assertIn(sam.cache_verdict('demo-skill', self.repo, self.cache / 'demo-skill'),
+                      sam.WRITABLE_VERDICTS)
+
+
+class TrailingNulHistory(FixtureTestCase):
+    """A zip container (.docx, .xlsx) ends in NUL bytes: its end record closes with a zero
+    comment length. _hash_file strips trailing NULs from the repo and cache copies, so the
+    history side must too, or no older version can ever match.
+
+    WHY (2026-12-22): two .docx templates sat one commit behind and read CACHE-AHEAD
+    ("never committed on ANY branch") although git held both byte for byte."""
+
+    REL = 'demo-skill/scripts/fixtures/t.docx'
+    V1 = b'PK\x05\x06\xff\xfe one' + b'\x00' * 4
+    V2 = b'PK\x05\x06\xff\xfe two' + b'\x00' * 4
+
+    def _commit_bytes(self, data, message, repo=None):
+        repo = repo or self.repo
+        p = repo / self.REL
+        p.parent.mkdir(parents=True, exist_ok=True)
+        p.write_bytes(data)
+        _git(repo, 'add', self.REL)
+        _git(repo, 'commit', '-q', '-m', message)
+
+    def _cache_bytes(self, data):
+        p = self.cache / self.REL
+        p.parent.mkdir(parents=True, exist_ok=True)
+        p.write_bytes(data)
+
+    def setUp(self):
+        super().setUp()
+        _commit(self.repo, 'demo-skill/SKILL.md', 'name: demo-skill\n', 'init')
+        _write(self.cache / 'demo-skill' / 'SKILL.md', 'name: demo-skill\n')
+        self._commit_bytes(self.V1, 'template v1')
+
+    def _verdict(self):
+        return rfc.classify_skill('demo-skill', self.repo, self.cache)[0]
+
+    def test_an_older_docx_is_repo_ahead(self):
+        self._commit_bytes(self.V2, 'template v2')
+        self._cache_bytes(self.V1)
+        self.assertEqual(self._verdict(), 'REPO-AHEAD')
+
+    def test_a_padded_older_docx_is_repo_ahead(self):
+        self._commit_bytes(self.V2, 'template v2')
+        self._cache_bytes(self.V1 + b'\x00' * 512)
+        self.assertEqual(self._verdict(), 'REPO-AHEAD')
+
+    def test_an_edited_docx_is_still_cache_ahead(self):
+        self._commit_bytes(self.V2, 'template v2')
+        self._cache_bytes(b'PK\x05\x06\xff\xfe edited' + b'\x00' * 4)
+        self.assertEqual(self._verdict(), 'CACHE-AHEAD')
+
+    def test_a_docx_from_an_unmerged_branch_is_divergent_not_cache_ahead(self):
+        _git(self.repo, 'checkout', '-q', '-b', 'feat/x')
+        self._commit_bytes(self.V2, 'branch template')
+        _git(self.repo, 'checkout', '-q', 'main')
+        self._cache_bytes(self.V2)
+        self.assertEqual(self._verdict(), 'DIVERGENT')
+
+    def test_a_docx_merged_only_on_origin_is_main_behind(self):
+        _git(self.repo, 'checkout', '-q', '-b', 'remote-main')
+        self._commit_bytes(self.V2, 'merged on GitHub')
+        _git(self.repo, 'update-ref', 'refs/remotes/origin/main', 'HEAD')
+        _git(self.repo, 'checkout', '-q', 'main')
+        self._cache_bytes(self.V2)
+        self.assertEqual(self._verdict(), rfc.MAIN_BEHIND)
+
+
 class RecordLedger(FixtureTestCase):
     """The durable STORE_AHEAD_OF_REPO ledger — the reverse-direction companion to
     _staging/PENDING_REIMPORT.md that never existed before, which is why both
@@ -737,10 +890,12 @@ class MainBehindOrigin(unittest.TestCase):
         _write(self.tmp / 'loose.md', 'x\n')
         self.assertIsNone(rfc._divergent_provenance(self.tmp / 'nope', self.tmp / 'loose.md'))
 
-    def test_file_deleted_by_already_merged_pr_stays_repo_missing(self):
+    def test_file_deleted_by_already_merged_pr_is_repo_ahead(self):
         # Review finding 2026-09-17: matching ALL of origin/main's history relabeled a
         # stale cache-only file as MAIN-BEHIND-ORIGIN even with local main fully caught
-        # up -- masking a real REPO-MISSING forever (catch_up_main.py would be a NOOP).
+        # up, naming a remedy (catch_up_main.py) that would be a NOOP. It must never be
+        # that. Until 2026-12-23 it stayed REPO-MISSING instead, whose remedy ("commit it
+        # to the repo") re-adds what the PR removed; REPO-AHEAD names the real one.
         _commit(self.seed, 'demo-skill/scripts/old.py', 'old\n', 'add old.py (#98)')
         _git(self.seed, 'rm', '-q', 'demo-skill/scripts/old.py')
         _git(self.seed, 'commit', '-q', '-m', 'remove old.py (#99)')
@@ -752,8 +907,8 @@ class MainBehindOrigin(unittest.TestCase):
 
         verdict, per_file = rfc.classify_skill('demo-skill', self.repo, self.cache)
 
-        self.assertEqual(verdict, 'REPO-MISSING')
-        self.assertIn(('scripts/old.py', 'REPO-MISSING'), per_file)
+        self.assertEqual(verdict, 'REPO-AHEAD')
+        self.assertIn(('scripts/old.py', 'REPO-AHEAD'), per_file)
 
     def test_sweep_fetch_never_prompts_for_credentials(self):
         with mock.patch.object(rfc.subprocess, 'run') as run:

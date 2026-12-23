@@ -26,14 +26,16 @@ path already uses (`pending_reimport.classify_shared_copy`):
 
     IN-SYNC       cache == repo working file
     REPO-AHEAD    cache is an older point on HEAD's history   -> normal; reimport fixes it
+                  (also a file the repo has since removed or renamed, when the cache copy
+                  is a version HEAD's history holds at that path)
     CACHE-AHEAD   cache content was never committed anywhere  -> REPO-FIRST VIOLATION
     DIVERGENT     cache matches a commit off HEAD's ancestry  -> manual reconcile
     MAIN-BEHIND-ORIGIN  cache matches origin/main history that local main has not merged
                   yet (installed from a PR already merged on GitHub)  -> routine; run
                   tools/catch_up_main.py. Not a violation, never ledgered or rescued.
-    REPO-MISSING  cache holds a file the repo doesn't ship at -> REPO-FIRST VIOLATION
-                  all (created platform-side, e.g. create-skill    (same remedy class
-                  adding a new scripts/ file, never committed)      as CACHE-AHEAD)
+    REPO-MISSING  cache holds a file the repo doesn't ship,   -> REPO-FIRST VIOLATION
+                  with content HEAD's history never held there     (same remedy class
+                  (created or edited platform-side)                 as CACHE-AHEAD)
     UNKNOWN       git unavailable / file untracked -- NEVER auto-actioned (see BAD_VERDICTS)
     NOT-INSTALLED no cache dir at all (never installed)  -> not drift; reinstall if it should be
     CODE-ONLY     no cache dir, and the skill is in package_skills.CODE_ONLY_SKILLS (Code-surface
@@ -156,6 +158,14 @@ LEDGER_HEADER = (
 )
 
 
+def _content_hash(data: bytes) -> str:
+    """The one hash rule for every side this module compares: repo file, cache file and
+    each historical version. Every zip container (.docx, .xlsx) ends in NUL bytes, so
+    stripping them from the files but not from history meant an older template could never
+    match its own commit (2026-12-22)."""
+    return _normalized_hash_bytes(data.rstrip(b'\x00'))
+
+
 def _hash_file(path: Path):
     """EOL-normalized content hash, with trailing NUL padding stripped.
 
@@ -168,7 +178,7 @@ def _hash_file(path: Path):
     misread, since this already degrades to None on OSError.
     """
     try:
-        return _normalized_hash_bytes(_read_bytes_long(path).rstrip(b'\x00'))
+        return _content_hash(_read_bytes_long(path))
     except OSError:
         return None
 
@@ -178,7 +188,7 @@ def _origin_main_hashes(repo_root: Path, relpath: str) -> set:
     main has NOT merged yet (HEAD..origin/main). Deliberately not origin/main's whole
     ancestry: a blob local main already contains -- e.g. a file a merged PR later
     deleted, still sitting stale in the cache -- must keep its real verdict
-    (REPO-MISSING), not be excused as lag that catch_up_main.py could never clear
+    (REPO-AHEAD), not be excused as lag that catch_up_main.py could never clear
     (review finding 2026-09-17). Empty set when there is no origin/main ref or
     nothing unmerged -- callers then keep their original verdict."""
     revs = _git_text(repo_root, 'rev-list', f'HEAD..{ORIGIN_MAIN}', '--', relpath)
@@ -186,7 +196,7 @@ def _origin_main_hashes(repo_root: Path, relpath: str) -> set:
     for rev in (revs or '').split():
         data = _git_blob_bytes(repo_root, rev, relpath)
         if data is not None:
-            out.add(_normalized_hash_bytes(data))
+            out.add(_content_hash(data))
     return out
 
 
@@ -329,7 +339,7 @@ def classify_skill(skill: str, repo_root: Path = REPO, cache_root: Path = CACHE_
         elif repo_h == cache_h:
             verdict = 'IN-SYNC'
         else:
-            anc, allh = _file_history_hashes(repo_root, f'{skill}/{rel}')
+            anc, allh = _file_history_hashes(repo_root, f'{skill}/{rel}', _content_hash)
             verdict = _behind_origin(classify_shared_copy(cache_h, repo_h, anc, allh),
                                      cache_h, repo_root, f'{skill}/{rel}')
         per_file.append((rel, verdict))
@@ -341,14 +351,20 @@ def classify_skill(skill: str, repo_root: Path = REPO, cache_root: Path = CACHE_
         if cache_h is None:
             verdict = 'UNKNOWN'
         else:
-            anc, allh = _file_history_hashes(repo_root, f'{skill}/{rel}')
-            # repo_hash=None -> classify_shared_copy returns REPO-MISSING unconditionally
-            # (it never even consults ancestor_hashes for that branch); that is the
-            # correct label here regardless -- for this tool's purpose (hunting
-            # repo-first violations) a file the repo doesn't ship AT ALL is the same
-            # class of problem as CACHE-AHEAD, so it carries the same remedy.
-            verdict = _behind_origin(classify_shared_copy(cache_h, None, anc, allh),
-                                     cache_h, repo_root, f'{skill}/{rel}')
+            anc, allh = _file_history_hashes(repo_root, f'{skill}/{rel}', _content_hash,
+                                             full_history=True)
+            if anc and cache_h in anc:
+                # Removed or renamed in the repo after this install: the cache holds an
+                # older point on HEAD's own history, so a reimport drops it and committing
+                # it would undo the removal (2026-12-22). HEAD's ancestry only -- an
+                # unmerged branch's copy, or one edited since, is still a finding.
+                verdict = 'REPO-AHEAD'
+            else:
+                # repo_hash=None -> classify_shared_copy returns REPO-MISSING
+                # unconditionally; a file the repo doesn't ship AT ALL is the same class
+                # of problem as CACHE-AHEAD, so it carries the same remedy.
+                verdict = _behind_origin(classify_shared_copy(cache_h, None, anc, allh),
+                                         cache_h, repo_root, f'{skill}/{rel}')
         per_file.append((rel, verdict))
         if order.get(verdict, 2) > order.get(worst, 0):
             worst = verdict
@@ -672,8 +688,8 @@ def run(check_staged: bool, repo_root: Path = REPO, cache_root: Path = CACHE_ROO
     why = {
         'CACHE-AHEAD': 'runtime cache holds content that was never committed on ANY branch',
         'DIVERGENT': 'runtime cache matches a commit OFF this branch\'s ancestry',
-        'REPO-MISSING': 'runtime cache holds a file the repo does not ship at all (no '
-                         'counterpart on any branch)',
+        'REPO-MISSING': 'runtime cache holds a file the repo does not ship, and its content '
+                         'is in no version this branch\'s history had at that path',
     }
     fix = {
         'CACHE-AHEAD': 'Edited platform-side and never committed -- commit it to the repo first.',
@@ -754,6 +770,15 @@ def run(check_staged: bool, repo_root: Path = REPO, cache_root: Path = CACHE_ROO
         print(f'repo_first_check: {len(behind)} skill(s) {MAIN_BEHIND} ({", ".join(behind)}) '
               f'-- installed from PRs already merged to origin/main that local main has not '
               f'merged yet. Routine, not a violation: run tools/catch_up_main.py.')
+
+    # A removed or renamed file is invisible to pending_reimport (it walks the repo side
+    # only), so this line is the one place that says why the skill is behind.
+    leftover = [f'{s}/{rel}' for s, _, pf in all_results for rel, v in pf
+                if v == 'REPO-AHEAD' and not (repo_root / s / rel).is_file()]
+    if leftover and not quiet:
+        print(f'repo_first_check: {len(leftover)} installed file(s) since removed or renamed '
+              f'in the repo: {", ".join(leftover)}. Do not commit them back; reimporting the '
+              f'skill (Save skill) drops them.')
 
     if not findings and not quiet:
         print('repo_first_check: no cache-ahead skills (repo leads the platform)')
