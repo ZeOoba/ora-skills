@@ -3,7 +3,7 @@ name: lease-abstraction-pipeline
 description: "Use to abstract one or many commercial leases (upload, folder, SharePoint, Drive) into ORA's structured fields and update the rent roll. Triggers: abstract this lease, extract lease terms, process the lease folder, run the lease pipeline, update rent roll from leases. Runs unattended; no pausing."
 ---
 
-# Lease Abstraction Pipeline — Oxford Realty Advisors (v2.10.2)
+# Lease Abstraction Pipeline — Oxford Realty Advisors (v2.10.3)
 
 ## BODY TRIGGERS
 
@@ -327,7 +327,7 @@ Top issues requiring your review:
 3. [Third issue if any]
 ```
 
-For **scheduled unattended runs**: send automatically without asking for confirmation via Outlook COM — the SOLE send path (Composio retired 2026-06-11; NO fallback): Desktop Commander `start_process` → `powershell -ExecutionPolicy Bypass -File "C:\Users\Owner\.claude\scheduled-tasks\_shared\send-via-outlook.ps1" -To "ggoldberg@oxfordra.net" -Subject "ORA Lease Abstraction Complete — [N] leases processed — [DATE]" -BodyFile "<temp body file>" -BodyFormat html`. Automated outputs route to ggoldberg@oxfordra.net ONLY (routing canon 2026-06-10 — no cc; the cc-Eric exception is the Daily Brief only). On non-zero exit: retry once, then flag loudly in the Notion completion record — do NOT halt. (Gmail is disabled on the ORA tenant; never use Gmail or any Composio/Rube tool.) For **manually triggered runs**: present draft to Gabriel and wait for approval.
+For **scheduled unattended runs**: send automatically without asking for confirmation via Outlook COM — the SOLE send path (Composio retired 2026-06-11; NO fallback): Desktop Commander `start_process` → `powershell -ExecutionPolicy Bypass -File "C:\Users\Owner\.claude\scheduled-tasks\_shared\send-via-outlook.ps1" -To "ggoldberg@oxfordra.net" -Subject "ORA Lease Abstraction Complete — [N] leases processed — [DATE]" -BodyFile "<temp body file>" -BodyFormat html`. Automated outputs route to ggoldberg@oxfordra.net ONLY (routing canon 2026-06-10 — no cc; the cc-Eric exception is the Daily Brief only). On non-zero exit: never run the send again (the script does any safe retry itself); on exit 7 leave ONE unsent Outlook draft per `C:\Users\Owner\.claude\scheduled-tasks\_shared\EMAIL_DELIVERY.md` Step 4. Flag loudly in the Notion completion record — do NOT halt. (Gmail is disabled on the ORA tenant; never use Gmail or any Composio/Rube tool.) For **manually triggered runs**: present draft to Gabriel and wait for approval.
 
 ---
 
@@ -376,6 +376,7 @@ See `references/extraction-edge-cases.md` for guidance on:
 
 ## Changelog
 
+- v2.10.3 (2026-12-22): The scheduled-run email step no longer resends on failure; on exit 7 it leaves one unsent draft (`EMAIL_DELIVERY.md` Step 4). No field, flag threshold, write-gate rule or governor constant changed.
 - v2.10.2 (2026-12-22): STEP 1 uses the path Gabriel gives first, then uploads, then the standing SharePoint folder. New STEP 6A dispatches `lease-abstract-verifier` before any Notion write; unresolved findings go to Tab 7. Removed the UPLOAD COPY known gap, closed in lease-renewal-pipeline v1.5.1. No field, flag threshold, write-gate rule or governor constant changed.
 - v2.10.1 (2026-12-22): Worked examples and source notes generalised. No procedure, check, threshold, figure used by a tool, or governor constant changed.
 - v2.10 (2026-12-18): STEP 7 rent-roll write gate (decision D32; Gabriel, 2026-12-18, in-turn): abstracts feed the Tenant Database unattended only after OI-414 certification at 100% on critical fields (rent, term, options, recoveries) and ≥97% overall; until then every write is staged in the new Tab 7 (Pending Human Check) for a human check, and the STEP 8 notification reports the gate state. The run itself still completes unattended without pausing. No field definitions, extraction rules or governor constants changed (DSCR 1.25x, LTV 65% per property, 40% aggregate).
