@@ -180,6 +180,7 @@ class RetiredBundleArchived(unittest.TestCase):
     # Adding an entry is step 7.3 of README.md's retirement check.
     RETIRED = {
         'investor-relations': '2026-09-09',  # 2b24e9e
+        'cash-position-monitor': '2026-12-23',
     }
 
     def test_live_manifest_is_gone(self):

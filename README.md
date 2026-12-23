@@ -37,8 +37,8 @@ git tooling that keeps the library itself honest.
 
 | | |
 |---|---|
-| Live skills | 116 top-level folders with a `SKILL.md` (recount: `ls */SKILL.md \| wc -l`) |
-| Shared data | [`target-markets.json`](target-markets.json), the canonical buy-box market list, injected into 8 skills at package time |
+| Live skills | 114 top-level folders with a `SKILL.md` (recount: `ls */SKILL.md \| wc -l`) |
+| Shared data | [`target-markets.json`](target-markets.json), the canonical buy-box market list, injected into 7 skills at package time |
 | Shared code | [`tools/ora_doc_qc.py`](tools/ora_doc_qc.py), the document-QC harness, injected into 5 QC skills as `scripts/ora_doc_qc.py` |
 | Private data | A replacement-cost table and a county registry overlay, kept outside the repo and added to 7 skills at package time ([`tools/RCT_TABLE.md`](tools/RCT_TABLE.md)) |
 | Cross-repo contract | [`contracts/`](contracts): market clusters, county labels, governor mirrors and crosswalk shape shared with two other repos |
@@ -252,12 +252,12 @@ lease paper goes to `legal-intelligence` instead. Every document in this chain i
 
 ## Skill catalog
 
-116 skills, grouped by domain; expand a group to browse it. Purposes are condensed from each skill's
+114 skills, grouped by domain; expand a group to browse it. Purposes are condensed from each skill's
 frontmatter `description`, and the `SKILL.md` is authoritative. One more, `personal-portfolio`, is
 gitignored and stays local.
 
 <details>
-<summary><strong>Acquisitions: sourcing and markets</strong> (11)</summary>
+<summary><strong>Acquisitions: sourcing and markets</strong> (10)</summary>
 
 | Skill | Purpose |
 |---|---|
@@ -269,7 +269,6 @@ gitignored and stays local.
 | `verified-deal-recon` | Adversarially verified single-target pre-screen with a pursue/pass call; hands off to underwriting |
 | `market-monitor` | Industrial market conditions across target markets: vacancy, rent growth, supply, absorption, cap-rate trends |
 | `submarket-spatial-analysis` | Drive-time, demographic, access and locational scoring for a submarket or site |
-| `insurance-climate-risk-comparison` | Market-level insurance-cost and natural-hazard benchmarking for a target market; informs, never gates |
 | `street-listing-roster` | Verified roster of for-sale industrial listings on a named street or corridor, with a pricing-driver read; does not score |
 | `add-target-market` | Parity sweep when a new target market is ratified: `target-markets.json`, consumer skills, scan tasks, Notion selects and memory |
 
@@ -366,7 +365,7 @@ gitignored and stays local.
 </details>
 
 <details>
-<summary><strong>Finance, capital and reporting</strong> (11)</summary>
+<summary><strong>Finance, capital and reporting</strong> (10)</summary>
 
 | Skill | Purpose |
 |---|---|
@@ -374,7 +373,6 @@ gitignored and stays local.
 | `lender-package-review` | Borrower-side review of a lender term sheet, commitment or loan-document package, and the draft-to-final record after closing |
 | `disposition-analysis` | Hold, refinance, 1031 or sell decision engine (defaults to hold plus cash-out refinance) |
 | `disposition-om` | Seller-side Offering Memorandum, live Excel cash-flow model for an ORA sale; the sell decision is `disposition-analysis`, buyer CAs are `seller-ca-generation` |
-| `cash-position-monitor` | Multi-entity consolidated cash position across the QuickBooks entity files |
 | `monthly-close` | Monthly accounting and operations close checklist |
 | `cpa-reply-intake` | Files, dumps and reconciles the workbooks and tax guidance ORA's CPA sends back; never sends a reply |
 | `annual-cycle` | Year-end close, annual budget, tax planning and audit prep |
@@ -459,7 +457,7 @@ the Claude platform at runtime and are deliberately not vendored here.
 
 ```text
 ora-skills/
-├── <skill>/                 one folder per skill (116)
+├── <skill>/                 one folder per skill (114)
 │   ├── SKILL.md             required: frontmatter + procedure
 │   ├── references/          optional lookup data and doctrine
 │   ├── scripts/             optional helpers (and their test_*.py suites)
@@ -643,7 +641,7 @@ flowchart TB
   rejects.
 - **Shared files** are injected at package time. `target-markets.json` goes to
   `acquisition-underwriting`, `annual-cycle`, `daily-brief`, `deal-comparison`,
-  `insurance-climate-risk-comparison`, `market-monitor`, `portfolio-growth` and
+  `market-monitor`, `portfolio-growth` and
   `submarket-spatial-analysis`; `tools/ora_doc_qc.py` goes to `lease-form-qc`, `lease-addendum`,
   `listing-agreement-qc`, `pma-qc` and `vendor-management`. Packaging refuses a shared file that is
   dirty or uncommitted unless `--allow-dirty-shared` is passed.
@@ -758,7 +756,8 @@ Never delete a skill.
 5. Remove it from the [catalog](#skill-catalog).
 
 Retired so far include `deal-screen`, `cap-rate-snapshot`, `market-comp-analyzer` and `underwrite`
-(absorbed into `acquisition-underwriting` modes), `rent-comp` (absorbed into COMPS mode), `land` (absorbed into `merge-ready`), and
+(absorbed into `acquisition-underwriting` modes), `rent-comp` (absorbed into COMPS mode), `land` (absorbed into `merge-ready`),
+`cash-position-monitor` and `insurance-climate-risk-comparison` (no recorded use), and
 `census-acs-extract`, `re-operations`, `maintenance-analytics`, `conversation-archival`,
 `code-debugging-optimizations`, `oxford-cc-strategic-audit`, `build-with-gate-reviews` and
 `investor-relations`.

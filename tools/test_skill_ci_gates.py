@@ -509,12 +509,6 @@ class UndeclaredSharedDeps(TempRepo):
     def test_real_repo_declares_every_citing_skill(self):
         self.assertEqual(g.undeclared_shared_deps(), [])
 
-    def test_insurance_climate_declares_target_markets(self):
-        # Its SKILL.md resolves cluster counties from target-markets.json at run time.
-        text = (REPO / 'insurance-climate-risk-comparison' / 'SKILL.md').read_text(encoding='utf-8')
-        self.assertIn('target-markets.json', text)
-        self.assertIn('target-markets.json',
-                      {_dep_pair(d)[0] for d in SHARED_ROOT_DEPS['insurance-climate-risk-comparison']})
 
 
 class TargetMarketsVersionRule(unittest.TestCase):
