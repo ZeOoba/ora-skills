@@ -879,7 +879,8 @@ def _git_blob_bytes(repo_root: Path, rev: str, relpath: str):
     return r.stdout if r.returncode == 0 else None
 
 
-def _file_history_hashes(repo_root: Path, relpath: str):
+def _file_history_hashes(repo_root: Path, relpath: str, hash_bytes=_normalized_hash_bytes,
+                         full_history: bool = False):
     """(ancestor_hashes, all_history_hashes) EOL-normalized content hashes of
     relpath across HEAD's ancestry and across all branches. (None, None) when git
     is unavailable, the path has NO history, or the repo is SHALLOW -- so
@@ -893,8 +894,17 @@ def _file_history_hashes(repo_root: Path, relpath: str):
     with "could not search". Lower blast radius here than in the drift report (no
     shared-dep remedy is a byte-exact copy), but it is the same defect and would
     otherwise mislabel an untracked shared dep as runtime-only content to commit
-    back."""
-    head = _git_text(repo_root, 'rev-list', 'HEAD', '--', relpath)
+    back.
+
+    hash_bytes must be the rule the caller hashes its own copies with: a caller that
+    normalizes more on one side only (repo_first_check strips trailing NULs) can never
+    match its own history (2026-12-22, two .docx templates read CACHE-AHEAD).
+
+    full_history is for a path HEAD no longer has. When the deletion arrived through a
+    merge, rev-list's default simplification follows only the parent that never had the
+    file and reports no history at all."""
+    opts = ('--full-history',) if full_history else ()
+    head = _git_text(repo_root, 'rev-list', *opts, 'HEAD', '--', relpath)
     if head is None or not head.strip():
         return None, None
     if (_git_text(repo_root, 'rev-parse', '--is-shallow-repository') or '').strip() == 'true':
@@ -905,10 +915,10 @@ def _file_history_hashes(repo_root: Path, relpath: str):
         for rev in rev_text.split():
             data = _git_blob_bytes(repo_root, rev, relpath)
             if data is not None:
-                out.add(_normalized_hash_bytes(data))
+                out.add(hash_bytes(data))
         return out
 
-    all_text = _git_text(repo_root, 'rev-list', '--all', '--', relpath) or ''
+    all_text = _git_text(repo_root, 'rev-list', *opts, '--all', '--', relpath) or ''
     return _hashes(head), _hashes(all_text)
 
 
