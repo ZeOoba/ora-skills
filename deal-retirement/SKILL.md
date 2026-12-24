@@ -6,7 +6,7 @@ license: ORA Internal
 
 ## Changelog (moved from description 2026-07-29 — Phase-4 description token-budget lint; trigger vocabulary unchanged)
 
-v1.12 (2026-12-24): Retired task `ora-deal-command-board` removed from the Passed-row rule. No governor constant changed.
+v1.12 (2026-12-24): Closing lists every OPEN register row to Gabriel before the deal folder moves. Retired task `ora-deal-command-board` removed from the Passed-row rule. No governor constant changed.
 
 v1.11 (2026-12-24): Closing saves the final underwriting as a fixed baseline, so the 12, 24 and 36-month reviews compare against what was approved. No governor constant changed.
 
@@ -74,7 +74,7 @@ Triggered on deal lifecycle terminal states: CLOSED (acquisition completed) or K
    - Write nothing else on these rows, and re-fetch them to confirm the values read back.
 
    **Why:** the tracker builds its watch list from every row with `Status` in {Passed, Dead, Screened}, a PASS or KILLED `Verdict`, or screen-time GATE-FLAGGED / FLOOR-FLAGGED notes, plus (Step 2a) every row whose `LOI Outcome` is `LOST`, `PENDING` or `WINNER-BUSTED`. A closed deal still carrying a screen-time flag, a stale `Status` or an unflagged duplicate stayed on that list. Once its deed recorded, ORA's own purchase could be read as the clearing or winning price and the acquisition logged as a passed or lost deal, in the one calibration channel the back-test relies on. No skill wrote `WON` before v1.7; the tracker spec excludes `WON` rows from every arm as of 2026-11-05. **Why v1.9:** `WON` alone fixed the tracker but created the opposite error. A property ORA already owned that resurfaced as a lead was stamped `WON` and would have counted as a pipeline win in the December back-test, inflating win-rate. `WON` keeps the row off the tracker. `Exclude from Calibration` keeps it out of calibration: the December back-test agenda (`tools/backtest_agenda.py`) already filters its lost-deal count on it. No win-rate or LOI-to-close reader exists in the repo yet, and any future one must filter on it. Canonical selection is restricted to pipeline-win rows so that a richer re-listing row cannot push the real win into the duplicate set, where it would be excluded.
-3. Move DD package: SharePoint /Acquisitions/[deal]/ → SharePoint /Portfolio/[property]/Acquisition-DD/. If `deal-folder-intake` built a hash-verified deal folder (mirrored at `Claude_Workspace\01_Workspace\Deals\<Property_Name_City_ST>`), that folder is the package to move.
+3. **First list every OPEN row of the deal's `DEAL-TERMS-REGISTER.md` to Gabriel** (post-closing steps live there and nothing else tracks them), and give him the register's new path. Then move DD package: SharePoint /Acquisitions/[deal]/ → SharePoint /Portfolio/[property]/Acquisition-DD/. If `deal-folder-intake` built a hash-verified deal folder (mirrored at `Claude_Workspace\01_Workspace\Deals\<Property_Name_City_ST>`), that folder is the package to move.
 4. Retire deal-specific artifacts: list_artifacts → identify any with deal slug → archive (delete or move to ora-archive folder).
 5. Disable deal-specific scheduled tasks via update_scheduled_task with enabled=false.
 6. Add property to active operating workflows: lease-renewal pipeline, monthly close checklist, insurance renewal calendar, tax appeal calendar.

@@ -411,7 +411,7 @@ Post-closing operational setup (`re-operations` retired 2026-08-05, redundant wi
 10. Lender notification (if existing debt assumed)
 11. LTV ledger (INTERIM; v1.11): follow the INTERIM checklist in `debt-management/references/ltv-interim-netting-checklist.md` (BOOKED-VERIFIED).
 
-**Closeout.** After each pre-closing checklist review and each closing statement review, run CLOSEOUT (below). After closing, the current-state doc's post-closing set-up section carries the open items above.
+**Closeout.** After each pre-closing checklist review and each closing statement review, run CLOSEOUT (below). After closing, `DEAL-TERMS-REGISTER.md` governs the open items above; the current-state doc's post-closing set-up section copies its OPEN rows.
 
 ---
 
@@ -433,7 +433,7 @@ A review is not complete until step 4 is written. The final reply names the curr
 
 Any time this skill acts on a deal that has an Acquisition Pipeline Tracker row (`bcfe4a03`) — generating a PSA (Workflow 1), reviewing an inbound PSA draft or processing a redline round (Workflow 2A), or completing closing (post-closing checklist above) — update that row: advance PSA Status / Stage as the action warrants **and set `Last Activity` = today (date-only)**.
 
-This is load-bearing for `exception-detection` and `ora-deal-aging-sla`, which read `Last Activity` (not Notion's system last-edited timestamp) to decide staleness — PSA negotiation that happens off-Notion must still bump it, or the deal false-flags STALLED while under active work. Do NOT rely on either to stamp this itself; both are report-only. Origin: references/rationale-and-incidents.md.
+This is load-bearing: `exception-detection` reads `Last Activity` (not Notion's system last-edited timestamp) for staleness, and `ora-deal-aging-sla` STEP 3d reads it to tell a missed date from a handled one — PSA negotiation that happens off-Notion must still bump it, or the deal false-flags STALLED while under active work. Neither one stamps the field. Origin: references/rationale-and-incidents.md.
 
 **`Next Action Date` — stamp it whenever the next action carries a date (added 2026-08-12).** The tracker gained a `Next Action Date` date property on 2026-08-11. Rule: **if the `Next Action` text you write names or implies a date, write that date into `Next Action Date` as well — never only into the prose.** If the next action genuinely has no date, leave the column NULL; do not invent one, and do not substitute the target close date or a guess like "about a month out." This is the same argument `loi-generation` Phase 6 already makes for `LOI Expiration Date`: a date sitting only in prose rots the moment anyone edits the field, and nothing can safely alert against it.
 
