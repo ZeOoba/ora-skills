@@ -1,5 +1,7 @@
 # Daily Brief — live source test (2026-09-19)
 
+> Later change: Richmond BizSense and Business Record were dropped 2026-12-23. `SKILL.md` holds the current source list.
+
 Evidence behind the **FIXED SOURCE LIST** in `SKILL.md` (v2.14). Not loaded at run time.
 
 - **Run:** 2026-09-19 (Saturday), ~13:45–15:30 ET, from the ORA workstation (same host the scheduled `ora-am-brief` task runs on).
