@@ -3,7 +3,7 @@ name: insurance-renewal-review
 description: "Use for ORA property insurance renewal review: premium history and trends, coverage and deductible changes, shopping or self-insuring, declarations dashboards, or checking trackers and named insureds against carrier declarations. Triggers: insurance renewal, premium history, review our policies."
 ---
 
-# Insurance Renewal Review — ORA (v2.0.3)
+# Insurance Renewal Review — ORA (v2.1)
 
 ## BODY TRIGGERS
 
@@ -160,6 +160,8 @@ Standard output set for a full review — **both artifacts, every cycle**:
 5. **Housekeeping** — byte-identical duplicates move to a same-folder `/archive/` (never delete); ask permission first.
 6. **Scheduled reconciliation.** If a renewal/lapse monitor exists, update rather than duplicate it. Check `list_scheduled_tasks` / `list_triggers` and the concurrent-writer check first, per `register-scheduled-task`. If the canonical registration MCP is not reachable on the current surface, **ask** which path to use rather than improvising — registering into the wrong fleet is silent.
 
+**After binding.** When the issued declarations arrive, dispatch `insurance-declaration-checker` with `model: opus` set explicitly, giving it the declarations, the schedule of values, the entity roster and each lender's insurance requirements. It reads PDF and text only: export the schedule of values to text first. The renewal is not closed until every named insured, mortgagee and location ties.
+
 ## QC before presenting
 
 - Every dollar figure traceable to a specific source document and, where it mattered, a ≥400 dpi re-render.
@@ -172,6 +174,7 @@ Standard output set for a full review — **both artifacts, every cycle**:
 
 ## Changelog
 
+- v2.1 (2026-12-24): The issued declarations are checked independently after binding. No governor constant changed.
 - v2.0.3 (2026-12-13): Named-insured example in step 9b uses a placeholder entity (public repo). No procedure, check, figure or governor constant changed.
 - v2.0.2 (2026-11-14): Wording only: dollar figures in the body now read "USD n" with no dollar sign before a digit, because a skill invoked with arguments has every dollar-digit sequence in its body replaced by an argument token (`tools/lint_skill_dollar_args.py`). No value, rule, threshold or constant changed.
 - v2.0.1 (2026-10-29): Marked `validate_palette.js` as belonging to the external `dataviz` skill. This was a reference-path clarification only (wording; no change to procedures, scored or governor constants): NO change to scored or governor constants.

@@ -3,7 +3,7 @@ name: "disposition-om"
 description: "Use when ORA is selling or testing a sale of its own property or portfolio and needs a broker-style Offering Memorandum with a live Excel cash-flow model. Triggers: build our OM, sale package, disposition OM. The sell decision goes to disposition-analysis; buyer CAs to seller-ca-generation."
 ---
 
-# Disposition OM (v1.6.1)
+# Disposition OM (v1.7)
 
 ## BODY TRIGGERS
 
@@ -142,6 +142,8 @@ Add `OM_RELEASE=1` for the build that will be distributed, and only that build (
    - Returns at test prices stay internal.
    - No counterparty send without Gabriel's in-turn confirmation; the CA cover email follows seller-ca-generation.
 
+**Independent tie-out (before the `OM_RELEASE=1` build).** Dispatch `report-tie-out-checker` with `model: opus` set explicitly, giving it the OM path and as-of date. Every OFF line is fixed or disclosed before the release build runs.
+
 ## Known limits
 - Recovery logic: MG base-year, gross, in-place NNN (`base_year` "NNN", optional `nnn_rec_pct`) or taxes-only (`"TAX"`); all convert to NNN on rollover. "Pays CAM (no base year)" is modeled as NNN with a WARN; confirm the lease's recovery scope. Lease-specific caps (for example a cap on controllable operating expenses) are not modeled; note them in the rent-roll note.
 - Rent steps are compounding bumps on an anniversary; a one-off step needs `esc_max`. Irregular schedules beyond one step are not supported.
@@ -151,4 +153,5 @@ Add `OM_RELEASE=1` for the build that will be distributed, and only that build (
 - The Notices page is a template, not legal advice; counsel's review (step 7) is required each deal.
 
 ## Changelog
+- v1.7 (2026-12-24): The release build gets an independent tie-out first. No governor constant changed.
 - v1.6.1 (2026-12-06): First version in the repo; v1.6 (2026-12-01) existed only on the platform. Property, tenant and lease examples, the kit folder name and the pricing weights are generic or point to the code. Corrected: `pricing.py` does not check the appraisal date, so the 2025-or-later rule is the operator's to apply. Triggers and routing tie-breaks added to the description. No code, default, gate or pricing rule changed, and no governor constant (DSCR, LTV) is set or changed here.

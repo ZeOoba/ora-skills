@@ -3,7 +3,7 @@ name: "pma-qc"
 description: "Pre-execution and pre-renewal QC gate for property management agreements on manager paper where an ORA entity is Owner; run before signing, every auto-renewal, and engaging an outside leasing broker. Triggers: QC this management agreement, PM fee review, terminate the property manager."
 ---
 
-# Property Management Agreement QC — third-party manager paper (v1.3.3)
+# Property Management Agreement QC — third-party manager paper (v1.3.4)
 
 ## BODY TRIGGERS
 
@@ -54,7 +54,7 @@ Scanner benchmarks:
 | Document | Failures | Notes |
 |---|---|---|
 | Seed form (executed) | **31 of 32** | v1.0 scan · 5 BLOCK · 15 HIGH · 10 MED · 1 LOW |
-| A fully remediated ORA management agreement | **0 of 32** | v1.0 scan · target state · `tests/remediated_fixture.txt` |
+| A fully remediated ORA management agreement | **1 of 34** (P33) | 2026-12-24 scan · target state · `tests/remediated_fixture.txt` |
 | Both, against the v1.2 34-check registry | **not yet re-run** | see Changelog · P32/P33 are new and unscored against the seed form |
 
 **v1.2 open item.** P32 and P33 were added without re-running the seed-form scan — the
@@ -323,6 +323,7 @@ Compute and state:
 
 ## Changelog
 
+- v1.3.4 (2026-12-24): `tests/test_pma_qc.py` now runs the scanner against the shipped fixtures in CI. The benchmark row is corrected: the remediated fixture has one finding (P33) of 34 checks. No governor constant changed.
 - **v1.3.3 (2026-12-22):** Worked examples and source notes generalised. The seed form's fee rates, approval threshold, bond amount and property count were removed, and the `fee_stack.py` example uses sample inputs. No check, ORA position, script default or governor constant changed. The form register is now `references/seed-form-defect-register.md`.
 - **v1.3.2 (2026-12-13):** Owner name in `tests/remediated_fixture.txt` replaced with a placeholder (public repo). No procedure, check, figure or governor constant changed.
 - **v1.3.1 (2026-11-14):** Wording only: dollar figures in the body now read "USD n" with no dollar sign before a digit, because a skill invoked with arguments has every dollar-digit sequence in its body replaced by an argument token (`tools/lint_skill_dollar_args.py`). No value, rule, threshold or constant changed.

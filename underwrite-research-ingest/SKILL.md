@@ -3,7 +3,7 @@ name: underwrite-research-ingest
 description: "Use when new third-party material (CoStar report, Phase I ESA, market research, broker notes, assessor record) must be folded into an existing ORA deal model and IC memo as a new version."
 ---
 
-# Underwrite Research Ingest (v1.1.1)
+# Underwrite Research Ingest (v1.2)
 
 Purpose: fold a new source into a deal that already has a model and an IC memo, as a new version, with the same checks every time. This skill is the workflow. It does not restate doctrine: scoring, floors and Stage -1 rules live in `acquisition-underwriting`; CoStar report tests (divergence, rent basis, size fit, pipeline, internal consistency, exit-cap evidence count) live in `submarket-spatial-analysis`; after-tax lives in `cost-seg-tax-layer`. Cite those, do not copy them.
 
@@ -87,6 +87,8 @@ Never write "What moved from vNN" in §1–12; that history belongs in Appendix 
 ### 9. Deliver
 Send the new model and memo with SendUserFile; append a dated update block to the project doc (do not rewrite history); state in the reply what changed, what did not, the decisions Gabriel owns, and the open data pulls. End substantive sessions with no more than five workflow-optimization bullets.
 
+Then run `deal-log-refresh` for the new version.
+
 ## Output contract
 New model version, new memo version, updated project doc, and a short reply: verdict status, the three to five numbers that moved, conflicts logged but unresolved, decisions for Gabriel, open pulls.
 
@@ -94,6 +96,7 @@ New model version, new memo version, updated project doc, and a short reply: ver
 a Madison WI flex underwrite (model and memo v02 to v04, October 2026): the same hand patching ran three times (CoStar, Phase I, market research). Failures this skill prevents: a patch that aborted on a missing anchor, a replacement that silently did nothing, duplicated lead-ins, a source's value-per-SF method that omitted reserves and vacancy leakage, a proprietary-versus-public cap count that looked like a conflict, and an owner-versus-broker characterization that needed a title check rather than a pick.
 
 ## VERSIONING
+- v1.2 (2026-12-24): Delivery hands off to `deal-log-refresh`, so the Notion deal record does not keep the superseded figures. No governor constant changed.
 - v1.1.1 (2026-12-22): the independent verifier is mandatory on every version, not only on high-stakes deals (`acquisition-underwriting` v4.79, D33), and the classic-layout and kit routes run `release_check.py --check-verifier`. No governor constant changed.
 - v1.1 (2026-12-11): this skill now follows `acquisition-underwriting` v4.72.
   - **Model patch:** follows workbook layout v2. Named cases go on `Scenarios`, inputs on `Assumptions` and `Inputs`, the version log on `QC & Sources`.

@@ -3,7 +3,7 @@ name: disposition-analysis
 description: "ORA's hold, refinance, 1031 or sell decision engine. Triggers: should we sell, hold or sell, disposition, exit an asset, prune the portfolio, 1031 exchange, refinance vs sell, harvest gains, seller financing, depreciation recapture, estate step-up. Refi execution goes to debt-management."
 ---
 
-# Disposition Analysis — Oxford Realty Advisors (v1.11)
+# Disposition Analysis — Oxford Realty Advisors (v1.12)
 
 ## BODY TRIGGERS
 
@@ -47,7 +47,7 @@ Output the block as a table at the top of every disposition memo, then proceed.
 State which D28 trigger opened the review ((a), (b) or (c) above), then classify the trigger: liquidity need (→ refi first), underperformance / structural impairment (→ 1031 into better basis), market-peak harvesting (→ 1031, rarely taxable), portfolio rebalance / concentration, or forced (partnership, estate, lender). The trigger sets which paths are live.
 
 ### Step 2 — Build the HOLD case
-Forward 5–10-yr NOI, refi capacity at 65% LTV (tax-free proceeds available now), continued after-tax IRR on the held basis (REPS-qualified, no recapture — per Taxpayer Profile). This is the benchmark every disposition path must beat.
+Forward 5–10-yr NOI, refi capacity at the lesser of 65% LTV and 1.25x DSCR (tax-free proceeds available now), continued after-tax IRR on the held basis (REPS-qualified, no recapture — per Taxpayer Profile). This is the benchmark every disposition path must beat.
 
 ### Step 3 — Quantify the disposition tax (the charge)
 Compute, per the Tax-Inclusive Standard recapture block:
@@ -93,6 +93,7 @@ acquisition-underwriting (replacement-asset underwrite for 1031 targets) · deal
 
 ## Changelog
 
+- v1.12 (2026-12-24): The hold case sizes refinance proceeds at the lesser of 65% LTV and 1.25x DSCR, as the template already does. LTV alone could overstate proceeds. No governor constant changed.
 - v1.11 (2026-12-18): Trigger (b) is set per asset only: value and premium margin live in each asset's `asset-business-plan` record with their dates; no global default margin; the trigger is off for an asset until both are set (Gabriel, 2026-12-18, in-turn, decision D46, which supersedes D39's 15% default; D39 never reached this skill). Triggers (a) and (c), the default posture and Steps 0-7 are unchanged. No governor constant changed (DSCR 1.25x; 40% aggregate; 65% per-property LTV); no scorecard weight changed; the 8% hurdle is referenced, not changed.
 - v1.10 (2026-12-18): Added the standing disposition-review triggers (decision D28; Gabriel, 2026-12-18, in-turn): (a) forward pre-tax unlevered hold IRR below the 8% portfolio hurdle with a 1031 redeployment path; (b) a written offer above Gabriel's per-asset value by his per-asset margin; (c) Gabriel's case-by-case call. A trigger opens a review only; the hold/refi/1031 default posture and Steps 0-7 are unchanged. Step 1 now records which trigger fired. Trigger (a) tests the pre-tax unlevered forward IRR (the hurdle's own basis), with after-tax reported alongside. Refi convention and the template's refi-rate label now read 'lender quote when one exists, else 10-yr UST + 200 bps' (acquisition-underwriting v4.79, D26); template xlsx label patched in place (no formula or value changed). No governor constant changed (DSCR 1.25x; 40% aggregate; 65% per-property); the 8% hurdle is referenced, not changed.
 - v1.9 (2026-11-28): Step 0 item 2 (Tax basis) again reads the Notion Property Register basis columns first (synced from the Tax and Basis Register workbook), then the settlement statement, QI documents and CPA schedule (CPA no longer named). That source order was runtime-cache-only and never reached the repo, so the v1.7/v1.8 builds dropped it. No model, tax treatment or governor constant changed.

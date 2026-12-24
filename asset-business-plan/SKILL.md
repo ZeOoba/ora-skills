@@ -3,7 +3,7 @@ name: "asset-business-plan"
 description: "Use for an ORA owned-asset business plan or its quarterly review: asset plan, hold plan, plan vs actual, quarterly asset review, variance review, is [property] on plan. Not investor reporting (portfolio-reporting) or anomaly scans (exception-detection)."
 ---
 
-# Asset Business Plan (v1.1)
+# Asset Business Plan (v1.2)
 
 One plan per owned asset, set once a year, then checked against actuals every quarter. ORA already has the pieces (rent roll snapshot, renewal pricing, capex plan, tenant risk, hold/sell engine); this skill holds them to one target per asset and reports the gap.
 
@@ -17,13 +17,13 @@ One plan per owned asset, set once a year, then checked against actuals every qu
 
 | Need | Source | Rule |
 |---|---|---|
-| Rent, SF, occupancy, lease dates, escalations, base year, recovery, 1031 hold | `ora-rent-roll-snapshot` → `Data Accumulated\_current\RentRoll_Latest.json` | Honor its 45-day `stale` flag and the 8-day `generated_at` check. Respect `ownership`: ORA 100%, JV at Oxford's share, `Affiliate` excluded. |
+| Rent, SF, occupancy, lease dates, escalations, base year, recovery, 1031 hold | `ora-rent-roll-snapshot` → `Data Accumulated\_current\RentRoll_Latest.json` | Compute age from `as_of` (45-day limit), never the stored `stale` flag, and apply the 8-day `generated_at` check. Respect `ownership`: ORA 100%, JV at Oxford's share, `Affiliate` excluded. |
 | Tenant records, renewal status, market rent | Notion Tenant DB, data source `b12f4cfd-a995-4755-8341-6435ae8173b4` (Notion MCP) | Same scope filter as lease-renewal-pipeline (exclude Vacant stubs, ⛔/DUPLICATE, Row Retired). Rent mismatches vs the snapshot are reported, not fixed here (the weekly tenant record sync task owns corrections). |
 | Renewal targets and floors | lease-renewal-pipeline `references/renewal_economics.py` | Each expiring suite gets ORA's opening and floor from the script, never a typed guess. |
 | Tenant risk | tenant-intelligence Modules 1–2 | Score and renewal band per tenant at plan date and at each review. |
 | Capex plan | capex-budgeting per-property schedule (`*_Capex-Plan_v##.xlsx`), capital-asset-register | Plan capex equals the capex-budgeting schedule. If none exists, the plan says so and routes to capex-budgeting; it does not invent a schedule. |
 | Actual P&L | pm-portal-pnl-export merged files; the company-wide Master Workbook in Property Financials | State the latest month present. Loan figures in the Master Workbook are at Oxford's share. |
-| Collections | The latest round of PM delinquency (A.R.) exports | Used for the delinquency line only. |
+| Collections | The newest PM delinquency export in `Business\A.R. Reports\` covering the property | State the report date; over 45 days old is a named gap, not a figure. Used for the delinquency line only. |
 
 Verify anything stated as current against its source of record before relying on it. Missing input = a named gap in the output, never a filled-in number.
 
@@ -59,6 +59,8 @@ Each flag carries a cause ("timing", "one-off", "structural" or "unknown"), sour
 
 Output: a review tab in the plan workbook, Notion row update (status On plan / Watch / Off plan, as-of date), and a one-page summary: the off-plan assets first, then the watch list, then the count on plan.
 
+**Tie-out before delivery.** Dispatch `report-tie-out-checker` with `model: opus` set explicitly, giving it the report path and as-of date. Fix every OFF line at its source; source or remove every UNTRACEABLE one. Plan targets and quarterly P&L actuals are not in the workbook, so tie those to the plan and the dated P&L exports yourself.
+
 ## Boundaries
 
 - Draft and report only. No tenant communication: renewal letters go through lease-renewal-pipeline and document-assembly; tenant emails through tenant-email.
@@ -72,5 +74,6 @@ A quarterly REVIEW task, registered only through register-scheduled-task on the 
 
 ## Changelog
 
+- v1.2 (2026-12-24): The delinquency line states its report date and age limit. Quarterly reviews get an independent tie-out. No governor constant changed.
 - v1.1 (2026-12-14): Gabriel ratified the five REVIEW flags as drafted (NOI 5% or USD 10K, occupancy 5 points, capex 15% or USD 25K unplanned, renewal below floor, delinquency over 30 days above one month's rent) and the quarterly slot, with a single-asset PLAN pilot first. Concentration uses the acquisition-underwriting >50% single-tenant line (the draft 20% threshold is dropped); file and folder names generalised for the public repo.
 - v1.0 (2026-12-14): Initial version. Origin: a directory-plugin comparison found no ORA skill that sets a per-asset plan and checks actuals against it.

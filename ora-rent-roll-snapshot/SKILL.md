@@ -1,9 +1,9 @@
 ---
 name: "ora-rent-roll-snapshot"
-description: "Use whenever an ORA task needs current owned-asset rent roll data (rent-roll QC, tenant emails, vacancy checks, WALT, OMs): read the shared weekly snapshot and honor its 45-day stale flag."
+description: "Use whenever an ORA task needs current owned-asset rent roll data (rent-roll QC, tenant emails, vacancy checks, WALT, OMs): read the shared weekly snapshot and apply its 45-day age limit."
 ---
 
-# ORA Rent Roll Snapshot (v1.3.1, 2026-12-12)
+# ORA Rent Roll Snapshot (v1.4, 2026-12-24)
 
 One canonical copy of the owned-asset rent roll, used by every consumer instead of each skill opening the RentRollCompilation workbook on its own.
 
@@ -32,7 +32,7 @@ Producer: `Business\Claude outputs\skill-assets\rent-roll-snapshot\rentroll_snap
 
 ## How consumers use it
 1. Read `RentRoll_Latest.json`. If `generated_at` is more than 8 days old, the weekly task may not have run: run the producer once on-device (`python rentroll_snapshot_export.py`) before relying on the file.
-2. Check `stale` for each asset you use. Any asset older than 45 days goes in the reply or the open-decisions batch as "rent roll as of <date>, <n> days old"; never present it as current.
+2. **Compute each asset's age yourself: today minus its `as_of`.** Do not rely on the stored `stale` flag or stored day count. Both are written once at export and never change, so a stopped task leaves them reading "fresh". Any asset older than 45 days goes in the reply or the open-decisions batch as "rent roll as of <date>, <n> days old"; never present it as current.
 3. Consumers:
    - **disposition-om**: `rr_from_snapshot.py` converts snapshot rows into the deal rent roll, base years included, and prints `1031 HOLD` for any deal asset inside its 1031 holding period (blocking a release build without CPA sign-off). It needs `snapshot_assets` and `suite_aliases` in deal.json (`base_years` only for overrides), stops on stale assets or a TBD recovery structure, and WARNs on inferred base years.
    - **rent-roll-qc / rent-roll-reconciliation**: compare against the snapshot rows, not a re-read of the workbook. The authoritative PM export still wins when the user supplies one; note any difference from the snapshot.
@@ -49,5 +49,6 @@ Per-asset fields (v1.1 producer, in `assets[]`): acquired, acquisition_price, ac
 
 ## Changelog
 
+- v1.4 (2026-12-24): Consumers recompute each asset's age from `as_of`. The producer writes `stale` once at export, so if the weekly task stops the stored flag stays "fresh" forever. No governor constant changed.
 - v1.3.2 (2026-12-18): Consumer note for the property-level ora-pm export. No producer or field change.
 - v1.3.1 (2026-12-12): First repo version, landed from the platform copy at v1.3. Property, portfolio and entity names generalised because this repo is public. No procedure step changed.

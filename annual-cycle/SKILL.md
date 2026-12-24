@@ -4,7 +4,7 @@ description: "Use for ORA's year-end and annual planning cycle: annual close, an
 license: ORA Internal
 ---
 
-# Annual Cycle (v1.4)
+# Annual Cycle (v1.5)
 
 ## BODY TRIGGERS
 
@@ -55,6 +55,8 @@ Annual budget assembly, year-in-review, year-end tax planning, K-1 distribution 
 6. Build per-property budget xlsx; consolidate to fund level.
 7. Output: FY[YYYY+1] Operating Budget (xlsx) with executive summary memo (DOCX).
 
+**Tie-out.** Before delivery, dispatch `report-tie-out-checker` with `model: opus` set explicitly on the in-place baseline figures only (rent, SF, occupancy, debt). Fix every OFF line; source or remove every UNTRACEABLE one. It cannot check next year's budget: tie each budget line to its own stated input separately.
+
 ### Year-In-Review (late February, prior fiscal year)
 Runs after the fiscal year closes, never in December: a December run reviews an incomplete year (anchor corrected 2026-04-28). `ora-year-end-review` checks first that full-year QuickBooks Desktop exports, the loan tracker, the CapEx log and closed-date pipeline data are in place, and sends a status memo instead of a review if any is missing.
 1. Full-year actuals vs. budget by property and consolidated.
@@ -64,12 +66,14 @@ Runs after the fiscal year closes, never in December: a December run reviews an 
 5. Forward look: next-year pipeline, capital plan, target deployment.
 6. Output: Year-In-Review (DOCX, ORA Style) for LP communication and internal archive.
 
+**Tie-out.** Before delivery, dispatch `report-tie-out-checker` with `model: opus` set explicitly, giving it the report path and as-of date. Fix every OFF line at its source; source or remove every UNTRACEABLE one. It leaves out prior-period figures, so tie those to the dated P&L exports yourself.
+
 ### Acquisition Doctrine Back-Test (December, after the 15th)
 **Prune review input (v1.4, D56; Gabriel ratified 2026-12-19, in-turn):** the cloud scheduled task "ORA yearly prune review" runs on December 16 and leaves a Notion page "Prune Review <date>" (every owned asset HOLD / WATCH / REVIEW against the ORA Constants sell triggers and each asset business plan) plus an Outlook draft to Gabriel. Read it at this session; each REVIEW asset goes to `disposition-analysis`. The review is a screen; no sale follows from it without Gabriel's decision.
 `acquisition-underwriting` names this skill as its back-test home. Scorecard weights move only at this session; floors and standing defaults Gabriel ratified in-turn during the year are re-confirmed here, and every single-incident Rule Evidence entry sunsets here (its RULE EVIDENCE admission rule). No scheduled task convenes it: `ora-year-end-review` runs in February and does not cover it. Gabriel convenes it after the December run of `ora-passed-deal-tracker` (the 15th), whose clearing-price tabulation is one of its inputs. The method is `acquisition-underwriting/references/outcome-feedback-and-backtest.md`; read it before convening.
 1. **Agenda (by December 10).** From the ora-skills repo run `python tools/backtest_agenda.py --session-date <YYYY-MM-DD> --patches <staged patch folder>`. It is read-only and lists the Rule Evidence entries at their sunset, evidence-ledger integrity problems (duplicate IDs, single-incident rules with no sunset), the REFINED and VALIDATED lessons in `memory/deal-decision-ledger.md`, and each staged patch's base status. A 2026 package was staged on 2026-10-17 at `OneDrive…\Business\Investment Candidates -- 2026\Claude outputs\2026-12_Backtest-Package\`; its doctrine patches were built on v4.29 and v4.32 and must be re-based before the session.
 2. **Dataset (by December 10).** Work the Pre-December checklist in the reference: refresh realized marks from the live Master Workbook, enter the construction-cost deflator, score each closed deal from its at-acquisition documents, fill Variance_Review for deals past 12, 24 or 36 months, and add deals closed since. A missing input is a stated gap, never an estimate.
-3. **Passed and lost deals.** On the Notion Deal Sourcing Log the live properties are `Walk Price`, `ORA Max Defensible Price`, `Winning Price`, `Winning Price Confidence`, `Loss Class` and `LOI Outcome`. Older text that says "Clearing Price" or "ORA Walk" means `Winning Price` and `Walk Price`.
+3. **Passed and lost deals.** First confirm `ora-passed-deal-tracker` ran on or after the 15th of this month (scheduled-task list, last run). If it did not, run it or record the lost-deal data as of its last run; do not present it as current. On the Notion Deal Sourcing Log the live properties are `Walk Price`, `ORA Max Defensible Price`, `Winning Price`, `Winning Price Confidence`, `Loss Class` and `LOI Outcome`. Older text that says "Clearing Price" or "ORA Walk" means `Winning Price` and `Walk Price`.
 4. **At the session.** Run the `market-monitor` drift sweep across every cluster in `target-markets.json`, record CONFIRMED / REFUTED / INCONCLUSIVE against each Evidence ID whose Testable metric has data, and take each proposed change to Gabriel. A ratified change lands as a new `acquisition-underwriting` version carrying its Rule Evidence line.
 5. **After ratification.** One supervised `acquisition-underwriting-eval-harness` replay at its Opus floor. Goldens are re-baselined only on Gabriel's sign-off.
 6. **Output:** `YYYY-MM-DD_FY[YYYY]_Backtest-Minutes_v01.md` in `Claude_Workspace\outputs\`: verdicts per Evidence ID, ratified changes, rejected proposals with reasons, and data gaps to close before the next December.
@@ -136,6 +140,7 @@ Tools live in `OneDrive…\Business\Taxes Estimated + Returns\_ora-tax-tools\` (
 - acquisition-underwriting (back-test method and Rule Evidence ledger), acquisition-underwriting-eval-harness (post-ratification replay), market-monitor (drift sweep), `tools/backtest_agenda.py` (agenda)
 
 ## Changelog
+- v1.5 (2026-12-24): The back-test checks that the lost-deal tracker ran first. Budget and year-in-review get an independent tie-out. No governor constant changed.
 - **v1.4 (2026-12-19):** D56. The December back-test reads the yearly prune review (cloud scheduled task, Dec 16) and sends each REVIEW asset to disposition-analysis. No constant or governor changed.
 - **v1.3 (2026-11-05):** Added the Acquisition Doctrine Back-Test workflow and its two calendar rows. `acquisition-underwriting` and `ora-passed-deal-tracker` both named this skill as the back-test's home, but it had no row, no section and no trigger, so the only session where scorecard weights can move had nothing to convene it, and 14 Rule Evidence entries sunset at it (13 explicit, 1 by the single-incident default). The workflow is manual (Gabriel convenes) and is fed by the new read-only `tools/backtest_agenda.py`. Also: Annual Budget Assembly step 1 names its P&L source and a 60-day staleness label; Outputs naming now matches what both tasks write; the SharePoint mirror is marked manual, since neither task does it. No scored or governor constant changed.
 - **v1.2 (2026-10-30):** Year-in-review moved from December 15 to the last business day on or before February 28, matching the 2026-04-28 correction recorded in the archived task spec: a December run cannot review a complete fiscal year. Budget kickoff is now the first business day of November. Both tasks were re-registered on the CC/MCP fleet the same day (they had been registered on neither fleet). No governor constant changed.

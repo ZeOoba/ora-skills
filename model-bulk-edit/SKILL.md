@@ -3,7 +3,7 @@ name: model-bulk-edit
 description: "Use to change the same input across many ORA financial models at once (rebase the models, update the refi rate everywhere, propagate a constant) and sole path for the cached-value audit (formulas with no cached values, blank DSCR). Closed or passed deals are rebased only on Gabriel's instruction."
 ---
 
-# model-bulk-edit — Oxford Realty Advisors (v1.3)
+# model-bulk-edit — Oxford Realty Advisors (v1.4)
 
 ## BODY TRIGGERS
 
@@ -59,15 +59,25 @@ using `data_only=True` — which is exactly what ORA's own QC Gate does — unti
 each file in Excel and saves it. A silent, portfolio-wide degradation.
 
 ```powershell
+# $skipped = @() once, before the first model; report it at the end
+$wb = $null
 $xl = New-Object -ComObject Excel.Application
 $xl.Visible = $false; $xl.DisplayAlerts = $false
 $xl.AskToUpdateLinks = $false; $xl.EnableEvents = $false
+try {
 $wb = $xl.Workbooks.Open($path, 0, $false)
 $cell = $wb.Worksheets.Item($sheet).Range($addr)
-if ([Math]::Abs([double]$cell.Value2 - $expectedOld) -gt 1e-7) { <# SKIP, report #> }
+if ([Math]::Abs([double]$cell.Value2 - $expectedOld) -gt 1e-7) { throw "SKIP: unexpected old value" }
 $cell.Value2 = $newValue
 $xl.CalculateFullRebuild()      # not Calculate() -- rebuild the dependency tree
-$wb.Save(); $wb.Close($false)
+$wb.Save()
+} catch {                       # record and go on to the next model
+  $skipped += "$path $sheet!$addr : $($_.Exception.Message)"
+} finally {                     # an orphaned EXCEL.EXE keeps the model locked
+  if ($wb) { $wb.Close($false) }
+  $xl.Quit()
+  [void][Runtime.InteropServices.Marshal]::ReleaseComObject($xl)
+}
 ```
 
 **Assert the old value before writing it.** A cell that does not hold what you expected is a
@@ -138,6 +148,10 @@ openpyxl re-save — that is the cause, not the cure.
 **`UNREADABLE` is not a pass.** Report the count every time. A sweep that says "no dead
 workbooks" while 14 files failed to open has audited nothing about those 14.
 
+## STEP 7 — Independent check when a headline moved
+
+If IRR, DSCR, yield on cost, walk price or a floor line changed on a live deal, dispatch `underwriting-checker` with `model: opus` set explicitly for that model, resolve its findings, then run `deal-log-refresh`. Closed and passed deals are not refreshed.
+
 ## Done =
 
 scope enumerated and split live-vs-historical, with the split REPORTED · every target cell
@@ -151,6 +165,7 @@ archive folder naming authority, method, per-model deltas, and what was delibera
 
 ## Changelog
 
+- v1.4 (2026-12-24): Excel is always closed, even after an error. Changed headline figures get an independent verifier and a deal log refresh. No governor constant changed.
 - v1.3 (2026-11-08): STEP 5 names the NOI basis of the DSCR floor row, stabilized NOI (Gabriel in-turn ruling 2026-11-08, acquisition-underwriting v4.45); a Year-1 DSCR row is reported as a coverage line, not the floor test. No governor constant changed (DSCR 1.25x; 65% per-property; 40% aggregate).
 - v1.2 (2026-11-08): STEP 5 names the DSCR floor-test basis, DSCR at a 65%-LTV loan (Gabriel in-turn ratification 2026-11-08, acquisition-underwriting v4.44), so a rebase reports floor state on that row rather than on the lesser-of refi loan. No governor constant changed (DSCR 1.25x; 65% per-property; 40% aggregate).
 - v1.1 (2026-08-22, same day as v1.0 — shipped defect, found by running it): `cached_value_lint.py`

@@ -3,7 +3,7 @@ name: tenant-consent-request
 description: "Use when a tenant asks to sublet, share space, add an occupant, assign, or change use or parking; drives lease-clause analysis and a consent-request reply. Feeds tenant-email for drafting."
 ---
 
-# Tenant Consent Request (ORA) (v1.0)
+# Tenant Consent Request (ORA) (v1.1)
 
 Purpose: turn an inbound tenant request that touches the assignment/sublet, use, or parking clauses into (1) a lease-grounded analysis and (2) a draft reply that opens a formal consent request without conceding anything. Drafting mechanics, signature block and Property-LLC resolution belong to `tenant-email`; this skill supplies the analysis and the content. Draft only. Any outbound send to a tenant or third party needs Gabriel's in-turn confirmation.
 
@@ -27,6 +27,8 @@ Inbound requests often reach ORA as a forward from the third-party property mana
 11. Log the request: create or update a row in the Notion `Tenant Requests` database (Ops Hub > Databases; data source 3f62fde8-72e4-4421-97c7-5cc7b8d5c062). Set Tenant (relation), Property, Request Type, Status, Date Received, Source, Lease Clause Basis, the three checkboxes (Admin Fee Received, COI Received, Info Package Complete), Lender Consent Needed, Next Action, Notes. Update Status as the request moves (Received > Info Requested > Under Review > Consent Granted / Consent Denied / Withdrawn > Closed). Never mark Consent Granted without Gabriel's in-turn instruction.
 12. Close with a short decision list for Gabriel (consideration beyond fee and costs; consent conditions) and label speculation [SPECULATIVE]. Recommended default posture: process as a conditional consent, do not refuse outright, do not concede parking or fee interpretation.
 
+**Independent check.** Before presenting, dispatch `comms-qc-reviewer` with `model: opus` set explicitly, giving it the draft reply text and the property only. Resolve its findings. If the agent is not available on this surface, say so.
+
 ## Output
 One message: bottom-line recommendation; lease-clause findings (clause number + operative language); draft reply; not-verified list; decisions for Gabriel; link to the Tenant Requests row. Institutional register, no filler. If Outlook draft creation is unavailable (the M365 connector may hold read-only mail scopes), deliver the draft as a file and say why.
 
@@ -34,3 +36,7 @@ One message: bottom-line recommendation; lease-clause findings (clause number + 
 - Do not confirm parking counts, waive fees, or signal approval.
 - Do not describe an unsigned lease draft as the operative lease.
 - Do not send. Drafts go to Gabriel; outbound counterparty sends need explicit confirmation.
+
+## Changelog
+
+- v1.1 (2026-12-24): Replies get an independent `comms-qc-reviewer` pass. No governor constant changed.

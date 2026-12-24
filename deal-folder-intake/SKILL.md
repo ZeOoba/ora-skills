@@ -3,7 +3,7 @@ name: "deal-folder-intake"
 description: "Use to archive a multi-file acquisition package (OM, leases, tax bills, models, IC memos) into a permanent, hash-verified ORA deal folder. Triggers: store this deal, file this broker package, set up a deal folder. Does not underwrite or screen; run after an underwrite or to park an unscreened one."
 ---
 
-# DEAL FOLDER INTAKE — ORA acquisition package archiving (v1.2)
+# DEAL FOLDER INTAKE — ORA acquisition package archiving (v1.3)
 
 ## BODY TRIGGERS
 
@@ -24,6 +24,7 @@ Turns a pile of uploaded deal documents into a permanent, verifiable deal folder
 | "is this worth pursuing" (one target) | `verified-deal-recon` |
 | "abstract these leases" | `lease-abstraction-pipeline` |
 | "reconcile the PSA" | `psa-reconciliation` |
+| "read the diligence documents" (title, survey, environmental, contracts, permits) | `dd-package-sweep` agent, `model: opus` set explicitly, after filing. It reads PDF and text only, so convert .docx and .xlsx to text first |
 
 If the user wants both filing and analysis, **file first** (the source files are perishable), then hand off. Never let an underwrite request end without the package archived.
 
@@ -166,5 +167,6 @@ Then present the manifest and the dossier (if any) via the file-sharing tool, an
 
 ## Changelog
 
+- v1.3 (2026-12-24): Diligence documents are routed to `dd-package-sweep`. No governor constant changed.
 - v1.2 (2026-10-28): the dossier's section 1 Header marks a walk price that predates `acquisition-underwriting` v4.37 as needing a re-solve. No stage changed.
 - v1.1: STAGE 6B property register reconciliation added (date not recorded; see git history).

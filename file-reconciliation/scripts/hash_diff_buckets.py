@@ -16,6 +16,7 @@ With --apply: for IDENTICAL and NEW-with-single-confident-destination buckets on
 """
 import argparse
 import hashlib
+import os
 import shutil
 import sys
 from datetime import datetime, timezone
@@ -46,12 +47,25 @@ def index_tree(root: Path):
     return by_hash, by_name
 
 
-def bucket_candidates(candidate_dir: Path, canonical_dir: Path):
+def is_within(path: Path, tree: Path) -> bool:
+    """True if path is tree or below it, by file identity, so a junction, UNC or \\\\?\\ spelling
+    of the same folder is still recognised."""
+    path = path.resolve()
+    return any(q.exists() and os.path.samefile(q, tree) for q in (path, *path.parents))
+
+
+def bucket_candidates(candidate_dir: Path, canonical_dir: Path, skip_dir: Path | None = None):
     canon_by_hash, canon_by_name = index_tree(canonical_dir)
     buckets = {"IDENTICAL": [], "NEW": [], "CONFLICT": [], "NEAR-DUPE": []}
 
+    skip = skip_dir.resolve() if skip_dir else None
     for p in candidate_dir.rglob("*"):
         if not p.is_file():
+            continue
+        if skip and skip in p.resolve().parents:
+            continue  # files a previous --apply already archived
+        if is_within(p, canonical_dir):
+            print(f"WARN: {p} is inside the canonical tree (link or junction); skipped", file=sys.stderr)
             continue
         try:
             h = sha256_of(p)
@@ -109,6 +123,12 @@ def apply_safe_buckets(buckets, archive_dir: Path, candidate_dir: Path):
     with manifest_path.open("a", encoding="utf-8") as manifest:
         for p, _matches in buckets["IDENTICAL"]:
             dest = archive_dir / p.relative_to(candidate_dir)
+            if dest.exists():
+                print(f"WARN: {dest} already exists; left {p} in place", file=sys.stderr)
+                continue
+            if any(os.path.samefile(p, m) for m in _matches):
+                print(f"WARN: {p} is the canonical file itself; left in place", file=sys.stderr)
+                continue
             dest.parent.mkdir(parents=True, exist_ok=True)
             shutil.move(str(p), str(dest))
             manifest.write(f"{now}\tIDENTICAL-archived\t{p}\t{dest}\n")
@@ -122,21 +142,36 @@ def main():
     ap.add_argument("canonical_dir", type=Path)
     ap.add_argument("--apply", action="store_true", help="Archive IDENTICAL-bucket files only. CONFLICT/NEAR-DUPE never auto-applied.")
     ap.add_argument("--archive-dir", type=Path, default=None)
-    ap.add_argument("--report", type=Path, default=Path("hash_diff_report.md"))
+    ap.add_argument("--report", type=Path, default=Path("hash_diff_report.md"),
+                    help="Must be outside both trees; the default is the current folder.")
     args = ap.parse_args()
 
     if not args.candidate_dir.is_dir() or not args.canonical_dir.is_dir():
         print("Both candidate_dir and canonical_dir must exist.", file=sys.stderr)
         sys.exit(1)
 
-    buckets = bucket_candidates(args.candidate_dir, args.canonical_dir)
+    # Equal or nested trees would match canonical files against themselves, and --apply
+    # would then archive the canonical copy as IDENTICAL.
+    if is_within(args.candidate_dir, args.canonical_dir) or is_within(args.canonical_dir, args.candidate_dir):
+        print("candidate_dir and canonical_dir must be separate trees; one contains the other.",
+              file=sys.stderr)
+        sys.exit(1)
+
+    archive_dir = args.archive_dir or (args.candidate_dir / "_archived")
+    if is_within(archive_dir, args.canonical_dir) or (
+            archive_dir.exists() and is_within(args.canonical_dir, archive_dir)):
+        print("--archive-dir and canonical_dir must be separate trees.", file=sys.stderr)
+        sys.exit(1)
+    if is_within(args.report, args.canonical_dir) or is_within(args.report, args.candidate_dir):
+        print("--report must be outside both trees.", file=sys.stderr)
+        sys.exit(1)
+    buckets = bucket_candidates(args.candidate_dir, args.canonical_dir, archive_dir)
     write_report(buckets, args.report, args.candidate_dir, args.canonical_dir)
     print(f"Report written to {args.report}")
     for name, items in buckets.items():
         print(f"  {name}: {len(items)}")
 
     if args.apply:
-        archive_dir = args.archive_dir or (args.candidate_dir / "_archived")
         n = apply_safe_buckets(buckets, archive_dir, args.candidate_dir)
         print(f"Applied: archived {n} IDENTICAL file(s) to {archive_dir} (manifest.tsv appended). "
               f"CONFLICT/NEAR-DUPE/NEW require a human decision — see {args.report}.")

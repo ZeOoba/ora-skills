@@ -3,7 +3,7 @@ name: "estoppel-request-generation"
 description: "Use to draft and send tenant estoppel certificate requests pre-filled from abstracted lease data, putting every known lease defect to the tenant to cure. Triggers: draft or send estoppels, estoppel or SNDA forms, what should the estoppels say. Clause analysis: legal-intelligence. Draft only."
 ---
 
-# Estoppel Request Generation — Oxford Realty Advisors (v1.3.1)
+# Estoppel Request Generation — Oxford Realty Advisors (v1.4)
 
 ## BODY TRIGGERS
 
@@ -52,6 +52,8 @@ Required before drafting:
 
 If the abstract has not been run, run it first. Drafting estoppels off a rent roll reproduces the rent
 roll's errors under a tenant's signature, which is worse than not having them.
+
+**Verify the inputs.** Before drafting, dispatch `lease-abstract-verifier` with `model: opus` set explicitly, giving it the abstracts and their source leases. A certificate built on a wrong abstract asks the tenant to certify the error.
 
 ---
 
@@ -139,6 +141,8 @@ relied upon by buyer, its lender, and their successors and assigns.
 
 Then hold for Gabriel's confirmation before anything leaves ORA.
 
+**When certificates come back,** dispatch `estoppel-reconciler` with `model: opus` set explicitly, giving it the returned certificates, abstracts, rent roll and seller rep schedule. It reads PDF and text only: convert .docx and .xlsx to text first.
+
 ---
 
 ## CROSS-SKILL INTEGRATION
@@ -156,6 +160,7 @@ Then hold for Gabriel's confirmation before anything leaves ORA.
 
 ## Changelog
 
+- v1.4 (2026-12-24): Lease data is verified before requests go out, and returned certificates have an explicit reconciler step. No governor constant changed.
 - v1.3.1 (2026-12-22): Origin notes generalised (public repo). No procedure, check, figure or governor constant changed.
 - v1.3 (2026-10-16): STEP 1 takes the per-party **entity record** from `deal-execution` v1.10 Entity Verification
   (captions and signature blocks typed from the registry record). STEP 3 adds the separate-consent rule for tenant

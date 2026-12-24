@@ -3,7 +3,7 @@ name: deal-comparison
 description: "Use to compare two or more acquisition candidates side by side, score them for ORA portfolio fit, or benchmark against historical ORA deals. Triggers: compare deals, side by side, which deal is better, rank acquisitions, deal matrix, portfolio fit."
 ---
 
-# Deal Comparison (v1.10)
+# Deal Comparison (v1.11)
 
 ## BODY TRIGGERS
 
@@ -133,7 +133,8 @@ Portfolio Fit % = (Sum / 30) × 100
 
 | Total Score | Portfolio Fit | Recommendation |
 |-------------|--------------|----------------|
-| ≥75 | ≥70% | ✅ GO — proceed to LOI |
+| ≥75 | ≥70% | ✅ GO — proceed to LOI, only when every open flag is answered: LTV-FLAGGED and NEXT-BEST-USE-FLAGGED need Gabriel's sign-off; GATE-FLAGGED and FLOOR-FLAGGED need the compensating factor stated |
+| ≥75 | <70% | ⚠️ FURTHER DILIGENCE — strong deal, weak portfolio fit; state which fit factors failed |
 | 55-74 | Any | ⚠️ FURTHER DILIGENCE — address flagged gaps |
 | <55 | Any | ❌ PASS |
 | Any | Any | ⚠️ FLOOR-FLAGGED if DSCR <1.25x at a 65%-LTV loan, or below its own IRR or basis floor (Ruling 5 — flag, not a kill; state the compensating factor if pursued) |
@@ -173,6 +174,7 @@ Save output as `ORA_DealComparison_[Deal1]_vs_[Deal2]_[YYYY-MM-DD].xlsx` or HTML
 
 ## Changelog
 
+- v1.11 (2026-12-24): GO requires every open flag to be answered, and a score of 75 or more with fit under 70% now has an outcome (it had none). Scores, weights and floors are unchanged. No governor constant changed.
 - v1.10 (2026-12-19): Consumer sweep for acquisition-underwriting v4.82 (D50, Gabriel in-turn 2026-12-19; RE-4.82-2): the tenancy add-on in a candidate's IRR floor is read from `acquisition-underwriting/references/single-two-tenant-path.md` instead of a flat +100 bps, so a deal on the path can pass or fail its floor differently than under v1.9. Unknown scope keeps the flat +100. The FLOOR-FLAGGED threshold row and output line now also name the IRR and basis floors, which Category 1 already flagged. Point values, bands and category weights unchanged; no governor change (DSCR 1.25x; 65% per-property; 40% aggregate).
 - v1.9 (2026-11-14): Consumer sweep for acquisition-underwriting v4.53 (Gabriel in-turn 2026-11-14; RE-4.53-1, RE-4.53-2): Price vs. Replacement measures the discount on the improvements only after the market-land credit; the IRR row tests each deal against its own risk-tiered floor (the existing sub-floor = 2 rule). Point values, bands and category weights unchanged; no governor change.
 - v1.8.1 (2026-11-14): Wording only: dollar figures in the body now read "USD n" with no dollar sign before a digit, because a skill invoked with arguments has every dollar-digit sequence in its body replaced by an argument token (`tools/lint_skill_dollar_args.py`). No value, rule, threshold or constant changed.

@@ -4,7 +4,7 @@ description: "Use for geographic analysis of ORA properties or candidates agains
 license: ORA Internal
 ---
 
-# Submarket Spatial Analysis (v1.11.3)
+# Submarket Spatial Analysis (v1.12)
 
 ## BODY TRIGGERS
 
@@ -157,6 +157,8 @@ Read each row as: the measurement on the left of an arrow maps to the score afte
 - Mirror to SharePoint /Acquisitions/[deal]/Spatial/
 - File naming: YYYYMMDD_[Property-or-Submarket]_Spatial_v##.docx
 
+**Citation check.** Before an output feeds an IC memo or leaves the session, dispatch `research-citation-verifier` with `model: opus` set explicitly, giving it the file path only. Correct or remove each MISMATCH, NOT_IN_SOURCE and MISDATED claim.
+
 ## Boundaries
 
 - Forecasts of demographic change marked [FORECAST].
@@ -185,6 +187,7 @@ Read each row as: the measurement on the left of an arrow maps to the score afte
 
 **Per-entry length cap (same pass, and the reason the count cap alone is not enough).** The 6-entry rule bounds how MANY entries are inline, never how LARGE each is. Cap each full inline entry at **~2,000 characters**. An entry that would exceed it states its finding and verdict inline and puts the detail in the versions file or the relevant memory file. Check both caps in the pass that adds an entry.
 
+- v1.12 (2026-12-24): Outputs used in a memo get an independent citation check. No governor constant changed.
 - v1.11.3 (2026-12-17): Routing and Census host note: `router.project-osrm.org`, `geocoding.geo.census.gov`, `api.census.gov` and `tigerweb.geo.census.gov` are allowed in the Default environment (2026-12-17); unauthenticated `api.census.gov` returned no ACS data, so ring population and labor stay DATA-GAP without a key; highway and intermodal components may be scored with `[est]` anchors. Ratifier: Gabriel, in-turn 2026-12-17 ("Do these", patch v4.78 item 3). No score band or weight changed.
 - v1.11.2 (2026-11-23): Changelog retention (Automation Audit R34-5): adopted the 6-entry / ~2,000-char rule above and applied it in the same pass. v1.7 back to v1.1 (7 entries) moved verbatim to `versions/CHANGELOG-v1.1-v1.7.md`, one-line summaries left inline. Changelog text only; no workflow, trigger, description, Location Score weight or Drive-Time Method rung changed.
 - v1.11.1 (2026-11-14): Wording only: dollar figures in the body now read "USD n" with no dollar sign before a digit, because a skill invoked with arguments has every dollar-digit sequence in its body replaced by an argument token (`tools/lint_skill_dollar_args.py`). No value, rule, threshold or constant changed.

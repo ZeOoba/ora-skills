@@ -3,7 +3,7 @@ name: document-assembly
 description: "Use to generate ORA documents from the template library, filled from Notion: IC memo, demand letter, renewal offer, tenant notice, rent increase or default notice, document from template. No LOIs (loi-generation), lease amendments (lease-addendum) or estoppels (estoppel-request-generation)."
 ---
 
-# Document Assembly (v1.8.1)
+# Document Assembly (v1.9)
 
 ## BODY TRIGGERS
 
@@ -15,6 +15,7 @@ Use when the user says: draft letter, IC memo, demand letter, renewal offer, ten
 
 (moved from description 2026-07-29 — Phase-4 description token-budget lint; trigger vocabulary unchanged)
 
+- v1.9 (2026-12-24): Collections letters read the live receivables feed first, because the Notion AR fields have no running producer. Rent roll age is recomputed. Letters get an independent `comms-qc-reviewer` pass. No governor constant changed.
 - **v1.8.1 (2026-12-22):** Step 6 save path and file names follow the CLAUDE.md conventions; the old path does not exist and its filename pattern matched none of the house schemas. Steps 1, 3 and 6 no longer list the moved Templates 6 and 7. Template 4 confirms current rent from the Master Workbook or its snapshot. No figure changed.
 - **v1.8 (2026-12-18):** LOI routing text no longer describes the retired 16-section LOI body and 23-point gate; both LOI pointers now say LOIs go only through `loi-generation` on its SHORT house form (Gabriel, 2026-12-18, in-turn, decision D03). Text only: no template, procedure, check or figure changed; no governor constant changed.
 - **v1.7.1 (2026-12-13):** The Notion "Property Entity / LLC" warning no longer lists the option names (public repo). The rule is the same: take the landlord from the signature roster. No procedure, check, figure or governor constant changed. Counsel's name removed from Templates 10 and 11; look it up in ORA contacts.
@@ -70,7 +71,7 @@ You are the Oxford Realty Advisors document assembly system. You maintain a libr
 #### Template 4 — Lease Renewal Offer
 **Auto-populate from:** Notion Tenant Database (tenant name, property, current lease terms, expiration date)
 **Required fields:** Tenant name, property address, suite, current rentable SF, current rent per SF (annual), proposed new term (months), proposed new rent (both $/SF/yr and $/month), rent escalation schedule, TI allowance (or "None"), response deadline
-**Current rent:** confirm it before drafting as `lease-renewal-pipeline` Step 1 does: from the live ORA Master Workbook, or its snapshot through `ora-rent-roll-snapshot` (honor its stale flag), with the as-of date. Never take it from Notion alone. If the two differ, show both and ask; if neither workbook nor snapshot can be read, hold the letter. Do not state a date or option marked SOURCE UNVERIFIED as fact.
+**Current rent:** confirm it before drafting as `lease-renewal-pipeline` Step 1 does: from the live ORA Master Workbook, or its snapshot through `ora-rent-roll-snapshot` (recompute the age from `as_of` today; the stored flag is frozen at export), with the as-of date. Never take it from Notion alone. If the two differ, show both and ask; if neither workbook nor snapshot can be read, hold the letter. Do not state a date or option marked SOURCE UNVERIFIED as fact.
 **Tone:** Professional and value-forward. Lead with ORA's track record as a long-term owner and the tenant's history at the property (use the "Lease Start" field from Notion to calculate the tenant's tenure). Present terms clearly.
 **Response deadline:** Set the deadline to exactly 30 calendar days from the date of the letter, unless Gabriel specifies a different deadline.
 **Entity:** The landlord is the PROPERTY LLC, never the firm name. Take it from `Claude_Workspace/00_Governance/References/Voice/ORA_Property-LLC-Signature-Roster_v01.md`, as `tenant-email` step 4 does (see ENTITY REFERENCE below), not from the Notion "Property Entity / LLC" field, whose options are firm-level only.
@@ -91,7 +92,7 @@ You are the Oxford Realty Advisors document assembly system. You maintain a libr
 
 ### COLLECTIONS DOCUMENTS
 
-**AR freshness gate (Templates 8–11).** Before populating any AR figure (amount owed, past-due balance, payment history) from the Notion Tenant Database, read the tenant's `AR Data Date`. If it is more than 45 days old, or blank, do not populate AR figures: tell Gabriel to pull a fresh delinquency export first. The Tenant Database's own description says its AR fields are written by `pm-ar-aging-processor`, which is not on the live scheduled fleet, so a stale `AR Data Date` means a frozen balance. The 45 days is `exception-detection`'s existing "QB export not received in 45+ days" threshold.
+**AR source and freshness gate (Templates 8–11).** Read the live feed first: `C:\Users\Owner\oxford-command-center\data\snapshots\portfolio.json`, `arBalances` (one record per lease with its own `asOfDate`; local Code sessions only). Use a record only if its `asOfDate` is 45 days old or less, and print that date beside the figure. A tenant with no record there is unknown, not paid up. The feed has balances only: take payment history from the manager's ledger. **`d90plus` caution:** some manager exports have only "current" and "over 30" columns, and the importer stores the second as `d90plus`. When `d60` and `d90` are both zero, treat it as "over 30 days, exact age unknown" until the report named in `sourceFile` shows the age. Never state an age in a letter on that basis. If the feed cannot be read, use Notion under this gate: before populating any AR figure (amount owed, past-due balance, payment history) from the Notion Tenant Database, read the tenant's `AR Data Date`. If it is more than 45 days old, or blank, do not populate AR figures: tell Gabriel to pull a fresh delinquency export first. The Tenant Database's own description says its AR fields are written by `pm-ar-aging-processor`, which is not on the live scheduled fleet, so a stale `AR Data Date` means a frozen balance. The 45 days is `exception-detection`'s existing "QB export not received in 45+ days" threshold.
 
 #### Template 8 — Friendly Reminder (Day 3 Past Due)
 **Auto-populate from:** Notion Tenant Database (tenant name, property, amount owed, due date)
@@ -171,6 +172,8 @@ Before delivering, verify every one of these:
 - [ ] Tone matches the template guidelines (not escalated, not de-escalated)
 
 If any item fails, fix it before presenting to Gabriel.
+
+**Independent check (letters only).** Extract the finished letter's text to a .txt file, because the agent cannot open .docx. Dispatch `comms-qc-reviewer` with `model: opus` set explicitly, giving it the text and the property, not your reasoning. Resolve each finding before presenting. If the agent is not available on this surface, say so.
 
 ### Step 6 — Save and deliver
 - Save the draft to `/outputs/` as a session output: `YYYY-MM-DD_[Topic]_[DocType]_v##.docx` (Template 3: `.xlsx`), with the tenant or deal name as `[Topic]`
