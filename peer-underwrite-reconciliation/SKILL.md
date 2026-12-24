@@ -3,7 +3,7 @@ name: peer-underwrite-reconciliation
 description: "Use when the user supplies other LLM or third-party underwrites (ChatGPT, Gemini, Grok, broker pro formas) of a deal ORA has underwritten and asks to improve the IC memo and IRR model from them, or asks whether an outside Excel model (broker, seller, lender) is mechanically sound."
 ---
 
-# Peer Underwrite Reconciliation (v1.2)
+# Peer Underwrite Reconciliation (v1.3)
 
 Purpose: extract what is valuable from outside underwrites without importing their errors, and use them as an independent check on ORA's own model. Origin: Pursuit P-31 (Madison WI retail), 2026-10-01 (ChatGPT, Gemini, Grok). The third reviewer exposed that ORA's own first-pass reading of the rent roll was wrong.
 
@@ -52,9 +52,13 @@ Mode B output joins the Mode A deliverables (Rule 9) when both run; on its own i
 - Ledger in the model and memo; corrections of ORA's own prior statements called out.
 - Model recalculated with 0 errors; ties = 0; mirror check if a Python mirror exists.
 - Memo rendered and scanned for stale figures.
+- `acquisition-underwriting` release gate (`release_check.py`) passed on the new version.
+- `underwriting-checker` dispatched with `model: opus` set explicitly; findings resolved. Without its PASS the memo is labelled DRAFT.
+- `deal-log-refresh` run for the new version.
 
 ## Changelog
 
+- v1.3 (2026-12-24): The re-issued model and memo need the release gate and an independent verifier PASS. No governor constant changed.
 - v1.2 (2026-12-14): Added Mode B, an integrity audit of an outside Excel model (structural scan, real estate logic checks, integrity register, verdict) that runs before Mode A. Origin: a directory-plugin comparison found no ORA check of an outside model's mechanics. No governor constant changed.
 - v1.1 (2026-12-01): Rule 5 compares peers' recovery assumptions tenant by tenant against the acquisition-underwriting v4.64 Lease-Type Register (RE-4.64-1; Gabriel in-turn 2026-12-01). No governor constant changed.
 - v1.0: initial version.

@@ -3,7 +3,7 @@ name: tenant-intelligence
 description: "Use for ORA tenant risk scoring, renewal probability and portfolio health analytics. Triggers: tenant risk, renewal probability, WALT, revenue concentration, HHI, at-risk tenant, delinquency or occupancy analysis. Anomaly scans go to exception-detection; fleet health to automation-health-monitor."
 ---
 
-# Tenant Intelligence (v1.1.1)
+# Tenant Intelligence (v1.2)
 
 ## BODY TRIGGERS
 
@@ -40,6 +40,8 @@ Business Stability: [X/15] | Space Util: [X/10] | Guaranty: [X/10]
 PRIMARY RISK DRIVER: [Factor]
 RECOMMENDED ACTION: [Specific next step]
 ```
+
+**Payment History source.** Read `C:\Users\Owner\oxford-command-center\data\snapshots\portfolio.json`, `arBalances` (one record per lease with its own `asOfDate`; local Code sessions only) first. Score from it only when `asOfDate` is 45 days old or less, and show the date. A lease with no record is unknown, not Current. **`d90plus` caution:** some manager exports have only "current" and "over 30" columns, and the importer stores the second as `d90plus`. When `d60` and `d90` are both zero, treat it as "over 30 days, exact age unknown" until the report named in `sourceFile` shows the age. If the feed cannot be read, use the Notion AR fields under the AR gate in this skill.
 
 ---
 
@@ -82,6 +84,7 @@ Renewal Status: [Current status] | Recommendation: [Action + timeline]
 
 ## Changelog
 
+- v1.2 (2026-12-24): Payment History reads the live receivables feed first, because the Notion AR fields have no running producer. No governor constant changed.
 - **v1.1.1 (2026-12-22):** Added Module 3 (WALT, occupancy, revenue concentration, HHI), which the description promised and the body lacked. Payment History now follows `exception-detection`'s 45-day AR gate; a stale tenant gets a partial score and no tier, and is named as unscored in any at-risk list. Tenant rent, SF and dates come from `ora-rent-roll-snapshot`. No factor weight, score, tier or governor constant changed.
 - **v1.1 (2026-09-06): routing only, no analytics changed — ORA Automation Audit R23-9.** This skill's bare `portfolio health` trigger was colliding with `exception-detection`, which Revision 22 had just moved onto "portfolio health check" while de-colliding it from `automation-health-monitor`. Narrowed the literal to **`portfolio health metrics`** (the phrase the body already used) and added explicit deferrals: exception and anomaly scans route to `exception-detection`, fleet health to `automation-health-monitor`. No scoring, weighting, or Notion query changed.
 - **v1.0:** initial — tenant risk scoring, renewal probability, WALT / revenue concentration / HHI portfolio analytics off the Notion Tenant Database.

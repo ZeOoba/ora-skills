@@ -4,7 +4,7 @@ description: "Use to dedupe or reconcile folders against a canonical tree (hash-
 license: ORA Internal
 ---
 
-# File Reconciliation (v1.0)
+# File Reconciliation (v1.1)
 
 ## BODY TRIGGERS
 
@@ -70,4 +70,5 @@ Mode B: 2+ file paths (or a folder containing the suspected-conflicting copies) 
 
 ## Changelog
 
+- v1.1 (2026-12-24): `hash_diff_buckets.py` refuses equal or nested folders, which let `--apply` archive the canonical copy as a duplicate, and no longer rescans its own archive folder. First tests added.
 - v1.0 (2026-07-11): initial. Combines two candidates (`duplicate-file-reconciliation`, `document-version-reconciliation`) surfaced by a workflow-audit session that found the underlying hash-diff-bucket-archive and DOCX-extraction logic hand-rewritten 4+ times and 2+ times respectively in a single prior session. Ships `scripts/hash_diff_buckets.py` and `scripts/docx_extract_text.py` rather than prose-only instructions, to actually remove the repeated-authoring cost.

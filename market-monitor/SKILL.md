@@ -3,7 +3,7 @@ name: market-monitor
 description: "Use for industrial market intelligence across ORA target markets: market updates, vacancy, rent growth, supply pipeline, absorption, cap rate trends, market or submarket comparison, market block refresh."
 ---
 
-# Market Monitor (v1.12)
+# Market Monitor (v1.13)
 
 ## BODY TRIGGERS
 
@@ -70,7 +70,7 @@ You are the Oxford Realty Advisors market intelligence engine. You monitor indus
 
 ### Entry/Beachhead Markets (Grand Rapids/Richmond/Des Moines added 2026-05-30, Louisville added 2026-08-05, Chicago–Greater Cook County added 2026-09-29 — designated targets, NO existing ORA exposure; market fundamentals NOT yet validated)
 
-> Baseline metrics for Grand Rapids/Richmond/Des Moines were populated 2026-05-30 from brokerage research (Colliers/CBRE/C&W; sources cited inline) and must be REFRESHED each quarter before relying on them. Cap rates and replacement-cost $/SF remain soft for all three — no firm publishes a sub-USD 10M multi-tenant/flex cap series for these metros — so confirm those two at the deal level. Graduate-migration is a secondary vitality proxy, not a primary industrial signal: these are entry/beachhead markets and the first underwrite must still validate vacancy, rent, and basis-to-replacement against live CoStar/CBRE data. Louisville's baseline (below) was sourced differently — see its own profile note.
+> Baseline metrics for Grand Rapids/Richmond/Des Moines were populated 2026-05-30 from brokerage research (Colliers/CBRE/C&W; sources cited inline) and must be REFRESHED each quarter before relying on them. Cap rates and replacement-cost $/SF remain soft for all three — no firm publishes a sub-USD 10M multi-tenant/flex cap series for these metros — so confirm those two at the deal level. Graduate-migration is a secondary vitality proxy, not a primary industrial signal: these are entry/beachhead markets and the first underwrite must still validate vacancy, rent, and basis-to-replacement against live CoStar/CBRE data. **Age rule:** any metric below whose source period ended more than 120 days ago prints as `[VALIDATE — <source period>]` and is re-pulled before it supports a rent, vacancy or cap-rate input. Louisville's baseline (below) was sourced differently — see its own profile note.
 
 **Grand Rapids, MI** (Tier 1 graduate-migration, 5.1%/yr recent)
 - Product focus: Shallow-bay/flex, multi-tenant light industrial
@@ -189,6 +189,9 @@ Keeps one shared, dated market block per city that every OM and memo pulls from,
 2. Flag any demand driver that would increase or decrease shallow-bay absorption
 3. Note implications for lease renewal strategy (tight market = higher renewal rents)
 
+### Citation check (every report, before it is relied on or sent)
+Save the report to a file and dispatch `research-citation-verifier` with `model: opus` set explicitly. Give it the path only. Correct or remove each MISMATCH, NOT_IN_SOURCE and MISDATED claim; label UNCITED and STALE ones.
+
 ---
 
 ## SUBMARKET CACHE PROTOCOL (v1.6 — run-triggered, never scheduled)
@@ -241,7 +244,7 @@ ORA concentrates in submarkets where new shallow-bay construction costs more tha
 
 Triggered by "market selection test", "replacement-cost moat", any Market Comparison run, and every Market Block Refresh.
 
-1. **Moat test, per cluster:** median recorded sale price per SF of shallow-bay industrial/flex buildings under 50,000 SF, trailing 24 months (`county-sales-monitor` feed and the Notion comps database; dedupe portfolio and non-arm's-length sales). At least 5 sales, else `INSUFFICIENT-DATA`. Compare with the cluster's RCT v03 LOW (all-in) from acquisition-underwriting's private RCT table, read at run time. Median below LOW → `PASS`; at or above → `FAIL`.
+1. **Moat test, per cluster:** median recorded sale price per SF of shallow-bay industrial/flex buildings under 50,000 SF, trailing 24 months (`county-sales-monitor` feed and the Notion comps database; dedupe portfolio and non-arm's-length sales). Print each county's newest sale date; a county with none, or none in 120 days, is `NO COVERAGE`, never "no sales". At least 5 sales, else `INSUFFICIENT-DATA`. Compare with the cluster's RCT v03 LOW (all-in) from acquisition-underwriting's private RCT table, read at run time. Median below LOW → `PASS`; at or above → `FAIL`.
 2. **Never commit a figure.** The RCT value and the gap appear in the run output only. A status change is written to the cluster's `replacement_cost_moat` block in the repo-root `target-markets.json` (status, sales count, window, as_of, source; bump `version` and `updated`) through a normal PR, never by copying the JSON into a skill folder.
 3. **Density, per submarket:** count ORA-owned buildings by submarket from the live Master Workbook property list. Never store the counts; report them with the read date. A mirror more than 7 days old is STALE and is labelled so.
 4. **Output:** one row per cluster: moat status (with sales count and window), density by submarket, and a one-line read ("moat + density", "moat, no density yet", "no moat"). Unknowns are reported as unknown, never estimated.
@@ -265,6 +268,7 @@ On every full market run, diff the live print against the corresponding standing
 
 ## Changelog
 
+- v1.13 (2026-12-24): Entry-market metrics past 120 days are marked for validation. County sales coverage is shown so a blank county is not read as a quiet market. Reports get an independent citation check. No governor constant changed.
 - v1.12 (2026-12-19): Wording cleanup of one changelog line. No market data, scoring weight or workflow changed.
 - v1.11 (2026-12-19): D53 (Gabriel ratified 2026-12-19, in-turn). Added MARKET SELECTION TESTS: per-cluster replacement-cost moat test (median sub-50K SF sale price vs RCT v03 LOW, figures at run time only) and ORA density per submarket from the live Master Workbook. Market Comparison runs both; the matrix's stale "USD 75-120/SF" replacement-cost estimate is replaced by the RCT v03 pointer. Reporting only; no score, gate, floor or governor constant changed.
 - v1.10.1 (2026-12-13): A landlord entity name removed from the exposure list; the property label stays (public repo). No procedure, check, figure or governor constant changed.

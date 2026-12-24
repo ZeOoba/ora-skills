@@ -3,7 +3,7 @@ name: portfolio-reporting
 description: "Use for ORA portfolio-level and investor-ready reporting across all properties and markets: portfolio, quarterly, annual or investor report, KPI or management report, board presentation, portfolio PowerPoint, consolidated portfolio view."
 ---
 
-# Portfolio Reporting — Oxford Realty Advisors (v1.2.2)
+# Portfolio Reporting — Oxford Realty Advisors (v1.2.3)
 
 ## BODY TRIGGERS
 
@@ -71,7 +71,7 @@ Pull data from these sources in priority order:
 |-----------|---------------|---------|
 | Current annualized NOI by property | Live ORA Master Workbook, `Property NOI` tab. Income is annualized contract rent from the rent roll (not EGI), expenses are net of recoveries where fed by the TTM dataset and typed in otherwise; income, expenses and NOI are at **Oxford share**, SF is at 100%. Leave any non-investment property out of both the NOI and SF totals, and say so | Notion Property Financials DB with its last-updated date stated. (`ora-rent-roll-snapshot` carries no NOI) |
 | Month, YTD, T-12 and full-year actuals: revenue, EGI, expenses, NOI | Dated P&L exports in the folder named in `annual-cycle` → Annual Budget Assembly step 1, under its 60-day STALE label. State cash or accrual and the share basis; check JV files | `[DATA GAP]` for a missing property or month. Never use the annualized `Property NOI` tab as an actual |
-| Occupancy, SF, rent roll, lease terms, lease expirations | Live ORA Master Workbook, `Master Tenant Rent Roll` tab, at **100%** | `ora-rent-roll-snapshot` (honor its own stale flag), then the Notion Tenant Database with its last-updated date stated, then a dated Gabriel-provided rent roll |
+| Occupancy, SF, rent roll, lease terms, lease expirations | Live ORA Master Workbook, `Master Tenant Rent Roll` tab, at **100%** | `ora-rent-roll-snapshot` (recompute the age from `as_of` today; the stored flag is frozen at export), then the Notion Tenant Database with its last-updated date stated, then a dated Gabriel-provided rent roll |
 | Renewal status and pipeline stage | Notion Tenant Database views, with their last-updated date stated | Manual input |
 | Active deals, pipeline value | Notion Acquisition Pipeline Tracker | Gabriel-provided deal summary |
 | Debt balances, rates, maturities | Live ORA Master Workbook, `External Loans Summary` sheet | Notion Loan Portfolio Tracker (V2), with its last-refreshed date stated and labeled STALE when more than 7 days behind the workbook |
@@ -145,7 +145,7 @@ For portfolio valuation updates:
 - Portfolio value = Sum of all property values
 
 **Replacement Cost Check (secondary validation):**
-- Estimated replacement cost per SF by market: USD 85–USD 120/SF depending on market
+- Replacement cost per SF: each market's current LOW as `acquisition-underwriting` supplies it at run time (its Replacement Cost Table section). If it is not available, omit this check and say so. Never put the table's figures in an investor-facing report
 - If income approach value < replacement cost, flag as below-replacement-cost confirmation
 
 **Discount to Replacement Cost:**
@@ -170,6 +170,7 @@ Activate this skill when Gabriel says:
 ## Changelog
 (moved from description 2026-07-29 — Phase-4 description token-budget lint; trigger vocabulary unchanged)
 
+- v1.2.3 (2026-12-24): Replacement cost comes from the private per-market table, not one fixed range. Rent roll age is recomputed, not read from the stored flag. No governor constant changed.
 - **v1.2.2 (2026-12-22):** Annualized NOI, occupancy, rent roll and lease dates now read named Master Workbook tabs first, then `ora-rent-roll-snapshot` (rent roll only), then Notion with its date. Month, YTD and T-12 actuals read the dated P&L exports; missing lines are data gaps. Every ratio uses one share basis. Added a closing tie-out step that dispatches `report-tie-out-checker`. No metric definition, scored or governor constant changed.
 - **v1.2.1 (2026-11-14):** Wording only: dollar figures in the body now read "USD n" with no dollar sign before a digit, because a skill invoked with arguments has every dollar-digit sequence in its body replaced by an argument token (`tools/lint_skill_dollar_args.py`). No value, rule, threshold or constant changed.
 - **v1.2 (2026-11-05):** source-of-record order. Portfolio AUM and LTV came from memory context plus manual input. They now come from the live Master Workbook first, then the Notion Portfolio Intelligence Dashboard, labeled STALE when more than 7 days behind (firm read-order and freshness canon). The source-freshness flag moved from 30 days to 7 to match that canon. The February Annual Report is now described as the LP-facing derivative of annual-cycle's Year-In-Review (ora-year-end-review), not a second year-end review. Review corrections applied the same day: STALE is one test (lag behind the live Master Workbook of more than 7 days, never the workbook's own age); Module 3 AUM, total debt and LTV read the same workbook cells as Module 2 (`00_Home` Portfolio Value, the `External Loans Summary` borrower total, and the `00_Home` gross-external LTV per ora-master-workbook-ingest T3); debt is workbook-first, with the Loan Portfolio Tracker as a dated fallback. Round-2 review correction: sources that do not copy the workbook (Tenant Database, memory, market cap rates) keep the prior 30-day age limit alongside the 7-day workbook-lag test. No scored or governor constant changed.

@@ -3,7 +3,7 @@ name: tenant-prospect-qa
 description: "Use when a prospective tenant emails questions about a specific ORA unit (panel/power, base-year opex, utilities, term, TI/free rent, tour) and a reply must be drafted from sourced facts."
 ---
 
-# Tenant Prospect Q&A (v1.1.1)
+# Tenant Prospect Q&A (v1.2)
 
 Drafts a reply to a prospect's property questions from a per-property fact sheet. Draft only; never send to an external counterparty without explicit in-turn confirmation.
 
@@ -21,9 +21,12 @@ Drafts a reply to a prospect's property questions from a per-property fact sheet
 4. Never attach or quote PCA reports externally; quote only the specific service specs.
 5. Produce the draft via the compose card, signed as the property LLC. Close with an internal note: items to verify, conflicts, approvals missing.
 
+**Independent check.** Before presenting, dispatch `comms-qc-reviewer` with `model: opus` set explicitly, giving it the draft text and the property only. Resolve its findings. If the agent is not available on this surface, say so.
+
 ## Output
 One email draft plus a short internal checklist (not in the email). End with at most 5 workflow-optimization bullets.
 
 ## Changelog
 
+- v1.2 (2026-12-24): Drafts get an independent `comms-qc-reviewer` pass. No governor constant changed.
 - v1.1.1 (2026-12-22): Operating-cost answers follow the property's recovery structure. The base-year wording was used for every property, which is wrong for NNN ones.

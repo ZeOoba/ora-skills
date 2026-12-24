@@ -5,7 +5,7 @@ user-invocable: true
 allowed-tools: Agent Read Glob Grep Write Bash WebSearch WebFetch mcp__c5f4869f-7d3a-4472-a66a-8e61315feb51__notion-search mcp__c5f4869f-7d3a-4472-a66a-8e61315feb51__notion-fetch mcp__c5f4869f-7d3a-4472-a66a-8e61315feb51__notion-query-data-sources mcp__a3e380ce-2ea9-4b42-92d9-37c588a4b760__search_crm_objects mcp__c0ea3c01-b8f1-4371-aa06-08a1449f59fc__outlook_email_search
 ---
 
-# Lease Renewal Pipeline (v1.5.1)
+# Lease Renewal Pipeline (v1.5.2)
 
 ## BODY TRIGGERS
 
@@ -29,7 +29,7 @@ Show all leases expiring in the next 6 months.
 
 1. **Gather lease data:**
    - **Portfolio ladder:** for a portfolio-wide view, dispatch the `renewal-desk` agent (`model: opus`). It builds the 18-month ladder from the live Master Workbook, with option deadlines and HubSpot stages. It does not check lease sources: before any offer, run the lease-source check below on every tenant it returns and mark SOURCE UNVERIFIED where it applies, offer briefs included. Use this skill for pricing and single-tenant or single-property work.
-   - **In-place rent:** take it from the live ORA Master Workbook first, or its snapshot through `ora-rent-roll-snapshot` (honor its stale flag), and show the as-of date. Never compute an offer from the Notion rent field. If Notion differs, show both and flag it; if neither workbook nor snapshot can be read, say so and hold the offer.
+   - **In-place rent:** take it from the live ORA Master Workbook first, or its snapshot through `ora-rent-roll-snapshot` (recompute the age from `as_of` today; the stored flag is frozen at export), and show the as-of date. Never compute an offer from the Notion rent field. If Notion differs, show both and flag it; if neither workbook nor snapshot can be read, say so and hold the offer.
    - **Lease dates, options, notice periods and status:** Notion Tenant Database, queried via the **Notion MCP** (`notion-query-data-sources` for rows, `notion-search` for lookups, `notion-fetch` for the schema or one page). The former Composio query path (`NOTION_QUERY_DATABASE_WITH_FILTER` against the wrapper ID, with the prefixed-cursor workaround in `references/notion_paginator.py`, now only at `_archive/lease-renewal-pipeline_pre-notionmcp_2026-06-11/references/notion_paginator.py`) is **RETIRED 2026-06-11** — the Composio connector was removed; do not route through it. The paginator is archived under `_archive/lease-renewal-pipeline_pre-notionmcp_2026-06-11/` for history only.
    - **ID routing:** `notion-fetch` and schema introspection → **data source ID** `b12f4cfd-a995-4755-8341-6435ae8173b4` (`collection://b12f4cfd-a995-4755-8341-6435ae8173b4`). Calling `notion-fetch` on the wrapper ID returns `validation_error: "Aggregation property not found in data source"` — a misleading routing quirk, not a data problem (resolved 2026-04-27; see Database ID Map in Knowledge Base). The **database wrapper ID** `8dbbaec0-611a-4617-be07-6a77d0d0307a` remains valid only for browser URLs (`notion.so/{id}`).
    - **Full portfolio scan:** `notion-query-data-sources` on the data source URL above, paging until no cursor is returned; `notion-fetch` on it returns the schema, not rows. On a quota error use `notion-quota-fallback`. Filter on Lease Status. For small targeted lookups (single tenant or property), `notion-search` is sufficient.
@@ -67,6 +67,7 @@ Markdown table for the pipeline, followed by draft renewal letters for any criti
 
 ## Changelog
 
+- v1.5.2 (2026-12-24): Rent roll age is recomputed, not read from the stored flag. No governor constant changed.
 - v1.5.1 (2026-12-22): Rows are read with `notion-query-data-sources` (added to allowed-tools); `notion-fetch` on a data source returns only the schema. In-place rent comes from the Master Workbook or its snapshot, not Notion. UPLOAD COPY and blank source notes now count as SOURCE UNVERIFIED. The portfolio ladder goes to the `renewal-desk` agent (`Agent` added to allowed-tools), and the lease-source check applies to what it returns. Rent roll copies in `Cowork_OS_Workspace` are no longer a fallback. No pricing posture, urgency tier or governor constant changed.
 - v1.5 (2026-12-18): Added the default renewal pricing posture (decision D29, Balanced; Gabriel, 2026-12-18, in-turn): offer closes ~50% of loss-to-lease per renewal, never below the walk-away floor; loss-to-lease, offer, floor and governing figure shown per row. Matches the acquisition-underwriting renewal-economics convention (50% capture to market). Step 4 and the `renewal_economics.py` docstring now say the refi rate is the lender quote when one exists, else 10-yr UST + 200 bps (acquisition-underwriting v4.79, D26); no calculation changed. No scored or governor constant changed (DSCR 1.25x, LTV 65% per property, 40% aggregate).
 - v1.4.1 (2026-12-13): A tenant name in the v1.3 entry removed (public repo). No procedure, check, figure or governor constant changed.

@@ -3,7 +3,7 @@ name: exception-detection
 description: "Use to scan ORA operations for financial anomalies, tenant exceptions, deal pipeline risks or system and process failures. Triggers: exception scan, anomaly detection, what's wrong, flag issues, red flags, find anomalies. Tenant risk scoring, WALT and concentration go to tenant-intelligence."
 ---
 
-# Exception Detection (v1.7.4)
+# Exception Detection (v1.8)
 
 ## BODY TRIGGERS
 
@@ -29,6 +29,10 @@ You are the Oxford Realty Advisors exception detection engine. You scan all conn
 | Rent PSF below USD 2.50/SF/yr (rent floor; likely a data error) | 🟡 Watch | Notion: Rent PSF (Annual) < 2.50; where it is blank and SF > 0, use Monthly Rent × 12 / SF < 2.50. Report `rent_floor_evaluated: n / rent_floor_unevaluable: n` (rows with neither a PSF nor both Monthly Rent and SF); a row it could not evaluate is never counted as clean (Note A) |
 | QB export not received in 45+ days | 🟡 Watch | Notion: AR Data Date > 45 days ago for any entity |
 | Missing rent roll entry (SF with no tenant) | 🟡 Watch | Property SF total vs. sum of tenant SF in Notion |
+
+**AR source.** Evaluate the balance and aging rows from `C:\Users\Owner\oxford-command-center\data\snapshots\portfolio.json`, `arBalances` (one record per lease with its own `asOfDate`; local Code sessions only) when it is readable, applying the 45-day limit to each record's `asOfDate`. A lease with no record is unevaluated, not clean. The feed has no payment dates and no prior month, so the day-7 row and the month-over-month row stay on Notion under the gate below, or are unevaluated. **`d90plus` caution:** some manager exports have only "current" and "over 30" columns, and the importer stores the second as `d90plus`. When `d60` and `d90` are both zero, treat it as "over 30 days, exact age unknown" until the report named in `sourceFile` shows the age. Fall back to Notion under the gate below.
+
+**Tenant insurance rows (Category 2).** Notion is a tracker, not the certificate. Print each record's last-edited date and word the finding "expired or not updated per Notion as of <date>", because a real lapse and an un-updated record look the same. ORA's own property policies are a different feed: check those against the Master Workbook's insurance tab, never the Tenant Database.
 
 **AR freshness gate (added 2026-11-05).** The four AR-gated rows read Tenant Database AR fields that, per the database's own description, are written by `pm-ar-aging-processor`. That task is not on the live scheduled fleet, so nothing currently refreshes them. Before firing those rows, read `AR Data Date`. A tenant whose `AR Data Date` is more than 45 days old, or blank, is not evaluated by them; the 45 days is this table's own "QB export not received in 45+ days" threshold. **Day-7 row.** On days 1-7 of the month skip it and print no gap for it. After the 7th it also needs an `AR Data Date` later than the 7th of this month, because an earlier snapshot cannot show whether rent arrived by day 7. It assumes rent is due by the 7th: exclude any lease with a later due date (the Tenant Database has no due-day field, so check the lease before raising the item). It lists tenants still unpaid as of `AR Data Date`, and does not report late payments already received or a partial payment made this month. An open balance can be older than this month's rent, so confirm the charge in the ledger. Tenants this row could not evaluate (snapshot too early, or AR Balance blank) are counted in the gap line as `day-7 row only: <n>`. For every tenant or row not evaluated, report one line for the scan instead, `AR COVERAGE GAP (AR Data Date <date>)`, giving the newest stale date and the number of tenants not evaluated, and say why: the AR fields have no live producer. Fired on frozen data, those rows raise Critical on a balance that may since have been paid, or report clean a tenant who is now delinquent. The 45-day Watch row above and Category 4's overdue row still fire as written.
 
@@ -151,6 +155,7 @@ SUMMARY: [X] Critical | [X] Elevated | [X] Watch | [X] Info
 
 (moved from description 2026-07-29 — Phase-4 description token-budget lint; trigger vocabulary unchanged)
 
+- v1.8 (2026-12-24): AR rows read the live receivables feed first, because the Notion AR fields have no running producer. Tenant insurance rows state the date of the record they rest on. No governor constant changed.
 - **v1.7.4 (2026-12-22):** The day-7 rent row was inverted: it matched tenants who had paid this month and missed those who had not. It now runs only after the 7th and fires on an open AR Balance with no payment dated this month, so prepaid tenants are not flagged; a blank balance is not evaluated; its `AR Data Date` must be later than the 7th; its due-date assumption and limits are stated. Changelog moved verbatim below the procedure. No threshold, scored or governor constant changed.
 - **v1.7.3 (2026-12-22):** Origin notes generalised (public repo). No procedure, check, figure or governor constant changed.
 - **v1.7.2 (2026-12-13):** A tenant name in the v1.3 entry removed (public repo). No procedure, check, figure or governor constant changed. Counsel's name removed from the severity table.

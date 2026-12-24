@@ -37,7 +37,7 @@ git tooling that keeps the library itself honest.
 
 | | |
 |---|---|
-| Live skills | 114 top-level folders with a `SKILL.md` (recount: `ls */SKILL.md \| wc -l`) |
+| Live skills | 117 top-level folders with a `SKILL.md` (recount: `ls */SKILL.md \| wc -l`) |
 | Shared data | [`target-markets.json`](target-markets.json), the canonical buy-box market list, injected into 7 skills at package time |
 | Shared code | [`tools/ora_doc_qc.py`](tools/ora_doc_qc.py), the document-QC harness, injected into 5 QC skills as `scripts/ora_doc_qc.py` |
 | Private data | A replacement-cost table and a county registry overlay, kept outside the repo and added to 7 skills at package time ([`tools/RCT_TABLE.md`](tools/RCT_TABLE.md)) |
@@ -252,7 +252,7 @@ lease paper goes to `legal-intelligence` instead. Every document in this chain i
 
 ## Skill catalog
 
-114 skills, grouped by domain; expand a group to browse it. Purposes are condensed from each skill's
+117 skills, grouped by domain; expand a group to browse it. Purposes are condensed from each skill's
 frontmatter `description`, and the `SKILL.md` is authoritative. One more, `personal-portfolio`, is
 gitignored and stays local.
 
@@ -360,6 +360,8 @@ gitignored and stays local.
 | `solar-lease-underwriting` | Evaluates rooftop and community solar lease proposals and benchmarks roof rent |
 | `vacancy-status-gate` | Reconciles rent roll, lease expiry, AR and the tenant record before any unit is called available |
 | `tenant-prospect-qa` | Drafts replies to prospective-tenant unit questions from sourced property facts (draft only) |
+| `tenant-applicant-screening` | Credit memo on a lease applicant: completeness, business checks, financial strength, landlord cost at risk (never decides) |
+| `tenant-move-out` | Runs a departure from notice through inspection, deposit accounting, turn scope and relisting (draft only) |
 | `pm-portal-delinquency-export` | Bulk-pulls 15th-of-month delinquency snapshots for the trailing 24 months from property-manager portals |
 
 </details>
@@ -374,6 +376,7 @@ gitignored and stays local.
 | `disposition-analysis` | Hold, refinance, 1031 or sell decision engine (defaults to hold plus cash-out refinance) |
 | `disposition-om` | Seller-side Offering Memorandum, live Excel cash-flow model for an ORA sale; the sell decision is `disposition-analysis`, buyer CAs are `seller-ca-generation` |
 | `monthly-close` | Monthly accounting and operations close checklist |
+| `cam-reconciliation` | Annual operating-expense reconciliation: pool, tenant shares, base years, caps and draft statements |
 | `cpa-reply-intake` | Files, dumps and reconciles the workbooks and tax guidance ORA's CPA sends back; never sends a reply |
 | `annual-cycle` | Year-end close, annual budget, tax planning and audit prep |
 | `portfolio-growth` | Long-range AUM growth, acquisition capacity and capital-deployment scenarios |
@@ -457,7 +460,7 @@ the Claude platform at runtime and are deliberately not vendored here.
 
 ```text
 ora-skills/
-├── <skill>/                 one folder per skill (114)
+├── <skill>/                 one folder per skill (117)
 │   ├── SKILL.md             required: frontmatter + procedure
 │   ├── references/          optional lookup data and doctrine
 │   ├── scripts/             optional helpers (and their test_*.py suites)

@@ -3,7 +3,7 @@ name: monthly-close
 description: "ORA's monthly accounting and operations close: month-end checklist, payment dashboard, QuickBooks journal entries, bank reconciliation, lender and borrower payments, asset management fees, CAM reconciliation, HubSpot updates, monthly tenant, insurance and tax items."
 ---
 
-# Monthly Close (v2.5.1)
+# Monthly Close (v2.6)
 
 ## BODY TRIGGERS
 
@@ -114,6 +114,8 @@ Origin: a 2025 tenant 1099 exceeded booked rents by the county property tax the 
 4. Escalations due in the coming 60 days: confirm the property manager has them scheduled.
 5. Log each suite (escalation date, old rent, new rent, billed yes/no, catch-up amount) on the Monthly Close Notion page.
 Origin: 12/13/2026, 7 suites showed past escalation dates with apparently pre-increase rent (e.g. one suite whose 12/10 compilation already showed the increased rent and a 2027 date, while the Master still showed the old rent and a 7/1/2026 date).
+
+**Annual CAM reconciliation (after the year's books close, usually January to April):** run the `cam-reconciliation` skill once per property. It is not a monthly item.
 
 ---
 
@@ -275,6 +277,7 @@ Create **"Monthly Close — [MONTH YEAR]"** page in Notion Operations Hub (DB: 3
 ## Changelog
 (moved from description 2026-07-29 — Phase-4 description token-budget lint; trigger vocabulary unchanged)
 
+- v2.6 (2026-12-24): The annual CAM reconciliation routes to the new `cam-reconciliation` skill; this skill named it without giving a procedure. No governor constant changed.
 - **v2.5.1 (2026-12-22):** Rebuilt the seven flattened tables (Categories 4-10) as real tables from the same text. RowIDs checked against the Master Workbook Monthly Checklist. Three cells that do not match it are marked CONFIRM, not changed. No rule, threshold or constant changed.
 - **v2.5 (2026-12-13):** Private loan data removed (public repo). Categories 1-3 and the cash-flow summary now read the Master Workbook first, then a private local copy, and never estimate. Counsel's name removed. RowIDs, checks, deadlines and governor constants unchanged.
 - **v2.4 (2026-12-13, Gabriel-directed):** Added REC-ESCALATIONS, a monthly step that rolls passed rent-escalation dates forward in the Master and confirms the property manager billed each increase (catch-up billed where not). Origin: the ORA Portfolio Monitor found 7 suites with past escalation dates and apparently pre-increase rent. Checklist count 60 → 61. Not yet a Master Workbook Monthly Checklist row. No other rule, threshold or constant changed.

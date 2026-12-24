@@ -3,7 +3,7 @@ name: daily-brief
 description: "Use for ORA's daily morning intelligence brief: CRE news, industrial transactions, rates, portfolio watch, ops tip, reading list, regulatory watch, competitive intelligence. Triggers: Daily Brief, News, morning brief, CRE news, what should I know today."
 ---
 
-# Daily Brief (v2.22)
+# Daily Brief (v2.23)
 
 ## BODY TRIGGERS
 
@@ -217,7 +217,7 @@ Execute Notion/HubSpot checks:
 - Any leases expiring in next 30 days?
 - Any expiring 31-90 days with no HubSpot renewal activity? Format: \[Tenant\] | \[Property\] | \[Expiration\] | \[Status\]
 
-4c — Delinquency (last Delinquency Tracker output in Notion):
+4c — Delinquency. Source: `C:\Users\Owner\oxford-command-center\data\snapshots\portfolio.json`, `arBalances` (one record per lease with its own `asOfDate`; local Code sessions only); state the oldest `asOfDate` used and leave out records over 45 days old, with a count. When `d60` and `d90` are both zero, print a `d90plus` balance as ">30 days", not ">90" (two-column exports land there). Fallback: the last Delinquency Tracker output in Notion, with its date:
 
 - Any AR balance &gt; USD 0? Flag anyone &gt;30 days. Format: \[Tenant\] | \[Property\] | $\[Amount\] | \[Days Outstanding\]
 
@@ -429,6 +429,7 @@ Minimum 3 items; maximum 6. Prioritize items requiring action within 72 hours. I
 
 **Per-entry length cap (same pass):** cap each full inline entry at **~2,000 characters** — the count cap alone bounds how many entries are inline, never how large each is. Measured 2026-09-11: this skill's three entries run 290–944 chars, so the cap fits with headroom. An entry that would exceed it states its finding and verdict inline and cites `versions/` for the detail. This skill was flagged (R25-7) as the #3 realized-cost skill in the environment (146,039 word-loads) with no growth-bound mechanism at all — documentation discipline only, no news-filter, transaction-screen, or workflow logic changed.
 
+- v2.23 (2026-12-24): Delinquency reads the live receivables feed first, because the Notion tracker has no running producer. No governor constant changed.
 - **v2.22 (2026-12-23, Gabriel-directed, feed fetch method):** Says which tool fetches the source list when the session has no WebFetch (load it, else the `web-fetch` agent, else plain `curl`), and that a site refusing WebFetch is not fetched another way. Richmond BizSense (403) and Business Record Des Moines (timeout) dropped; source count now 11. Per the 6-entry rule, v2.17.1 compressed; full text in `versions/CHANGELOG-v2.17.md`. No scored or governor constant changed.
 - **v2.21 (2026-12-22, Gabriel-directed, exit 7 draft rule):** Both email steps stop telling the run to resend: the send script retries internal mail itself and returns exit 7, after which the run leaves one unsent draft. Routing names the Weekly Principal Digest beside the Daily Brief. No source, news or schedule logic changed. Per the 6-entry rule, v2.17 compressed; full text in new `versions/CHANGELOG-v2.17.md`. No scored or governor constant changed.
 - **v2.20 (2026-12-22, Gabriel-directed, silent-link warning):** 4e reads the expected feeds from `~/.ora-private/cross-repo/links.json` and prints `SILENT, no status file` for a live link that has written nothing. Before, a missing status folder made 4e disappear without comment. Local files only; no source, delivery or news logic changed. Per the 6-entry rule, v2.16 compressed; full text in new `versions/CHANGELOG-v2.16.md`. No scored or governor constant changed.

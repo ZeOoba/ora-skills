@@ -3,7 +3,7 @@ name: "debt-management"
 description: "ORA debt and capital markets: refinance, term sheets, lender selection and negotiation, DSCR, LTV, covenants, prepayment, defeasance, hedges, maturities, capital stack. Sole path for payoff statements in either direction. Hold, refi, 1031 or sell decisions go to disposition-analysis first."
 ---
 
-# Debt Management (v1.7.2)
+# Debt Management (v1.7.3)
 
 ## BODY TRIGGERS
 
@@ -26,9 +26,9 @@ Refinance evaluation, term-sheet redline, lender call prep, covenant test, DSCR/
 - The live ORA Master Workbook (SharePoint, per Notion pointer page `3706ecd8-9e59-813a-b4c7-ecbc2c213fa8`), `External Loans Summary` sheet. Read it FIRST for current loan terms and balances: the firm's read order puts the Master Workbook first for firm figures. JV rows on that sheet are Oxford-share, i.e. halved. Payoff, prepayment, loan sizing and lender covenants use the full-basis balance (the loan's amortization tab, or the instrument). A ratio is unaffected only when both of its sides use the share basis.
 - Notion debt schedule / Loans DB (linked from Operations Hub `32b6ecd8`). Fallback only, and state its last-refreshed date whenever a figure comes from it: on 2026-09-21 it held balances up to five payments stale (per the stranded `ora-loan-balance-check` task spec).
 - Loan documents in SharePoint `/Loans External/[entity]/` and cross-referenced property folders
-- The `loans-external-register` Cowork artifact (register of record for tracked terms — read-only input, never edit from a summary). It has no live maintainer: the LAMS/Cowork fleet is dark.
+- The `loans-external-register` Cowork artifact (historical reference only, with no live maintainer). Never prefer it to the Master Workbook or the loan documents, and never edit it from a summary.
 - Term sheets, amortization schedules, payoff authorizations uploaded by user
-- Capital-markets benchmarks (10Y Treasury, SOFR, BBB CMBS spreads, life-co spreads)
+- Capital-markets benchmarks (10Y Treasury, SOFR, BBB CMBS spreads, life-co spreads). Pull Treasury and SOFR from FRED at run time and print series and date beside each rate; if the pull fails, mark the rate `Unavailable` and do not size a loan on a remembered one
 
 ---
 
@@ -210,6 +210,7 @@ Report variances with the arithmetic shown; do not accept a lender's total on it
 
 ## Changelog
 
+- v1.7.3 (2026-12-24): Benchmark rates need a source and date. The loans register artifact is labelled historical, matching the workbook-first rule above it. No governor constant changed.
 - v1.7.2 (2026-12-13): A borrower, property and amount removed from the v1.3 entry (public repo). No rule, check, figure or governor constant changed.
 - v1.7.1 (2026-11-14): Wording only: dollar figures in the body now read "USD n" with no dollar sign before a digit, because a skill invoked with arguments has every dollar-digit sequence in its body replaced by an argument token (`tools/lint_skill_dollar_args.py`). No value, rule, threshold or constant changed.
 - v1.7 (2026-11-05): source-of-record order for loan terms. Inputs and Refinance Evaluation step 1 pulled current loan terms from the Notion debt schedule. The live Master Workbook `External Loans Summary` sheet now comes first (firm read order), and the Notion debt schedule / Loans DB is a fallback only, with its last-refreshed date stated: on 2026-09-21 it held balances up to five payments stale (stranded `ora-loan-balance-check` task spec). Inputs now says the `loans-external-register` artifact has no live maintainer (the LAMS/Cowork fleet is dark). Dependencies now states that `ora-loan-terms-reconciliation` is a disabled LAMS/Cowork task, last hand-run 2026-10-29, with nothing running it on a schedule. Review corrections applied the same day: that line replaced an earlier wrong "no such task" tombstone, and Inputs now says the `External Loans Summary` JV rows are Oxford-share while payoff, prepayment, sizing and covenants use the full-basis balance. No scored or governor constant changed.

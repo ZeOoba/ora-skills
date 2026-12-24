@@ -3,7 +3,7 @@ name: deal-execution
 description: "Use for an ORA acquisition from executed LOI through closing: PSA drafting and review, seller redlines (incl. Litera compares), DD and closing checklists, title review, PSA-vs-LOI and estoppel conformance, pre-sign and pre-send gates. Pre-LOI work: acquisition-underwriting; LOIs: loi-generation."
 ---
 
-# Deal Execution — Oxford Realty Advisors (v1.22)
+# Deal Execution — Oxford Realty Advisors (v1.23)
 # Deal Execution — Oxford Realty Advisors (v1.21.1)
 
 ## BODY TRIGGERS
@@ -362,6 +362,8 @@ Flag any DD finding that should trigger price renegotiation:
 
 **Closeout (every DD review, incl. estoppel conformance via `estoppel-reconciler`).** Run CLOSEOUT (below) at the end of each DD review.
 
+**Checker dispatches (`model: opus` set explicitly on each).** Bulk diligence documents: `dd-package-sweep`, given the folder path. Returned estoppels: `estoppel-reconciler`, given the estoppels, lease abstracts, rent roll and seller rep schedule, while the objection window is open. Both read PDF and text only: convert .docx and .xlsx to text first and list any file they could not open.
+
 ---
 
 ## WORKFLOW 4 — CLOSING COORDINATION
@@ -453,6 +455,7 @@ All three are stdlib-only; run from the skill directory. `scripts/essential_redl
 
 ## Changelog
 
+- v1.23 (2026-12-24): Diligence packages and returned estoppels have explicit checker dispatches. No governor constant changed.
 - v1.22 (2026-12-22): **The independent PSA checker can now read the draft** (skills review, Gabriel approved the fixes in-turn). `psa-redline-checker` has no .docx reader, so 2A and Check F convert first with the new `extract_revisions.py --text --out`, which marks every revision in place. **Detector results also change for some files, for every mode:** switched-off strikes are live text; strikes from styles, hyperlinks, footnotes, headers and footers count; text boxes count once; "summary report" in a clause no longer ends detection; paragraph-break and table-row revisions are not "clean"; strict-format files are read; Workshare and DeltaView legends are not counted; nested row and cell revisions are marked; any read or write failure exits 3, never 1. Tests: `tests/test_extract_revisions_text.py`. No gate, buyer protection or governor constant changed.
 - v1.21.1 (2026-12-22): Origin notes generalised (public repo). No procedure, check, figure or governor constant changed.
 - v1.21 (2026-12-11): **Workflow 0 — pre-signature gate** (Gabriel's request, 2026-12-11), landed from the platform copy, which was edited there as a second v1.20 and never committed (repo-first DIVERGENT, rescued 2026-12-11T20:41Z); merged onto repo v1.20 (Closeout) on Gabriel's in-turn ruling "Merge both as v1.21". Thirteen checks before ORA signs any PSA, amendment or broker form contract, distilled from a 2026 acquisition. Deal addresses and the project-doc title removed for the public repo. Description adds signing triggers and the Workflow 0 clause; main's Workflow 2A/2B routing text kept. **No DD checklist item, buyer protection or 46-Point Gate check changed. No governor constant changed (DSCR 1.25x; 40% aggregate; 65% per-property).**
