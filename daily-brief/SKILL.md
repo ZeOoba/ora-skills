@@ -3,7 +3,7 @@ name: daily-brief
 description: "Use for ORA's daily morning intelligence brief: CRE news, industrial transactions, rates, portfolio watch, ops tip, reading list, regulatory watch, competitive intelligence. Triggers: Daily Brief, News, morning brief, CRE news, what should I know today."
 ---
 
-# Daily Brief (v2.21)
+# Daily Brief (v2.22)
 
 ## BODY TRIGGERS
 
@@ -96,16 +96,23 @@ Before generating any brief content, run this 60-second integrity probe. The che
 
 **Method.** WebFetch each URL in A with the prompt: `List every item with its publication date/time and headline verbatim. State the newest and oldest date.` Use curl, never WebFetch, for the two APIs in B (WebFetch cannot take an 8 MB JSON). Never `curl -k`.
 
+**When this session has no WebFetch tool (v2.22),** take the first of these that exists, for the A URLs:
+1. Load it: ToolSearch `select:WebFetch`.
+2. Dispatch the `web-fetch` agent (pin `model: sonnet`) with all the A URLs and the prompt above, asking for the items verbatim, not a summary.
+3. Neither exists: `curl -sL` with its own user agent (no `-A`, no browser disguise), and parse dates locally.
+
+Say on the `Source status:` line which of 2 or 3 was used.
+
+**A list-A site that refuses (v2.22; list B and the Section 3 rate endpoints use curl by design).** A 401 or 403, a bot challenge or "unable to fetch from this host", from WebFetch or the agent, is a refusal: do not fetch that site with curl or any other tool; report it unavailable by name. A timeout: retry once with the same tool, then report it unavailable, without switching tools. Adding a direct download for a refusing site, or dropping a source, is Gabriel's decision.
+
 **A. News (Sections 1, 2, 9) — WebFetch:**
 1. REBusinessOnline — `https://rebusinessonline.com/feed/` (timestamps; NATIONAL, keep target-market items); day-dated backup `https://rebusinessonline.com/category/industrial/`
 2. ConnectCRE — `https://www.connectcre.com/feed/` (thin, about 2 hours deep)
 3. Commercial Observer — `https://commercialobserver.com/feed/`
 4. Bisnow — `https://www.bisnow.com/rss` (Market and Category tags) and `https://www.bisnow.com/washington-dc` (DC/NoVA/MD)
 5. Indianapolis Business Journal — `https://www.ibj.com/real-estate`
-6. Richmond BizSense — `https://richmondbizsense.com/feed/`
-7. Business Record, Des Moines — `https://www.businessrecord.com/feed/` (general business; keep RE/industrial)
-8. BizTimes — `https://www.biztimes.com/feed/` (MILWAUKEE: a Wisconsin proxy, not Madison — label it as such)
-9. Section 9 competitor news — `https://basisindustrial.com/` (home page news list, dates as `M.D.YY`; sparse)
+6. BizTimes — `https://www.biztimes.com/feed/` (MILWAUKEE: a Wisconsin proxy, not Madison — label it as such)
+7. Section 9 competitor news — `https://basisindustrial.com/` (home page news list, dates as `M.D.YY`; sparse)
 
 **B. Law/regulation (Section 7) — curl:**
 1. Kansas — `https://www.kslegislature.gov/li/api/v13/rev-1/bill_status/` (about 8 MB JSON; filter locally on `HISTORY[].occurred_datetime` inside the 7-day window). Outside session this is empty (newest action 2026-05-05 as of 2026-09-19): print `no Kansas action since {newest date}`, a verified null, not a gap.
@@ -113,13 +120,13 @@ Before generating any brief content, run this 60-second integrity probe. The che
 
 OH, MD, IN, MO, WI and TN legislatures expose no fetchable dated activity surface (tested 2026-09-19). Cover them by WebSearch only, and tag each item `[DATE UNVERIFIED]` unless a fetched bill or statute page shows the action date.
 
-**NOT built on:** GlobeSt and every bizjournals.com / Business First title (403 bot challenge); LoopNet, CoStar, Crexi (blocked). **Section 2 stays thin by design** — closed-sale price, SF, cap rate, buyer and seller sit behind those sources. Do not pad it and do not infer a price or cap rate from a headline. Five target clusters have no working local source (OH, MO/KS, MI, KY, TN) and two are partial (MD: DC/NoVA only, no Baltimore; WI: Milwaukee proxy only, no Madison); the national feeds carry them.
+**NOT built on:** GlobeSt and every bizjournals.com / Business First title (403 bot challenge); LoopNet, CoStar, Crexi (blocked). **Section 2 stays thin by design** — closed-sale price, SF, cap rate, buyer and seller sit behind those sources. Do not pad it and do not infer a price or cap rate from a headline. Richmond BizSense (403 to WebFetch) and Business Record, Des Moines (timed out) were dropped 2026-12-23 (Gabriel): do not fetch them by any tool. Eight target clusters have no working local source (OH, MO/KS, MI, KY, TN, VA, IA, Chicago IL) and two are partial (MD: DC/NoVA only, no Baltimore; WI: Milwaukee proxy only, no Madison); the national feeds carry them.
 
 **Date-verification rule.** Every COUNTED item in Sections 1, 2, 7 and 9 carries a date read from the fetched source. An item whose date cannot be verified — WebSearch-only, an aggregator copy, an article page showing no date — may be printed ONLY with the `[DATE UNVERIFIED]` tag, on a separate closing line of its section (`Unverified-date leads:`, at most 2). Such a lead NEVER counts toward the section's item count or minimum, never carries a ⚠️ flag, and never drives an ORA Action. A WebSearch hit becomes a counted item only when WebFetch of the article itself shows its date. If a section has no dated items, print its empty-state sentence, never tagged filler. WebSearch stays a supplement for the market and state gaps above. Section 7 is the one exception: bill and statute pages there often confirm a measure exists without showing its action date, so a Section 7 item may be counted with the tag attached.
 
 **Empty windows are normal.** A feed with zero in-window items is expected on weekends and Mondays and is reported, not padded.
 
-**Source status (mandatory, last line of Section 9).** `Source status: {n}/13 URLs fetched (11 in A + 2 in B) — unavailable this run: {names or none} — zero in-window items: {names or none}.` A listed source that returns non-200, a bot challenge, or nothing in-window is reported by name. A source that could not be checked must never read as "nothing happened".
+**Source status (mandatory, last line of Section 9).** `Source status: {n}/11 URLs fetched (9 in A + 2 in B) — unavailable this run: {names or none} — zero in-window items: {names or none}.` A listed source that returns non-200, a bot challenge, or nothing in-window is reported by name. A source that could not be checked must never read as "nothing happened".
 
 ---
 
@@ -422,12 +429,13 @@ Minimum 3 items; maximum 6. Prioritize items requiring action within 72 hours. I
 
 **Per-entry length cap (same pass):** cap each full inline entry at **~2,000 characters** — the count cap alone bounds how many entries are inline, never how large each is. Measured 2026-09-11: this skill's three entries run 290–944 chars, so the cap fits with headroom. An entry that would exceed it states its finding and verdict inline and cites `versions/` for the detail. This skill was flagged (R25-7) as the #3 realized-cost skill in the environment (146,039 word-loads) with no growth-bound mechanism at all — documentation discipline only, no news-filter, transaction-screen, or workflow logic changed.
 
+- **v2.22 (2026-12-23, Gabriel-directed, feed fetch method):** Says which tool fetches the source list when the session has no WebFetch (load it, else the `web-fetch` agent, else plain `curl`), and that a site refusing WebFetch is not fetched another way. Richmond BizSense (403) and Business Record Des Moines (timeout) dropped; source count now 11. Per the 6-entry rule, v2.17.1 compressed; full text in `versions/CHANGELOG-v2.17.md`. No scored or governor constant changed.
 - **v2.21 (2026-12-22, Gabriel-directed, exit 7 draft rule):** Both email steps stop telling the run to resend: the send script retries internal mail itself and returns exit 7, after which the run leaves one unsent draft. Routing names the Weekly Principal Digest beside the Daily Brief. No source, news or schedule logic changed. Per the 6-entry rule, v2.17 compressed; full text in new `versions/CHANGELOG-v2.17.md`. No scored or governor constant changed.
 - **v2.20 (2026-12-22, Gabriel-directed, silent-link warning):** 4e reads the expected feeds from `~/.ora-private/cross-repo/links.json` and prints `SILENT, no status file` for a live link that has written nothing. Before, a missing status folder made 4e disappear without comment. Local files only; no source, delivery or news logic changed. Per the 6-entry rule, v2.16 compressed; full text in new `versions/CHANGELOG-v2.16.md`. No scored or governor constant changed.
 - **v2.19 (2026-12-18, cross-repo status feed item 6):** Section 4 gains 4e, one line per cross-repo data feed read from the importers' status files under `~/.ora-private/status/` (fresh, STALE N days, errors, or not readable from this surface). Local files only, no source or delivery logic changed. Per the 6-entry rule, v2.15 compressed; full text in new `versions/CHANGELOG-v2.15.md`. No scored or governor constant changed.
 - **v2.18.1 (2026-12-13):** Tenant names in the incident history and changelog files replaced with Tenant A/B/C (public repo). No procedure, check, figure or governor constant changed.
 - **v2.18 (2026-11-25):** Section 4 data-vintage banner: snapshot-sourced items older than 45 days (or with no readable date) get a STALE DATA line and per-row tags. Root incident: a paid-off note still shown as maturing from months-old snapshot data. No source list, routing or delivery logic changed.
-- **v2.17.1 (2026-11-14):** Wording only: dollar figures in the body now read "USD n" with no dollar sign before a digit, because a skill invoked with arguments has every dollar-digit sequence in its body replaced by an argument token (`tools/lint_skill_dollar_args.py`). No value, rule, threshold or constant changed.
+- **v2.17.1 (2026-11-14):** Wording only: dollar figures. Full text: `versions/CHANGELOG-v2.17.md`.
 - **v2.17 (2026-09-29):** Parity: Chicago–Greater Cook County IL added to Sections 1-2 geographic scope. Full text: `versions/CHANGELOG-v2.17.md`.
 - **v2.16 (2026-09-30, ora-setup-audit token pass, Gabriel-directed):** Doc-only. Full text: `versions/CHANGELOG-v2.16.md`.
 - **v2.15 (2026-09-22, /insights sweep item 5):** Three output rules: run date computed once, Section 3 FRED CSVs parsed locally, Notion create-pages title search before any retry. Full text: `versions/CHANGELOG-v2.15.md`.
