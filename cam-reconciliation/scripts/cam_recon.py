@@ -130,7 +130,8 @@ def peak(spans):
 def suite_key(suite):
     """'Suite 1', 'Ste. 1', '#1' and '1' are the same suite."""
     s = re.sub(r"\b(suite|ste|unit)(?![a-z])", "", suite.lower())
-    return re.sub(r"[^a-z0-9-]", "", s).strip("-")
+    # Keep a hyphen only between digits: "1-2" is not "12", but "1-A" is "1A".
+    return re.sub(r"(?<!\d)-|-(?!\d)|[^a-z0-9-]", "", s)
 
 
 def check_property(tenants, year, denominator):

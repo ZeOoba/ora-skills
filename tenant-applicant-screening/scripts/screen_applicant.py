@@ -19,7 +19,7 @@ DOCUMENTS = ("signed_application", "financial_statements", "bank_statements", "e
 # An SSN however it is spaced (a ZIP+4, 5-4 with one hyphen, is allowed), or a personal-identifier label.
 IDENTIFIER = re.compile(
     r"(?<!\d)(?!\d{5}-\d{4}(?!\d))\d{3}[-\s.]*\d{2}[-\s.]*\d{4}(?!\d)|\bSSN\b|\bDOB\b|date of birth"
-    r"|driver'?s?'? licen[cs]e|licen[cs]e (no\b|number|#)", re.I)
+    r"|driver['\u2019]?s?['\u2019]? licen[cs]e|licen[cs]e (no\b|number|#)", re.I)
 
 
 def screen(data):

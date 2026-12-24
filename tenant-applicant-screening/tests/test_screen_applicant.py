@@ -59,7 +59,7 @@ class ScreenTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 m.screen(dict(BASE, **{k: "x"}))
         for s in ("SSN 123-45-6789", "123456789", "123 45 6789", "123  45 6789", "DOB 1980-01-01",
-                  "123-456789", "date of birth 1/1/1980", "driver's license"):
+                  "123-456789", "date of birth 1/1/1980", "driver's license", "driver\u2019s license"):
             with self.assertRaises(ValueError):
                 m.screen(dict(BASE, cash={"value": 1, "source": s}))
             with self.assertRaises(ValueError):

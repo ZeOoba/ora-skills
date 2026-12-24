@@ -3,7 +3,7 @@ name: cam-reconciliation
 description: "Use for the annual CAM and operating-expense reconciliation of an ORA property: expense pool, tenant shares, base years, caps, true-ups and draft tenant statements. Triggers: CAM rec, CAM true-up, reconcile operating expenses, year-end CAM statements. Monthly close items go to monthly-close."
 ---
 
-# CAM Reconciliation (v1.0)
+# CAM Reconciliation (v1.0.1)
 
 Turns a year of property expenses into one draft statement per tenant, each traceable to a lease section and a ledger line. Draft only: Gabriel approves, and the property manager bills.
 
@@ -36,4 +36,5 @@ The year's books must be closed: full-year P&L in hand, tax bills and insurance 
 - No tenant names, balances or statements in this repo.
 
 ## Changelog
+- v1.0.1 (2026-12-24): "1-A" and "1A" are treated as one suite; "1-2" and "12" stay separate. No governor constant changed.
 - v1.0 (2026-12-24): First version. Math follows the property app's `server/lib/cam.ts` (stated share first, increase-only base years, annual cap last, refusal on a missing term); its differences are listed in the script's docstring. No governor constant changed.
