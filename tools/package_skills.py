@@ -718,11 +718,6 @@ SHARED_ROOT_DEPS = {
     'deal-comparison': ['target-markets.json'],
     'market-monitor': ['target-markets.json'],
     'acquisition-underwriting': ['target-markets.json'],
-    # 2026-10-03: SKILL.md resolves each cluster's representative county from
-    # target-markets.json at run time ("Pull the cluster's current submarket/property
-    # list from target-markets.json (preferred)") and treats it as the fixed comparison
-    # universe -- it shipped without the file until now.
-    'insurance-climate-risk-comparison': ['target-markets.json'],
     # 2026-11-05 (data-flow review): both restated ORA's target geography and now cite the
     # file instead. submarket-spatial-analysis reads the cluster set at run time, and
     # annual-cycle's December back-test sweeps every cluster in it. (verified-deal-recon
