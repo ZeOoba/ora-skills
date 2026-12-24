@@ -60,16 +60,20 @@ class HashDiffTests(unittest.TestCase):
         self.assertEqual((self.cand / "_archived" / "lease.txt").read_text(encoding="utf-8"), "first")
         self.assertTrue((self.cand / "lease.txt").exists())
 
-    @unittest.skipUnless(os.name == "nt", "Windows path spellings")
-    def test_other_spellings_and_junctions_never_move_canonical(self):
-        alias = "\\\\?\\" + str(self.canon.resolve())
-        self.assertEqual(self.run_tool(alias, self.canon, "--apply").returncode, 1)
+    def test_other_spellings_and_links_never_move_canonical(self):
         link = self.cand / "link"
-        subprocess.run(["cmd", "/c", "mklink", "/J", str(link), str(self.canon)],
-                       check=True, capture_output=True)
-        self.addCleanup(os.rmdir, link)
+        if os.name == "nt":
+            alias = "\\\\?\\" + str(self.canon.resolve())
+            subprocess.run(["cmd", "/c", "mklink", "/J", str(link), str(self.canon)],
+                           check=True, capture_output=True)
+            self.addCleanup(os.rmdir, link)
+        else:
+            alias = self.root / "alias"
+            alias.symlink_to(self.canon, target_is_directory=True)
+            link.symlink_to(self.canon, target_is_directory=True)
+        self.assertEqual(self.run_tool(alias, self.canon, "--apply").returncode, 1)
         self.run_tool(self.cand, self.canon, "--apply")
-        self.assertTrue((self.canon / "lease.txt").exists())
+        self.assertEqual((self.canon / "lease.txt").read_text(encoding="utf-8"), "same")
 
 
 if __name__ == "__main__":
