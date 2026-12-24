@@ -3,7 +3,7 @@ name: exception-detection
 description: "Use to scan ORA operations for financial anomalies, tenant exceptions, deal pipeline risks or system and process failures. Triggers: exception scan, anomaly detection, what's wrong, flag issues, red flags, find anomalies. Tenant risk scoring, WALT and concentration go to tenant-intelligence."
 ---
 
-# Exception Detection (v1.8)
+# Exception Detection (v1.9)
 
 ## BODY TRIGGERS
 
@@ -38,7 +38,7 @@ You are the Oxford Realty Advisors exception detection engine. You scan all conn
 
 ### Category 2 — Tenant Exceptions
 
-**TEST-ARTIFACT SENTINEL — applies to every HubSpot row in this category, and to the Acquisition-pipeline row in Category 3.** Before evaluating any rule below, DROP every HubSpot deal whose dealname, after stripping leading whitespace, begins with `RETIRED` or matches `^ZZ[\s._-]*TEST` (anchored case-insensitive PREFIX tests — `ZZ TEST`, `ZZTEST`, `ZZ-TEST`, `ZZ_TEST`, `ZZ.TEST` — never substring tests, and never a bare `TEST` prefix, which would match real tenants such as "TESTA Construction" and silently drop genuine work). A test deal trips several of these rules by construction: it has no Notion counterpart, and it carries no ISO date for the name/date-drift rule to parse. This skill is report-only, but its findings are consumed by `ora-weekly-hygiene` (live) and by `ora-pm-ledger` and `ora-tenant-hubspot-reconciliation`, which are currently not running (disabled since the 2026-09-22 fleet pause, which the stalled 2026-09-28 resume did not undo; Gabriel deferred their status 2026-10-30). The last of those ALLOCATES `OI-NNN` ids when it runs, so an unfiltered test deal would be laundered into a real work item in the canonical tracker. Name any dropped deals once in the output so the skip is auditable rather than silent. Same sentinel as the scheduled-task specs (`ora-hubspot-renewal-closeout-tasks`, `ora-renewal-hubspot-reconcile`, `ora-tenant-hubspot-reconciliation`) and as `isTestDeal()` in `oxford-command-center/server/warehouse/acq-hubspot-sync.ts`; keep all five in step.
+**TEST-ARTIFACT SENTINEL — applies to every HubSpot row in this category, and to the Acquisition-pipeline row in Category 3.** Before evaluating any rule below, DROP every HubSpot deal whose dealname, after stripping leading whitespace, begins with `RETIRED` or matches `^ZZ[\s._-]*TEST` (anchored case-insensitive PREFIX tests — `ZZ TEST`, `ZZTEST`, `ZZ-TEST`, `ZZ_TEST`, `ZZ.TEST` — never substring tests, and never a bare `TEST` prefix, which would match real tenants such as "TESTA Construction" and silently drop genuine work). A test deal trips several of these rules by construction: it has no Notion counterpart, and it carries no ISO date for the name/date-drift rule to parse. This skill is report-only, but an unfiltered test deal in its output can be filed as a real work item in the canonical tracker. Name any dropped deals once in the output so the skip is auditable rather than silent. Same sentinel as the `ora-renewal-hubspot-reconcile` task spec and as `isTestDeal()` in `oxford-command-center/server/warehouse/acq-hubspot-sync.ts`; keep all three in step.
 
 | Exception | Severity | Detection Method |
 |-----------|----------|-----------------|
@@ -62,7 +62,7 @@ You are the Oxford Realty Advisors exception detection engine. You scan all conn
 | Exception | Severity | Detection Method |
 |-----------|----------|-----------------|
 | Deal in Due Diligence with deadline <7 days | 🔴 Critical | Notion: Stage = "Due Diligence" AND `Target Close Date` within 7 days. **⚠ CANNOT FIRE AS WRITTEN — emit a COVERAGE GAP, never a silent clear. See note A below.** |
-| Deal with a next-action date inside 7 days | 🔴 Critical (🟡 Watch if PARKED) | Notion: Stage non-terminal AND resolved next-action date within 7 days. Chain: `date:Next Action Date:start` → explicit ISO date in `Next Action` prose → null (identical to `ora-deal-command-board` STEP 2b — keep in sync, although that task is currently not running: disabled since the 2026-09-22 fleet pause, which the stalled 2026-09-28 resume did not undo; Gabriel deferred its status 2026-10-30). **PARKED deals downgrade to 🟡 "re-check due" — see note C.** Added 2026-08-12; see note A. |
+| Deal with a next-action date inside 7 days | 🔴 Critical (🟡 Watch if PARKED) | Notion: Stage non-terminal AND resolved next-action date within 7 days. Chain: `date:Next Action Date:start` → explicit ISO date in `Next Action` prose → null. **PARKED deals downgrade to 🟡 "re-check due" — see note C.** Added 2026-08-12; see note A. |
 | Deal stuck at same stage >21 days | 🟠 Elevated | Notion: resolved **activity date** > 21 days ago AND Stage not terminal. Chain: `date:Last Activity:start` → `Last Updated` → `createdTime`. **Not `Last Updated` alone — see note B.** |
 | LOI submitted >14 days with no PSA | 🟠 Elevated | Notion: `LOI Status` = "Submitted" AND resolved **activity date** > 14 days. Same chain and caveat as above (note B). |
 | IC Memo not started for deal in DD | 🟠 Elevated | Notion: Stage = "Due Diligence" AND IC Memo = "Not Started" |
@@ -80,7 +80,7 @@ The companion row added the same day gives Category 3 a deadline check that *can
 
 **Note C — a PARKED deal's scheduled re-check is the park WORKING, not an exception (added 2026-08-12).** Category 3 previously had no PARKED concept at all, which was survivable only because no rule read a forward-looking date. The new next-action-date row changes that: a `Next Action` containing `PARKED` / `⏸` frequently carries Gabriel's own revisit date, so the naive rule would fire 🔴 Critical on a hold behaving exactly as instructed. Concrete case at the time of writing: Pursuit P-14, parked 2026-07-24 with "Revisit 2026-08-14" — three days out, and not an exception in any sense.
 
-Rule: when the resolved date belongs to a deal whose `Next Action` contains `PARKED` / `⏸`, report it as 🟡 **"re-check due"** with the parked date, never as 🔴 Critical, and never fold it into the Critical count. This matches the PARKED handling already ratified in `ora-deal-command-board` STEP 2, `ora-deal-aging-sla` STEP 3d, and `ora-health-guard` 4d (`parked_not_actionable`) — four sites now, and the treatment must stay consistent across them. (`ora-deal-command-board` and `ora-deal-aging-sla` are currently not running — disabled since the 2026-09-22 fleet pause, which the stalled 2026-09-28 resume did not undo; Gabriel deferred their status 2026-10-30 — so it is their specs that must stay in step; `ora-health-guard` is live.) An explicit Gabriel-ratified hold is a different state from silent staleness, and collapsing the two trains a false alarm into the tier that is supposed to mean "act now."
+Rule: when the resolved date belongs to a deal whose `Next Action` contains `PARKED` / `⏸`, report it as 🟡 **"re-check due"** with the parked date, never as 🔴 Critical, and never fold it into the Critical count. This matches the PARKED handling already ratified in `ora-deal-aging-sla` STEP 3d, and `ora-health-guard` 4d (`parked_not_actionable`) — three sites now, and the treatment must stay consistent across them, whether or not a task is switched on. An explicit Gabriel-ratified hold is a different state from silent staleness, and collapsing the two trains a false alarm into the tier that is supposed to mean "act now."
 
 ### Category 4 — System & Process Exceptions
 
@@ -155,6 +155,7 @@ SUMMARY: [X] Critical | [X] Elevated | [X] Watch | [X] Info
 
 (moved from description 2026-07-29 — Phase-4 description token-budget lint; trigger vocabulary unchanged)
 
+- v1.9 (2026-12-24): Mentions of tasks retired 2026-12-24 removed, and no row depends on `ora-weekly-hygiene`, which is switched off. Task on/off status is no longer written here: read the registry. No threshold or governor constant changed.
 - v1.8 (2026-12-24): AR rows read the live receivables feed first, because the Notion AR fields have no running producer. Tenant insurance rows state the date of the record they rest on. No governor constant changed.
 - **v1.7.4 (2026-12-22):** The day-7 rent row was inverted: it matched tenants who had paid this month and missed those who had not. It now runs only after the 7th and fires on an open AR Balance with no payment dated this month, so prepaid tenants are not flagged; a blank balance is not evaluated; its `AR Data Date` must be later than the 7th; its due-date assumption and limits are stated. Changelog moved verbatim below the procedure. No threshold, scored or governor constant changed.
 - **v1.7.3 (2026-12-22):** Origin notes generalised (public repo). No procedure, check, figure or governor constant changed.

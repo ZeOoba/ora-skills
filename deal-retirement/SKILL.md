@@ -6,6 +6,8 @@ license: ORA Internal
 
 ## Changelog (moved from description 2026-07-29 — Phase-4 description token-budget lint; trigger vocabulary unchanged)
 
+v1.12 (2026-12-24): Retired task `ora-deal-command-board` removed from the Passed-row rule. No governor constant changed.
+
 v1.11 (2026-12-24): Closing saves the final underwriting as a fixed baseline, so the 12, 24 and 36-month reviews compare against what was approved. No governor constant changed.
 
 v1.10.1 (2026-11-14): Wording only: dollar figures in the body now read "USD n" with no dollar sign before a digit, because a skill invoked with arguments has every dollar-digit sequence in its body replaced by an argument token (`tools/lint_skill_dollar_args.py`). No value, rule, threshold or constant changed.
@@ -22,7 +24,7 @@ v1.6 (2026-10-26, Gabriel-directed — Killed-workflow step 4b prompts Gabriel t
 
 v1.5 (2026-09-19, Gabriel-directed — new Killed-workflow step 4a tags an ORA-side diligence exit after LOI/PSA as `LOI Outcome = TERMINATED-DILIGENCE` rather than `LOST`, so the row reaches `ora-passed-deal-tracker`'s new Step 4e diligence-exit classifier instead of Step 4b's clearing-price classifier, which has no operand where no competitor ever bid. Evidenced by a 2026 deal (Sourcing Log row withheld in this public repo): PSA executed, ORA then terminated on its own Phase II environmental finding, no competing bidder — routed to `LOST` on 2026-09-19 and would have produced a permanent unfillable `UNCLASSIFIED` every month. Spec: `Claude_Workspace/02_Outputs/2026-09-19_TrackerSpec_DiligenceExitArm_Proposal_v01.md` §3.2); v1.4 (2026-09-19, Gabriel-directed — three process gaps surfaced by the 2026 Columbus DD-pass deal's pass, evidenced in `Claude_Workspace/02_Outputs/2026-09-19_[deal]_PassRecord_v01.md` §5: (1) the Killed workflow's old step 3 pointed at a Notion Knowledge Base "Deals Passed" log that does not exist and that nothing reads — repointed to the Deal Sourcing Log row, which is now the named canonical passed-deal record; (2) the workflow wrote only the Pipeline Tracker and the memory ledger while `ora-passed-deal-tracker` sweeps only the Sourcing Log, so a Pipeline-only deal passed without an LOI fell out of the monthly trade sweep entirely — new step 3 makes the Sourcing Log row mandatory, with an existence check, the exact field mapping, and a close-out checklist; (3) no watch-date convention existed for a passed deal — new step 3d fixes one); v1.3 (2026-07-29: Closed Deal Retirement step 9 now appends an ACQUIRED baseline row to memory/disposition-ledger.md, the new post-acquisition lifecycle ledger); v1.2 (2026-07-18: proposes an inline ora-calibration-snapshot trigger, a PROPOSED underwriting-defaults delta vs standards.md Part A, and two proposed +6mo/+12mo actuals-check tasks — all proposals, nothing self-registers); v1.1 (2026-07-16: closing/kill appends to memory/deal-decision-ledger.md)
 
-# Deal Retirement (v1.11)
+# Deal Retirement (v1.12)
 
 ## BODY TRIGGERS
 
@@ -129,7 +131,7 @@ Triggered on deal lifecycle terminal states: CLOSED (acquisition completed) or K
    | `LOI Outcome` · `ORA Offer Price` · `ORA Max Defensible Price` · `Winning Price` and the rest of the Block B properties | No LOI was ever submitted. These belong to the LOST-AT-LOI arm only. |
 
    **3d — [v1.4] passed-deal watch-date convention.** This is the standing convention; do not invent a per-deal alternative.
-   - **A Passed pipeline row keeps `Next Action Date` EMPTY — never a re-check date.** The tracker's `⏰ Action Overdue` formula is `if(prop("Next Action Date") < now(), …)` and carries **no Stage guard**, so any date here renders a retired deal as overdue work. `ora-deal-aging-sla` and `ora-deal-command-board` exclude `Passed` at the Stage filter today, but that exclusion is the only thing standing between a date here and a retired deal aging as if it were live — do not lean on it.
+   - **A Passed pipeline row keeps `Next Action Date` EMPTY — never a re-check date.** The tracker's `⏰ Action Overdue` formula is `if(prop("Next Action Date") < now(), …)` and carries **no Stage guard**, so any date here renders a retired deal as overdue work. `ora-deal-aging-sla` excludes `Passed` at the Stage filter today, but that exclusion is the only thing standing between a date here and a retired deal aging as if it were live — do not lean on it.
    - **The watch mechanism for a passed deal is `ora-passed-deal-tracker`'s monthly sweep over its Deal Sourcing Log row.** That is what step 3 exists to guarantee. There is no second watch mechanism, and none is needed.
    - **A specific re-engagement trigger, if one exists, is recorded in the Sourcing Log row's `Notes / Flags` as ONE line:** `RE-CHECK: YYYY-MM-DD - <trigger>` (e.g. `RE-CHECK: 2026-12-31 - still vacant and unsold`). One line, that exact prefix — `ora-passed-deal-tracker` Step 4d scans for it. Record a trigger only if the decision record actually states one; a `[SPECULATIVE]` alternative Gabriel did not elect is not a trigger.
    - **`Re-Engagement Flag` / `Re-Engagement Tickler Date` are NOT available for this.** That pair is scoped by `ora-passed-deal-tracker` §4c to WINNER-BUSTED outcomes — a winner's contract falling apart — and repurposing it would put screen-stage passes into the lost-bid reporting arm.

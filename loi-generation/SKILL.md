@@ -3,7 +3,7 @@ name: loi-generation
 description: "Sole path for ORA letters of intent: draft, revise or compare an LOI, or an offer once an underwrite advances. Short house form with state overlays, 1031 and entity-interest purchases; refuses without the walk price from acquisition-underwriting. Triggers: draft LOI, letter of intent, offer."
 ---
 
-# LOI Generation — Oxford Realty Advisors (v1.20.4)
+# LOI Generation — Oxford Realty Advisors (v1.20.5)
 
 ## BODY TRIGGERS
 
@@ -283,7 +283,7 @@ If any check fails, fix and re-run. Do not present a failing file.
 2. Save to outputs folder.
 3. Generate PDF preview via `soffice --headless --convert-to pdf`.
 4. Present both files to user via `present_files`.
-5. Log to Notion Acquisition Pipeline Tracker (`bcfe4a03`): `LOI Status` = "Drafting" (a saved LOI is not a sent one; Phase 7b sets "Submitted" once Gabriel confirms the send; leave a row already "Submitted" or "Executed" as it is); the dedicated **`LOI Expiration Date`** date field = `{{OFFER_EXPIRATION_DATE}}` (**never only into `Next Action` prose** — `ora-deal-aging-sla` STEP 3c reads the column); link to file; one-line terms summary in `Next Action`; **`Last Activity` = today (date-only)** (what `ora-deal-command-board` reads for staleness); **`Next Action Date`** = the date ORA must next act on (once sent, normally the seller-response deadline; for a draft, the planned send date if there is one; NULL if none — never default it to the expiration). **Keep the two dates distinct even when they coincide.** **Read references/notion-logging.md before writing the Notion row** for the full rule text and its GS-F origin.
+5. Log to Notion Acquisition Pipeline Tracker (`bcfe4a03`): `LOI Status` = "Drafting" (a saved LOI is not a sent one; Phase 7b sets "Submitted" once Gabriel confirms the send; leave a row already "Submitted" or "Executed" as it is); the dedicated **`LOI Expiration Date`** date field = `{{OFFER_EXPIRATION_DATE}}` (**never only into `Next Action` prose** — `ora-deal-aging-sla` STEP 3c reads the column); link to file; one-line terms summary in `Next Action`; **`Last Activity` = today (date-only)** (what `exception-detection` reads for staleness); **`Next Action Date`** = the date ORA must next act on (once sent, normally the seller-response deadline; for a draft, the planned send date if there is one; NULL if none — never default it to the expiration). **Keep the two dates distinct even when they coincide.** **Read references/notion-logging.md before writing the Notion row** for the full rule text and its GS-F origin.
 
 ### Phase 6b — Deal Terms Register (MANDATORY — at draft AND at execution)
 The register is the deal's tracking point for every material term — especially terms agreed OUTSIDE the LOI (easements, parcel exclusions, verbal agreements, strategy-driven omissions), which exist in NO binding document until the PSA captures them. Origin: references/notion-logging.md.
@@ -389,6 +389,7 @@ Notion (`notion-search`/`notion-fetch`/`notion-update-page` — Pipeline Tracker
 
 ## VERSIONING
 
+- v1.20.5 (2026-12-24): `Last Activity` reader is `exception-detection`; `ora-deal-command-board` was retired. No procedure, figure or governor constant changed.
 - v1.20.4 (2026-12-22): Phase 6 logs a saved LOI as `LOI Status` = "Drafting"; "Submitted" is written only at Phase 7b, after Gabriel confirms the send. New required input and QC item 25: the STAGE 2.4 next-best-use result, with Gabriel's sign-off when flagged. New QC item 26 enforces the sign-offs `acquisition-underwriting` already required before an LOI on LTV-FLAGGED (portfolio) and FORT-D (Gabriel, 2026-12-22, in-turn). QC #23, #25 and #26 now also run at Phase 1 step 6, before the document is built, and Phase 7 re-confirms all three; #23's exception route is unchanged. Removed a stale duplicate "23-point" line; v1.16 to v1.18.1 archived. No template, token, walk-price rule or governor constant changed.
 - v1.20.3 (2026-12-22): Origin notes generalised (public repo). No procedure, check, figure or governor constant changed.
 - v1.20.2 (2026-12-17): Entity-election toggle: entity records added to Due Diligence via `{{DD_DELIVERY_ADDITIONS}}` when the election is on (Rule 0). No QC check, token or template changed. Ratifier: Gabriel, in-turn 2026-12-17 ("Do these", patch v4.78 item 4).

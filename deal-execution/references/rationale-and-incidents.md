@@ -1,5 +1,7 @@
 # deal-execution — rationale and incident narratives
 
+> `ora-deal-command-board` was retired 2026-12-24. Mentions below are history; `exception-detection` now reads `Last Activity`.
+
 Moved out of `SKILL.md` on 2026-09-22 (body split). Provenance only — every operative rule is restated in `SKILL.md`, which is authoritative.
 
 ## File-naming citation provenance (Workflow 1 step 6)

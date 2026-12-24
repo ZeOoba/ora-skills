@@ -3,7 +3,7 @@ name: deal-execution
 description: "Use for an ORA acquisition from executed LOI through closing: PSA drafting and review, seller redlines (incl. Litera compares), DD and closing checklists, title review, PSA-vs-LOI and estoppel conformance, pre-sign and pre-send gates. Pre-LOI work: acquisition-underwriting; LOIs: loi-generation."
 ---
 
-# Deal Execution — Oxford Realty Advisors (v1.23)
+# Deal Execution — Oxford Realty Advisors (v1.24)
 # Deal Execution — Oxford Realty Advisors (v1.21.1)
 
 ## BODY TRIGGERS
@@ -397,7 +397,7 @@ When Gabriel uploads a closing statement (HUD-1 or ALTA Settlement Statement):
 
 ### Post-Closing Integration
 
-Post-closing operational setup (`re-operations` retired 2026-08-05, redundant with named ops siblings — route by task: `rent-roll-reconciliation` for PM-platform/tenant-DB setup (items 2, 9 below), `ora-pm-ledger` to track the remaining manual steps as ops tasks; items 4, 6, 10 are Eric/manual, not skill-automated):
+Post-closing operational setup (`re-operations` retired 2026-08-05, redundant with named ops siblings — route by task: `rent-roll-reconciliation` for PM-platform/tenant-DB setup (items 2, 9 below), list every remaining manual step in `DEAL-TERMS-REGISTER.md` with an owner and due date, and keep each OPEN until done: no scheduled task tracks them; items 4, 6, 10 are Eric/manual, not skill-automated):
 
  1. Tenant notification letter (use document-assembly skill if available)
  2. PM platform setup (add property and all units to appropriate platform: Rent Manager for Columbus/KC/Indy, Yardi for MD)
@@ -433,11 +433,11 @@ A review is not complete until step 4 is written. The final reply names the curr
 
 Any time this skill acts on a deal that has an Acquisition Pipeline Tracker row (`bcfe4a03`) — generating a PSA (Workflow 1), reviewing an inbound PSA draft or processing a redline round (Workflow 2A), or completing closing (post-closing checklist above) — update that row: advance PSA Status / Stage as the action warrants **and set `Last Activity` = today (date-only)**.
 
-This is load-bearing for the weekly `ora-deal-command-board`, which reads `Last Activity` (not Notion's system last-edited timestamp) to decide staleness — PSA negotiation that happens off-Notion must still bump it, or the deal false-flags STALLED while under active work. Do NOT rely on the board to stamp this itself; it is read-only by charter. Origin: references/rationale-and-incidents.md.
+This is load-bearing for `exception-detection` and `ora-deal-aging-sla`, which read `Last Activity` (not Notion's system last-edited timestamp) to decide staleness — PSA negotiation that happens off-Notion must still bump it, or the deal false-flags STALLED while under active work. Do NOT rely on either to stamp this itself; both are report-only. Origin: references/rationale-and-incidents.md.
 
 **`Next Action Date` — stamp it whenever the next action carries a date (added 2026-08-12).** The tracker gained a `Next Action Date` date property on 2026-08-11. Rule: **if the `Next Action` text you write names or implies a date, write that date into `Next Action Date` as well — never only into the prose.** If the next action genuinely has no date, leave the column NULL; do not invent one, and do not substitute the target close date or a guess like "about a month out." This is the same argument `loi-generation` Phase 6 already makes for `LOI Expiration Date`: a date sitting only in prose rots the moment anyone edits the field, and nothing can safely alert against it.
 
-Where a workflow produces several dated obligations at once, `Next Action Date` carries the **nearest one ORA must act on**, not the furthest; the full set belongs in the Deal-Terms Register and the diary. Stamp what the document says, not what you infer it means — both consumers (`ora-deal-command-board` STEP 2b, `ora-deal-aging-sla` STEP 3d) surface a wrong date as a contradiction rather than silently trusting it, but a human still pays for the reconciliation. Rationale: references/rationale-and-incidents.md.
+Where a workflow produces several dated obligations at once, `Next Action Date` carries the **nearest one ORA must act on**, not the furthest; the full set belongs in the Deal-Terms Register and the diary. Stamp what the document says, not what you infer it means — `ora-deal-aging-sla` STEP 3d surfaces a wrong date as a contradiction rather than silently trusting it, but a human still pays for the reconciliation. Rationale: references/rationale-and-incidents.md.
 
 ---
 
@@ -455,6 +455,7 @@ All three are stdlib-only; run from the skill directory. `scripts/essential_redl
 
 ## Changelog
 
+- v1.24 (2026-12-24): Post-closing manual steps are tracked in the Deal-Terms Register (Gabriel 2026-12-24), because `ora-pm-ledger` was retired; `ora-deal-command-board` references removed. No governor constant changed.
 - v1.23 (2026-12-24): Diligence packages and returned estoppels have explicit checker dispatches. No governor constant changed.
 - v1.22 (2026-12-22): **The independent PSA checker can now read the draft** (skills review, Gabriel approved the fixes in-turn). `psa-redline-checker` has no .docx reader, so 2A and Check F convert first with the new `extract_revisions.py --text --out`, which marks every revision in place. **Detector results also change for some files, for every mode:** switched-off strikes are live text; strikes from styles, hyperlinks, footnotes, headers and footers count; text boxes count once; "summary report" in a clause no longer ends detection; paragraph-break and table-row revisions are not "clean"; strict-format files are read; Workshare and DeltaView legends are not counted; nested row and cell revisions are marked; any read or write failure exits 3, never 1. Tests: `tests/test_extract_revisions_text.py`. No gate, buyer protection or governor constant changed.
 - v1.21.1 (2026-12-22): Origin notes generalised (public repo). No procedure, check, figure or governor constant changed.
