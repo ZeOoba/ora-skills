@@ -3,7 +3,7 @@ name: tenant-applicant-screening
 description: "Use to screen an ORA lease applicant before drafting: application completeness, business verification, financial strength, landlord cost at risk, deposit and co-tenant terms. Triggers: tenant application, screen this applicant, is this tenant creditworthy. Existing tenants: tenant-intelligence."
 ---
 
-# Tenant Applicant Screening (v1.0)
+# Tenant Applicant Screening (v1.0.1)
 
 Turns an application into a one-page credit memo with a recommendation. Gabriel decides; this skill never approves, declines or contacts an applicant.
 
@@ -32,4 +32,5 @@ Applications contain licences and credit reports.
 After Gabriel's yes: `lease-generation`. Replies to the applicant: `tenant-prospect-qa`. Never state a credit reason in a message without counsel's review.
 
 ## Changelog
+- v1.0.1 (2026-12-24): The identifier check also catches "driver’s license" with a curly apostrophe. No governor constant changed.
 - v1.0 (2026-12-24): First version. Introduces no credit cutoff. No governor constant changed.

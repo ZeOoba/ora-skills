@@ -138,6 +138,10 @@ class CamTests(unittest.TestCase):
         self.assertEqual(len({m.suite_key(s) for s in ("1", "Suite 1", "Suite1", "Ste. 1", "Unit 1", "#1")}), 1)
         self.assertNotEqual(m.suite_key("1A"), m.suite_key("1B"))
         self.assertNotEqual(m.suite_key("1-2"), m.suite_key("12"))
+        for s in ("1 - 2", "Suite 1 - 2", "1 & 2", "1, 2", "1/2", "1\u20132"):
+            self.assertEqual(m.suite_key(s), m.suite_key("1-2"), s)
+        for s in ("1-A", "Suite 1-A", "Suite 1 - A", "1 A", "Suite-1A"):
+            self.assertEqual(m.suite_key(s), "1a", s)
 
     def test_suite_overlap_and_excess_sf_stop_the_run(self):
         d = data()

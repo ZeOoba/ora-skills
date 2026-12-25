@@ -3,7 +3,7 @@ name: deal-execution
 description: "Use for an ORA acquisition from executed LOI through closing: PSA drafting and review, seller redlines (incl. Litera compares), DD and closing checklists, title review, PSA-vs-LOI and estoppel conformance, pre-sign and pre-send gates. Pre-LOI work: acquisition-underwriting; LOIs: loi-generation."
 ---
 
-# Deal Execution — Oxford Realty Advisors (v1.23)
+# Deal Execution — Oxford Realty Advisors (v1.24)
 # Deal Execution — Oxford Realty Advisors (v1.21.1)
 
 ## BODY TRIGGERS
@@ -397,7 +397,7 @@ When Gabriel uploads a closing statement (HUD-1 or ALTA Settlement Statement):
 
 ### Post-Closing Integration
 
-Post-closing operational setup (`re-operations` retired 2026-08-05, redundant with named ops siblings — route by task: `rent-roll-reconciliation` for PM-platform/tenant-DB setup (items 2, 9 below), `ora-pm-ledger` to track the remaining manual steps as ops tasks; items 4, 6, 10 are Eric/manual, not skill-automated):
+Post-closing operational setup (`re-operations` retired 2026-08-05, redundant with named ops siblings — route by task: `rent-roll-reconciliation` for PM-platform/tenant-DB setup (items 2, 9 below), list every remaining manual step in `DEAL-TERMS-REGISTER.md` with an owner and due date, and keep each OPEN until done: no scheduled task tracks them; items 4, 6, 10 are Eric/manual, not skill-automated):
 
  1. Tenant notification letter (use document-assembly skill if available)
  2. PM platform setup (add property and all units to appropriate platform: Rent Manager for Columbus/KC/Indy, Yardi for MD)
@@ -411,7 +411,7 @@ Post-closing operational setup (`re-operations` retired 2026-08-05, redundant wi
 10. Lender notification (if existing debt assumed)
 11. LTV ledger (INTERIM; v1.11): follow the INTERIM checklist in `debt-management/references/ltv-interim-netting-checklist.md` (BOOKED-VERIFIED).
 
-**Closeout.** After each pre-closing checklist review and each closing statement review, run CLOSEOUT (below). After closing, the current-state doc's post-closing set-up section carries the open items above.
+**Closeout.** After each pre-closing checklist review and each closing statement review, run CLOSEOUT (below). After closing, `DEAL-TERMS-REGISTER.md` governs the open items above; the current-state doc's post-closing set-up section copies its OPEN rows.
 
 ---
 
@@ -433,11 +433,11 @@ A review is not complete until step 4 is written. The final reply names the curr
 
 Any time this skill acts on a deal that has an Acquisition Pipeline Tracker row (`bcfe4a03`) — generating a PSA (Workflow 1), reviewing an inbound PSA draft or processing a redline round (Workflow 2A), or completing closing (post-closing checklist above) — update that row: advance PSA Status / Stage as the action warrants **and set `Last Activity` = today (date-only)**.
 
-This is load-bearing for the weekly `ora-deal-command-board`, which reads `Last Activity` (not Notion's system last-edited timestamp) to decide staleness — PSA negotiation that happens off-Notion must still bump it, or the deal false-flags STALLED while under active work. Do NOT rely on the board to stamp this itself; it is read-only by charter. Origin: references/rationale-and-incidents.md.
+This is load-bearing: `exception-detection` reads `Last Activity` (not Notion's system last-edited timestamp) for staleness, and `ora-deal-aging-sla` STEP 3d reads it to tell a missed date from a handled one — PSA negotiation that happens off-Notion must still bump it, or the deal false-flags STALLED while under active work. Neither one stamps the field. Origin: references/rationale-and-incidents.md.
 
 **`Next Action Date` — stamp it whenever the next action carries a date (added 2026-08-12).** The tracker gained a `Next Action Date` date property on 2026-08-11. Rule: **if the `Next Action` text you write names or implies a date, write that date into `Next Action Date` as well — never only into the prose.** If the next action genuinely has no date, leave the column NULL; do not invent one, and do not substitute the target close date or a guess like "about a month out." This is the same argument `loi-generation` Phase 6 already makes for `LOI Expiration Date`: a date sitting only in prose rots the moment anyone edits the field, and nothing can safely alert against it.
 
-Where a workflow produces several dated obligations at once, `Next Action Date` carries the **nearest one ORA must act on**, not the furthest; the full set belongs in the Deal-Terms Register and the diary. Stamp what the document says, not what you infer it means — both consumers (`ora-deal-command-board` STEP 2b, `ora-deal-aging-sla` STEP 3d) surface a wrong date as a contradiction rather than silently trusting it, but a human still pays for the reconciliation. Rationale: references/rationale-and-incidents.md.
+Where a workflow produces several dated obligations at once, `Next Action Date` carries the **nearest one ORA must act on**, not the furthest; the full set belongs in the Deal-Terms Register and the diary. Stamp what the document says, not what you infer it means — `ora-deal-aging-sla` STEP 3d surfaces a wrong date as a contradiction rather than silently trusting it, but a human still pays for the reconciliation. Rationale: references/rationale-and-incidents.md.
 
 ---
 
@@ -455,14 +455,15 @@ All three are stdlib-only; run from the skill directory. `scripts/essential_redl
 
 ## Changelog
 
+- v1.24 (2026-12-24): Post-closing manual steps are tracked in the Deal-Terms Register (Gabriel 2026-12-24), because `ora-pm-ledger` was retired; `ora-deal-command-board` references removed. No governor constant changed.
 - v1.23 (2026-12-24): Diligence packages and returned estoppels have explicit checker dispatches. No governor constant changed.
 - v1.22 (2026-12-22): **The independent PSA checker can now read the draft** (skills review, Gabriel approved the fixes in-turn). `psa-redline-checker` has no .docx reader, so 2A and Check F convert first with the new `extract_revisions.py --text --out`, which marks every revision in place. **Detector results also change for some files, for every mode:** switched-off strikes are live text; strikes from styles, hyperlinks, footnotes, headers and footers count; text boxes count once; "summary report" in a clause no longer ends detection; paragraph-break and table-row revisions are not "clean"; strict-format files are read; Workshare and DeltaView legends are not counted; nested row and cell revisions are marked; any read or write failure exits 3, never 1. Tests: `tests/test_extract_revisions_text.py`. No gate, buyer protection or governor constant changed.
 - v1.21.1 (2026-12-22): Origin notes generalised (public repo). No procedure, check, figure or governor constant changed.
 - v1.21 (2026-12-11): **Workflow 0 — pre-signature gate** (Gabriel's request, 2026-12-11), landed from the platform copy, which was edited there as a second v1.20 and never committed (repo-first DIVERGENT, rescued 2026-12-11T20:41Z); merged onto repo v1.20 (Closeout) on Gabriel's in-turn ruling "Merge both as v1.21". Thirteen checks before ORA signs any PSA, amendment or broker form contract, distilled from a 2026 acquisition. Deal addresses and the project-doc title removed for the public repo. Description adds signing triggers and the Workflow 0 clause; main's Workflow 2A/2B routing text kept. **No DD checklist item, buyer protection or 46-Point Gate check changed. No governor constant changed (DSCR 1.25x; 40% aggregate; 65% per-property).**
 - v1.20 (2026-12-10): **Closeout step** (Gabriel's request, 2026-12-10). New shared CLOSEOUT section: Outlook sweep → register → review doc → current-state rewrite → open decisions, referenced from the end of Workflows 2, 2A, 2B, 2C, 3 and 4. Every workflow reads the current-state doc first, then the register. The sweep runs from the previous closeout (current-state `Last updated`), not the register's last edit, which the workflow may just have written; a deal's first closeout sweeps from LOI execution; a nested workflow (2B inside 2C) leaves CLOSEOUT to the outermost one; both current-state locations are checked; the register is archived, timestamped, before the workflow's first write. New `references/current-state-template.md`. Pattern proven by hand on an acquisition pursuit, 12/10/2026; fixes from the PR #358 adversarial review. Retention: v1.14 and v1.15 compressed, full text in `versions/CHANGELOG-v1.14-v1.15.md`. **No DD checklist item, buyer protection or 46-Point Gate check changed. No governor constant changed (DSCR 1.25x; 40% aggregate; 65% per-property).**
-- v1.19 (2026-12-07): **Seller request list feeds the PSA and DD checklist** (Gabriel's request, 2026-12-07). Multifamily deals with an ora-mf-kit bundle: Workflow 2A Step 1 item 4 reads the kit's `mf_rent_roll.py --open-requests` export and treats open "Before PSA" requests as ground-truth gaps (Exhibit B = the certified rent roll); Workflow 3 imports open requests as DD checklist rows keyed for status sync, closed by `seller_import.py`; Workflow 4 adds a pre-closing check of closing-timed requests and the concession credit. Origin: Pursuit P-03 (DC multifamily) (13 open requests, 12/07/2026). **No DD checklist count, buyer protection or 46-Point Gate check changed. No governor constant changed (DSCR 1.25x; 40% aggregate; 65% per-property).**
-- v1.18 (2026-11-25): **Workflow 2C — essential-only outbound redline** (Gabriel's request, 2026-11-25). Procedure for ORA markup of counterparty paper (ground truth incl. the decision-log side-agreement ledger, Tier 1/Tier 2, one `ora-open-decisions` batch before drafting, file-and-hold) plus `scripts/essential_redline.py` (JSON-spec tracked changes and margin notes; review and `--strip-comments` outbound copies; tests in `tests/test_essential_redline.py`). Tested by reproducing a real easement redline. Supersedes a same-day card install labelled "v1.17", which was built from the stale v1.16 mirror and dropped the repo's 11/23 v1.17 walk-price change; this version restores it (repo-first). Retention: v1.13, v1.12 and v1.11 compressed, full text in `versions/CHANGELOG-v1.11-v1.13.md`. **No DD checklist item, buyer protection or 46-Point Gate check changed. No governor constant changed (DSCR 1.25x; 40% aggregate; 65% per-property).**
-- v1.17 (2026-11-23): Walk-price check names the Mixed-Use Component Lens walk: the lens's binding walk, never its Base walk, and a stored walk on a lens-trigger deal without a `COMPONENT LENS` line, or a v4.57 lens walk (IRR leg only), is re-solved under `acquisition-underwriting` v4.58 first, with any exception re-ratified. No workflow, gate or governor change.
+- **v1.19 (2026-12-07):** Seller request list feeds the PSA and DD checklist. Full text: `versions/CHANGELOG-v1.16-v1.21.md`.
+- **v1.18 (2026-11-25):** Workflow 2C, essential-only outbound redline. Full text: `versions/CHANGELOG-v1.16-v1.21.md`.
+- **v1.17 (2026-11-23):** Walk-price check names the Mixed-Use Component Lens walk. Full text: `versions/CHANGELOG-v1.16-v1.21.md`.
 - **v1.16 (2026-11-15):** Walk-price check re-solve rule for v4.53 add-ons and land credits. Full text: `versions/CHANGELOG-v1.16-v1.21.md`.
 - **v1.16 (2026-11-15):** Walk-price check re-solve under `acquisition-underwriting` v4.53 or later. Full text: `versions/CHANGELOG-v1.16.md`.
 - **v1.15.1 (2026-11-14):** Wording only: dollar figures read "USD n". Full text: `versions/CHANGELOG-v1.14-v1.15.md`.

@@ -3,7 +3,7 @@ name: tax-appeal
 description: "Use to evaluate whether an ORA property tax assessment should be appealed and to run the appeal: assessment, assessed value, tax reduction, protest or grievance, income-approach valuation, or an uploaded tax bill or assessment notice. Rate and base lookups alone go to ora-millage-lookup."
 ---
 
-# Property Tax Appeal Decision Engine (v1.4.3)
+# Property Tax Appeal Decision Engine (v1.4.4)
 
 ## BODY TRIGGERS
 
@@ -245,6 +245,7 @@ Output as XLSX per ORA's three standing naming schemas (ratified 2026-06-10; ORA
 
 ## Changelog
 
+- v1.4.4 (2026-12-24): `ora-pm-ledger` recorded as retired. No deadline, threshold or governor constant changed.
 - v1.4.3 (2026-12-22): Ohio and Indiana filing deadlines corrected, and Ohio's one-complaint-per-interim-period rule replaces the claim that any year can be appealed; each is cited to its primary source. Assessed value is converted to market value before the gap tests, and savings compare the tax on value before and after through `ora-millage-lookup`: fixed charges left out, the effective rate in Ohio, the capped tax in Indiana. The withdrawn-complaint exception in Ohio is included. An unconfirmed ratio suspends the verdict. An unlisted state stops at DEADLINE UNCONFIRMED. No point value, score threshold or governor constant changed.
 - v1.4.2 (2026-12-22): Origin notes generalised (public repo). No procedure, check, figure or governor constant changed.
 - v1.4.1 (2026-11-14): Wording only: dollar figures in the body now read "USD n" with no dollar sign before a digit, because a skill invoked with arguments has every dollar-digit sequence in its body replaced by an argument token (`tools/lint_skill_dollar_args.py`). No value, rule, threshold or constant changed.
@@ -260,5 +261,5 @@ Output as XLSX per ORA's three standing naming schemas (ratified 2026-06-10; ORA
 - **acquisition-underwriting:** Pull sale comps for comparable sales approach and cap rate data for income approach via its COMP GRID DISCIPLINE section (`rent-comp` retired 2026-08-05, absorbed into acquisition-underwriting v4.11, 2026-08-12)
 - **acquisition-underwriting:** Tax analysis is a standard component of deal underwriting — feed assessed value and tax rate into pro forma
 - **(no successor):** `maintenance-analytics` retired 2026-08-05 with no successor named — deferred-maintenance depreciation arguments in the cost approach need a manual source until one exists
-- **outlook-calendar-sync:** Put each confirmed appeal deadline and hearing date on Gabriel's Outlook calendar; that skill sets no reminder. For each statutory filing deadline, also propose a one-time reminder task through `register-scheduled-task`, the pattern `ora-jackson-boe-prep-reminder` and `ora-wicomico-reassessment-reminder` already use, and list upcoming deadlines in the `monthly-close` checklist. `ora-pm-ledger`, the daily ops ledger this line used to name for deadline tracking, is currently not running (disabled since the 2026-09-22 fleet pause, which the stalled 2026-09-28 resume did not undo; Gabriel deferred its status 2026-10-30), so do not rely on it. (`re-operations` retired 2026-08-05, redundant with named ops siblings.)
+- **outlook-calendar-sync:** Put each confirmed appeal deadline and hearing date on Gabriel's Outlook calendar; that skill sets no reminder. For each statutory filing deadline, also propose a one-time reminder task through `register-scheduled-task`, the pattern `ora-jackson-boe-prep-reminder` and `ora-wicomico-reassessment-reminder` already use, and list upcoming deadlines in the `monthly-close` checklist. No daily task tracks these deadlines (`ora-pm-ledger` was retired 2026-12-24). (`re-operations` retired 2026-08-05, redundant with named ops siblings.)
 - **document-assembly:** Generate appeal letters using the ORA letterhead template
