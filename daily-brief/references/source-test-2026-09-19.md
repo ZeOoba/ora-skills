@@ -81,3 +81,7 @@ Only **Kansas** exposes a dated, filterable machine source. OH, MD, IN, MO, WI, 
 ## Section 2 stays thin by design
 
 Closed-sale price / SF / cap rate / buyer / seller data lives on LoopNet, CoStar and Crexi. All three return 403 to this host. The kept feeds carry press-release-style sale items (SF and buyer, usually no price or cap rate). Sub-$10M shallow-bay closings in the target markets will usually not appear. The brief must say so rather than pad.
+
+## Addendum 2026-12-25: Des Moines replacement
+
+WebFetch test. Added: `opportunityiowa.gov` news RSS (about 10 items, newest 2026-12-22, oldest 2026-11-12; robots.txt does not disallow `/news`). Not used: Iowa Capital Dispatch (robots.txt disallows Anthropic agents); Greater Des Moines Partnership (no dated items or feed found); dsm.city news (mostly city services, redirects to plain http); Corridor Business Journal (Cedar Rapids and Iowa City); REBusinessOnline Iowa tag (timed out twice).

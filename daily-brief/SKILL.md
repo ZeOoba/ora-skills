@@ -3,7 +3,7 @@ name: daily-brief
 description: "Use for ORA's daily morning intelligence brief: CRE news, industrial transactions, rates, portfolio watch, ops tip, reading list, regulatory watch, competitive intelligence. Triggers: Daily Brief, News, morning brief, CRE news, what should I know today."
 ---
 
-# Daily Brief (v2.24)
+# Daily Brief (v2.25)
 
 ## BODY TRIGGERS
 
@@ -112,7 +112,8 @@ Say on the `Source status:` line which of 2 or 3 was used.
 4. Bisnow — `https://www.bisnow.com/rss` (Market and Category tags) and `https://www.bisnow.com/washington-dc` (DC/NoVA/MD)
 5. Indianapolis Business Journal — `https://www.ibj.com/real-estate`
 6. BizTimes — `https://www.biztimes.com/feed/` (MILWAUKEE: a Wisconsin proxy, not Madison — label it as such)
-7. Section 9 competitor news — `https://basisindustrial.com/` (home page news list, dates as `M.D.YY`; sparse)
+7. Opportunity Iowa (Iowa Economic Development Authority) — `https://opportunityiowa.gov/news/all/all/all/rss.xml` (official, statewide, low volume: awards, incentives, expansions; not a Des Moines real estate feed — keep industrial, development and expansion items and label them as state agency news)
+8. Section 9 competitor news — `https://basisindustrial.com/` (home page news list, dates as `M.D.YY`; sparse)
 
 **B. Law/regulation (Section 7) — curl:**
 1. Kansas — `https://www.kslegislature.gov/li/api/v13/rev-1/bill_status/` (about 8 MB JSON; filter locally on `HISTORY[].occurred_datetime` inside the 7-day window). Outside session this is empty (newest action 2026-05-05 as of 2026-09-19): print `no Kansas action since {newest date}`, a verified null, not a gap.
@@ -120,13 +121,13 @@ Say on the `Source status:` line which of 2 or 3 was used.
 
 OH, MD, IN, MO, WI and TN legislatures expose no fetchable dated activity surface (tested 2026-09-19). Cover them by WebSearch only, and tag each item `[DATE UNVERIFIED]` unless a fetched bill or statute page shows the action date.
 
-**NOT built on:** GlobeSt and every bizjournals.com / Business First title (403 bot challenge); LoopNet, CoStar, Crexi (blocked). **Section 2 stays thin by design** — closed-sale price, SF, cap rate, buyer and seller sit behind those sources. Do not pad it and do not infer a price or cap rate from a headline. Richmond BizSense (403 to WebFetch) and Business Record, Des Moines (timed out) were dropped 2026-12-23 (Gabriel): do not fetch them by any tool. Eight target clusters have no working local source (OH, MO/KS, MI, KY, TN, VA, IA, Chicago IL) and two are partial (MD: DC/NoVA only, no Baltimore; WI: Milwaukee proxy only, no Madison); the national feeds carry them.
+**NOT built on:** GlobeSt and every bizjournals.com / Business First title (403 bot challenge); LoopNet, CoStar, Crexi (blocked). **Section 2 stays thin by design** — closed-sale price, SF, cap rate, buyer and seller sit behind those sources. Do not pad it and do not infer a price or cap rate from a headline. Richmond BizSense (403 to WebFetch) and Business Record, Des Moines (timed out) were dropped 2026-12-23 (Gabriel): do not fetch them by any tool. Seven target clusters have no working local source (OH, MO/KS, MI, KY, TN, VA, Chicago IL) and three are partial (MD: DC/NoVA only, no Baltimore; WI: Milwaukee proxy only, no Madison; IA: state economic-development releases only, no Des Moines real estate news); the national feeds carry them.
 
 **Date-verification rule.** Every COUNTED item in Sections 1, 2, 7 and 9 carries a date read from the fetched source. An item whose date cannot be verified — WebSearch-only, an aggregator copy, an article page showing no date — may be printed ONLY with the `[DATE UNVERIFIED]` tag, on a separate closing line of its section (`Unverified-date leads:`, at most 2). Such a lead NEVER counts toward the section's item count or minimum, never carries a ⚠️ flag, and never drives an ORA Action. A WebSearch hit becomes a counted item only when WebFetch of the article itself shows its date. If a section has no dated items, print its empty-state sentence, never tagged filler. WebSearch stays a supplement for the market and state gaps above. Section 7 is the one exception: bill and statute pages there often confirm a measure exists without showing its action date, so a Section 7 item may be counted with the tag attached.
 
 **Empty windows are normal.** A feed with zero in-window items is expected on weekends and Mondays and is reported, not padded.
 
-**Source status (mandatory, last line of Section 9).** `Source status: {n}/11 URLs fetched (9 in A + 2 in B) — unavailable this run: {names or none} — zero in-window items: {names or none}.` A listed source that returns non-200, a bot challenge, or nothing in-window is reported by name. A source that could not be checked must never read as "nothing happened".
+**Source status (mandatory, last line of Section 9).** `Source status: {n}/12 URLs fetched (10 in A + 2 in B) — unavailable this run: {names or none} — zero in-window items: {names or none}.` A listed source that returns non-200, a bot challenge, or nothing in-window is reported by name. A source that could not be checked must never read as "nothing happened".
 
 ---
 
@@ -216,6 +217,7 @@ Execute Notion/HubSpot checks:
 
 - Any leases expiring in next 30 days?
 - Any expiring 31-90 days with no HubSpot renewal activity? Format: \[Tenant\] | \[Property\] | \[Expiration\] | \[Status\]
+- **Retired rows (v2.25).** A Tenant DB row with `Row Retired` checked, or `ARCHIVED` in `Tenant Name`, never supplies a date, a status or a listed tenant, however the row was read (query, view, search, page fetch or mirror). Never put its date on the same tenant's live row.
 
 4c — Delinquency. Source: `C:\Users\Owner\oxford-command-center\data\snapshots\portfolio.json`, `arBalances` (one record per lease with its own `asOfDate`; local Code sessions only); state the oldest `asOfDate` used and leave out records over 45 days old, with a count. When `d60` and `d90` are both zero, print a `d90plus` balance as ">30 days", not ">90" (two-column exports land there). Fallback: the last Delinquency Tracker output in Notion, with its date:
 
@@ -429,6 +431,7 @@ Minimum 3 items; maximum 6. Prioritize items requiring action within 72 hours. I
 
 **Per-entry length cap (same pass):** cap each full inline entry at **~2,000 characters** — the count cap alone bounds how many entries are inline, never how large each is. Measured 2026-09-11: this skill's three entries run 290–944 chars, so the cap fits with headroom. An entry that would exceed it states its finding and verdict inline and cites `versions/` for the detail. This skill was flagged (R25-7) as the #3 realized-cost skill in the environment (146,039 word-loads) with no growth-bound mechanism at all — documentation discipline only, no news-filter, transaction-screen, or workflow logic changed.
 
+- v2.25 (2026-12-25): Added the Opportunity Iowa RSS feed (12 URLs) and the 4b retired-row rule. No governor constant changed.
 - v2.24 (2026-12-24): The HubSpot check no longer points to a retired task. No governor constant changed.
 - v2.23 (2026-12-24): Delinquency reads the live receivables feed first, because the Notion tracker has no running producer. No governor constant changed.
 - **v2.22 (2026-12-23, Gabriel-directed, feed fetch method):** Says which tool fetches the source list when the session has no WebFetch (load it, else the `web-fetch` agent, else plain `curl`), and that a site refusing WebFetch is not fetched another way. Richmond BizSense (403) and Business Record Des Moines (timeout) dropped; source count now 11. Per the 6-entry rule, v2.17.1 compressed; full text in `versions/CHANGELOG-v2.17.md`. No scored or governor constant changed.
