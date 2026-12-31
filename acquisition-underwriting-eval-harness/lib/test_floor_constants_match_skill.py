@@ -19,10 +19,10 @@ def stated_floor(text, bullet, number):
     lines = [ln for ln in text.splitlines() if ln.startswith("- **" + bullet)]
     if len(lines) != 1:
         raise AssertionError("expected one %r bullet in SKILL.md, found %d" % (bullet, len(lines)))
-    m = re.search(number, lines[0])
-    if not m:
-        raise AssertionError("no floor value in the %r bullet" % bullet)
-    return float(m.group(1))
+    found = {float(v) for v in re.findall(number, lines[0])}
+    if len(found) != 1:  # a history note ("raised from ...") must not be read as the floor
+        raise AssertionError("expected one floor value in the %r bullet, found %s" % (bullet, sorted(found)))
+    return found.pop()
 
 
 DSCR = ("DSCR floor", r"(?:≥|>=|>)\s*(\d+\.\d+)x")
@@ -43,6 +43,12 @@ class FloorConstantsMatchSkill(unittest.TestCase):
         for text in ("", "- **Yield floor:** YoC >9%\n- **Yield floor:** YoC >8%"):
             with self.assertRaises(AssertionError):
                 stated_floor(text, *YOC)
+
+    def test_a_bullet_stating_two_floors_fails(self):
+        for text, spec in (("- **DSCR floor:** raised from \u22651.11x; must be \u22652.22x", DSCR),
+                           ("- **Yield floor:** was YoC >1%, now YoC >2%", YOC)):
+            with self.assertRaises(AssertionError):
+                stated_floor(text, *spec)
 
 
 if __name__ == "__main__":
