@@ -82,7 +82,7 @@ extraction would otherwise present as a clean bill of health.
 ## Open questions the document cannot answer
 
 1. **Is the monthly minimum per property or per agreement?** The difference is
-   the minimum x 12 x (properties - 1) per year. Resolve from the
+   at most the minimum x 12 x (properties - 1) per year. Resolve from the
    QuickBooks billing history, not from the text.
 2. **Which entity actually holds title to each listed property**, and has
    any of them been sold or transferred since signing without Exhibit A being

@@ -104,6 +104,23 @@ def _ocr_pdf(path, dpi=300, page_timeout=300, raster_timeout=600):
     return "\n".join(out) if out else None
 
 
+# Bracketed labels that belong in a header or footer; they are not unfilled fields.
+# "DRAFT" may carry a date, a version or "for discussion only", but nothing else: "[DRAFT TENANT
+# NAME]" is still an unfilled field. Each part starts with a digit or letter and the repeat is
+# capped, so a long dashed rule in a header cannot make the match slow.
+_STATUS_LABEL = re.compile(
+    r"\[(?:DRAFT(?:[ -]+(?:\d[\d/.-]*|V(?:ERSION )?\d[\d.]*|FOR (?:DISCUSSION|REVIEW)(?: PURPOSES)?(?: ONLY)?)){0,3}"
+    r"|FINAL|(?:PRIVILEGED (?:AND|&) )?CONFIDENTIAL|EXECUTION (?:COPY|VERSION)"
+    r"|SIGNATURE PAGES? (?:FOLLOWS?|TO FOLLOW)|SIGNATURES FOLLOW|SIGNATURES? (?:ON|APPEAR ON) (?:THE )?(?:FOLLOWING|NEXT) PAGES?"
+    r"|(?:(?:THIS |REMAINDER OF )?PAGE )?INTENTIONALLY (?:LEFT BLANK|OMITTED))\]")
+
+
+def header_footer_text(meta):
+    """Header and footer text for an unfilled-token scan, without the usual document status labels."""
+    # norm() first: a non-breaking space or en dash inside a token would hide it from the scan.
+    return _STATUS_LABEL.sub(" ", "\n".join((norm(meta["headers"]), norm(meta["footer"]))))
+
+
 def extract(path, allow_ocr=True, min_words=DEFAULT_MIN_WORDS, want_footer=False):
     """Return (body_text, meta). body_text is None when the document could not
     be read to at least `min_words` words — callers MUST treat that as
@@ -235,12 +252,9 @@ def unfilled_token_check(cid="TOK", sev="BLOCK", title="Unfilled template tokens
     the three actually call this helper; each is still a locally hand-written
     check (pma_qc.py's _p5, listing_qc.py's _l9, lease_qc.py's _t1) that
     duplicates the pattern rather than sharing this implementation of it. T1
-    in particular could not simply be swapped for a call to this helper: it
-    also scans footer text (ctx["meta"]["footer"]) in addition to body text,
-    which this helper does not read (it only reads ctx["raw"], the body) —
-    see lease_qc.py's _t1 and its own comment. P5/L9 have no such constraint
-    and are the more plausible future callers of this helper as-is; T1 would
-    need the helper extended to cover the footer first.
+    also reads footer text, and P5 and L9 read headers and footers through
+    header_footer_text(). This helper reads only ctx["raw"], the body, so it
+    would need the same before any of them could use it.
     Register it into a tool's own registry with:
         CHECKS.append(unfilled_token_check())
     or, to keep the tool's existing check ID/title, pass those explicitly."""
@@ -260,15 +274,17 @@ def unfilled_token_check(cid="TOK", sev="BLOCK", title="Unfilled template tokens
 def run_checks(ctx, checks):
     """Execute one tool's CHECKS list against ctx. Returns a sorted list of
     failure dicts. A check whose fn returns True is sugar for 'failed, detail
-    == title' (see bool_check). A check that raises is downgraded to a MED
-    finding naming the error, never allowed to crash the whole scan — one
+    == title' (see bool_check). A check that raises becomes a finding naming the
+    error, at its own severity or MED, whichever is worse: a BLOCK check that
+    could not run has not passed. It never crashes the whole scan — one
     broken check must not blind the report to every other check's result."""
     results = []
     for cid, sev, title, pos, fn in checks:
         try:
             detail = fn(ctx)
         except Exception as e:                                     # noqa: BLE001
-            detail, sev = f"check error: {e}", "MED"
+            detail = f"check error: {e}"
+            sev = min(sev, "MED", key=SEV_ORDER.__getitem__)
         if detail is None or detail is False:
             continue
         if detail is True:

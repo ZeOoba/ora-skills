@@ -269,5 +269,21 @@ class TestL24HeaderFooterResidue(TempDirCase):
         self.assertNotIn("L24", ids, payload)
 
 
+class TestL9HeaderFooterTokens(TempDirCase):
+    BODY = ["LISTING AGREEMENT FOR SALE between Owner and Broker, an exclusive right to sell the "
+            "Property described in Exhibit A, fully negotiated and ready for execution."] * 10
+
+    def test_l9_catches_a_token_outside_the_body(self):
+        for part in ("header_text", "footer_text"):
+            p = make_docx(self.tmp / f"{part}.docx", self.BODY, **{part: "Owner: [OWNER NAME]"})
+            rc, out = run_cli(p)
+            self.assertIn("] L9 ", out, (part, out))
+
+    def test_l9_silent_when_header_and_footer_are_filled(self):
+        p = make_docx(self.tmp / "ok.docx", self.BODY, header_text="[EXECUTION COPY]", footer_text="Page 1 [CONFIDENTIAL]")
+        rc, out = run_cli(p)
+        self.assertNotIn("] L9 ", out, out)
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)

@@ -16,13 +16,17 @@ Usage:
         [--undefined-base] [--json]
 
 --undefined-base models the exposure when "gross monies collected" is not
-defined: insurance proceeds and capital contributions land in the operating
-account and carry the management fee a second time. That is the seed form's
+defined: insurance proceeds land in the operating account and carry the
+management fee a second time. An undefined base also reaches capital contributions
+(PM-3); they are not an input here, so the total leaves them out. That is the seed form's
 posture and it is the single most expensive undefined term in it.
 
 --floor-per-property applies the monthly minimum per property rather than per
-agreement. The distinction is worth floor x 12 x (properties - 1) a year, and the seed form
-does not resolve it.
+agreement. The seed form does not resolve which. The output gives two figures: the
+difference if collections and any insurance proceeds are spread evenly across the properties, and the maximum,
+floor x 12 x (properties - 1), reached when one property collects nearly everything. With this flag the total also
+assumes an even spread, so it is a minimum: proceeds for one building can raise its fee
+while the others stay at the floor.
 """
 
 import argparse
@@ -34,6 +38,8 @@ def model(a):
 
     # --- Layer 1: management fee on operating collections -------------------
     pct_fee = a.collections * a.mgmt_pct / 100.0
+    # Under an undefined base the percentage also reaches insurance proceeds (Overlap A).
+    pct_all = pct_fee + (a.insurance_billings * a.mgmt_pct / 100.0 if a.undefined_base else 0.0)
     months = 12
     floor_total = a.mgmt_floor * months * (a.properties if a.floor_per_property else 1)
     mgmt = max(pct_fee, floor_total)
@@ -82,10 +88,10 @@ def model(a):
     stacked = []
     # Overlap A: undefined management-fee base pulls insurance proceeds in.
     if a.undefined_base and a.insurance_billings:
-        dup = a.insurance_billings * a.mgmt_pct / 100.0
+        dup = max(pct_all, floor_total) - mgmt
         stacked.append({
             "overlap": "Insurance proceeds inside 'gross monies collected'",
-            "amount": dup,
+            "amount": dup, "in_layers": False,
             "why": ("Casualty proceeds deposited to the operating account are "
                     "collected monies under an undefined base, so the "
                     "management fee applies on top of the casualty fee."),
@@ -95,14 +101,19 @@ def model(a):
         dup = min(a.capex, a.insurance_billings) * a.capex_pct / 100.0
         stacked.append({
             "overlap": "Casualty restoration also billed as a capital project",
-            "amount": dup,
+            "amount": dup, "in_layers": True,  # both fees are already charged above
             "why": ("Restoration work charged the construction supervision fee "
                     "and the casualty fee for the same scope. PM-13 credits one "
                     "against the other."),
         })
 
+    # What the reading changes is the fee charged, not the raw floor. Receipts by property are
+    # not an input, so this assumes an even spread; an uneven one can reach the maximum.
+    fee_per_agreement = max(pct_all, a.mgmt_floor * months)
+    fee_per_property = max(pct_all, a.mgmt_floor * months * a.properties)
+
     base_total = sum(r["fee"] for r in rows)
-    stack_total = sum(s["amount"] for s in stacked)
+    stack_total = sum(s["amount"] for s in stacked if not s["in_layers"])
     total = base_total + stack_total
     eff = (total / a.collections * 100.0) if a.collections else 0.0
     eff_base = (base_total / a.collections * 100.0) if a.collections else 0.0
@@ -111,7 +122,8 @@ def model(a):
             "overlap_total": stack_total, "total": total,
             "effective_pct_of_collections": eff,
             "effective_pct_excluding_overlap": eff_base,
-            "floor_sensitivity": a.mgmt_floor * 12 * (a.properties - 1)}
+            "floor_sensitivity": fee_per_property - fee_per_agreement,
+            "floor_sensitivity_max": a.mgmt_floor * months * (a.properties - 1)}
 
 
 def main():
@@ -162,21 +174,28 @@ def main():
         print("-" * w)
         for s in r["overlaps"]:
             print(f"{s['overlap']:<62}{s['amount']:>14,.0f}")
+            if s["in_layers"]:
+                print("    Already included in the fees above; not added again.")
             for line in _wrap(s["why"], w - 4):
                 print("    " + line)
         print("-" * w)
-        print(f"{'Overlap subtotal':<62}{r['overlap_total']:>14,.0f}")
+        print(f"{'Added by overlap':<62}{r['overlap_total']:>14,.0f}")
 
     print("=" * w)
     print(f"{'TOTAL MANAGER COMPENSATION':<62}{r['total']:>14,.0f}")
     print(f"{'Effective rate on collections':<62}"
           f"{r['effective_pct_of_collections']:>13.2f}%")
-    print(f"{'  excluding stacking exposure':<62}"
+    print(f"{'  excluding added overlap':<62}"
           f"{r['effective_pct_excluding_overlap']:>13.2f}%")
-    if r["floor_sensitivity"]:
+    if a.floor_per_property and a.properties > 1:
+        print()
+        print("The total assumes even receipts across properties; uneven receipts can raise it.")
+    if r["floor_sensitivity_max"]:
         print()
         print(f"Monthly-minimum sensitivity: per-property vs per-agreement "
-              f"differs by ${r['floor_sensitivity']:,.0f}/yr.")
+              f"differs by ${r['floor_sensitivity']:,.0f}/yr")
+        print(f"if receipts are even across properties, up to "
+              f"${r['floor_sensitivity_max']:,.0f}/yr if they are not.")
         print("Resolve from the billing history - the agreement does not say.")
     print("=" * w)
 

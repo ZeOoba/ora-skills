@@ -50,7 +50,7 @@ from pathlib import Path
 # worktree checkout and a real extracted .skill (see task-4-fix-report.md).
 sys.path.append(str(Path(__file__).resolve().parent.parent.parent / 'tools'))
 
-from ora_doc_qc import new_registry, has, quote, run_cli
+from ora_doc_qc import new_registry, has, header_footer_text, quote, run_cli
 
 check, CHECKS = new_registry()
 
@@ -137,7 +137,9 @@ def _p4(ctx):
 def _p5(ctx):
     if ctx["is_template"] or ctx["allow_tokens"]:
         return None
-    toks = re.findall(r"\[[A-Z][A-Z0-9 _/-]{2,40}\]", ctx["raw"])
+    # Headers and footers print on every page, so an unfilled token there counts too.
+    text = "\n".join((ctx["t"], header_footer_text(ctx["meta"])))
+    toks = re.findall(r"\[[A-Z][A-Z0-9 _/&-]{2,40}\]", text)
     if toks:
         u = sorted(set(toks))[:8]
         return f"{len(toks)} unfilled token(s): {', '.join(u)}"
@@ -577,7 +579,7 @@ def _p31(ctx):
 
 
 if __name__ == "__main__":
-    run_cli(CHECKS, "ORA property management agreement QC gate",
+    run_cli(CHECKS, "ORA property management agreement QC gate", want_footer=True,
             ocr_absence_note=("Absence findings (P16, P19, P24, P27-P30, P33) are "
                               "PROVISIONAL - confirm against the page images "
                               "before reporting a missing clause to a "

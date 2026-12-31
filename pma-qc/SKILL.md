@@ -3,7 +3,7 @@ name: "pma-qc"
 description: "Pre-execution and pre-renewal QC gate for property management agreements on manager paper where an ORA entity is Owner; run before signing, every auto-renewal, and engaging an outside leasing broker. Triggers: QC this management agreement, PM fee review, terminate the property manager."
 ---
 
-# Property Management Agreement QC — third-party manager paper (v1.3.4)
+# Property Management Agreement QC — third-party manager paper (v1.3.5)
 
 ## BODY TRIGGERS
 
@@ -212,8 +212,12 @@ That block answers the operational question. Everything after it is economics.
 ```bash
 python3 scripts/fee_stack.py --collections 480000 --mgmt-pct 4 --mgmt-floor 500 \
     --lease-value 250000 --lease-pct 6 --capex 120000 --capex-pct 4 \
-    --insurance-billings 300000 --insurance-pct 10
+    --insurance-billings 300000 --insurance-pct 10 --undefined-base --properties 3
 ```
+
+Drop `--undefined-base` when the agreement defines the fee base; without it the insurance
+overlap below is not counted. Set `--properties` to the number of buildings under the agreement, and add
+`--floor-per-property` only when the monthly minimum is stated per property.
 
 Prints total annual manager compensation, the effective rate against
 collections, and the marginal fee on each event class. The point is the stacking:
@@ -323,6 +327,7 @@ Compute and state:
 
 ## Changelog
 
+- v1.3.5 (2026-12-31): `fee_stack.py` reports the monthly-minimum sensitivity as the change in the fee charged if collections are even across properties, plus the maximum if they are not, and the insurance overlap as what it adds to the fee. The total no longer counts the capex and casualty overlap twice. P5 also reads headers and footers, ignoring status labels such as [DRAFT] or [DRAFT - FOR DISCUSSION ONLY]. A check that crashes now keeps its own severity (at least MED) instead of always reporting MED. The Step 4 command includes `--undefined-base`, which the overlap it describes needs. No governor constant changed.
 - v1.3.4 (2026-12-24): `tests/test_pma_qc.py` now runs the scanner against the shipped fixtures in CI. The benchmark row is corrected: the remediated fixture has one finding (P33) of 34 checks. No governor constant changed.
 - **v1.3.3 (2026-12-22):** Worked examples and source notes generalised. The seed form's fee rates, approval threshold, bond amount and property count were removed, and the `fee_stack.py` example uses sample inputs. No check, ORA position, script default or governor constant changed. The form register is now `references/seed-form-defect-register.md`.
 - **v1.3.2 (2026-12-13):** Owner name in `tests/remediated_fixture.txt` replaced with a placeholder (public repo). No procedure, check, figure or governor constant changed.

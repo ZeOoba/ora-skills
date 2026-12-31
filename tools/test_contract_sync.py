@@ -86,7 +86,7 @@ class SelfCheckTests(_Tmp):
 
     def test_crlf_checkout_still_matches_stamp(self):
         p = self.root / cs.CONTRACT_REL
-        p.write_bytes(p.read_bytes().replace(b'\n', b'\r\n'))
+        p.write_bytes(p.read_bytes().replace(b'\r\n', b'\n').replace(b'\n', b'\r\n'))
         self.assertEqual(cs.check_self(self.root), [])
 
     def test_schema_rejects_bad_governor_and_unknown_key(self):
@@ -203,7 +203,7 @@ class ParityAndSyncTests(_Tmp):
     def test_synced_files_are_lf(self):
         other = self.tmp / 'b'
         p = self.root / cs.CONTRACT_REL
-        p.write_bytes(p.read_bytes().replace(b'\n', b'\r\n'))
+        p.write_bytes(p.read_bytes().replace(b'\r\n', b'\n').replace(b'\n', b'\r\n'))
         _run(['sync-to', str(other)], self.root)
         self.assertNotIn(b'\r\n', (other / cs.CONTRACT_REL).read_bytes())
 
