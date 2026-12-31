@@ -352,6 +352,12 @@ class CountyOverlay(unittest.TestCase):
             self.assertFalse(package_skills.is_bundled(rel), rel)
         self.assertTrue(package_skills.is_bundled('scripts/county_registry.json'))
 
+    def test_credential_files_are_never_bundled(self):
+        for rel in ('.env', 'scripts/.env.local', 'scripts/prod.env', 'references/api.token'):
+            self.assertFalse(package_skills.is_bundled(rel), rel)
+        for rel in ('references/environment.md', 'scripts/tokenize.py'):
+            self.assertTrue(package_skills.is_bundled(rel), rel)
+
     def test_package_ships_overlay_beside_the_script(self):
         skill = self.tmp / 'repo' / 'acquisition-underwriting'
         (skill / 'scripts').mkdir(parents=True)

@@ -1029,6 +1029,9 @@ def is_bundled(rel_posix: str) -> bool:
         return False
     if parts[-1].endswith(('.pyc', '.pyo')):
         return False
+    # A credential file left in the working tree, git-ignored or not, must never ship.
+    if parts[-1].lower().startswith('.env') or parts[-1].lower().endswith(('.env', '.token')):
+        return False
     # In-flight temp file of tools/lint_skill_dollar_args.py --fix (written beside the SKILL.md so the
     # final os.replace is atomic); a package built at that moment must not ship it (2026-11-15 gate).
     if parts[-1].startswith('.lintfix-') and parts[-1].endswith('.tmp'):

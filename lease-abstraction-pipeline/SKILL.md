@@ -3,7 +3,7 @@ name: lease-abstraction-pipeline
 description: "Use to abstract one or many commercial leases (upload, folder, SharePoint, Drive) into ORA's structured fields and update the rent roll. Triggers: abstract this lease, extract lease terms, process the lease folder, run the lease pipeline, update rent roll from leases. Runs unattended; no pausing."
 ---
 
-# Lease Abstraction Pipeline — Oxford Realty Advisors (v2.10.3)
+# Lease Abstraction Pipeline — Oxford Realty Advisors (v2.10.4)
 
 ## BODY TRIGGERS
 
@@ -176,7 +176,7 @@ Extract every field. Mark `NOT FOUND` if absent.
 |---|---|
 | Rent PSF Year 1 | Annual base rent Yr 1 ÷ Rentable SF |
 | Rent PSF Final Year | Annual base rent final year ÷ Rentable SF |
-| Escalation CAGR | (Final yr rent / Yr 1 rent)^(1/(term yrs − 1)) − 1 |
+| Escalation CAGR | (Final yr rent / Yr 1 rent)^(1/(term yrs − 1)) − 1; N/A when the term is one year or less |
 | Total undiscounted base rent | Sum of all monthly base rent payments |
 | NPV of base rent (8%) | PV of monthly payments discounted at 8%/yr |
 | Effective rent PSF | (Total rent − free rent value) ÷ (SF × term yrs) |
@@ -376,6 +376,7 @@ See `references/extraction-edge-cases.md` for guidance on:
 
 ## Changelog
 
+- v2.10.4 (2026-12-31): Escalation CAGR is N/A for a term of one year or less; the formula divided by zero. No field, flag threshold, write-gate rule or governor constant changed.
 - v2.10.3 (2026-12-22): The scheduled-run email step no longer resends on failure; on exit 7 it leaves one unsent draft (`EMAIL_DELIVERY.md` Step 4). No field, flag threshold, write-gate rule or governor constant changed.
 - v2.10.2 (2026-12-22): STEP 1 uses the path Gabriel gives first, then uploads, then the standing SharePoint folder. New STEP 6A dispatches `lease-abstract-verifier` before any Notion write; unresolved findings go to Tab 7. Removed the UPLOAD COPY known gap, closed in lease-renewal-pipeline v1.5.1. No field, flag threshold, write-gate rule or governor constant changed.
 - v2.10.1 (2026-12-22): Worked examples and source notes generalised. No procedure, check, threshold, figure used by a tool, or governor constant changed.
