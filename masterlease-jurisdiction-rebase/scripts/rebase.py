@@ -560,8 +560,10 @@ def _doc_text_v30(doc):
 
 
 def _unfilled_premises_in_footer(foot):
-    # Any case, spacing or misspelling starting "[PREM"; other footer tokens stay by design.
-    return [f"unfilled footer token {t}" for t in sorted(set(re.findall(r"(?i)\[\s*PREM[^\]]*\]", foot)))]
+    # Starts "[PREM" or ends in ADDR/ADDRESS, any case, so "[PRMISES ADDRESS]" stops too. A token
+    # misspelled in both words still passes. Other footer tokens ([TENANT ENTITY], ...) stay by design.
+    return [f"unfilled footer token {t}" for t in sorted(set(re.findall(
+        r"(?i)\[(?:\s*PREM[^\]]*|[^\]]*\bADDR(?:ESS)?\s*)\]", foot)))]
 
 
 def post_check_v30(path, P, L):

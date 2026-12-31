@@ -393,7 +393,8 @@ class V30ParityTests(unittest.TestCase):
         for master, key in ((FIXTURE_V30, "MD-EAS"), (FIXTURE_MASTER, "MD-COL")):
             P = self.props[key]
             for token in ("[PREMISES ADDR]", "[PREMISE ADDRESS]", "[PREMISSES ADDRESS]",
-                          "[Premises Address]", "[ PREMISES ADDRESS]"):
+                          "[Premises Address]", "[ PREMISES ADDRESS]", "[PRMISES ADDRESS]",
+                          "[PERMISES ADDRESS]"):
                 with self.subTest(master=master.name, token=token):
                     doc = rebase.rebase_one(master, P, self.states[P["state_code"]])
                     next(rebase._footer_paragraphs(doc)).add_run(" " + token)
