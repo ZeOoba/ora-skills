@@ -389,6 +389,19 @@ class V30ParityTests(unittest.TestCase):
             names = sorted(p.name for p in pathlib.Path(td).iterdir())
             self.assertEqual(names, sorted(expected_path(self.props[k]).name for k in V30_KEYS + MG_ADDED_KEYS))
 
+    def test_misspelled_premises_footer_token_is_refused_on_both_lines(self):
+        for master, key in ((FIXTURE_V30, "MD-EAS"), (FIXTURE_MASTER, "MD-COL")):
+            P = self.props[key]
+            for token in ("[PREMISES ADDR]", "[PREMISE ADDRESS]", "[PREMISSES ADDRESS]",
+                          "[Premises Address]", "[ PREMISES ADDRESS]"):
+                with self.subTest(master=master.name, token=token):
+                    doc = rebase.rebase_one(master, P, self.states[P["state_code"]])
+                    next(rebase._footer_paragraphs(doc)).add_run(" " + token)
+                    out = self.out / "t.docx"
+                    doc.save(str(out))
+                    with self.assertRaisesRegex(SystemExit, "unfilled footer token"):
+                        rebase.post_check(out, P, self.states[P["state_code"]])
+
     def test_cli_v30_master_refuses_nnn_property(self):
         with tempfile.TemporaryDirectory() as td:
             res = subprocess.run([sys.executable, "-I", "-B", str(HERE / "rebase.py"), "--master",

@@ -150,7 +150,7 @@ Each mechanics row is either "present" or "not present" for the executed PSA. If
 
 ## SECTION 7 — LITIGATION & GOVERNMENT NOTICES (P-087 to P-099)
 
-Populate one row per disclosed item. Numbering resets per deal — stay sequential in the table.
+The first disclosed item uses P-087 to P-099. Give each further item the same numbers plus its item number: P-087-2 to P-099-2, then P-087-3 on. Never use P-100 or higher here; Section 8 starts there.
 
 | Fact # | Field | Type | Typical Source | Example (synthetic) |
 |---|---|---|---|---|
@@ -181,7 +181,7 @@ Populate one row per disclosed item. Numbering resets per deal — stay sequenti
 
 ## SECTION 8 — TENANTS & LEASES (P-100 to P-119)
 
-One Fact number per tenant, with a letter for each field in the order below: Tenant 1 is P-100a to P-100m, Tenant 2 is P-101a to P-101m, up to Tenant 20 at P-119a to P-119m. From Tenant 21 on, use the tenant number instead: P-T21a to P-T21m. Never use P-120 or higher for a tenant; Section 9 starts there.
+One Fact number per tenant, with a letter for each field in the order below: Tenant 1 is P-100a to P-100m, Tenant 2 is P-101a to P-101m, up to Tenant 20 at P-119a to P-119m. From Tenant 21 on, use the tenant number instead: P-T21a to P-T21m. Extra fields for a tenant, such as Occupancy Type for a license, continue at n. Never use P-120 or higher for a tenant; Section 9 starts there.
 
 Per tenant, capture:
 

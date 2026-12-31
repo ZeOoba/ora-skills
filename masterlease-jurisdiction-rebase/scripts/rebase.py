@@ -559,6 +559,11 @@ def _doc_text_v30(doc):
             "\n".join(p.text for p in _footer_paragraphs(doc)))
 
 
+def _unfilled_premises_in_footer(foot):
+    # Any case, spacing or misspelling starting "[PREM"; other footer tokens stay by design.
+    return [f"unfilled footer token {t}" for t in sorted(set(re.findall(r"(?i)\[\s*PREM[^\]]*\]", foot)))]
+
+
 def post_check_v30(path, P, L):
     doc = Document(str(path))
     body, foot = _doc_text_v30(doc)
@@ -568,6 +573,7 @@ def post_check_v30(path, P, L):
                 "[PARCEL REFERENCE]"):
         if tok in full:
             errs.append(f"unfilled token {tok}")
+    errs += _unfilled_premises_in_footer(foot)
     if not P.get("home_state"):
         for residue in (ANCHOR_STATE, ANCHOR_STATE.upper(), "Revised Code", "R.C. "):
             if residue in full:
@@ -621,8 +627,7 @@ def post_check(path, P, L):
     for tok in ("[STATE]", "[LANDLORD ENTITY]", "[PREMISES ADDRESS]"):
         if tok in full:
             errs.append(f"unfilled token {tok}")
-    for tok in sorted(set(re.findall(r"\[PREMISES[^\]]*\]", foot))):  # any spelling; other footer tokens stay by design
-        errs.append(f"unfilled footer token {tok}")
+    errs += _unfilled_premises_in_footer(foot)
     if SAVINGS_TITLE not in full:
         errs.append("savings clause missing")
     if L["state"] not in full:
