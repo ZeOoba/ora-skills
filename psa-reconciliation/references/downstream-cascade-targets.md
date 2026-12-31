@@ -30,7 +30,7 @@ Each target section specifies (a) what fields to push, (b) where they go in the 
 | P-063–P-078 | DEAL ASSUMPTIONS Controls + PSA CLAUSE MAP | Mechanics map | Each mechanic row |
 | P-079–P-081 | PSA CLAUSE MAP | Survival row | §22 survival matrix |
 | P-087–P-099 (each) | DOCUMENT INDEX + RED FLAGS LOG + MASTER CHECKLIST §8 | Per-case / per-notice | One checklist row per disclosed item |
-| P-100+ tenant rows | MASTER CHECKLIST §5 (Lease Audit) + DOCUMENT INDEX | Per-tenant | Cross-reference lease abstract and estoppel items |
+| Section 8 tenant rows (P-100a to P-119m, P-T21a on) | MASTER CHECKLIST §5 (Lease Audit) + DOCUMENT INDEX | Per-tenant | Cross-reference lease abstract and estoppel items |
 | P-136–P-142 | MASTER CHECKLIST §12 (Closing) | Excluded equipment | Item referencing pre-closing walkthrough |
 | P-151–P-156 | DOCUMENT INDEX + DATA ROOM MAP | Exhibits | One row per exhibit |
 
@@ -58,7 +58,7 @@ Each target section specifies (a) what fields to push, (b) where they go in the 
 | §1.4 Sources & Uses | P-031, financing from underwriting model |
 | §1.5 Kill Conditions | Include P-039/P-040/P-041 thresholds + any Exhibit F item classed as kill-relevant |
 | Property Description | P-016, P-017–P-021, P-027–P-030 |
-| Rent Roll Summary | P-100+ tenant rows |
+| Rent Roll Summary | Section 8 tenant rows (P-100a to P-119m, P-T21a on) |
 | DD Requirements | §8 and §13 cases from P-087+ |
 | Transaction Structure | P-031, P-032, P-034, P-063, P-064, P-073 |
 | LOI Terms & Transaction Timeline | P-046, P-047, P-055, P-056, P-060 |
@@ -74,7 +74,7 @@ Each target section specifies (a) what fields to push, (b) where they go in the 
 
 **Field map.**
 
-The rent roll is substantially Exhibit D. Use Section 8 tenant rows (P-100+) to populate:
+The rent roll is substantially Exhibit D. Use Section 8 tenant rows (P-100a to P-119m, P-T21a on) to populate:
 
 | Rent Roll Column | Source Fact |
 |---|---|

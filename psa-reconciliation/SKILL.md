@@ -3,7 +3,7 @@ name: psa-reconciliation
 description: "Use to cascade an executed or near-final PSA into ORA's downstream deliverables (canonical fact table, workbook, IC memo, DD checklist, rent roll, title instructions, Notion deal record). Triggers: reconcile PSA, PSA cascade, make it all match this PSA. Negotiating or redlining is deal-execution."
 ---
 
-# PSA Reconciliation — Canonical Fact Extraction & Cascade (v1.6)
+# PSA Reconciliation — Canonical Fact Extraction & Cascade (v1.6.1)
 
 ## BODY TRIGGERS
 
@@ -162,7 +162,7 @@ Before presenting output to the user, verify:
 2. Oxford Navy `#1B2A4A` is the dominant header color; no default Excel blue
 3. Every section band uses Oxford Gold `#C9A96E`
 4. Fonts are DM Sans / EB Garamond / IBM Plex Mono — never Calibri, never Arial
-5. Every Fact # is unique and no numbers are skipped
+5. Every Fact # is unique and no numbers are skipped, except unused tenant numbers in P-100 to P-119
 6. Every row has a Confidence value
 7. Every Flagged row has a Note that explains the flag
 8. The "Effective Date" row is the anchor and all derived dates point to it
@@ -218,4 +218,5 @@ Read references only when the corresponding step is reached; do not preload them
 
 ## Changelog
 
+- **v1.6.1 (2026-12-31):** tenant Fact IDs are one number per tenant with a letter per field; the old four-per-tenant block could not hold 13 fields and ran into Section 9. No governor constant changed.
 - **v1.6 (2026-07-16):** description trimmed for the 1024-char platform import limit; no behavior change.
