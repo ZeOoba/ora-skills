@@ -974,6 +974,9 @@ def _dep_pair(dep) -> tuple[str, str]:
     return dep, dep
 
 
+_CREDENTIAL_RE = re.compile(r'\.(env|token)(?![a-z0-9])')
+
+
 def is_bundled(rel_posix: str) -> bool:
     """Single source of truth for 'does this skill-relative file ship in the .skill?'.
 
@@ -1030,7 +1033,9 @@ def is_bundled(rel_posix: str) -> bool:
     if parts[-1].endswith(('.pyc', '.pyo')):
         return False
     # A credential file left in the working tree, git-ignored or not, must never ship.
-    if parts[-1].lower().startswith('.env') or parts[-1].lower().endswith(('.env', '.token')):
+    # Any depth, any case, any copy suffix (.env.local, prod.env.bak, .env/x). A template is not one.
+    if (any(_CREDENTIAL_RE.search(part.lower()) for part in parts)
+            and not parts[-1].lower().endswith(('.env.example', '.env.sample', '.env.template'))):
         return False
     # In-flight temp file of tools/lint_skill_dollar_args.py --fix (written beside the SKILL.md so the
     # final os.replace is atomic); a package built at that moment must not ship it (2026-11-15 gate).

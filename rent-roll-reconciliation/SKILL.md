@@ -87,6 +87,6 @@ Report back: total records corrected / retired / created, grouped by what kind o
 
 ## Changelog
 
-- **v1.0.2 (2026-12-31):** `parse_rent_roll.py` finds columns by header text instead of fixed position. A sheet in the order the script itself documented used to parse without an error, with rent in the SF field and the lease dates shifted. It now stops and lists the headers when a column is missing or doubled. No governor constant changed.
+- **v1.0.2 (2026-12-31):** `parse_rent_roll.py` finds columns by header text instead of fixed position. A sheet in the order the script itself documented used to parse without an error, with rent in the SF field and the lease dates shifted. It now stops and lists the headers when a column is missing or doubled. It also skips every kind of totals row, reads amounts and dates typed as text, fills a merged property cell down, and stops on a formula with no saved value, a tenant row with no property, one column used for two fields, or a second header row. No governor constant changed.
 - **v1.0.1 (2026-12-13):** Tenant names in the matching example, script comments and tests replaced with placeholders (public repo). Matching logic unchanged.
 - **v1.0:** initial.
