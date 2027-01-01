@@ -8,10 +8,30 @@ import subprocess
 import sys
 import tempfile
 import unittest
+import zipfile
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 SCRIPT = HERE.parent / "scripts" / "pma_qc.py"
+FEE_STACK = HERE.parent / "scripts" / "fee_stack.py"
+
+
+def make_docx(path, body, header="", footer=""):
+    def part(tag, text):
+        paras = "".join(f"<w:p><w:r><w:t>{t}</w:t></w:r></w:p>" for t in text.splitlines() if t)
+        return (f'<w:{tag} xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">'
+                f"{paras}</w:{tag}>")
+    with zipfile.ZipFile(path, "w") as z:
+        z.writestr("word/document.xml", part("document", body))
+        z.writestr("word/header1.xml", part("hdr", header))
+        z.writestr("word/footer1.xml", part("ftr", footer))
+    return path
+
+
+def fee_stack(*args):
+    p = subprocess.run([sys.executable, str(FEE_STACK), "--json", *args],
+                       capture_output=True, text=True, encoding="utf-8")
+    return json.loads(p.stdout)
 
 
 def run(path, *flags):
@@ -53,8 +73,68 @@ class PmaQcTests(unittest.TestCase):
             self.assertIn("P5", failed_ids(run(f)))
             self.assertNotIn("P5", failed_ids(run(f, "--allow-tokens")))
 
+    def test_unfilled_token_in_header_or_footer_blocks(self):
+        body = "The Manager shall manage the property for the Owner under this Agreement. " * 20
+        with tempfile.TemporaryDirectory() as d:
+            clean = make_docx(Path(d) / "clean.docx", body, "Management Agreement", "Page 1")
+            self.assertNotIn("P5", failed_ids(run(clean)))
+            labels = make_docx(Path(d) / "labels.docx", body, "[DRAFT]", "[SIGNATURE PAGE FOLLOWS]")
+            self.assertNotIn("P5", failed_ids(run(labels)))
+            more = make_docx(Path(d) / "more.docx", body, "[INTENTIONALLY OMITTED]", "[SIGNATURES FOLLOW]")
+            self.assertNotIn("P5", failed_ids(run(more)))
+            for part in ("header", "footer"):
+                f = make_docx(Path(d) / f"{part}.docx", body, **{part: "Prepared for [OWNER NAME]"})
+                self.assertIn("P5", failed_ids(run(f)), part)
+
+    def test_token_wrapped_or_with_ampersand_in_body_blocks(self):
+        body = "The Manager shall manage the property for the Owner under this Agreement. " * 20
+        with tempfile.TemporaryDirectory() as d:
+            for i, token in enumerate(("[OWNER\nNAME]", "[OWNER NAME & ADDRESS]")):
+                f = Path(d) / f"body{i}.txt"
+                f.write_text(body + f"The Owner is {token} here.", encoding="utf-8")
+                self.assertIn("P5", failed_ids(run(f)), token)
+
     def test_missing_file_is_an_error_not_clean(self):
         self.assertEqual(run(HERE / "does_not_exist.txt").returncode, 2)
+
+
+class FeeStackTests(unittest.TestCase):
+    BASE = ("--mgmt-pct", "4", "--mgmt-floor", "500", "--properties", "3")
+
+    def test_no_sensitivity_when_the_percentage_governs_either_way(self):
+        # 4% of 480,000 = 19,200, above both floors (6,000 and 18,000).
+        self.assertEqual(fee_stack("--collections", "480000", *self.BASE)["floor_sensitivity"], 0)
+
+    def test_sensitivity_is_the_change_in_the_fee_charged(self):
+        # 4% of 300,000 = 12,000; the per-property floor lifts the fee to 18,000.
+        self.assertEqual(fee_stack("--collections", "300000", *self.BASE)["floor_sensitivity"], 6000)
+
+    def test_sensitivity_does_not_depend_on_the_floor_flag(self):
+        self.assertEqual(
+            fee_stack("--collections", "300000", *self.BASE, "--floor-per-property")["floor_sensitivity"], 6000)
+
+    def test_the_maximum_covers_uneven_collections(self):
+        # One building collects everything: 19,200 + 6,000 + 6,000 against 19,200 pooled.
+        r = fee_stack("--collections", "480000", *self.BASE)
+        self.assertEqual((r["floor_sensitivity"], r["floor_sensitivity_max"]), (0, 12000))
+
+    def test_an_undefined_base_counts_insurance_proceeds_toward_the_percentage(self):
+        # 4% of 600,000 = 24,000, above both floors; the overlap is what the proceeds add to the fee.
+        r = fee_stack("--collections", "300000", *self.BASE, "--floor-per-property",
+                      "--insurance-billings", "300000", "--undefined-base")
+        self.assertEqual(r["floor_sensitivity"], 0)
+        self.assertEqual(r["overlap_total"], 6000)  # 24,000 less the 18,000 floor already charged
+
+    def test_the_total_is_the_fee_owed(self):
+        # 19,200 + 4,800 capex + 30,000 casualty + 12,000 management fee on the proceeds. The restoration
+        # overlap (4,800) is already in the capex and casualty layers, so it is shown but not added again.
+        r = fee_stack("--collections", "480000", *self.BASE, "--capex", "120000",
+                      "--insurance-billings", "300000", "--undefined-base")
+        self.assertEqual(r["total"], 66000)
+        self.assertIn(4800, [o["amount"] for o in r["overlaps"]])
+
+    def test_both_floors_governing_gives_the_full_floor_difference(self):
+        self.assertEqual(fee_stack("--collections", "1000", *self.BASE)["floor_sensitivity"], 12000)
 
 
 if __name__ == "__main__":

@@ -3,7 +3,7 @@ name: monthly-close
 description: "ORA's monthly accounting and operations close: month-end checklist, payment dashboard, QuickBooks journal entries, bank reconciliation, lender and borrower payments, asset management fees, CAM reconciliation, HubSpot updates, monthly tenant, insurance and tax items."
 ---
 
-# Monthly Close (v2.6)
+# Monthly Close (v2.7)
 
 ## BODY TRIGGERS
 
@@ -17,7 +17,7 @@ You are executing the Oxford Realty Advisors monthly close process. This skill e
 
 ## MONTHLY CLOSE OVERVIEW
 
-**Frequency:** Monthly (all items due on the 1st unless otherwise noted) **Quarterly items:** Asset Management Fees — January, April, July, October only **Semi-annual items:** Most property taxes — see Tax schedule below **Annual items:** See Tax schedule below **Systems involved:** QuickBooks Desktop (\~20 LLC entities), Rent Manager (Columbus/KC/Toledo), Yardi CRC (2 MD properties), Yardi standalone (1 property), AppFolio (Northwood/MD) **RowID scheme:** Each checklist row has a stable RowID (columns S–T in the workbook) for Notion/query references.
+**Frequency:** Monthly (all items due on the 1st unless otherwise noted) **Quarterly items:** Asset Management Fees — paid January, April, July, October; accrued in other months **Semi-annual items:** Most property taxes — see Tax schedule below **Annual items:** See Tax schedule below **Systems involved:** QuickBooks Desktop (\~20 LLC entities), Rent Manager (Columbus/KC/Toledo), Yardi CRC (2 MD properties), Yardi standalone (1 property), AppFolio (Northwood/MD) **RowID scheme:** Each checklist row has a stable RowID (columns S–T in the workbook) for Notion/query references.
 
 **Balloon watch: RETIRED.** No active balloon watch; do not flag one.
 
@@ -146,7 +146,7 @@ Origin: 12/13/2026, 7 suites showed past escalation dates with apparently pre-in
 
 ---
 
-## CATEGORY 8 — ASSET MANAGEMENT FEES (3 items — QUARTERLY: Jan / Apr / Jul / Oct only)
+## CATEGORY 8 — ASSET MANAGEMENT FEES (3 items — QUARTERLY: paid Jan / Apr / Jul / Oct; accrued in other months)
 
 | RowID | Entity | Notes |
 |---|---|---|
@@ -154,7 +154,9 @@ Origin: 12/13/2026, 7 suites showed past escalation dates with apparently pre-in
 | AMF-EGFLLC | EGFLLC | Per management agreement; verify intercompany eliminations |
 | AMF-FVC | FVC | Per management agreement |
 
-**Non-quarterly months:** Accrue 1/3 of quarterly fee each month so quarterly close is clean.
+**Non-quarterly months:** Accrue 1/3 of the quarterly fee each month.
+
+**Quarterly month:** Each payment month closes the three months ending with it: January closes November to January, April closes February to April, July closes May to July, October closes August to October. If a management agreement bills on other months or for a different period (in advance, for example), follow the agreement. Clear the accruals actually booked for those three months against the full fee, so the quarter's expense totals exactly one fee: the month adds the remaining 1/3 if both were booked, or the full fee if none were. Posting the full fee on top of both accruals books 5/3 of it.
 
 ---
 
@@ -222,7 +224,7 @@ When this skill is triggered, execute in this order:
 
 ```
 Current month: [MONTH YEAR]
-Quarterly month (Jan/Apr/Jul/Oct)?   [YES → include Cat 8 AMF]
+Quarterly month (Jan/Apr/Jul/Oct)?   [YES → include Cat 8 AMF; NO → Cat 8 accrual only]
 Tax RowIDs due this month:           [from Cat 10 schedule]
 January close?                       [YES → include REC-1099RENTS (Cat 5)]
 Insurance renewal RowIDs this month: [from Cat 9 schedule]
@@ -238,7 +240,7 @@ For each item due:
    Downstream if missed: [consequence]
    Est. time: [X min]
 ```
-Execution order: Cat 1 → Cat 2 → Cat 3 → Cat 8 (if quarterly) → Cat 4 → Cat 5 → Cat 9 → Cat 10 → Cat 6 → Cat 7
+Execution order: Cat 1 → Cat 2 → Cat 3 → Cat 8 (quarterly fee, or the monthly accrual) → Cat 4 → Cat 5 → Cat 9 → Cat 10 → Cat 6 → Cat 7
 
 ### Step 3 — Check Notion for in-progress status
 Query Notion Operations Hub (DB: 32b6ecd8) for last month's "Monthly Close" page. Identify any items NOT marked complete. Flag as "CARRIED FORWARD — INCOMPLETE FROM [PRIOR MONTH]" at top of this month's checklist.
@@ -277,6 +279,7 @@ Create **"Monthly Close — [MONTH YEAR]"** page in Notion Operations Hub (DB: 3
 ## Changelog
 (moved from description 2026-07-29 — Phase-4 description token-budget lint; trigger vocabulary unchanged)
 
+- v2.7 (2026-12-31): Category 8 says which three months each payment closes and how the entry clears the monthly accruals actually booked, and Step 1 and the execution order now include the monthly accrual, which Category 8 already called for. Before, following it literally could book 5/3 of the fee. No governor constant changed.
 - v2.6 (2026-12-24): The annual CAM reconciliation routes to the new `cam-reconciliation` skill; this skill named it without giving a procedure. No governor constant changed.
 - **v2.5.1 (2026-12-22):** Rebuilt the seven flattened tables (Categories 4-10) as real tables from the same text. RowIDs checked against the Master Workbook Monthly Checklist. Three cells that do not match it are marked CONFIRM, not changed. No rule, threshold or constant changed.
 - **v2.5 (2026-12-13):** Private loan data removed (public repo). Categories 1-3 and the cash-flow summary now read the Master Workbook first, then a private local copy, and never estimate. Counsel's name removed. RowIDs, checks, deadlines and governor constants unchanged.

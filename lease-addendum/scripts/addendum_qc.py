@@ -135,8 +135,7 @@ def _schedule(ctx):
 
 
 def _or_block(check, *args):
-    """run_checks() reports a check that raises as MED, which exits 0. A rent check that fails to
-    run has verified nothing, so it blocks."""
+    """A rent check that fails to run has verified nothing, so it blocks, and says to check by hand."""
     try:
         return check(*args) or None
     except Exception as e:                                         # noqa: BLE001

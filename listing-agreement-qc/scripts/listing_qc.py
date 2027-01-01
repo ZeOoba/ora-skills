@@ -54,7 +54,7 @@ from pathlib import Path
 # and a real extracted .skill (see task-4-fix-report.md).
 sys.path.append(str(Path(__file__).resolve().parent.parent.parent / 'tools'))
 
-from ora_doc_qc import new_registry, has, norm, run_cli
+from ora_doc_qc import new_registry, has, header_footer_text, norm, run_cli
 
 # ------------------------------------------------------------------- checks
 # Each check: (id, severity, title, position_ref, fn(ctx) -> None | detail str)
@@ -165,7 +165,9 @@ def _l8(ctx):
 def _l9(ctx):
     if ctx["allow_tokens"] or "_TEMPLATE" in ctx["name"]:
         return None
-    toks = set(re.findall(r"\[[A-Z][A-Z0-9 _/&-]{2,40}\]", ctx["t"]))
+    # Headers and footers print on every page, so an unfilled token there counts too.
+    text = "\n".join((ctx["t"], header_footer_text(ctx["meta"])))
+    toks = set(re.findall(r"\[[A-Z][A-Z0-9 _/&-]{2,40}\]", text))
     toks = {t for t in toks if not re.match(r"\[Schedule", t, re.I)}
     if toks:
         return "Unfilled tokens present: " + ", ".join(sorted(toks)[:8])

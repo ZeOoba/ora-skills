@@ -343,7 +343,6 @@ class TestReReviewCases(base.TempDirCase):
                     self.assertRegex(out, rf"\[BLOCK\] {check} ")
 
     def test_a_crash_in_the_rent_checks_blocks(self):
-        # run_checks() reports a check that raises as MED, which exits 0.
         import contextlib
         import io
         from unittest import mock
