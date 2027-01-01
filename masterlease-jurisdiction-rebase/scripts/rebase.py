@@ -559,6 +559,13 @@ def _doc_text_v30(doc):
             "\n".join(p.text for p in _footer_paragraphs(doc)))
 
 
+def _unfilled_premises_in_footer(foot):
+    # Starts "[PREM" or ends in ADDR/ADDRESS, any case, so "[PRMISES ADDRESS]" stops too. A token
+    # misspelled in both words still passes. Other footer tokens ([TENANT ENTITY], ...) stay by design.
+    return [f"unfilled footer token {t}" for t in sorted(set(re.findall(
+        r"(?i)\[(?:\s*PREM[^\]]*|[^\]]*\bADDR(?:ESS)?\s*)\]", foot)))]
+
+
 def post_check_v30(path, P, L):
     doc = Document(str(path))
     body, foot = _doc_text_v30(doc)
@@ -568,6 +575,7 @@ def post_check_v30(path, P, L):
                 "[PARCEL REFERENCE]"):
         if tok in full:
             errs.append(f"unfilled token {tok}")
+    errs += _unfilled_premises_in_footer(foot)
     if not P.get("home_state"):
         for residue in (ANCHOR_STATE, ANCHOR_STATE.upper(), "Revised Code", "R.C. "):
             if residue in full:
@@ -587,7 +595,9 @@ def post_check_v30(path, P, L):
 def post_check(path, P, L):
     if is_v3(path):
         return post_check_v30(path, P, L)
-    full = "\n".join(p.text for p in Document(str(path)).paragraphs)
+    doc = Document(str(path))
+    full = "\n".join(p.text for p in doc.paragraphs)
+    foot = "\n".join(p.text for p in _footer_paragraphs(doc))
     errs = []
     if P.get("variant") == "single-tenant":
         for tok in ("[PREMISES RSF]", "[PROPORTIONATE SHARE]", "[BASE YEAR]"):
@@ -619,6 +629,7 @@ def post_check(path, P, L):
     for tok in ("[STATE]", "[LANDLORD ENTITY]", "[PREMISES ADDRESS]"):
         if tok in full:
             errs.append(f"unfilled token {tok}")
+    errs += _unfilled_premises_in_footer(foot)
     if SAVINGS_TITLE not in full:
         errs.append("savings clause missing")
     if L["state"] not in full:
@@ -808,11 +819,9 @@ def rebase_one(master_path, P, L):
     # v2.5: fill footer lease identifier. 2026-10-06 fix: walk EVERY footer part
     # (default, even, first) -- sec.footer reached only the default footer, so
     # even-page footers (and, on MD-COL, all footers) kept [PREMISES ADDRESS].
-    from docx.text.paragraph import Paragraph
-    for rel in doc.part.rels.values():
-        if rel.reltype.endswith("/footer"):
-            for p_el in rel.target_part.element.iter(qn("w:p")):
-                replace_in_paragraph(Paragraph(p_el, None), "[PREMISES ADDRESS]", P["premises"])
+    n = sum(replace_in_paragraph(p, "[PREMISES ADDRESS]", P["premises"]) for p in _footer_paragraphs(doc))
+    if n == 0:
+        sys.exit("ANCHOR DRIFT: no [PREMISES ADDRESS] token found in any footer part of the master.")
     return doc
 
 

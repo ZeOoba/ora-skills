@@ -193,6 +193,52 @@ class TestFooterFillAllParts(unittest.TestCase):
                         if _re.match(r"word/footer\d*\.xml$", n):
                             self.assertNotIn("[PREMISES ADDRESS]", z.read(n).decode("utf-8"), n)
 
+    @staticmethod
+    def _md_property():
+        import json
+        cfg = HERE.parent / "config"
+        props = json.loads((cfg / "properties.json").read_text(encoding="utf-8"))
+        states = json.loads((cfg / "state_overlays.json").read_text(encoding="utf-8"))
+        P = next(p for k, p in props.items() if isinstance(p, dict) and p.get("state_code") == "MD"
+                 and not p.get("variant"))
+        return P, states["MD"]
+
+    def test_a_master_whose_footer_token_drifted_is_refused(self):
+        import tempfile
+        P, L = self._md_property()
+        doc = rebase.Document(str(FIXTURE_MASTER))
+        for p in rebase._footer_paragraphs(doc):
+            rebase.replace_in_paragraph(p, "[PREMISES ADDRESS]", "[PREMISES ADDR]")
+        with tempfile.TemporaryDirectory() as td:
+            drifted = pathlib.Path(td) / FIXTURE_MASTER.name
+            doc.save(str(drifted))
+            with self.assertRaisesRegex(SystemExit, "footer"):
+                rebase.rebase_one(drifted, P, L)
+
+    def test_post_check_catches_a_drifted_token_in_one_footer(self):
+        import tempfile
+        P, L = self._md_property()
+        doc = rebase.rebase_one(FIXTURE_MASTER, P, L)
+        next(rebase._footer_paragraphs(doc)).add_run(" [PREMISES ADDR]")
+        with tempfile.TemporaryDirectory() as td:
+            out = pathlib.Path(td) / "t.docx"
+            doc.save(str(out))
+            with self.assertRaisesRegex(SystemExit, "PREMISES ADDR"):
+                rebase.post_check(out, P, L)
+
+    def test_post_check_reads_footers(self):
+        import tempfile
+        P, L = self._md_property()
+        doc = rebase.rebase_one(FIXTURE_MASTER, P, L)
+        with tempfile.TemporaryDirectory() as td:
+            out = pathlib.Path(td) / "t.docx"
+            doc.save(str(out))
+            rebase.post_check(out, P, L)
+            next(rebase._footer_paragraphs(doc)).add_run(" [PREMISES ADDRESS]")
+            doc.save(str(out))
+            with self.assertRaisesRegex(SystemExit, "PREMISES ADDRESS"):
+                rebase.post_check(out, P, L)
+
 
 # ---------------------------------------------------------------------------
 # v3.0 short-form multi-tenant MG master (added 2026-10-15, skill v1.9)
@@ -342,6 +388,20 @@ class V30ParityTests(unittest.TestCase):
             self.assertEqual(res.returncode, 0, res.stdout + res.stderr)
             names = sorted(p.name for p in pathlib.Path(td).iterdir())
             self.assertEqual(names, sorted(expected_path(self.props[k]).name for k in V30_KEYS + MG_ADDED_KEYS))
+
+    def test_misspelled_premises_footer_token_is_refused_on_both_lines(self):
+        for master, key in ((FIXTURE_V30, "MD-EAS"), (FIXTURE_MASTER, "MD-COL")):
+            P = self.props[key]
+            for token in ("[PREMISES ADDR]", "[PREMISE ADDRESS]", "[PREMISSES ADDRESS]",
+                          "[Premises Address]", "[ PREMISES ADDRESS]", "[PRMISES ADDRESS]",
+                          "[PERMISES ADDRESS]"):
+                with self.subTest(master=master.name, token=token):
+                    doc = rebase.rebase_one(master, P, self.states[P["state_code"]])
+                    next(rebase._footer_paragraphs(doc)).add_run(" " + token)
+                    out = self.out / "t.docx"
+                    doc.save(str(out))
+                    with self.assertRaisesRegex(SystemExit, "unfilled footer token"):
+                        rebase.post_check(out, P, self.states[P["state_code"]])
 
     def test_cli_v30_master_refuses_nnn_property(self):
         with tempfile.TemporaryDirectory() as td:

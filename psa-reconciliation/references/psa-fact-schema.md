@@ -4,7 +4,7 @@ This is the authoritative schema for Oxford Realty Advisors' PSA Fact Table. Eve
 
 Every Example value in this file is synthetic: a fictional multi-parcel, dual-jurisdiction industrial deal built to show format and arithmetic (P-037 and P-038 derive from P-031, P-024 and P-026). Never paste a real deal's facts here; `tools/test_example_registers_synthetic.py` enforces it.
 
-Numbering convention: `P-###` for Fact IDs, zero-padded to 3 digits, monotonically increasing. Deleted facts are tombstoned (row retained, Value = "DEPRECATED", Note = reason) — never re-used.
+Numbering convention: `P-###` for Fact IDs, zero-padded to 3 digits, monotonically increasing. Tenant rows (Section 8) add a letter per field. Deleted facts are tombstoned (row retained, Value = "DEPRECATED", Note = reason) — never re-used.
 
 ## Data types
 
@@ -150,7 +150,7 @@ Each mechanics row is either "present" or "not present" for the executed PSA. If
 
 ## SECTION 7 — LITIGATION & GOVERNMENT NOTICES (P-087 to P-099)
 
-Populate one row per disclosed item. Numbering resets per deal — stay sequential in the table.
+The first disclosed item uses P-087 to P-099. Give each further item the same numbers plus its item number: P-087-2 to P-099-2, then P-087-3 on. Never use P-100 or higher here; Section 8 starts there.
 
 | Fact # | Field | Type | Typical Source | Example (synthetic) |
 |---|---|---|---|---|
@@ -181,25 +181,25 @@ Populate one row per disclosed item. Numbering resets per deal — stay sequenti
 
 ## SECTION 8 — TENANTS & LEASES (P-100 to P-119)
 
-One row block per tenant. Allocate 4 rows per tenant across the same Fact # span (e.g., P-100 to P-103 = Tenant 1; P-104 to P-107 = Tenant 2). Use Field to differentiate.
+One Fact number per tenant, with a letter for each field in the order below: Tenant 1 is P-100a to P-100m, Tenant 2 is P-101a to P-101m, up to Tenant 20 at P-119a to P-119m. From Tenant 21 on, use the tenant number instead: P-T21a to P-T21m. Extra fields for a tenant, such as Occupancy Type for a license, continue at n. Never use P-120 or higher for a tenant; Section 9 starts there.
 
 Per tenant, capture:
 
-| Field | Type | Source | Example (synthetic tenant) |
-|---|---|---|---|
-| Tenant Name | Text | Exhibit B / D | Example Tenant A Co. (fictional) |
-| Premises Address | Text | Exhibit B | 201-205 Example Street |
-| Premises SF | Number | Exhibit B | 8,000 |
-| Monthly Base Rent (Y1) | Number | Exhibit D | $4,000.00 |
-| Annual Base Rent (Y1) | Number | Exhibit D | $48,000.00 |
-| Escalation Structure | Text | Exhibit D | 3% every 2 yrs from Y5 |
-| Expiration Date | Date | Exhibit B / D | 06/30/2029 |
-| Options to Renew | Text | Exhibit D | 2 × 5-yr |
-| Guarantor | Text | Exhibit B / lease | — |
-| Security Deposit | Number | lease | $[amount] |
-| In-Place at Close? | Boolean | §9.2(d) | Yes |
-| Lease Cancellation Executed? | Boolean | separate doc | No |
-| Body-vs-Exhibit Discrepancy Flag | Text | Reconciliation | e.g., "Example Tenant B lease body states 06/30/2029; Exhibit D states 06/30/2028 — reconcile" |
+| Suffix | Field | Type | Source | Example (synthetic tenant) |
+|---|---|---|---|---|
+| a | Tenant Name | Text | Exhibit B / D | Example Tenant A Co. (fictional) |
+| b | Premises Address | Text | Exhibit B | 201-205 Example Street |
+| c | Premises SF | Number | Exhibit B | 8,000 |
+| d | Monthly Base Rent (Y1) | Number | Exhibit D | $4,000.00 |
+| e | Annual Base Rent (Y1) | Number | Exhibit D | $48,000.00 |
+| f | Escalation Structure | Text | Exhibit D | 3% every 2 yrs from Y5 |
+| g | Expiration Date | Date | Exhibit B / D | 06/30/2029 |
+| h | Options to Renew | Text | Exhibit D | 2 × 5-yr |
+| i | Guarantor | Text | Exhibit B / lease | — |
+| j | Security Deposit | Number | lease | $[amount] |
+| k | In-Place at Close? | Boolean | §9.2(d) | Yes |
+| l | Lease Cancellation Executed? | Boolean | separate doc | No |
+| m | Body-vs-Exhibit Discrepancy Flag | Text | Reconciliation | e.g., "Example Tenant B lease body states 06/30/2029; Exhibit D states 06/30/2028 — reconcile" |
 
 ---
 

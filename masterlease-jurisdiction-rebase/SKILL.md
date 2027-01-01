@@ -3,7 +3,7 @@ name: masterlease-jurisdiction-rebase
 description: "Use to rebase ORA's state-conformed Master Lease property templates onto a new master revision, add a property or state overlay, or convert a property to NNN. Triggers: new master lease version, rebase the lease templates, jurisdiction overlay. Makes templates; lease-form-qc checks drafted leases."
 ---
 
-# Master Lease Jurisdiction Rebase — Oxford Realty Advisors (v1.11.3)
+# Master Lease Jurisdiction Rebase — Oxford Realty Advisors (v1.11.4)
 
 ## BODY TRIGGERS
 
@@ -348,6 +348,7 @@ ANCHOR DRIFT failures follow the same never-loosen rule as `rebase.py`.
 
 **Retention rule:** keep the 6 most recent versions as full inline entries, each capped at ~2,000 characters. Adding a 7th compresses the oldest to a one-line pointer here and moves its full text, newest first, into a `versions/CHANGELOG-vA-vB.md` file named for the range it holds (open a new range file once the latest is closed out; repo-only, excluded from packaging), in the same edit that adds the new entry.
 
+- v1.11.4 (2026-12-31): On the v2.x line, a master with no `[PREMISES ADDRESS]` footer token now stops the build, as v3.x already did, and on both lines `post_check()` stops on any footer token starting `[PREM` or ending in `ADDR` or `ADDRESS` (any case). Rebase output unchanged. No anchor, overlay or governor constant changed.
 - v1.11.3 (2026-12-22): The v2.8 and v3.1 test fixtures are now the live masters, which were edited in place on 2026-11-25 (landlord signature: Authorized Signatory, was Manager). MD-COL `entity_state` corrected to Delaware to match the pointer file. The stale v2.7 fallback is replaced by a stop when the live folder cannot be read. New tests cover the signature block and the Delaware entity. Output for all eight property templates is text-identical to the live ones. The deposit position now reads as re-ratified 2026-12-10. No anchor, rule or overlay changed.
 - v1.11.2 (2026-12-22): Worked examples and source notes generalised. No procedure, check, threshold, figure used by a tool, or governor constant changed. Rebase output unchanged.
 - v1.11.1 (2026-12-13): Tenant, guarantor and landlord names removed from this file, the `rebase.py` comments and the provenance notes in `config/properties.json` (public repo). The `entity` values stay: they print on the leases. Rebase output unchanged. No procedure, check, figure or governor constant changed. Lender names and loan references removed from the provenance notes.
@@ -377,34 +378,8 @@ ANCHOR DRIFT failures follow the same never-loosen rule as `rebase.py`.
   Phase-1 `build.py` edit list, ported verbatim) reproduce the Phase-1 masters byte-for-byte;
   `fixtures/` gains the v2.8 / v3.1 masters. New `scripts/test_ora_docx_redline.py` (18 tests);
   the CI gate now runs `masterlease-jurisdiction-rebase/scripts/test_*.py`.
-- v1.9 (2026-10-15): v3.0 short-form multi-tenant MG master support. (1) **Form detection** —
-  `master_form()`/`is_v3()` read the footer tag; `rebase_one()`, `post_check()` and `main()`
-  dispatch on it; filename/footer version mismatch and mixed footer tags abort. (2) **v3.0
-  engine** — `build_rules_v30()`, `apply_signature_note_v30()`, `rebase_one_v30()`,
-  `post_check_v30()` (tokens, Ohio/OHIO/Revised Code/R.C. residue, state, savings clause,
-  footer tag, entity). Anchors from the master↔template diff; see the v3.0 section. (3)
-  **Config** — `v3_0` entries for MD-EAS, MD-SBY, MO-RAY, OH-MOR; `v3_signature_note` in the
-  MD/MO overlays; **MD-SBY payee/PM fix** (SVN Miller Commercial Real Estate, 206 East Main
-  Street, Salisbury, MD 21801 — run-memo open item; old values kept in `_payee_note_2026-10-15`).
-  `--all` on a v3.0 master emits only `v3_0` properties. (4) **Tests** — `fixtures/` gains the
-  v3.0 master and `fixtures/v3.0_expected/` (the four 2026-10-08 templates, unmodified copies);
-  new `V30ParityTests` (12: form detection, config keys, text parity, character-format parity,
-  Salisbury pre-fix delta, CLI `--all` set, NNN refusal, anchor drift, duplicated anchor,
-  missing signature note, missing `v3_0`, v2.7 path untouched). Fixed: the
-  `if __name__ == "__main__"` block sat above `TestFooterFillAllParts`, so `python3 test_rebase.py`
-  ran 6 tests, not 7 (discovery ran 7); the CLI subprocess test now runs `-I -B`. Suite: **19
-  passed** (script mode and discovery). v2.7 `--all` re-run: six templates, all 0/60 on
-  lease-form-qc v2.10; v3.0 `--all`: four templates, all 0/65.
-
-- v1.8 (2026-10-06): v2.7 revision cycle. (1) **Home-state path** — `build_rules_home()` +
-  `home_state` config flag; post-check and test branches skip Ohio residue; first property
-  OH-MOR (384–420 Morrison Rd, parcel 010-208204). (2) **Footer
-  fill fix** — walk every footer part, not `section.footer`; new `TestFooterFillAllParts`
-  (red on v1.7 for MD-COL/OH-MOR, green on v1.8). (3) **Config** — MD-EAS ZIP 21601, MO-RAY ZIP
-  64133, MD-SBY premises/building/project rebuilt on the SDAT-verified 2203 Marvel Road /
-  2205–2207 Northwood Drive addresses with tax map/parcels; SDAT provenance notes. (4) **Parity
-  fixture** swapped v2.6 → v2.7 (accepted master; v2.6 retained). Suite: 7 passed / 23 subtests.
-
+- v1.9 (2026-10-15): v3.0 short-form multi-tenant MG master support. Full text: `versions/CHANGELOG-v1.8-v1.9.md`.
+- v1.8 (2026-10-06): v2.7 revision cycle: home-state path and footer fill. Full text: `versions/CHANGELOG-v1.8-v1.9.md`.
 - v1.7 (2026-08-24): Description trimmed to restore headroom. Full text: `versions/CHANGELOG-v1.7.md`.
 - v1.6 (2026-08-04): Single-tenant variant support. Full text: `versions/CHANGELOG-v1.6.md`.
 - v1.5 (2026-08-04): Phase-3 close of the v2.5→v2.6 revision cycle. Full text: `versions/CHANGELOG-v1.5.md`.
