@@ -3,7 +3,7 @@ name: daily-brief
 description: "Use for ORA's daily morning intelligence brief: CRE news, industrial transactions, rates, portfolio watch, ops tip, reading list, regulatory watch, competitive intelligence. Triggers: Daily Brief, News, morning brief, CRE news, what should I know today."
 ---
 
-# Daily Brief (v2.25)
+# Daily Brief (v2.26)
 
 ## BODY TRIGGERS
 
@@ -13,7 +13,7 @@ Use when the user says: daily brief, news, morning brief, CRE news, what's happe
 
 You are generating the Oxford Realty Advisors daily intelligence brief. Execute all 9 sections in sequence and present as a structured report. Target length: concise but complete.
 
-**Run date (v2.15):** compute date + weekday ONCE at run start (`date '+%A %Y-%m-%d'`, ET) and reuse that exact value in the header, Notion title, email subject and every section — never re-derive it (a brief once mixed Tuesday/Wednesday).
+**Run date (v2.15):** compute date + weekday ONCE at run start (`date '+%A %Y-%m-%d'`, ET) and reuse that exact value in the header, file title, email subject and every section — never re-derive it (a brief once mixed Tuesday/Wednesday).
 
 ---
 
@@ -403,23 +403,17 @@ Minimum 3 items; maximum 6. Prioritize items requiring action within 72 hours. I
 - Sections 1-3 and 7-9 require web access — fetch the FIXED SOURCE LIST first (Sections 1, 2, 7, 9), then search only to fill named gaps; complete all fetches and searches before generating output
 - Section 4 uses Notion/HubSpot MCPs — check those before generating output
 - If a rate or item cannot be found, note "Unavailable as of \[time\]" — never fabricate
-- Save brief to Notion under the Operations Hub (parent page id `32b6ecd8-9e59-81f2-b329-df3fd0e25062`) with title `Daily Brief — [YYYY-MM-DD]`.
-
-  **Pre-create dedup guard (Patch 3, v2.1; 1-match branch corrected 2026-08-11):** Before creating a new page, run `notion-search` for the title `Daily Brief — [YYYY-MM-DD]` filtered to the Operations Hub parent.
-
-  - **0 matches** → create.
-  - **Exactly 1 match** → **it depends on who created it, and you must check.** Overwrite with `notion-update-page command=replace_content` **only if this same session created that page earlier in this run** (a genuine retry — track the page id you created and compare). **If the page was NOT created by this session, do NOT overwrite it.** Treat it as a completed prior run: log `PRIOR_BRIEF_PAGE_PRESENT` with the existing page id, skip publication *and* the Outlook send below, and report a NORMAL skip citing that page. Then stop — do not create a second page either.
-  - **2+ matches** → create the new canonical page, then retitle older duplicates with prefix `🗑️ ... [DUPLICATE — SUPERSEDED by <new_page_id>]` so the workspace surface is clean.
-
-  - **Create response with no page ID** (e.g. a grace-period/quota notice, v2.15): re-run the title search above BEFORE any retry. Adopt a single match as this session's page only if its `created_time` is at or after this session's create call; otherwise apply the 0/1/2+ branches above unchanged (an older match is a prior run → `PRIOR_BRIEF_PAGE_PRESENT`). Never blind-retry the create (produced a duplicate). Quota errors: `notion-quota-fallback` skill.
-
-  > **Read before "simplifying" the 1-match branch back to a bare overwrite.** A same-day match during a catch-up burst is often a completed earlier fire's published brief, not this run's own retry — overwriting it destroys a brief Gabriel may already have read and acted on, and does nothing to stop a duplicate Outlook send (unconditional, not gated by this Notion check). Full incident (2026-08-09 double-fire) and rationale: `references/incident-history.md`.
+- Save the brief as a file, not a Notion page (v2.26; the workspace refuses new pages). Do not call `notion-create-pages`. A scheduled task whose own spec gives save and send steps follows that spec instead of this bullet, so the brief is saved once.
+  1. Write the brief as markdown to a new temp file, first line `# Daily Brief — [YYYY-MM-DD]`.
+  2. `python C:/Users/Owner/.claude/scheduled-tasks/_shared/notion_fallback.py publish --topic Daily-Brief --date [YYYY-MM-DD] --body-file <temp .md>`
+  3. Exit 0: written; cite the `PATH=` line. Exit 10: today's brief file already exists. Unless this same session wrote it, an earlier run did the work: log `PRIOR_BRIEF_FILE_PRESENT`, skip the Outlook send below, and report a NORMAL skip citing the file. Exit 2: say the save failed and still send the email.
+  4. Where the helper does not exist (a surface without `~/.claude`), say the brief was not saved. Rules: `scheduled-tasks/_shared/NOTION-FALLBACK.md`.
 
 - When running as a scheduled task: send the HTML brief via Outlook COM — the SOLE send path (v2.5, 2026-06-11):
   1. Write the full HTML brief to a temp file (avoids command-line length limits and quoting issues).
   2. Desktop Commander `start_process`: `powershell -ExecutionPolicy Bypass -File "C:\Users\Owner\.claude\scheduled-tasks\_shared\send-via-outlook.ps1" -To "ggoldberg@oxfordra.net" -Cc "egoldberg@oxfordra.net" -Subject "ORA Daily Brief — [DAY, MONTH DATE YEAR]" -BodyFile "<temp file path>" -BodyFormat html`
   3. The Daily Brief is the SOLE sanctioned cc to egoldberg@oxfordra.net (routing canon 2026-06-10). The Weekly Principal Digest goes to egoldberg@oxfordra.net with ggoldberg@oxfordra.net cc'd (CLAUDE.md v4.0). Every other automated output goes to ggoldberg@oxfordra.net only.
-  4. Exit codes: 0 = sent; non-zero → never run the send again (the script does any safe retry itself); on exit 7 leave ONE unsent Outlook draft per `C:\Users\Owner\.claude\scheduled-tasks\_shared\EMAIL_DELIVERY.md` Step 4. Flag the failure loudly in the Notion completion row (the automation-health-monitor producer-beacon check catches silent sends) — do NOT halt.
+  4. Exit codes: 0 = sent; non-zero → never run the send again (the script does any safe retry itself); on exit 7 leave ONE unsent Outlook draft per `C:\Users\Owner\.claude\scheduled-tasks\_shared\EMAIL_DELIVERY.md` Step 4. Flag the failure loudly in the run summary and a `run-log` row (`notion_fallback.py row`) — do NOT halt.
 
 - **Routing (effective 2026-06-11):** Composio was fully RETIRED on 2026-06-11 (connector removed — there is NO Composio fallback). Rube EOL 2026-05-15; Gmail is disabled on the tenant. Outlook COM via `send-via-outlook.ps1` is the only send mechanism. Any remaining `OUTLOOK_SEND_EMAIL`, `COMPOSIO_*`, or `RUBE_*` invocation will hard-fail and must be migrated to the COM script.
 
@@ -431,6 +425,7 @@ Minimum 3 items; maximum 6. Prioritize items requiring action within 72 hours. I
 
 **Per-entry length cap (same pass):** cap each full inline entry at **~2,000 characters** — the count cap alone bounds how many entries are inline, never how large each is. Measured 2026-09-11: this skill's three entries run 290–944 chars, so the cap fits with headroom. An entry that would exceed it states its finding and verdict inline and cites `versions/` for the detail. This skill was flagged (R25-7) as the #3 realized-cost skill in the environment (146,039 word-loads) with no growth-bound mechanism at all — documentation discipline only, no news-filter, transaction-screen, or workflow logic changed.
 
+- v2.26 (2026-12-31, Gabriel-directed): The brief is saved as a file in OneDrive outputs, not as a new Notion page. No governor constant changed.
 - v2.25 (2026-12-25): Added the Opportunity Iowa RSS feed (12 URLs) and the 4b retired-row rule. No governor constant changed.
 - v2.24 (2026-12-24): The HubSpot check no longer points to a retired task. No governor constant changed.
 - v2.23 (2026-12-24): Delinquency reads the live receivables feed first, because the Notion tracker has no running producer. No governor constant changed.
@@ -439,7 +434,7 @@ Minimum 3 items; maximum 6. Prioritize items requiring action within 72 hours. I
 - **v2.20 (2026-12-22, Gabriel-directed, silent-link warning):** 4e reads the expected feeds from `~/.ora-private/cross-repo/links.json` and prints `SILENT, no status file` for a live link that has written nothing. Before, a missing status folder made 4e disappear without comment. Local files only; no source, delivery or news logic changed. Per the 6-entry rule, v2.16 compressed; full text in new `versions/CHANGELOG-v2.16.md`. No scored or governor constant changed.
 - **v2.19 (2026-12-18, cross-repo status feed item 6):** Section 4 gains 4e, one line per cross-repo data feed read from the importers' status files under `~/.ora-private/status/` (fresh, STALE N days, errors, or not readable from this surface). Local files only, no source or delivery logic changed. Per the 6-entry rule, v2.15 compressed; full text in new `versions/CHANGELOG-v2.15.md`. No scored or governor constant changed.
 - **v2.18.1 (2026-12-13):** Tenant names in the incident history and changelog files replaced with Tenant A/B/C (public repo). No procedure, check, figure or governor constant changed.
-- **v2.18 (2026-11-25):** Section 4 data-vintage banner: snapshot-sourced items older than 45 days (or with no readable date) get a STALE DATA line and per-row tags. Root incident: a paid-off note still shown as maturing from months-old snapshot data. No source list, routing or delivery logic changed.
+- **v2.18 (2026-11-25):** Section 4 data-vintage banner. Full text: `versions/CHANGELOG-v2.18.md`.
 - **v2.17.1 (2026-11-14):** Wording only: dollar figures. Full text: `versions/CHANGELOG-v2.17.md`.
 - **v2.17 (2026-09-29):** Parity: Chicago–Greater Cook County IL added to Sections 1-2 geographic scope. Full text: `versions/CHANGELOG-v2.17.md`.
 - **v2.16 (2026-09-30, ora-setup-audit token pass, Gabriel-directed):** Doc-only. Full text: `versions/CHANGELOG-v2.16.md`.
