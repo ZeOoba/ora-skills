@@ -3,7 +3,7 @@ name: rent-roll-reconciliation
 description: "Use for a whole-portfolio reconciliation of ORA's Notion Tenant Database against an authoritative rent roll or PM export: mistags, missing fields, phantom or duplicate tenants, gaps. Triggers: reconcile or true up the tenant DB, does the rent roll match Notion. Not for single-tenant lookups."
 ---
 
-# Rent Roll Reconciliation (v1.0.1)
+# Rent Roll Reconciliation (v1.0.2)
 
 ## BODY TRIGGERS
 
@@ -27,7 +27,7 @@ The single costliest failure mode observed in practice: correcting a property ta
 
 ### 1. Parse the rent roll into a clean structure
 
-Use `scripts/parse_rent_roll.py` (adjust the header row / column order to match — rent rolls from different property managers vary). Normalize into records with: property, suite/unit, contact, company, SF, monthly rent, lease start/end, escalation date/%, status. Save as JSON so every later step can re-read it cheaply instead of re-parsing the spreadsheet.
+Use `scripts/parse_rent_roll.py` (it finds each column by its header text and stops if one is missing or doubled; name an unusual column with `--map sf="Leased Area"`, and never reorder columns by hand). Normalize into records with: property, suite/unit, contact, company, SF, monthly rent, lease start/end, escalation date/%, status. Save as JSON so every later step can re-read it cheaply instead of re-parsing the spreadsheet.
 
 Expect a totals row and possibly a lone vacancy row mixed into the data — filter them out (or handle explicitly) rather than letting them pollute the tenant count.
 
@@ -87,5 +87,6 @@ Report back: total records corrected / retired / created, grouped by what kind o
 
 ## Changelog
 
+- **v1.0.2 (2026-12-31):** `parse_rent_roll.py` finds columns by header text instead of fixed position. A sheet in the order the script itself documented used to parse without an error, with rent in the SF field and the lease dates shifted. It now stops and lists the headers when a column is missing or doubled. It also skips every kind of totals row, reads amounts and dates typed as text, fills a merged property cell down, and stops on a formula with no saved value, a tenant row with no property, one column used for two fields, or a second header row. No governor constant changed.
 - **v1.0.1 (2026-12-13):** Tenant names in the matching example, script comments and tests replaced with placeholders (public repo). Matching logic unchanged.
 - **v1.0:** initial.
