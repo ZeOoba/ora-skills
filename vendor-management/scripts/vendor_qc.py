@@ -14,13 +14,13 @@ the packaged .skill runs standalone; the sys.path append below is the
 raw-checkout dev fallback.
 """
 
-import re as _re
+import re
 import sys
 from pathlib import Path
 
 sys.path.append(str(Path(__file__).resolve().parent.parent.parent / 'tools'))
 
-from ora_doc_qc import new_registry, has, quote, run_cli
+from ora_doc_qc import new_registry, has, periods, quote, run_cli, sentences
 
 check, CHECKS = new_registry()
 
@@ -45,12 +45,51 @@ def _v01(ctx):
     return None
 
 
+_TP_BAR = re.compile(
+    r"no provision of this [^.]{0,60}confer upon any other person or entity"
+    r"|shall not confer[^.]{0,60}(any|no) (third|other) part"
+    r"|\bno (?:intended |express |implied )?third[- ]party beneficiar"
+    r"|\bno third (?:party|parties|person) (?:shall|will|may) (?:have|acquire|be entitled)"
+    r"|\b(?:not|nothing|no)\b[^.;]{0,80}third[- ]party beneficiar"
+    r"|\b(?:nothing|no provision|(?:agreement|contract|instrument|warrant(?:y|ies))\b[^.;]{0,40}\bnot)\b[^.;]{0,80}"
+    r"\brights?\b[^.;]{0,20}\b(?:in|to|upon|for|on) (?:any )?third (?:part|person)", re.I)
+# Owner, or an entity by name, has to be what is excepted: "except as Owner may direct" and "excluding
+# claims against Owner" leave the bar in place.
+_TP_EXCEPT_OWNER = re.compile(
+    r"\b(?:except(?:ing)?|other than|excluding|save)\b,?\s+(?:(?:that|for|as to|in favor of|for the benefit of|with respect to|the)\s+)*"
+    r"(?:owner\b(?!'s|\s*-?\s*(?:supplied|furnished|provided))"
+    r"(?!\s+(?:shall|must|will)\s+(?!be (?:an?|the|deemed|considered|entitled)\b|have\b))"
+    r"(?!\s+(?:agrees|directs|may\s+(?!enforce|rely|claim|pursue|assert|bring)))"
+    r"|(?-i:(?!Contractor|Manager)[A-Z][\w&'-]*(?:\s+[A-Z][\w&'-]*){0,5},?\s+(?:LLC|L\.L\.C\.|LP|L\.P\.|Inc)\b))", re.I)
+_BENEFICIARY = re.compile(
+    r"(?P<who>\bowner\b|\b(?:LLC|L\.L\.C\.|L\.P\.|LP|Inc\.?)(?=[\s,]))(?P<mid>[^.;]{0,120}?)\b(?:is|are|be|as)\b"
+    r"(?P<gap>[^.;]{0,40}?)third[- ]party beneficiar", re.I)
+
+
+def _makes_beneficiary(s):
+    if re.search(r"third[- ]party beneficiar\w*[^.;]{0,60}\b(?:is|are|shall be) (?:the )?owner\b(?!'s)", s, re.I):
+        return True
+    for m in _BENEFICIARY.finditer(s):
+        # "not a party but is an intended beneficiary": only a negation of this verb counts
+        to_verb, gap = re.match(r"(.*\b(?:is|are|be|as)\b|)(.*)", m["gap"], re.I | re.S).groups()
+        verb_negated = (re.search(r"\b(?:not|no|nor|never)\b", gap, re.I)
+                        or re.search(r"\b(?:not|never)\s*(?:is|are|be|as)?\s*$", to_verb or m["mid"], re.I))
+        before = s[:m.start()]
+        who_negated = re.search(r"\b(?:neither|nor|no|any)\s+(?:the\s+)?(?:[\w&.,]+\s+){0,4}$", before, re.I) or (
+            re.search(r"\bnothing\b", before, re.I) and not re.search(r"\bexcept\b", before, re.I))
+        if not verb_negated and not who_negated:
+            return True
+    return False
+
+
 @check("V02", "BLOCK", "No-third-party-beneficiary clause with no Owner carve-out", "VC-1")
 def _v02(ctx):
-    bar = has(ctx, r"no provision of this [^.]{0,60}confer upon any other person or entity"
-                   r"|shall not confer[^.]{0,60}(any|no) (third|other) part")
-    carve = has(ctx, r"third[- ]party beneficiar|except that owner|other than owner")
-    if bar and not carve:
+    bars = [s for s in sentences(ctx) if _TP_BAR.search(s)]
+    # The exception has to sit in the bar itself ("no third-party beneficiaries other than Owner"), or a
+    # clause has to make Owner, or an entity by name, a beneficiary. "Owner is not a beneficiary" does neither.
+    excepted = any(_TP_EXCEPT_OWNER.search(s) for s in bars)
+    named = any(_makes_beneficiary(s) for s in sentences(ctx))
+    if bars and not (excepted or named):
         return ("The instrument expressly bars any non-party from claiming a remedy "
                 "under it. Combined with V01 this is dispositive: the asset owner has "
                 "no contractual standing on the warranty it is paying for. Carve the "
@@ -58,16 +97,64 @@ def _v02(ctx):
     return None
 
 
+_DEFECT = r"(?:defect|deficien|non-?conform|warrant|workmanship)"
+_NOTICE = r"\b(?:notice|notif\w*|report\w*|claims?|inform|advise)\b"
+_REPAIR = (r"(?:\b(?:shall|will|must|to)|,)\s+(?:\w+ly\s+|be\s+|have\s+)*"
+           r"(?:repair|correct(?!ed)|remed|replac|respond|commenc|answer|cure|inspect|begin|start)")
+_CONTRACTOR_NOTIFIES = (r"\bcontractor\s+(?:shall|will|must|agrees\s+to)\s+(?:\w+\s+){0,2}?"
+                        r"(?:notify|report|inform|advise|(?:give|provide|deliver|furnish)\s+(?:(?!if\b|only\b|when\b|provided\b)\w+\s+){0,3}?notice)\b")
+_REPAIR_DONE = r"\b(?:repairs?|corrections?|corrective work|replacements?)\s+(?:shall|will|must)\s+be\b"
+
+
+def _is_defect_notice_period(s, p):
+    """True when the period `p` in sentence `s` limits how long Owner has to report a defect. A deadline
+    for Contractor to repair or to report something itself is not one."""
+    before, after = s[max(0, p.start - 300):p.start], s[p.end:p.end + 160]
+    notices = [m for m in re.finditer(_NOTICE, before, re.I)]
+    # from the notice itself to the period: a repair duty in between means the period is for the repair
+    seg = before[notices[-1].start():] if notices else before
+    if re.search(_REPAIR + "|" + _REPAIR_DONE, seg, re.I):
+        return False
+    if (re.match(r"\W*to\s+(?:cure|repair|correct|respond|remedy|replace)", after, re.I)     # "has 10 days to cure"
+            or re.match(r"\W*by\s+contractor\b", after, re.I)
+            or re.match(r"'?\s*(?:prior\s+|written\s+)*notice\b", after, re.I)              # "on 10 days written notice"
+            or re.search(r"\bcontractor\s+(?:shall|will|must)\W+(?:within\W*)?$", before, re.I)):
+        return False
+    if re.search(_CONTRACTOR_NOTIFIES + r"(?![^.;]*\b(?:owner|purchaser|customer|client|buyer)\s+(?:shall|will|must|gives?|notif))",
+                 before, re.I):
+        return False
+    runs_from = re.match(r"\W*(?:after|of|from|following)\b", after, re.I)
+    if runs_from and re.search(r"^[^.;]{0,70}\b(?:discover|detect|aware|learn|appear|observ)", after, re.I):
+        return True
+    if notices and runs_from and re.match(r"\W*\w+\s+(?:\w+\s+){0,2}?" + _DEFECT, after, re.I):
+        return True  # "notify Contractor within ten days of any defect"
+    if notices and re.search(_DEFECT, before, re.I):
+        return True  # "notice of a defect must be delivered within ten days"
+    # "within ten days Owner must notify Contractor of any defect", but not "within ten days after notice ..."
+    if re.match(r"\W*(?:after|of|from|following)\s+(?:\w+\s+){0,3}?(?:notice|receipt|notif|report|claim|request|demand)", after, re.I):
+        return False
+    late = re.search(_NOTICE + r"[^.;]{0,80}" + _DEFECT, after, re.I)
+    return bool(late and not re.search(_CONTRACTOR_NOTIFIES, after, re.I)
+                and not re.search(_REPAIR, after[:late.start()], re.I))
+
+
 @check("V03", "BLOCK", "Defect-notice period under 30 days", "VC-2")
 def _v03(ctx):
     short = has(ctx, r"within \(?(one|two|three|four|five|six|seven|1|2|3|4|5|6|7)\)? "
-                     r"?(\(\d\))? ?days after discovery"
-                     r"|notice of any defect[^.]{0,60}\b(5|five|7|seven|10|ten) ?\(?\d?\)? ?days")
+                     r"?(\(\d\))? ?days after discovery")
+    if not short:  # the seed form's own wording, unless the days are the time Contractor has to repair
+        seed = re.search(r"notice of any defect([^.]{0,60})\b(?:5|five|7|seven|10|ten) ?\(?\d?\d?\)? ?days", ctx["t"], re.I)
+        short = bool(seed and not re.search(r"\bcontractor\s+(?:shall|will|must|has)\b(?! have no)|" + _REPAIR_DONE, seed[1], re.I)
+                     and not re.search(r"\bcontractor\s+(?:shall|will|must)\s+(?:notify|(?:give|provide|deliver)\s+(?:\w+\s+){0,3}?)$",
+                                       ctx["t"][max(0, seed.start() - 80):seed.start()], re.I))
+    for s in [] if short else sentences(ctx):
+        if re.search(_DEFECT, s, re.I):
+            short = short or any(p.days < 30 and _is_defect_notice_period(s, p) for p in periods(s))
     if short:
         return ("Defect notice is due in days, not weeks. On a multi-tenant asset the "
                 "manager, not Owner, is on site; a sub-30-day clock is unachievable "
                 "and converts the warranty into a formality. Market is 30 days or "
-                "'promptly upon discovery.' " + quote(ctx, r"days after discovery"))
+                "'promptly upon discovery.' " + quote(ctx, r"(days?|weeks?|hours?) (after|of|from|following)[^.;]{0,60}(discover|aware|detect)"))
     return None
 
 
@@ -93,14 +180,63 @@ def _v05(ctx):
     return None
 
 
+_OWNER = r"(?:purchaser|customer|owner|client|buyer)"
+# A party and the modal verb it governs: "Owner and its tenants, jointly and severally, shall".
+_PROMISOR = re.compile(
+    r"\b(?:(?P<owner>purchaser|customer|owner|client|buyer)|(?P<contractor>contractor)|(?P<each>each party))"
+    r"(?:\s+and\s+(?:its|their|each)\b[^,.;]{0,40})?(?:,[^.;]{0,80}?,)?\s+(?:hereby\s+|also\s+)*"
+    r"(?P<modal>shall|will|must|agrees?|covenants?)\b", re.I)
+
+
+def _indemnitors(s):
+    """Which side promises to indemnify the other in sentence `s`: a set of "owner" / "contractor". The
+    promisor is the last party to take a modal verb before "indemnify"."""
+    out = set()
+    for v in re.finditer(r"\bindemnif(?:y|ies)\b", s, re.I):
+        direct = re.search(r"\b(?:(" + _OWNER + r")|(contractor))\s+(?:hereby\s+)?$", s[:v.start()], re.I)
+        if direct and v.group().lower().endswith("ies"):
+            out.add("owner" if direct[1] else "contractor")
+            continue
+        found = list(_PROMISOR.finditer(s, max(0, v.start() - 600), v.start()))
+        if not found:
+            continue
+        m = found[-1]
+        gap = s[m.end():v.start()]
+        if re.search(r"\b(?:requires?|causes?|ensures?)\b", gap, re.I):
+            continue
+        if m["owner"] or m["each"]:
+            if re.search(r"\bhave\s+contractor\s*$", gap, re.I):
+                out.add("contractor")
+            elif not re.match(r"\s+(?:not|never|in no event|have no)\b", gap, re.I):
+                out.add("owner")
+        if m["contractor"] or m["each"]:
+            # Contractor's promise makes the indemnity mutual only if it is unqualified and runs to Owner
+            to = re.search(r"\b" + _OWNER + r"\b(?!\s+(?:shall|will|must|agrees))|\bother party\b|indemnif\w+ part|indemnitee",
+                           s[v.end():v.end() + 160], re.I)
+            if to and not re.search(r"\b(?:not|never|no|neither)\b", gap, re.I):
+                out.add("contractor")
+    for m in re.finditer(r"\b(?:(" + _OWNER + r")|(contractor))\s+(?:shall|will|must)\s+be\s+(?:\w+\s+){0,3}?indemnified\b"
+                         r"(?:[^.;]{0,60}?\bby\s+(?P<by>[^.;]{0,30}))?", s, re.I):
+        # "Owner shall be indemnified by its insurer" is not Contractor's promise
+        if m[1] and re.search(r"\bcontractor\b", m["by"] or "", re.I):
+            out.add("contractor")
+        if m[2] and (not m["by"] or re.search(r"\b" + _OWNER + r"\b", m["by"], re.I)):
+            out.add("owner")
+    return out
+
+
 @check("V06", "BLOCK", "Indemnity is one-way or reaches the contractor's own negligence",
        "VC-10")
 def _v06(ctx):
-    ind = has(ctx, r"(purchaser|customer|owner) (agrees to )?indemnif|hold contractor harmless"
-                   r"|indemnify, defend, protect")
-    mutual = has(ctx, r"contractor (shall|agrees to) indemnif|mutual(ly)? indemnif")
+    who = set()
+    for s in sentences(ctx):
+        who |= _indemnitors(s)
+    ind = "owner" in who or has(ctx, r"hold contractor harmless|indemnify, defend, protect"
+                                     r"|(purchaser|customer|owner) (agrees to )?indemnif(?!ied)")
+    mutual = "contractor" in who or has(ctx, r"mutual(ly)? indemnif")
     carve = has(ctx, r"except to the extent (caused|arising)[^.]{0,60}"
-                     r"(contractor|its own) negligen")
+                     r"(contractor('s)?( own)?|its own|such party's( own)?) (sole |gross )?negligen"
+                     r"|except to the extent (caused|arising)[^.]{0,40}negligen\w*[^.;]{0,30}of (the )?contractor")
     if ind and not (mutual and carve):
         return ("Indemnity runs one way, with no carve-out for the contractor's own "
                 "negligence. Owner is insuring the trade's ordinary negligence on "
@@ -395,14 +531,14 @@ def _v27(ctx):
     # wrong-entity execution this skill exists to prevent. Verified against the
     # paving seed form, where the unscoped version passed a document
     # whose acceptance block names no entity at all.
-    m = _re.search(r"accepted:", ctx["t"], _re.I)
+    m = re.search(r"accepted:", ctx["t"], re.I)
     if not m:
         return None
     block = ctx["t"][m.start():m.start() + 700]
-    if _re.search(r"an authorized (officer|signatory)|\bIts:|limited liability company"
-                  r"|a \w+ corporation", block, _re.I):
+    if re.search(r"an authorized (officer|signatory)|\bIts:|limited liability company"
+                  r"|a \w+ corporation", block, re.I):
         return None
-    if _re.search(r"purchaser:\s*_|printed name:\s*_|title:\s*_", block, _re.I):
+    if re.search(r"purchaser:\s*_|printed name:\s*_|title:\s*_", block, re.I):
         return ("The acceptance block collects a name and a title on blank lines with "
                 "no contracting entity and no statement of capacity. Pre-fill the ORA "
                 "property LLC, its state of formation, and the signatory's capacity "

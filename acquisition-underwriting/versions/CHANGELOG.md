@@ -5,6 +5,7 @@ Created 2026-10-23 (v4.35). The body of SKILL.md is authoritative; this file is 
 ## Version index
 | Version | Date | Ratifier | Summary (200 chars max) | Constants changed | Evidence ID |
 |---|---|---|---|---|---|
+| v4.90 | 2027-01-01 | Gabriel, by merging this PR (in-turn yes required) | One walk-validity table (`references/walk-validity.md`) replaces the version lists kept in four skills and adds the missing v4.88 row. No constant changed. | none | n/a (data-integrity; RE-4.37-8) |
 | v4.89 | 2026-12-22 | Gabriel, 2026-12-22, in-turn (proposal sign-offs); the rest by merging this PR | MODES names STAGE 2.10; after-tax step uses MI and DC rows; walk note updated; STAGE 2.4, LTV-FLAGGED and FORT-D sign-offs also cover Acquisition Proposals. No constant changed. | none | RE-4.83-1 (extended) |
 | v4.88 | 2026-12-21 | Gabriel, 2026-12-21, in-turn; merge on his yes | STAGE 2.10 CoStar benchmark cross-check: reported flags; pre-1970 reserve default USD 0.50/SF; longer of metro and 9-month lease-up downtime; pre-1970 Phase I DD-Critical. No governor change. | reserve default (pre-1970 only); lease-up downtime default (unsourced deals) | RE-4.88-1..3 |
 | v4.87 | 2026-12-21 | Gabriel, 2026-12-21, in-turn (D58); merge on his yes | Independent-verifier floor moves from Opus 5.5 to Opus 5.6; a PASS dated before 2026-12-21 on 5.5 stays valid. No rule, number or governor change. | none | n/a (tooling; RE-4.79-4) |
@@ -157,6 +158,14 @@ Fields per the RULE EVIDENCE section of SKILL.md. Values not in the original ent
 | RE-4.30-1 | Ancillary-income abstraction (Rule 9) | 1: Pursuit P-07 (Kansas City), 2026-10-17 (telecom ground lease with many renewal terms; model stopped years short of the outside date) | [UNQUANTIFIED] | ORA-OBSERVED, EVIDENCE: SINGLE-INCIDENT | Next ancillary-income deal |
 
 ## Full entries (v4.36 onward)
+
+**v4.90 (2027-01-01):** **One table says which stored walks are stale.** Ratifier: Gabriel, by merging this PR (in-turn yes required). Source: 2027-01-01 repo audit.
+1. New `references/walk-validity.md`. `loi-generation` QC #23, the `deal-execution` walk-price check and the `acquisition-proposal-generation` price gate and the price-watch trigger in `references/floors-and-scorecard.md` read it instead of each keeping a list. Those lists stopped at v4.58, so a walk solved before v4.88 on a pre-1970 building, or on a default lease-up downtime, passed as current although v4.88 can lower it.
+2. Rows already enforced by the readers: v4.37, v4.53, v4.58. Rows the readers did not have: v4.88, and v4.40, v4.52, v4.54, v4.55, v4.60, v4.61, v4.64 and v4.71, which also changed walk inputs or how a walk is solved. v4.66, v4.70, v4.79 and v4.82 are listed as not needing a re-solve, with the reason.
+3. `tools/test_walk_validity.py` fails when a version that changed a constant has no row, or when a reader keeps its own list again.
+- Constants changed: none. DSCR 1.25x, LTV 40% aggregate / 65% per property, floors, add-ons, scorecard weights and exit caps are unchanged. No walk is recomputed by this change.
+- Rule Evidence: n/a (data-integrity; extends the reader rule of RE-4.37-8).
+- Open follow-ups: eval-harness RUN pending (SKILL.md and one operative reference changed); scheduled tasks outside this repo that read stored walks (`ora-entry-market-scan`, `ora-passed-deal-tracker`) still know only the v4.37 rule.
 
 **v4.89 (2026-12-22):** **Pointer corrections; three sign-offs cover proposals.** Ratifier: items 4 and 5, Gabriel, 2026-12-22, in-turn; the rest, Gabriel by merging this PR (in-turn yes required).
 1. MODES: the SCREEN and UNDERWRITE chains name STAGE 2.10 (UNDERWRITE's line covers FULL). Its inputs are set before the floors and walk; its flags go in the verdict line and Dashboard. Closes the v4.88 MODES follow-up. STAGE 2.10 names no mode, so each item's own text decides: SNAPSHOT tests IRR against its floor at the walk price, so items 3 (reserve), 6 and 7 (downtime) reach it and its line now says so. COMPS is unchanged because it computes no NOI, Stage 1 test or walk.

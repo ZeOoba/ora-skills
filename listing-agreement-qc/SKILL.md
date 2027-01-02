@@ -3,7 +3,7 @@ name: listing-agreement-qc
 description: "Pre-execution QC gate for broker listing agreements on counterparty paper where ORA is the Owner; run before any listing is signed. Triggers: QC this listing agreement, review the brokerage agreement, exclusive right to sell or lease, commission schedule, compare listing agreements."
 ---
 
-# Listing Agreement QC — counterparty brokerage paper (v1.3.3)
+# Listing Agreement QC — counterparty brokerage paper (v1.3.4)
 
 ## BODY TRIGGERS
 
@@ -201,6 +201,7 @@ explicit in-turn confirmation (standing invariant 1).
 
 ## Changelog
 
+- **v1.3.4 (2027-01-01)** — L8 catches an uncapped post-term tail of any length and wording; it used to fire only on "180 days after the end of the term". L4 and L7 also catch other wordings of automatic extension and of an unconditioned prospect list. L9 catches tokens with a comma, period or apostrophe. Text struck by tracked changes is no longer read. The 270-day cap and all governor constants are unchanged.
 - **v1.3.3 (2026-12-31)** — L9 (unfilled tokens) also reads headers and footers, ignoring status labels such as [DRAFT]. A check that crashes now keeps its own severity (at least MED) instead of always reporting MED. No other figure or governor constant changed.
 - **v1.3.2 (2026-12-22)** — Worked examples and source notes generalised. Printed commission rates, the exposure example and a rate benchmark were removed; the references now say to work these out for the listing under review. The form register is now `references/seed-form-defect-register.md`. No scanner check, ratified position or governor constant changed.
 - **v1.3.1 (2026-12-13)** — Landlord entity names in the examples, references and the `build_excluded_prospects.py` usage text removed or replaced with placeholders (public repo). No procedure, check, figure or governor constant changed. A lender name and its collateral description removed.

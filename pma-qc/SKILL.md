@@ -3,7 +3,7 @@ name: "pma-qc"
 description: "Pre-execution and pre-renewal QC gate for property management agreements on manager paper where an ORA entity is Owner; run before signing, every auto-renewal, and engaging an outside leasing broker. Triggers: QC this management agreement, PM fee review, terminate the property manager."
 ---
 
-# Property Management Agreement QC — third-party manager paper (v1.3.5)
+# Property Management Agreement QC — third-party manager paper (v1.3.6)
 
 ## BODY TRIGGERS
 
@@ -327,6 +327,7 @@ Compute and state:
 
 ## Changelog
 
+- v1.3.6 (2027-01-01): P6 and P15 clear only when Owner's approval or consent is in a sentence about settling a suit or about assignment; the phrase anywhere in the agreement used to clear them, and for P6 so did Owner's right to select counsel on its own. P5 catches tokens with a comma, period or apostrophe (`[CITY, STATE]`). Text struck by tracked changes is no longer read. No governor constant changed.
 - v1.3.5 (2026-12-31): `fee_stack.py` reports the monthly-minimum sensitivity as the change in the fee charged if collections are even across properties, plus the maximum if they are not, and the insurance overlap as what it adds to the fee. The total no longer counts the capex and casualty overlap twice. P5 also reads headers and footers, ignoring status labels such as [DRAFT] or [DRAFT - FOR DISCUSSION ONLY]. A check that crashes now keeps its own severity (at least MED) instead of always reporting MED. The Step 4 command includes `--undefined-base`, which the overlap it describes needs. No governor constant changed.
 - v1.3.4 (2026-12-24): `tests/test_pma_qc.py` now runs the scanner against the shipped fixtures in CI. The benchmark row is corrected: the remediated fixture has one finding (P33) of 34 checks. No governor constant changed.
 - **v1.3.3 (2026-12-22):** Worked examples and source notes generalised. The seed form's fee rates, approval threshold, bond amount and property count were removed, and the `fee_stack.py` example uses sample inputs. No check, ORA position, script default or governor constant changed. The form register is now `references/seed-form-defect-register.md`.

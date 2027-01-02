@@ -54,7 +54,7 @@ from pathlib import Path
 # and a real extracted .skill (see task-4-fix-report.md).
 sys.path.append(str(Path(__file__).resolve().parent.parent.parent / 'tools'))
 
-from ora_doc_qc import new_registry, has, header_footer_text, norm, run_cli
+from ora_doc_qc import new_registry, has, header_footer_text, norm, periods, run_cli, sentences, unfilled_tokens
 
 # ------------------------------------------------------------------- checks
 # Each check: (id, severity, title, position_ref, fn(ctx) -> None | detail str)
@@ -115,9 +115,33 @@ def _l3(ctx):
     return None
 
 
+_EXTENDS = re.compile(
+    r"\b(?:(?:shall|will)\s+(?:be\s+)?(?:automatically\s+)?(?:continued?|renew(?:ed)?|extend(?:ed)?)"
+    r"|(?:automatically\s+)?(?:continues|renews|extends)|is\s+automatically\s+(?:continued|renewed|extended))\b"
+    r"(?P<rest>[^.;]{0,80})", re.I)
+
+
+def _auto_extends(s):
+    for m in _EXTENDS.finditer(s):
+        if not re.search(r"automatically|month[- ]to[- ]month|\b(?:for|by)\b[^.;]{0,20}\b(?:successive|additional)\b[^.;]{0,30}\b(?:term|period)", m.group(), re.I):
+            continue
+        before = s[:m.start()]
+        # "Neither ... nor the Term shall renew", and a tenant who extends its own lease, are not this defect.
+        if re.search(r"\bnever\s*$|\b(?:neither|nothing|in no event|no)\b[^,;]*$|\b(?:tenants?|its lease|the lease|a lease)\b[^,;]{0,40}$", before, re.I):
+            continue
+        # an extension that needs Owner's election or a signed agreement is the wording ORA asks for
+        if "automatically" not in m.group().lower() and re.search(
+                r"\bonly (?:by|upon|if|on|with)\b|\b(?:if|when|upon) owner(?:'s)? (?:so )?(?:elect|written)|\bby (?:mutual )?written (?:agreement|election)",
+                m["rest"], re.I):
+            continue
+        return True
+    return False
+
+
 @check("L4", "BLOCK", "Automatic post-expiration holdover", "SP-4")
 def _l4(ctx):
-    if has(ctx, r"shall continue after the expiration date on a month-to-month basis"):
+    if has(ctx, r"shall continue after the expiration date on a month-to-month basis") or any(
+            _auto_extends(s) for s in sentences(ctx)):
         return ("Term auto-extends month-to-month after expiration rather than requiring an "
                 "affirmative written election. Stacks on top of the post-term tail.")
     return None
@@ -144,20 +168,68 @@ def _l6(ctx):
     return None
 
 
+_BROKER_LIST = re.compile(
+    r"\b(?:broker|agent|realtor)\b(?:(?!\bowner\s+(?:shall|will|must|agrees))[^.;]){0,80}?\b(?:shall|will|must|agrees?\s+to)\s+(?:\w+ly\s+)?"
+    r"(?:provide|deliver|furnish|submit|give|send)\b[^.;]{0,120}?"
+    r"(?:\blist of\b[^.;]{0,60}\b(?:prospect|purchaser|buyer|tenants?\b(?! deposits?)|part(?:y|ies)|person)|\bprospects?(?:ive \w+)? list\b)", re.I)
+
+
 @check("L7", "BLOCK", "Prospect list delivery is not a condition precedent", "SP-6")
 def _l7(ctx):
-    if has(ctx, r"will provide to Owner a list of prospective") and not has(
-            ctx, r"condition precedent|failure to (?:deliver|provide) (?:such|the) list"):
+    owed = has(ctx, r"will provide to Owner a list of prospective") or any(
+        _BROKER_LIST.search(s) and not re.search(r"\b(?:each|every) (?:month|week)|\bmonthly|\bweekly", s, re.I) and re.search(r"\bexpir|\bterminat|\bend of|\b(?:after|following) the term|\bprotection period|\bshowed\b", s, re.I)
+        for s in sentences(ctx))
+    # Failing to deliver has to cost the tail fee. "Failure to deliver shall not affect the commission" does the opposite.
+    consequence = has(ctx, r"condition precedent") or any(
+        re.search(r"\bfail\w*\s+to\s+(?:timely\s+)?(?:deliver|provide|furnish|submit)\b[^.;]{0,40}\blist\b", s, re.I)
+        and re.search(r"\bno\b[^.;]{0,30}\b(?:commission|fee|compensation|tail)|\bwaive[rsd]?\b|\bforfeit|\bnot (?:be )?(?:entitled|payable|due|owed|earned)"
+                      r"|\bloses?\b|\bvoid\b|\breleases?\b|\bextinguish|\bterminat", s, re.I)
+        and not re.search(r"\bnot\s+(?:be\s+)?(?:relieve|affect|impair|diminish|reduce|limit|waive|constitute|(?:deemed\s+)?a waiver)", s, re.I)
+        for s in sentences(ctx))
+    if owed and not consequence:
         return ("Broker must deliver the prospect list within 10 days but no consequence "
                 "attaches to failure. Make timely delivery a condition precedent to any tail fee.")
     return None
 
 
+_DEAL = r"\b(?:sold|sells?|leased|leases|conveyed|conveys?|transferred|transfers|signs? (?:an?|the)|executes?|enters?|purchases?|contracts?|sale)\b"
+_ADMIN = r"\b(?:paid|pay|pays|payable|deliver\w*|provide\w*|furnish\w*|submit\w*|remov\w*|return\w*)\b"
+
+
+def _is_tail(s, p):
+    """True when the period `p` in sentence `s` is time after the listing ends in which a deal still earns a
+    fee. A deadline to pay a fee already earned, deliver the list or take down signs is not."""
+    before, after = s[max(0, p.start - 200):p.start], s[p.end:p.end + 200]
+    # "within 180 days after the end of the term", "the 180-day period following expiration"
+    runs = re.match(r"(?:[' -]*(?:period|time))?[,\s]*(?:immediately\s+|next\s+)?(?:after|following|from|of)\b[^.;]{0,60}?"
+                    r"\b(?:end|expir\w*|terminat\w*|last day)\b(?! of (?:the |such |its |any )?(?:tenant's |lease|inspection|due diligence|option|notice|cure))", after, re.I)
+    if not runs or not re.search(r"commission|\bfees?\b|compensation|protection|\btail\b|procuring|prospect|" + _DEAL, s, re.I):
+        return False
+    rest = after[runs.end():]
+    if re.search(r"\bno\b[^.;]*(?:more|later|greater) than\s*$", before, re.I):
+        return False  # "no commission on a sale more than 90 days after expiration" is a cap
+    if re.search(r"\bconfidential|\brecords?\b|\bbooks\b", s, re.I) and not re.search(r"commission|\bfees?\b|compensation|" + _DEAL, s, re.I):
+        return False
+    if p.days <= 30 and re.search(r"\b(?:pay|paid|payable)\b[^.;]*\b(?:earned|during the term)\b", before, re.I):
+        return False
+    deal_before = [m.end() for m in re.finditer(_DEAL, before, re.I)]
+    admin_before = [m.end() for m in re.finditer(_ADMIN, before, re.I)]
+    if admin_before and (not deal_before or admin_before[-1] > deal_before[-1]):
+        return bool(re.search(r"\bif\b[^.;]*" + _DEAL, rest, re.I))  # "payable within 90 days after the term if sold"
+    if not deal_before and re.search(_ADMIN, rest, re.I) and not re.search(_DEAL, rest, re.I):
+        return bool(re.search(r"\bcommission|\bfees?\b", before, re.I)) and p.days > 30
+    return True
+
+
 @check("L8", "BLOCK", "Post-term tail is uncapped", "SP-6")
 def _l8(ctx):
-    if has(ctx, r"\b180 days after the end of the term\b") and not has(
-            ctx, r"in no event shall the aggregate post-term protection period exceed"):
-        return "180-day tail is extendable on continuing negotiations with no aggregate cap. ORA cap is 270 days."
+    if has(ctx, r"in no event shall the aggregate post-term protection period exceed"):
+        return None
+    days = 180 if has(ctx, r"\b180 days after the end of the term\b") else next(
+        (p.days for s in sentences(ctx) for p in periods(s) if _is_tail(s, p)), None)
+    if days:
+        return (f"{days:.0f}-day post-term tail with no aggregate cap, so continuing negotiations can extend it. "
+                "ORA cap is 270 days.")
     return None
 
 
@@ -165,9 +237,7 @@ def _l8(ctx):
 def _l9(ctx):
     if ctx["allow_tokens"] or "_TEMPLATE" in ctx["name"]:
         return None
-    # Headers and footers print on every page, so an unfilled token there counts too.
-    text = "\n".join((ctx["t"], header_footer_text(ctx["meta"])))
-    toks = set(re.findall(r"\[[A-Z][A-Z0-9 _/&-]{2,40}\]", text))
+    toks = set(unfilled_tokens(ctx))
     toks = {t for t in toks if not re.match(r"\[Schedule", t, re.I)}
     if toks:
         return "Unfilled tokens present: " + ", ".join(sorted(toks)[:8])

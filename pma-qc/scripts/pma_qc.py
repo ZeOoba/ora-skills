@@ -50,7 +50,7 @@ from pathlib import Path
 # worktree checkout and a real extracted .skill (see task-4-fix-report.md).
 sys.path.append(str(Path(__file__).resolve().parent.parent.parent / 'tools'))
 
-from ora_doc_qc import new_registry, has, header_footer_text, quote, run_cli
+from ora_doc_qc import new_registry, has, quote, run_cli, sentences, unfilled_tokens
 
 check, CHECKS = new_registry()
 
@@ -137,23 +137,31 @@ def _p4(ctx):
 def _p5(ctx):
     if ctx["is_template"] or ctx["allow_tokens"]:
         return None
-    # Headers and footers print on every page, so an unfilled token there counts too.
-    text = "\n".join((ctx["t"], header_footer_text(ctx["meta"])))
-    toks = re.findall(r"\[[A-Z][A-Z0-9 _/&-]{2,40}\]", text)
+    toks = unfilled_tokens(ctx)
     if toks:
         u = sorted(set(toks))[:8]
         return f"{len(toks)} unfilled token(s): {', '.join(u)}"
     return None
 
 
+_FORBIDS = r"\b(?:not|no|none|neither|nor|never|nothing|only)\b"
+
+
 @check("P6", "BLOCK", "Manager may sue, settle, and release claims in Owner's name",
        "PM-10")
 def _p6(ctx):
-    grant = has(ctx, r"institute and prosecute|sue for in the name of the Owner"
-                     r"|settle,? compromise,? and release")
-    guard = has(ctx, r"without Owner'?s prior written approval"
-                     r"|Owner shall select counsel")
-    if grant and not guard:
+    sue = has(ctx, r"institute and prosecute|sue for in the name of the Owner")
+    settle = has(ctx, r"settle,? compromise,? and release")
+    # The approval has to be about the lawsuit: the same words on a roof repair say nothing about it.
+    # Approval to settle covers both; approval only to sue leaves the settlement authority open.
+    # "may settle without Owner's approval" is the opposite of a limit, so the sentence must also forbid.
+    approved = [s for s in sentences(ctx) if re.search(r"without Owner'?s prior written approval", s, re.I)
+                and re.search(_FORBIDS, s, re.I)]
+    settle_ok = any(re.search(r"\b(settle|settling|compromis)|\breleas\w*\b[^.;]{0,60}\b(claim|action|suit|lawsuit|litigat|binds?)"
+                              r"|\b(foregoing|such) (actions?|claims?|suits?|matters?)|\b(this|such|that) authority\b", s, re.I) for s in approved)
+    sue_ok = settle_ok or any(re.search(r"\b(commenc|institut|prosecut|sue\b|fil(?:e|ing)\b|evict|(law)?suits?\b|litigat"
+                                        r"|legal (action|proceeding))", s, re.I) for s in approved)
+    if (settle and not settle_ok) or (sue and not sue_ok):
         return ("Unilateral authority to commence, settle, compromise, and "
                 "release actions in Owner's name - including releasing a claim "
                 "Owner would have pursued. No approval threshold, no counsel "
@@ -289,8 +297,15 @@ def _p14(ctx):
 @check("P15", "HIGH", "Manager may assign; no change-of-control termination", "PM-16")
 def _p15(ctx):
     binds = has(ctx, r"successors and assigns of the Agent")
-    guard = has(ctx, r"Agent may not assign|without Owner'?s prior written consent"
-                     r"|shall constitute an assignment")
+    # "assigns" and "personnel assigned to the Property" are about something else
+    what = r"(?:agreement|rights?|interests?|duties|obligations)"
+    guard = has(ctx, r"Agent (may|shall) not assign(?=\s*[,.;]|\s+(?:without|or\b[^.;]{0,60}\bagreement"
+                     r"|(?:this|the) (?:agreement|contract)|in whole|all or|any interest|(?:any of )?its (?:rights?|interests?|duties|obligations)))"
+                     r"|shall constitute an assignment") or any(
+        re.search(r"without Owner'?s prior written consent", s, re.I) and re.search(_FORBIDS, s, re.I)
+        and re.search(rf"\bassignment\b|\bassign\s*(?:,|without|or\b)|\b(?:assign|transfer|convey|delegate)\b[^.;]{{0,60}}\b{what}\b"
+                      rf"|\bagreement\b[^.;]{{0,60}}\b(?:assigned|assignable|transferred)\b", s, re.I)
+        for s in sentences(ctx))
     if binds and not guard:
         return ("Agreement runs to the Agent's assigns with no consent "
                 "requirement. Owner engaged a specific operator and can be "

@@ -17,7 +17,8 @@ Four checks, all mechanical:
   1. EXHIBIT POPULATION  — does each exhibit contain anything at all?
   2. CROSS-REFERENCES    — every exhibit cited in the body exists, and vice versa;
                            every section cross-reference resolves.
-  3. UNFILLED BLANKS     — placeholder runs, [TBD], and open definitions, split into
+  3. UNFILLED BLANKS     — placeholder runs, [TBD], bracketed fields such as
+                           [PURCHASE PRICE], and open definitions, split into
                            body blanks (defects) and signature-block blanks (expected).
                            Inside an exhibit that follows the signature page only
                            genuine signature / notary lines are signature blanks
@@ -34,7 +35,7 @@ Exit codes
 ----------
     0  no blocking defects
     1  blocking defects found
-    3  usage / read error
+    3  usage / read error, or too little text to check (an image-only scan)
 
 Stdlib only. Python 3.8+.
 """
@@ -44,6 +45,7 @@ import json
 import re
 import sys
 import zipfile
+import zlib
 from pathlib import Path
 from xml.etree import ElementTree as ET
 
@@ -91,9 +93,33 @@ STATUTE_AFTER_RE = re.compile(
 # dangling internal reference — reported either way, never silently dropped.
 MAX_PLAUSIBLE_SECTION = 100
 
+# Bracketed text that labels the document and is not a field to fill in.
+_DOC_LABEL = (
+    r"\s*(?:DRAFT(?:[ –-]+(?:\d[\d/.-]*|V(?:ERSION )?\d[\d.]*|FOR (?:DISCUSSION|REVIEW)(?: PURPOSES)?(?: ONLY)?)){0,3}"
+    r"|FINAL|(?:PRIVILEGED (?:AND|&) )?CONFIDENTIAL|EXECUTION (?:COPY|VERSION)|RESERVED|OMITTED|DELETED|NOT USED|NOT APPLICABLE|N/A|TEXT CONTINUES[A-Z ]{0,40}|(?:LEGAL DESCRIPTION )?ATTACHED|REDACTED|END OF (?:PAGE|DOCUMENT|AGREEMENT|EXHIBITS?)"
+    r"|(?:(?:SELLER|PURCHASER|BUYER|ESCROW AGENT)['’]?S? |COUNTERPART )?SIGNATURE (?:PAGES?|BLOCKS?|AND EXHIBIT PAGES)(?:[ –-]+[A-Z ]{1,80})?"
+    r"|SIGNATURES?(?: (?:TO )?(?:FOLLOWS?|CONTINUED?|BEGINS?|APPEARS?|ON)(?: [A-Z ]{1,40})?)?"
+    # "[THE REMAINDER OF THIS PAGE IS INTENTIONALLY LEFT BLANK; SIGNATURES FOLLOW]"
+    r"|(?:[A-Z]+ ){0,7}?(?:INTENTIONALLY (?:LEFT BLANK|OMITTED|DELETED)|LEFT INTENTIONALLY BLANK)\.?(?:[;,. –-]+SIGNATURES?[A-Z ]{0,40})?"
+    r"|(?:CORPORATE |COMPANY |NOTARY |NOTARIAL )?(?:SEAL|STAMP|BLOCK)|(?:THIS )?SPACE [A-Z ]{0,20}FOR RECORD[A-Z'’ ]{0,40}|L\. ?S\.|(?:NOTARY |NOTARIAL )?ACKNOWLEDGE?MENTS?(?: FOLLOWS?| PAGES?(?: FOLLOWS?)?)?"
+    r"|SEE ATTACHED(?: [A-Z ]{1,40})?|EXHIBITS?(?: [A-Z](?:-\d+)?)?(?: (?:FOLLOWS?|ATTACHED))?|SCHEDULES? FOLLOWS?"
+    r"|FORM OF(?! (?:PAYMENT|ENTITY|ORGANIZATION))(?: [A-Z ]{1,60})?)")
 BLANK_PATTERNS = [
     (re.compile(r"_{3,}"), "underscore placeholder"),
-    (re.compile(r"\[\s*(?:TBD|TBA|XXX+|insert|to come|•)\s*\]", re.I), "bracket placeholder"),
+    (re.compile(r"\[\s*(?:TBD|TBA|XXX+|insert|to come|[•●])\s*\]", re.I), "bracket placeholder"),
+    (re.compile(r"\[\s*(?:insert|enter|fill\s+in|to\s+be\s+(?:determined|inserted|completed|provided|"
+                r"confirmed|supplied|agreed))\b[^\[\]]{0,200}\]", re.I), "bracketed instruction"),
+    # "[PURCHASE PRICE]", "[SELLER'S ENTITY, LLC]": an all-capitals bracket is an unfilled field
+    # unless it is a document label ("[SIGNATURE PAGE FOLLOWS]", "[DRAFT]").
+    (re.compile(r"\[(?!" + _DOC_LABEL + r"\s*\])\s*[A-Z$#][A-Z0-9 _/,.;:'’&#$%()\u00a0–—-]{2,120}\]"), "bracketed field"),
+    (re.compile(r"\[\s*(?:\$\s*X+|SF|%|X+\s*%)\s*\]"), "bracketed field"),
+    (re.compile(r"\[\s*(?:NTD|note\s+to\s+draft(?:er)?)\b[^\[\]]{0,200}\]", re.I), "drafting note"),
+    # "[Purchase Price]", "[date]": mixed case counts only when it ends in the name of a deal field.
+    # A bracketed edit such as "[the Seller]" or "[including the closing date]" starts with a connecting word.
+    (re.compile(r"\[\s{0,5}(?!(?:the|an?|or|and|including|such|its|by|to|in|that|this|as|of|with|for|on)\s|[^\[\]]{0,80}\bliability\s+company\s{0,5}\])(?:[A-Za-z'’]+\s+){0,6}"
+                r"(?:names?|dates?|price|amount|address|number|entity|company|state|county|city|deposit|money|title|"
+                r"email|phone|seller|purchaser|buyer|agent|representative|description|ID)(?:,?\s+20\d\d)?\s*\]", re.I),
+     "bracketed field"),
     (re.compile(r"\bTBD\b"), "TBD"),
     (re.compile(r"\$\s*_{2,}"), "open dollar amount"),
     (re.compile(r"\[\s*\]"), "empty bracket"),
@@ -1005,7 +1031,7 @@ def audit(path: Path) -> dict:
             continue
         if re.search(r"shall\s+mean|means|refers\s+to", t, re.I):
             knowledge["found"] = True
-            if re.search(r"_{3,}", t):
+            if _first_blank(t):
                 knowledge["unfilled"] = True
                 knowledge["context"] = t.strip()[:260]
             break
@@ -1017,6 +1043,8 @@ def audit(path: Path) -> dict:
     return {
         "file": path.name,
         "blocks": len(blocks),
+        "words": sum(len(t.split()) for t in texts),
+        "images": sum(_count_media(el) for _, el in blocks),
         "exhibits": exhibits,
         "empty_exhibits": [e["letter"] for e in empty],
         "thin_exhibits": [e["letter"] for e in exhibits if e["thin"]],
@@ -1132,6 +1160,10 @@ def render(r: dict) -> str:
 
 
 KNOWN_FLAGS = {"--json"}
+# Far below any real contract. An image-only scan or an empty file trips no check, so without a
+# floor it exits 0 and reads as a clean document. A scan can carry a typed header or stamp, so a
+# document with images needs more text before it counts as read.
+MIN_WORDS, MIN_WORDS_WITH_IMAGES, MIN_WORDS_PER_IMAGE, MIN_WORDS_CAP = 20, 150, 50, 2000
 
 
 def main(argv: list) -> int:
@@ -1151,10 +1183,17 @@ def main(argv: list) -> int:
         return 3
     try:
         r = audit(path)
-    except (zipfile.BadZipFile, KeyError, ET.ParseError, OSError,
+    except (zipfile.BadZipFile, zlib.error, EOFError, KeyError, ET.ParseError, OSError,
             ValueError, RecursionError) as exc:
         print("error: could not read {} as a .docx: {}".format(path.name, exc),
               file=sys.stderr)
+        return 3
+    need = MIN_WORDS
+    if r["images"]:
+        need = min(max(MIN_WORDS_WITH_IMAGES, MIN_WORDS_PER_IMAGE * r["images"]), MIN_WORDS_CAP)
+    if r["words"] < need:
+        print("error: {} is UNREADABLE: {} words of text. It may be a scan or an empty file. "
+              "No completeness result.".format(path.name, r["words"]), file=sys.stderr)
         return 3
     print(json.dumps(r, indent=2) if "--json" in flags else render(r))
     return 1 if r["blocking"] else 0

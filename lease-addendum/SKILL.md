@@ -3,7 +3,7 @@ name: lease-addendum
 description: "Sole path for amending, extending or modifying an ORA lease already in effect: addendum, amendment, extension, rent change, tenant substitution or novation, premises change, guaranty exhibit. Not new leases (lease-generation) or counterparty paper (legal-intelligence). Draft only; Gabriel sends."
 ---
 
-# Lease Addendum — Oxford Realty Advisors (v1.2.4)
+# Lease Addendum — Oxford Realty Advisors (v1.2.5)
 
 ## BODY TRIGGERS
 
@@ -326,6 +326,7 @@ paragraph the correct numbering/style rather than defaulting to Normal).
 
 ## Changelog
 
+- **v1.2.5 (2027-01-01):** QC check 4 recognises the "Prior Tenant" wording this skill's own builder writes and requires a Prior Tenant signature block naming every released party; with `--m3b` and no outgoing party found it blocks. It used to pass both. An unknown `--state` exits 2 instead of skipping check 7 (any case or the full state name works), and a run without `--state` says check 7 did not run. Check 14 also reads headers and footers. Text struck by tracked changes is no longer read. No governor constant changed.
 - **v1.2.4 (2026-12-22):** QC checks 2 (row with no operative clause) and 3 (rent arithmetic) are now BLOCK in the script, the table and the text. At HIGH the script still exited 0, so a draft with wrong rent arithmetic passed the gate. The report now prints the reason under a failed check. M3b check numbers corrected. The rent table is now read by cell and column heading (`scripts/rent_schedule.py`): rows that were skipped as unreadable now block, as do gaps, overlaps, rent before the clause starts and a partial-year row with a full annual figure. Period-total stubs, per-SF columns, stated option resets and stated abatements no longer block. Every rent figure in the clause, rents given only in prose, the clause start and the last row's end are now checked too; a table under a cost heading is named, never dropped; an increase with no single yearly rate blocks; a crash in a rent check blocks. More binding wording is accepted ("Accepted binding wording"). A stated rent departs from the rate only on explicit reset wording; a row with no rent needs an abatement of rent for that period; the last line counts the items not compared, and each must be recorded in the QC report. No tolerance, rounding rule or governor constant changed.
 - **v1.2.3 (2026-12-22):** Worked examples and source notes generalised. No procedure, check, threshold, figure used by a tool, or governor constant changed.
 - **v1.2.2 (2026-12-13):** Tenant names removed from script comments and the QC test fixtures (public repo). Builder output and QC results unchanged. No procedure, check, figure or governor constant changed.

@@ -4,7 +4,7 @@ license: ORA Internal
 description: "ORA vendor relationships in two modes. MANAGE: prequalification, scoring, RFPs, W-9, COI, MSA, performance review, onboarding. QC: pre-signature defect scan of a single vendor proposal or service agreement, run before any is signed. Multi-bid leveling: capital-bid-comparison."
 ---
 
-# Vendor Management (v2.2.3)
+# Vendor Management (v2.2.4)
 
 ## BODY TRIGGERS
 
@@ -371,6 +371,7 @@ Style Guide with the 16-point QC Gate applied.
 
 ## Changelog
 
+- **v2.2.4 (2027-01-01):** `vendor_qc.py` V02, V03 and V06 matched only the seed form's wording. V06 now catches "shall / will / must indemnify"; V03 any defect-notice period under 30 days, in digits or words; V02 no longer treats "there are no third-party beneficiaries" as an Owner carve-out, and reads that sentence as the bar it is. The shared reader ignores text struck by tracked changes. New `tests/test_vendor_qc.py`. Positions VC-1, VC-2 and VC-10 and all governor constants are unchanged.
 - **v2.2.3 (2026-12-22):** Worked examples and source notes generalised. No procedure, check, threshold, figure used by a tool, or governor constant changed.
 - **v2.2.2 (2026-12-13):** Counsel's name removed (public repo). No rule, check or constant changed.
 - **v2.2.1 (2026-11-14):** Wording only: dollar figures in the body now read "USD n" with no dollar sign before a digit, because a skill invoked with arguments has every dollar-digit sequence in its body replaced by an argument token (`tools/lint_skill_dollar_args.py`). No value, rule, threshold or constant changed.

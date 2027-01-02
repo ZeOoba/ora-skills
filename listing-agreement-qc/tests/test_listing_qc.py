@@ -285,5 +285,140 @@ class TestL9HeaderFooterTokens(TempDirCase):
         self.assertNotIn("] L9 ", out, out)
 
 
+class TestTailHoldoverAndListWording(TempDirCase):
+    """L4, L7, L8 and L9 once matched one form's exact words. The same defect written any other way passed."""
+    FILL = "Broker shall market the Property for Owner in a professional manner under this agreement. " * 20
+    CAP = (" In no event shall the aggregate post-term protection period exceed two hundred seventy (270) days.")
+
+    def ids(self, text):
+        import json
+        f = self.tmp / "listing.txt"
+        f.write_text(text + "\n" + self.FILL, encoding="utf-8")
+        rc, out = run_cli(f, "--json")
+        return {x["id"] for x in json.loads(out)[0]["failures"]}
+
+    def assert_each(self, cid, fires, texts):
+        for t in texts:
+            with self.subTest(t):
+                (self.assertIn if fires else self.assertNotIn)(cid, self.ids(t))
+
+    TAILS = [
+        "A commission is due if the Property is sold within 180 days after the end of the term.",
+        "A commission is due if the Property is sold within 365 days after the end of the term.",
+        "A commission is due if the Property is sold within one hundred eighty (180) days following expiration of the term.",
+        "Owner shall pay Broker a fee if the Property is leased within twelve (12) months after termination of this Agreement.",
+        "If, within one year of the expiration or earlier termination of this Agreement, Owner conveys the Property, the commission is earned.",
+        "Broker earns its commission on any sale to a listed prospect during the 180-day period following the expiration of the Term.",
+        "A commission is due if, within 90 days after the expiration date, the Property is sold to a person on the list.",
+    ]
+
+    def test_l8_fires_on_an_uncapped_tail_in_any_wording(self):
+        self.assert_each("L8", True, self.TAILS)
+
+    def test_l8_passes_when_capped(self):
+        self.assert_each("L8", False, [t + self.CAP for t in self.TAILS])
+
+    def test_l8_ignores_other_post_term_deadlines(self):
+        self.assert_each("L8", False, [
+            "Broker's delivery of such list within ten (10) days after expiration of the primary Term shall be a "
+            "condition precedent to any commission under this paragraph.",
+            "Any commission earned during the term is payable within thirty (30) days after termination of this Agreement.",
+            "Broker shall remove its signs within 60 days after the end of the term.",
+        ])
+
+    def test_l4_fires_on_automatic_extension(self):
+        self.assert_each("L4", True, [
+            "This agreement shall continue after the expiration date on a month-to-month basis.",
+            "Upon expiration, this Agreement will automatically renew for successive thirty-day periods.",
+            "The term shall automatically extend month to month until terminated.",
+        ])
+        self.assert_each("L4", False, [
+            "The term may be extended month-to-month by Owner's written election.",
+            "This Agreement shall not automatically renew or continue on a month-to-month basis.",
+        ])
+
+    def test_l7_fires_when_the_list_has_no_consequence(self):
+        self.assert_each("L7", True, [
+            "Broker will provide to Owner a list of prospective purchasers within ten days.",
+            "Broker shall deliver to Owner a written list of prospects within ten days after the term.",
+            "Within ten days Broker agrees to furnish Owner with a list of the parties to whom it showed the Property.",
+        ])
+        self.assert_each("L7", False, [
+            "Broker shall deliver to Owner a written list of prospects, which delivery is a condition precedent to any fee.",
+        ])
+
+    def test_l8_does_not_need_the_fee_in_the_same_sentence(self):
+        self.assert_each("L8", True, [
+            "A commission is due: (A) If the Property is sold during the term; (B) If the Property is sold within 180 "
+            "days after the end of the term to a listed prospect.",
+            "If, within 180 days after the end of the term, the Property is sold to a listed prospect, Broker shall be "
+            "deemed the procuring cause.",
+            "Owner shall pay a commission if the Property is sold during the Protection Period. The Protection Period runs "
+            "180 days after the end of the term.",
+            "The Protection Period runs twelve months next following expiration of the term.",
+            "If within 365 days after the last day of the Term Owner sells the Property, Owner shall pay the commission.",
+            "If within 30 days after expiration a listed prospect signs a lease, a commission is due.",
+        ])
+        self.assert_each("L8", False, [
+            "Any commission earned shall be paid within 45 days after termination.",
+            "Broker shall keep Owner's records confidential for two years after termination.",
+            "Within ten days after expiration Broker shall deliver a list of prospects, as a condition precedent to any fee.",
+        ])
+
+    def test_l4_reads_who_extends_and_whether_it_is_negated(self):
+        self.assert_each("L4", True, [
+            "The term will be extended automatically.",
+            "This Agreement renews automatically for one year.",
+            "After expiration the term continues month-to-month.",
+            "This Agreement shall renew for additional one-year terms.",
+            "If Owner does not give notice, the term shall automatically renew.",
+        ])
+        self.assert_each("L4", False, [
+            "Neither this Agreement nor the Term shall automatically renew.",
+            "Nothing herein means the Term will automatically extend.",
+            "A fee is due if a tenant shall extend its lease month-to-month.",
+        ])
+
+    def test_l7_is_about_the_brokers_post_term_list(self):
+        self.assert_each("L7", True, [
+            "Broker shall provide to Owner, within ten (10) days after the expiration of the Term, a list of prospective purchasers.",
+            "Broker shall deliver a prospect list within ten days after the term.",
+        ])
+        self.assert_each("L7", False, [
+            "Owner shall provide Broker with a list of current tenants and a rent roll.",
+            "Owner shall deliver to Broker a list of excluded prospects.",
+            "Broker shall deliver to Owner a list of prospects within ten days after the term. If Broker fails to "
+            "deliver the list, no commission is payable.",
+        ])
+
+    def test_second_review_cases(self):
+        owed = "Broker will provide to Owner a list of prospective purchasers within 10 days after expiration. "
+        self.assert_each("L7", True, [owed + tail for tail in (
+            "Failure to timely deliver the list shall not relieve Owner of its obligation to pay.",
+            "Broker's failure to timely provide such list shall not affect its commission.",
+            "If Broker fails to deliver the list, Owner shall request it again.")])
+        self.assert_each("L7", False, [
+            "Broker shall provide Owner with a list of prospects each month until expiration.",
+            "Upon termination Agent shall deliver to Owner a list of tenant deposits.",
+            owed + "Failure to deliver such list is a waiver of any post-term commission.",
+        ])
+        self.assert_each("L8", False, [
+            "Broker shall keep prospect information confidential for two years after expiration of this Agreement.",
+            "Broker shall keep records of each prospect for 3 years after termination.",
+            "Owner shall pay any commission earned on a sale closed during the Term within 10 days after expiration.",
+            "Escrow deposit under the purchase contract is released 5 days after expiration of the inspection period.",
+            "Broker is entitled to no commission on any sale more than 90 days after expiration.",
+        ])
+        self.assert_each("L4", False, [
+            "The Term shall be extended for an additional period only by written agreement.",
+            "The Term will be extended for one additional six-month term if Owner elects in writing.",
+            "The Agreement never automatically renews.",
+            "Broker's duties shall continue during any additional term.",
+        ])
+
+    def test_l9_catches_tokens_with_punctuation(self):
+        self.assert_each("L9", True, [f"Owner is {t} here." for t in ("[CITY, STATE]", "[OWNER'S NAME]", "[OWNER ENTITY, LLC]")])
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)

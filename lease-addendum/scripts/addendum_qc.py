@@ -70,7 +70,7 @@ from pathlib import Path
 sys.path.append(str(Path(__file__).resolve().parent.parent.parent / 'tools'))
 
 import rent_schedule
-from ora_doc_qc import DEFAULT_MIN_WORDS, SEV_ORDER, extract, norm, run_checks
+from ora_doc_qc import DEFAULT_MIN_WORDS, SEV_ORDER, extract, header_footer_text, norm, run_checks
 
 TOKEN_RE = re.compile(r"\[[A-Z][A-Z0-9 /,.'&-]{2,}\]")
 Q = '["“”‘’«»]'
@@ -205,12 +205,77 @@ def _cents(value):
     return value.quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
 
 
+# The outgoing party by the name the instrument gives it: 'Old Co LLC (collectively, "Prior Tenant")'.
+# build_addendum_docx.py writes this form.
+_PRIOR_ROLE = r"(?:Prior|Outgoing|Former|Original|Existing|Previous|Departing|Assigning)\s+Tenants?|Assignors?"
+_PRIOR_DEFINED_RE = re.compile(r"\([^()]{0,60}?[\"']?\b(?:" + _PRIOR_ROLE + r")[\"']?\s*\)", re.I)
+# An entity by its legal suffix; capitalized words only, so a comma or a lower-case word ends the name.
+_SUFFIX = r"(?:LLC|L\.L\.C\.|LLP|L\.P\.|LP|Inc\b\.?|INC\b\.?|Corp\b\.?|CORP\b\.?|Corporation|CORPORATION|Company|COMPANY|Co\b\.?|CO\b\.?|Ltd\b\.?|LTD\b\.?)"
+_ENTITY_RE = re.compile(
+    r"(?:(?:[A-Z]|Co|St|Mt|Bros)\.\s+|[A-Z0-9](?:[\w&'-]|\.(?=\w))*\s+(?:(?:of|the|&)\s+)?){1,8}?(?:,\s*)?"
+    + _SUFFIX + r"(?:,?\s+" + _SUFFIX + r")?(?![\w])")
+_ENTITY_KIND_RE = re.compile(
+    r",?\s+an?\s+[\w ]{0,40}?(?:limited liability company|corporation|(?:limited |general )?partnership|individual|trust)\b,?", re.I)
+_NOT_A_NAME_RE = re.compile(r"^(?:(?:WHEREAS|Landlord|Tenant|Between|The|And)\b[\s,]*)+", re.I)
+_ROLE_HEADING_RE = re.compile(r"\b(?:LANDLORD|TENANTS?|GUARANTOR|ASSIGNEE|ASSIGNORS?)\b[^:]{0,20}:")
+# A date, address or contact blank is not a signature line.
+_SIGNATURE_RE = re.compile(r"\bBy\s*:|/s/|\bSignature\s*:|(?<!Attn: )(?<!Date: )(?<!Phone: )(?<!Email: )(?<!Name: )(?<!Title: )(?<!_)_{5,}")
+
+
+def _prior_tenants(t):
+    """The names defined as the outgoing party, one list per definition. Names are read back from the
+    definition, and only as far as they are joined by "and" or a comma."""
+    out = []
+    for m in _PRIOR_DEFINED_RE.finditer(t):
+        before = t[max(0, m.start() - 400):m.start()]
+        before = _ENTITY_KIND_RE.sub(" ", before.rsplit('")', 1)[-1].rsplit("\u201d)", 1)[-1])
+        names, edge = [], None
+        for e in reversed(list(_ENTITY_RE.finditer(before))):
+            between = before[e.end():edge]
+            if not re.fullmatch(r"[\s,;&]*(?:d/?b/?a\b[^()]{0,60}?)?[\s,;&]*(?:and\b)?[\s,;&]*", between, re.I):
+                break
+            edge = e.start()
+            names.append(_NOT_A_NAME_RE.sub("", e.group()).strip(" ,"))
+        # "among Sample Landlord LLC, Old Co LLC": Landlord is the party in its own signature block
+        others = [n for n in names if not re.search(r"\bLANDLORD\s*:\s*" + re.escape(n), t, re.I)]
+        names = others or names
+        if not names:  # a person: the capitalized words just before the definition, in the same sentence
+            last = re.split(r"(?<=\w{3})\.\s+", before.rstrip(" ,"))[-1]
+            tail = re.search(r"((?:[A-Z][\w.'-]*\s+(?:and\s+)?){1,8})$", last + " ")
+            names = [_NOT_A_NAME_RE.sub("", n).strip(" ,") for n in re.split(r"\s+and\s+", tail[1])] if tail else []
+        out.append([n for n in names if n])
+    return out
+
+
+def _plain(name):
+    """A name without case, punctuation or spacing, so "Old Co, L.L.C." matches "Old Co LLC"."""
+    return " ".join(re.sub(r"[^a-z0-9 ]", "", name.lower()).split())
+
+
+def _prior_tenant_signs(t, names):
+    """True when every outgoing party is named in a signature block headed by its role ("PRIOR TENANT:").
+    One block may name them all, or each may have its own. A notice address is not a signature block."""
+    signed = []
+    for m in re.finditer(r"\b(?:" + _PRIOR_ROLE + r")\s*:", t, re.I):
+        rest = t[m.end():m.end() + 600]
+        nxt = _ROLE_HEADING_RE.search(rest)
+        block = rest[:nxt.start()] if nxt else rest
+        if _SIGNATURE_RE.search(block):
+            signed.append(_plain(block))
+    return all(any(_plain(n) in b for b in signed) for n in names)
+
+
 def check_party_consent(t, m3b):
     if not m3b:
         return False
+    prior = _prior_tenants(t)
+    if prior:
+        return not all(names and _prior_tenant_signs(t, names) for names in prior)
     outgoing = re.findall(r"Tenant\s+shall\s+be\s+([^,\.]+),?\s+d/?b/?a", t, re.I)
     if not outgoing:
-        return False
+        # --m3b says a tenant is being replaced. If no outgoing party can be found, its consent
+        # cannot be confirmed, so this blocks; it used to pass.
+        return True
     # Use the PARSED outgoing-party name(s), not a hardcoded literal -- an earlier version
     # tested one hardcoded fixture name (shown here as "QXR"), which meant every real substitution (any
     # party name other than "QXR") always found no signature block and was always flagged
@@ -222,7 +287,8 @@ def check_party_consent(t, m3b):
     # party's consent is unconfirmed -- consent completeness means EVERY named outgoing
     # party must have one, not just one of them.
     return (not all(_has_signature_block_for(t, n.strip()) for n in outgoing)
-            and not re.search(r"consent(s)?\s+to\s+(this\s+)?release", t, re.I))
+            # the outgoing party's consent; Landlord's own consent does not release anyone for them
+            and not re.search(r"(?<!Landlord )(?<!Landlord hereby )consent(s)?\s+to\s+(this\s+)?release", t, re.I))
 
 
 def check_security_deposit(t, m3b):
@@ -307,6 +373,15 @@ def check_unfilled_token(t, allow_tokens):
     return False
 
 
+def resolve_state(value, overlay):
+    """Overlay key for a --state value in any case, or for the state's full name; None if there is none."""
+    want = (value or "").strip().lower()
+    for key, entry in overlay.items():
+        if not key.startswith("_") and want in (key.lower(), str(entry.get("state_name", "")).lower()):
+            return key
+    return None
+
+
 def check_premises_pro_rata(t, m4):
     if not m4:
         return False
@@ -355,7 +430,9 @@ CHECKS = [
     ("13", "MED", "Counterparts / e-signature clause", None,
      lambda ctx: True if check_counterparts(ctx["t"]) else None),
     ("14", "BLOCK", "Unfilled [TOKEN] on non-template file", None,
-     lambda ctx: True if check_unfilled_token(ctx["t"], ctx["allow_tokens"]) else None),
+     # headers and footers print on every page, so an unfilled token there counts too
+     lambda ctx: True if check_unfilled_token(ctx["t"] + "\n" + header_footer_text(ctx["meta"]),
+                                              ctx["allow_tokens"]) else None),
     ("15", "HIGH", "Premises change without recomputed pro-rata share (M4)", None,
      lambda ctx: True if check_premises_pro_rata(ctx["t"], ctx["m4"]) else None),
     ("16", "BLOCK", "Guaranty attached where M3b applies", None,
@@ -371,7 +448,7 @@ def scan(path, m3b=False, m4=False, allow_tokens=False, state=None, overlay=None
         print("  ERROR: no such file")
         return "unreadable"
     try:
-        body, meta = extract(path, min_words=DEFAULT_MIN_WORDS)
+        body, meta = extract(path, min_words=DEFAULT_MIN_WORDS, want_footer=True)
     except Exception as e:                                         # noqa: BLE001
         print(f"  ERROR: extraction failed: {e}")
         return "unreadable"
@@ -395,6 +472,8 @@ def scan(path, m3b=False, m4=False, allow_tokens=False, state=None, overlay=None
     notes = list(dict.fromkeys(_schedule(ctx).notes))  # what the rent check did not compare; not a failure
     for note in notes:
         print(f"  [NOTE ] 3   {note}")
+    if not state:
+        print("  [NOTE ] 7   recordation threshold NOT checked: no --state given")
     open_items = f"{len(notes)} item{'' if len(notes) == 1 else 's'} NOT compared"
     if not results:
         print(f"  ---- 0 of {len(CHECKS)} failed, {open_items}")
@@ -423,6 +502,13 @@ if __name__ == "__main__":
     if not args:
         sys.exit(__doc__)
     overlay = load_state_overlay()
+    if state is not None or "--state" in sys.argv[1:]:
+        key = resolve_state(state, overlay)
+        if key is None:  # check 7 would pass without running
+            print(f"ERROR: no overlay for --state {state!r}. Known: "
+                  f"{', '.join(k for k in overlay if not k.startswith('_')) or 'none (state-overlay.json missing)'}.")
+            sys.exit(2)
+        state = key
     any_block = False
     any_unreadable = False
     for p in args:
