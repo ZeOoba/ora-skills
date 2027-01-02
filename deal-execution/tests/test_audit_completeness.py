@@ -598,5 +598,83 @@ class TestCli(_Base):
         self.assertTrue("no such file" in err, "missing-file error message missing")
 
 
+# --------------------------------------------------------------------------- bracketed fields
+class TestBracketedFields(_Base):
+    """A bracketed field name is an open blank. Only [TBD]-style words used to be caught."""
+    FIELDS = ("[PURCHASE PRICE]", "[SELLER NAME]", "[insert date]", "[Insert legal description]", "[\u25cf]",
+              "[\u2022]", "[SELLER\u2019S ENTITY, LLC]", "[CITY, STATE]", "[DATE]", "[date]", "[Purchase Price]",
+              "[Name of Title Company]", "[TO BE DETERMINED]", "[to be provided by Seller]", "[$AMOUNT]",
+              "[LEGAL DESCRIPTION TO COME]", "[DRAFT SELLER NAME]", "[SIGNATURE DATE]", "[NO. OF DAYS]", "[___]",
+              "[Escrow Agent]", "[Earnest Money]", "[Parcel ID]", "[Closing Date, 2026]", "[SF]", "[$X]",
+              "[NTD: confirm price]", "[FORM OF PAYMENT]", "[PURCHASE\u00a0PRICE]")
+    LABELS = ("[SIGNATURE PAGE FOLLOWS]", "[Signature page follows]", "[SIGNATURES ON FOLLOWING PAGE]", "[DRAFT]",
+              "[DRAFT 12-31-2026]", "[INTENTIONALLY OMITTED]", "[Intentionally deleted]", "[RESERVED]",
+              "[REMAINDER OF PAGE INTENTIONALLY LEFT BLANK]", "[SEAL]", "[EXECUTION VERSION]", "[CONFIDENTIAL]",
+              "[EXHIBITS FOLLOW]", "[EXHIBIT A]", "[NOTARY ACKNOWLEDGMENT FOLLOWS]", "[sic]", "[X]",
+              "[SELLER'S SIGNATURE PAGE TO PURCHASE AND SALE AGREEMENT]", "[COUNTERPART SIGNATURE PAGE]",
+              "[THE REMAINDER OF THIS PAGE IS INTENTIONALLY LEFT BLANK]", "[REMAINDER OF PAGE LEFT INTENTIONALLY BLANK]",
+              "[REMAINDER OF PAGE INTENTIONALLY LEFT BLANK; SIGNATURES FOLLOW]", "[SIGNATURES TO FOLLOW]",
+              "[REMAINDER OF PAGE INTENTIONALLY LEFT BLANK - SIGNATURE PAGE FOLLOWS]", "[THIS SPACE INTENTIONALLY LEFT BLANK]",
+              "[SIGNATURES CONTINUE ON FOLLOWING PAGE]", "[L.S.]", "[SEE ATTACHED]", "[the Seller]", "[or Purchaser]",
+              "[including the closing date]", "[THIS PAGE INTENTIONALLY LEFT BLANK.]", "[SIGNATURE PAGE - SELLER]", "[OMITTED]",
+              "[DELETED]", "[NOT USED]", "[N/A]", "[REDACTED]", "[END OF PAGE]", "[NOTARY STAMP]", "[COMPANY SEAL]", "[NOTARY BLOCK]",
+              "[NOT APPLICABLE]", "[TEXT CONTINUES ON NEXT PAGE]", "[LEGAL DESCRIPTION ATTACHED]", "[ATTACHED]",
+              "[SPACE BELOW FOR RECORDER'S USE]", "[of such date]", "[with the Title Company]",
+              "[Delaware limited liability company]")
+
+    def test_an_unfilled_field_in_the_body_blocks(self):
+        for f in self.FIELDS:
+            with self.subTest(f):
+                r = self.audit(BODY_CLEAN + [P("4. Term. The term here is {} as agreed.".format(f))] + SIG + EXHIBIT_A_OK)
+                self.assertEqual(len(r["body_blanks"]), 1)
+                self.assertTrue(r["blocking"])
+
+    def test_document_labels_do_not_block(self):
+        for f in self.LABELS:
+            with self.subTest(f):
+                r = self.audit(BODY_CLEAN + [P(f)] + SIG + EXHIBIT_A_OK)
+                self.assertEqual(r["body_blanks"], [])
+                self.assertFalse(r["blocking"])
+
+    def test_a_label_does_not_hide_a_field_beside_it(self):
+        r = self.audit(BODY_CLEAN + [P("[DRAFT] The price is [PURCHASE PRICE].")] + SIG + EXHIBIT_A_OK)
+        self.assertTrue(r["blocking"])
+
+    def test_an_unfilled_field_in_an_exhibit_blocks(self):
+        r = self.audit(BODY_CLEAN + SIG + [P("EXHIBIT A"), P("(Legal Description)"), P(LOREM), P("Lot [LOT NUMBER] of the plat.")])
+        self.assertTrue(r["blocking"])
+
+    def test_an_unfilled_knowledge_party_is_reported(self):
+        for name in ("[NAME, TITLE]", "[insert name]", "[\u25cf]", "________"):
+            with self.subTest(name):
+                r = self.audit(BODY_CLEAN[:3] + [P('3. Knowledge. "To Seller\'s knowledge" shall mean the actual '
+                                                  "knowledge of {}.".format(name))] + SIG + EXHIBIT_A_OK)
+                self.assertTrue(r["knowledge_party"]["unfilled"])
+
+
+class TestUnreadableDocument(_Base):
+    def test_a_document_with_no_text_is_an_error_not_a_pass(self):
+        for name, blocks in (("empty", []), ("blank", [P(""), P(" ")]), ("title only", [P("PURCHASE AND SALE AGREEMENT")])):
+            with self.subTest(name):
+                rc, _, err = self.run_main(self.doc(blocks))
+                self.assertEqual(rc, 3)
+                self.assertIn("UNREADABLE", err)
+
+    def test_a_damaged_file_is_an_error_not_a_finding(self):
+        path = self.doc(BODY_CLEAN + SIG + EXHIBIT_A_OK)
+        data = bytearray(Path(path).read_bytes())
+        at = data.index(b"word/document.xml") + len(b"word/document.xml") + 20
+        data[at:at + 40] = b"\xff" * 40
+        Path(path).write_bytes(data)
+        self.assertEqual(self.run_main(path)[0], 3)
+
+    def test_a_scan_with_a_typed_stamp_is_still_unreadable(self):
+        scan = ['<w:p><w:r><w:drawing><a:blip xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"/>'
+                "</w:drawing></w:r></w:p>"]
+        rc, _, err = self.run_main(self.doc([P("PURCHASE AND SALE AGREEMENT " + LOREM + LOREM)] + scan))
+        self.assertEqual(rc, 3)
+        self.assertIn("UNREADABLE", err)
+
+
 if __name__ == "__main__":
     unittest.main()

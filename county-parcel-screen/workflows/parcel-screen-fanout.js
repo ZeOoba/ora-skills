@@ -18,6 +18,8 @@ export const meta = {
 //   args may also be a bare string[] of counties.
 //   Optional args.pipelineGuard = { deals:[{name,address}], counterparties:[...] }
 //     supplies the exclusion list directly and SKIPS the Phase-0 Notion fetch.
+//   Optional args.allowEmptyPipeline = true: only when the pipeline really has no deals. Otherwise an
+//     empty or unreadable deal list STOPS the run (2027-01-01); it used to return an unscreened list.
 //   args.neverCallNames (string[]) = the counterparty FLOOR — REQUIRED. Load it
 //     before invoking from the CANONICAL ABSOLUTE PATH (2026-09-18; this tracked
 //     file deliberately carries no deal counterparty names, 2026-06-11):
@@ -60,7 +62,7 @@ if (!counties.length) {
   throw new Error('Provide args.counties (string[]) or JSON string. Received args=' + JSON.stringify(args))
 }
 
-// ---- pipeline-conflict matcher (pure; mirrored in test-pipeline-match.mjs) ----
+// ---- never-call floor ----
 // Never-call floor is SUPPLIED via args.neverCallNames. The invoking session loads it
 // from the CANONICAL ABSOLUTE PATH (counterparty names never live in this tracked file;
 // externalized 2026-06-11):
@@ -93,44 +95,188 @@ if (cfg.neverCallNames.length <= 2
 }
 const NEVER_CALL_NAMES = cfg.neverCallNames
 
+// >>> matcher (pure; the tests run this block from this file, so there is no second copy to keep in sync)
 function norm(s) {
   return String(s || '').toUpperCase().replace(/[^A-Z0-9 ]/g, ' ').replace(/\s+/g, ' ').trim()
 }
-function roadCore(addr) {
-  let s = norm(addr)
-  s = s.replace(/\b[A-Z]{2} \d{5}( \d{4})?\b.*$/, '') // cut at STATE ZIP tail
-  s = s.replace(/^\d+[A-Z]? /, '')                    // drop leading house number
-  s = s.replace(/\b\d{5}\b/g, ' ')                    // drop stray zips
-  s = s.replace(/\bSTREET\b/g, 'ST').replace(/\bROAD\b/g, 'RD').replace(/\bDRIVE\b/g, 'DR')
-    .replace(/\bAVENUE\b/g, 'AVE').replace(/\bPARKWAY\b/g, 'PKWY').replace(/\bBOULEVARD\b/g, 'BLVD')
-    .replace(/\bHIGHWAY\b/g, 'HWY')
-  s = s.replace(/\s+/g, ' ').trim()
-  // truncate at the street suffix / route-number so trailing city/county tokens don't break matching
-  const m = s.match(/^(.+?\b(?:ST|RD|DR|AVE|PKWY|BLVD|HWY|PIKE|CT|LN|CIR|WAY|TRL|TER|PL|SQ|LOOP|RUN|ROUTE \d+|SR \d+))\b/)
-  return (m ? m[1] : s).trim()
+const SUFFIX = { STREET: 'ST', ROAD: 'RD', DRIVE: 'DR', AVENUE: 'AVE', AV: 'AVE', PARKWAY: 'PKWY', BOULEVARD: 'BLVD',
+  HIGHWAY: 'HWY', COURT: 'CT', LANE: 'LN', CIRCLE: 'CIR', TRAIL: 'TRL', TERRACE: 'TER', PLACE: 'PL', SQUARE: 'SQ' }
+const DIRECTION = { NORTH: 'N', SOUTH: 'S', EAST: 'E', WEST: 'W', NORTHEAST: 'NE', NORTHWEST: 'NW', SOUTHEAST: 'SE', SOUTHWEST: 'SW' }
+const SPELLING = { SAINT: 'ST', MOUNT: 'MT', FORT: 'FT', FIRST: '1ST', SECOND: '2ND', THIRD: '3RD', FOURTH: '4TH', FIFTH: '5TH',
+  SIXTH: '6TH', SEVENTH: '7TH', EIGHTH: '8TH', NINTH: '9TH', TENTH: '10TH' }
+const DIRS = new Set(Object.values(DIRECTION))
+const SUFFIXES = new Set([...Object.values(SUFFIX), 'PIKE', 'WAY', 'LOOP', 'RUN'])
+const STATES = new Set(('AL AK AZ AR CA CO CT DE DC FL GA HI ID IL IN IA KS KY LA ME MD MA MI MN MS MO MT NE NV NH NJ NM NY NC ' +
+  'ND OH OK OR PA RI SC SD TN TX UT VT VA WA WV WI WY').split(' '))
+const HOUSE = '\\d+[A-Z]?(?![A-Z0-9])'
+
+// One street segment -> { nums, road, base, suffix, city }, or null when it names no road.
+// nums are [low, high] pairs; base is the road without direction or suffix.
+function parseSegment(seg) {
+  let s = String(seg || '').toUpperCase().replace(/[‐-―]/g, '-')
+    .replace(/(\d)\s+(?:TO|THROUGH|THRU)\s+(?=\d)/g, '$1-')
+    .replace(/#\s*\w+/g, ' ')
+    .replace(/\b(?:BLDG|BUILDING|UNIT|SUITE|STE|LOT|PARCEL)\.?\s*#?\s*\w+\s+(?=\d)/g, ' ') // "Bldg 3 100 Main St"
+  if (/^\s*\d+\s+(?:BUILDINGS|BLDGS|PROPERTIES|PARCELS|UNITS|LOTS|ACRES|SUITES)\b/.test(s)) return null
+  // a deal name can precede the address ("Sample Park - 100 Main St"): start at the first house number
+  const at = s.search(new RegExp('(?<![A-Z0-9])' + HOUSE + '[\\s\\-&/]*(?:AND\\s+)?(?:\\d|[A-Z])'))
+  const route = s.search(/\b(?:STATE|US|U\.S\.|COUNTY|SR|CR|ROUTE|RT|HWY|HIGHWAY|INTERSTATE)\b/)
+  if (at > 0 && !(route >= 0 && route < at)) s = s.slice(at)
+  const nums = []
+  const lead = s.match(new RegExp('^\\s*(' + HOUSE + '(?:\\s*(?:-|&|/|\\bAND\\b)\\s*' + HOUSE + ')*)\\s*'))
+  if (lead) {
+    for (const part of lead[1].split(/&|\/|\bAND\b/)) {
+      const ends = part.split('-').map((x) => parseInt(x, 10)).filter((n) => !Number.isNaN(n))
+      if (!ends.length) continue
+      // "100-10" is shorthand for 100-110 in some records; read only an increasing pair as a range
+      if (ends.length === 2 && ends[1] > ends[0]) nums.push([ends[0], ends[1]])
+      else ends.forEach((n) => nums.push([n, n]))
+    }
+    s = s.slice(lead[0].length)
+  }
+  s = norm(s).replace(/^(?:1 2|1 4|3 4) /, '').replace(/\b([NS]) ([EW])\b(?= \w)/g, '$1$2') // "100 1/2 Main St", "N.W. Main St"
+  s = s.replace(/\b(?:STATE ROUTE|STATE RTE?|STATE ROAD|STATE HIGHWAY|STATE HWY|ST RTE?|S R) (?=\d)/g, 'SR ')
+    .replace(/\b(?:U S|US) (?:ROUTE |RTE? |HIGHWAY |HWY )?(?=\d)/g, 'US ')
+    .replace(/\b(?:COUNTY ROAD|COUNTY RD|CO RD|C R) (?=\d)/g, 'CR ')
+    .replace(/\b(?:ROUTE|RTE?|HIGHWAY|HWY) (?=\d)/g, 'SR ')
+  s = s.replace(/\b[A-Z]{2} \d{5}( \d{4})?\b.*$/, '').replace(/\b\d{5}\b/g, ' ').replace(/\s+/g, ' ').trim()
+  let t = s.split(' ').filter(Boolean).map((w) => DIRECTION[w] || SPELLING[w] || w)
+  let road, rest
+  const num = t.findIndex((w, i) => ['SR', 'US', 'CR', 'INTERSTATE'].includes(w) && /^\d/.test(t[i + 1] || ''))
+  // the suffix is the LAST suffix word of an unbroken run ("PARK PLACE DR"), never the first word
+  let end = t.findIndex((w, i) => i > 0 && SUFFIXES.has(SUFFIX[w] || w))
+  // "N CIRCLE HILL ST": after a lone direction, a suffix word may be part of the name; take the later suffix
+  if (end === 1 && DIRS.has(t[0])) {
+    const later = t.findIndex((w, i) => i > 1 && i < 5 && SUFFIXES.has(SUFFIX[w] || w))
+    if (later > 0) end = later
+  }
+  while (end > 0 && SUFFIXES.has(SUFFIX[t[end + 1]] || t[end + 1])) end++
+  if (num >= 0 && (end < 0 || num < end)) { road = t.slice(num, num + 2); rest = t.slice(num + 2); end = -1 }
+  else if (end > 0) { road = t.slice(0, end + 1); rest = t.slice(end + 1) }
+  else { road = t; rest = [] }
+  if (!road.length || !/[A-Z0-9]/.test(road.join(''))) return null
+  const suffix = end > 0 ? SUFFIX[road[road.length - 1]] || road[road.length - 1] : ''
+  let core = suffix ? road.slice(0, -1) : road.slice()
+  const dirs = []
+  if (core.length > 1 && DIRS.has(core[0])) dirs.push(core.shift())
+  if (rest.length && DIRS.has(rest[0])) dirs.push(rest.shift())
+  return { nums, base: core.map((w) => SUFFIX[w] || w).join(' '), suffix, dir: dirs.join(' '), city: cityOf(rest.join(' ')), state: stateOf(seg) }
 }
-function contains(a, b, minLen) {
-  return a && b && b.length >= minLen && (a.includes(b) || b.includes(a))
+function stateOf(text) {
+  const m = norm(text).match(/(?:^| )([A-Z]{2})(?: \d{5}(?: \d{4})?)?$/)
+  if (!m || !STATES.has(m[1])) return ''
+  // "100 MAIN CT": Court, unless another street suffix or a zip shows that a city came before it
+  if (m[1] === 'CT' && !/\d{5}/.test(m[0]) && /\d/.test(text) &&
+      !norm(text).split(' ').slice(1, -1).some((w) => SUFFIXES.has(SUFFIX[w] || w))) return ''
+  return m[1]
+}
+// "100 Main St and 200 Oak Rd" is two addresses; "100 and 102 Main St" is one. A new address starts where a
+// connector is followed by a house number and the text before it already names something.
+function splitAddresses(text) {
+  const parts = []
+  for (const piece of String(text || '').split(new RegExp('\\s*(?:&|\\+|/|:|\\band\\b|\\s[-‐-―]\\s)\\s*(?=' + HOUSE + '[\\s&/,-]+\\S)', 'i'))) {
+    const prev = parts[parts.length - 1]
+    if (prev !== undefined && !/\d\s*[A-Z]{2,}|[A-Z]{3,}/i.test(prev)) parts[parts.length - 1] = prev + ' & ' + piece
+    else parts.push(piece)
+  }
+  return parts
+}
+function cityOf(text) {
+  return norm(text).replace(/\b(?:SUITE|STE|UNIT|BLDG|BUILDING|FLOOR|FL|LOT|APT) \w+/g, ' ')
+    .replace(/\b[A-Z]{2}(?: \d{5}(?: \d{4})?)?$/, ' ').replace(/\b\d+\b/g, ' ').replace(/\s+/g, ' ').trim()
+}
+// Every street address in a field. "100, 102 and 104 Main St; 5 Oak Rd, Anytown OH" -> three numbers on Main, one on Oak.
+function parseAddresses(text) {
+  const out = []
+  for (const block of String(text || '').split(/[;\n|]+/)) {
+    let pending = []
+    for (const seg of block.split(',').flatMap(splitAddresses)) {
+      if (new RegExp('^\\s*(?:AND\\s+)?' + HOUSE + '(?:\\s*-\\s*' + HOUSE + ')?\\s*$', 'i').test(seg) && !/^\s*\d{5}\s*$/.test(seg)) {
+        pending.push(seg.replace(/^\s*and\s+/i, '')); continue
+      }
+      const hasNumber = new RegExp('(?<![A-Z0-9])' + HOUSE + '\\s*[\\s&/-]\\s*\\S', 'i').test(seg)
+      const p = parseSegment(seg.replace(/^\s*and\s+/i, ''))
+      const isStreet = p && (p.nums.length || p.suffix || /^(?:SR|US|CR|INTERSTATE) \d/.test(p.base))
+      if (isStreet && (!out.length || p.nums.length || !out[out.length - 1].block || out[out.length - 1].block !== block)) {
+        for (const x of pending) p.nums.push(...(parseSegment(x + ' X ST') || { nums: [] }).nums)
+        pending = []
+        out.push({ ...p, block })
+      } else if (out.length && out[out.length - 1].block === block && !out[out.length - 1].city && !hasNumber) {
+        out[out.length - 1].city = cityOf(seg)
+      }
+      if (out.length && out[out.length - 1].block === block && !out[out.length - 1].state) out[out.length - 1].state = stateOf(seg)
+    }
+  }
+  const last = [...out].reverse().find((p) => p.city)
+  const lastState = [...out].reverse().find((p) => p.state)
+  return out.map((p) => ({ ...p, city: p.city || (last ? last.city : ''), state: p.state || (lastState ? lastState.state : '') }))
+}
+function sameNumber(a, b) {
+  return a.nums.some(([lo, hi]) => b.nums.some(([l, h]) => lo <= h && l <= hi))
+}
+// Sure enough to drop: the same number, or one inside a short range on the same side of the street. A number
+// inside a long range, or on the other side, may be somebody else's building.
+function sureNumber(a, b) {
+  return a.nums.some(([lo, hi]) => b.nums.some(([l, h]) => {
+    if (lo === l || hi === h) return true
+    const [out1, out2, in1] = h - l >= hi - lo ? [l, h, lo] : [lo, hi, l]
+    return in1 >= out1 && in1 <= out2 && out2 - out1 <= 40 && in1 % 2 === out1 % 2
+  }))
+}
+// 'exact-address' needs the same house number, road, direction and suffix, and no conflicting city.
+// Anything close is 'road-review': it stays on the list, flagged, because a wrong hard drop is invisible.
+function compareAddress(a, b) {
+  if (!a.base || a.base !== b.base) {
+    const [short, long] = a.base.length < b.base.length ? [a, b] : [b, a]
+    // a road with no suffix can carry the city with it ("BROADWAY ANYTOWN")
+    if (a.suffix && b.suffix || !short.base || !(long.base + ' ').startsWith(short.base + ' ')) return null
+    return sameNumber(a, b) ? 'road-review' : null
+  }
+  const cityConflict = (a.city && b.city && a.city !== b.city) || (a.state && b.state && a.state !== b.state)
+  const sameRoad = a.suffix === b.suffix && a.dir === b.dir
+  if (sameNumber(a, b)) return sameRoad && !cityConflict && sureNumber(a, b) ? 'exact-address' : 'road-review'
+  return a.suffix === b.suffix && !cityConflict ? 'road-review' : null
+}
+function dealAddresses(d) {
+  return [...parseAddresses(d.address), ...parseAddresses(d.name).filter((p) => p.nums.length)]
+}
+// Backstop for a field the parser misreads: when one address contains the other word for word, or the deal text
+// holds the candidate's house number and road name, the candidate is flagged, never called unflagged.
+function looksAlike(siteAddress, site, d) {
+  const deal = ' ' + norm(d.address) + ' ', own = ' ' + norm(siteAddress) + ' '
+  if (deal.trim().length >= 8 && own.trim().length >= 8 && (deal.includes(own) || own.includes(deal))) return true
+  const words = new Set(norm((d.address || '') + ' ' + (d.name || '')).split(' ').map((w) => DIRECTION[w] || SPELLING[w] || SUFFIX[w] || w))
+  for (const w of [...words]) if (/^\d+[A-Z]$/.test(w)) words.add(w.slice(0, -1))
+  return site.some((q) => q.base.length >= 3 && q.nums.some(([lo, hi]) => words.has(String(lo)) || words.has(String(hi))) &&
+    q.base.split(' ').every((w) => words.has(w)))
 }
 // returns 'counterparty' | 'exact-address' | 'road-review' | null
 function pipelineMatch(c, guard) {
   const owner = norm(c.owner)
   if ((guard.counterparties || []).some((n) => n && owner.includes(norm(n)) && norm(n).length >= 3)) return 'counterparty'
-  const addrN = norm(c.siteAddress), addrR = roadCore(c.siteAddress)
+  const site = parseAddresses(c.siteAddress)
+  let found = null
   for (const d of (guard.deals || [])) {
-    if (contains(addrN, norm(d.address), 12)) return 'exact-address'
+    for (const p of dealAddresses(d)) {
+      for (const q of site) {
+        const m = compareAddress(q, p)
+        if (m === 'exact-address') return m
+        found = found || m
+      }
+    }
+    if (!found && looksAlike(c.siteAddress, site, d)) found = 'road-review'
   }
-  for (const d of (guard.deals || [])) {
-    if (contains(addrR, roadCore(d.address), 10)) return 'road-review'
-  }
-  return null
+  return found
 }
+// <<< matcher
 
 // ---- Phase 0: pipeline guard (fetch live, or take it from args) ----
+// Awaited before any county work: without the live deal list no call list may be produced, so a failed
+// fetch STOPS the run here instead of ranking owners against an empty list.
 phase('Pipeline Guard')
-const guardPromise = cfg.pipelineGuard
-  ? Promise.resolve(cfg.pipelineGuard)
-  : agent(
+const rawGuard = cfg.pipelineGuard
+  ? cfg.pipelineGuard
+  : await agent(
     `Fetch the ORA Acquisition Pipeline Tracker from Notion (database ${PIPELINE_DB}, data source bcfe4a03-7e61-4ac1-a0bb-c44174fa138b). ` +
     `Use the Notion MCP (search ToolSearch for "notion fetch"/"notion search"). Return EVERY deal row's Deal Name + Address field across ALL stages (sourcing, under contract, dead — all of them), and any seller / counterparty entity or family surnames ORA must never cold-call that appear in the deals or their notes. ` +
     `This list excludes/flags parcels already in ORA's pipeline from an off-market call list — completeness matters more than precision.`,
@@ -153,7 +299,23 @@ const guardPromise = cfg.pipelineGuard
         },
       },
     },
-  )
+  ).catch((e) => { log(`pipeline guard fetch failed: ${e.message}`); return null })
+if (!rawGuard || !Array.isArray(rawGuard.deals)) {
+  throw new Error('STOP: the live pipeline deal list did not load, so no call list may be produced. ' +
+    'Re-run, or pass args.pipelineGuard = { deals: [{ name, address }], counterparties: [...] }.')
+}
+const guard = {
+  deals: rawGuard.deals.filter(Boolean),
+  counterparties: [...new Set([...NEVER_CALL_NAMES, ...(rawGuard.counterparties || [])])],
+}
+// A deal with no readable street address cannot be matched, so it is reported by name.
+const unmatchable = guard.deals.filter((d) => !dealAddresses(d).length)
+if (unmatchable.length === guard.deals.length && !(cfg.allowEmptyPipeline === true && !guard.deals.length)) {
+  throw new Error(`STOP: the pipeline deal list has no usable address (${guard.deals.length} deals), so no call ` +
+    'list may be produced. If the pipeline really is empty, pass args.allowEmptyPipeline = true.')
+}
+log(`pipeline guard (${cfg.pipelineGuard ? 'from args' : 'phase-0 fetch'}): ${guard.deals.length} deals ` +
+  `(${unmatchable.length} without a usable address) · ${guard.counterparties.length} counterparties`)
 
 const CANDIDATE_SCHEMA = {
   type: 'object',
@@ -211,16 +373,15 @@ const perCounty = await pipeline(
   ),
   // Stage 2 — verify this county's finalists, each in its own agent (no barrier vs other counties)
   (scored, county) => {
-    if (!scored || !Array.isArray(scored.candidates) || !scored.candidates.length) {
-      return { county, factor: scored && scored.factor, caveats: scored && scored.caveats, finalists: [] }
-    }
+    if (!scored || !Array.isArray(scored.candidates)) return null // reported in countiesFailed
+    if (!scored.candidates.length) return { county, factor: scored.factor, caveats: scored.caveats, finalists: [] }
     return parallel(scored.candidates.map((c) => () =>
       agent(
         `Verify this off-market industrial acquisition candidate before anyone calls (skill step 8): ${JSON.stringify(c)}.\n` +
         `Do an occupant web check (flag auto-use / policy-blocked tenancy), an archived/delisted listing check (motivated-seller signal), and identify the entity principal via the state SOS. Attach a one-line pre-mortem: the single most likely reason this fails ORA underwriting.\n` +
         `Finalist loan-maturity check (skill v1.5 step 8): look up the most recent recorded mortgage on the county recorder's public index for THIS parcel only (honor robots.txt and terms; if the recorder bars scripted access, report "recorder not browsable" — never work around it). Estimate maturity as recording date + 5/7/10 years [est]; set maturityWindow and saleLeasebackCandidate per the schema.`,
         { label: `verify:${county}:${c.parcelId || c.owner}`, phase: 'Verify Finalists', schema: VERDICT_SCHEMA },
-      ).then((v) => ({ ...c, county, verification: v })),
+      ).catch(() => null).then((v) => ({ ...c, county, verification: v || null })),
     )).then((verified) => ({
       county, factor: scored.factor, caveats: scored.caveats, finalists: verified.filter(Boolean),
     }))
@@ -228,19 +389,13 @@ const perCounty = await pipeline(
 )
 
 phase('Merge & Rank')
-const rawGuard = (await guardPromise) || {}
-const guard = {
-  deals: rawGuard.deals || [],
-  counterparties: [...new Set([...NEVER_CALL_NAMES, ...(rawGuard.counterparties || [])])],
-}
-log(`pipeline guard (${cfg.pipelineGuard ? 'from args' : 'phase-0 fetch'}): ${guard.deals.length} deals · ${guard.counterparties.length} counterparties`)
-
 // v1.5: MATURITY-WINDOW finalists sit after delinquent entity owners, before sellers-in-motion.
 const callOrder = { estate: 0, 'delinquent-entity': 1, 'maturity-window': 2, 'seller-in-motion': 3, absentee: 4, 'long-hold': 5 }
 const effectiveBucket = (c) =>
   c.verification && c.verification.maturityWindow && !['estate', 'delinquent-entity'].includes(c.callBucket)
     ? 'maturity-window'
     : c.callBucket
+const countiesFailed = counties.filter((c, i) => !perCounty[i])
 const all = perCounty.filter(Boolean).flatMap((r) => r.finalists || [])
 const tagged = all.map((c) => ({ ...c, pipelineMatch: pipelineMatch(c, guard) }))
 
@@ -249,8 +404,11 @@ const isHardDrop = (c) =>
   c.pipelineMatch === 'counterparty' ||
   (c.verification && c.verification.disqualified)
 
+// Skill step 8: nobody is called before the finalist check, so one whose check failed is listed apart.
+const verificationFailed = tagged.filter((c) => !isHardDrop(c) && !c.verification)
+
 const ranked = tagged
-  .filter((c) => !isHardDrop(c))
+  .filter((c) => !isHardDrop(c) && c.verification)
   .map((c) => c.pipelineMatch === 'road-review'
     ? { ...c, pipelineConflict: 'ROAD-REVIEW — same street as a live ORA pipeline deal; confirm it is NOT the same asset/seller before any call' }
     : c)
@@ -260,7 +418,9 @@ const ranked = tagged
   )
 
 log(`${counties.length} counties → ${all.length} finalists → ${ranked.length} callable ` +
-  `(dropped ${tagged.filter(isHardDrop).length}; ${ranked.filter((c) => c.pipelineConflict).length} flagged road-review)`)
+  `(dropped ${tagged.filter(isHardDrop).length}; ${ranked.filter((c) => c.pipelineConflict).length} flagged road-review; ` +
+  `${verificationFailed.length} not verified)` +
+  (countiesFailed.length ? ` · COUNTIES FAILED: ${countiesFailed.join(', ')}` : ''))
 
 return {
   market,
@@ -268,8 +428,11 @@ return {
   generated: 'parcel-screen-fanout v2',
   guardSource: cfg.pipelineGuard ? 'args' : 'phase-0 notion fetch',
   pipelineDealsLoaded: guard.deals.length,
+  pipelineDealsNotMatchable: unmatchable.map((d) => d.name || d.address || '(blank row)'),
+  countiesFailed,
   calibration: perCounty.filter(Boolean).map((r) => ({ county: r.county, factor: r.factor, caveats: r.caveats })),
   rankedCallList: ranked,
+  verificationFailed: verificationFailed.map((c) => ({ ...c, note: 'NOT VERIFIED: the finalist check failed; do not call until it is re-run' })),
   pipelineFlaggedForReview: ranked.filter((c) => c.pipelineConflict)
     .map((c) => ({ owner: c.owner, siteAddress: c.siteAddress, note: c.pipelineConflict })),
   pipelineExcluded: tagged.filter((c) => c.pipelineMatch === 'exact-address' || c.pipelineMatch === 'counterparty')

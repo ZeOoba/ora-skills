@@ -53,6 +53,7 @@ separate registries and are never merged.
 """
 
 import argparse
+import collections
 import glob
 import json
 import os
@@ -69,7 +70,15 @@ SEV_ORDER = {"BLOCK": 0, "HIGH": 1, "MED": 2, "LOW": 3}
 # ---------------------------------------------------------------- extraction
 
 
+# Text a tracked change strikes or moves away. It is not in the document once the changes are accepted,
+# so a check that read it could pass on a clause that was deleted. A self-closing <w:del/> only marks a
+# paragraph break and has no content, so it must not open a span.
+_ATTRS = r"""(?=[\s>])(?:[^>"']|"[^"]*"|'[^']*')*(?<!/)>"""  # a quoted value may hold ">"
+_STRUCK = re.compile(rf"<w:(del|moveFrom){_ATTRS}.*?</w:\1>|<w:delText{_ATTRS}.*?</w:delText>", re.S)
+
+
 def _strip_xml(x):
+    x = _STRUCK.sub("", x)
     x = re.sub(r"</w:p>", "\n", x)
     x = re.sub(r"<w:tab/>", "\t", x)
     x = re.sub(r"<[^>]+>", "", x)
@@ -215,6 +224,63 @@ def quote(ctx, pattern, width=90):
     return '"' + ctx["t"][s:s + width].strip() + '..."'
 
 
+_SENTENCE_BREAK = re.compile(
+    "".join(rf"(?<!\b{a}\.)" for a in ("Inc", "Co", "Corp", "Ltd", "No", "Sec", "Art", r"U\.S"))
+    + r"(?<=[.;])\s+(?=[\"'(]*[A-Z0-9])")
+
+
+def sentences(ctx):
+    """The normalized text as sentences. A clause that qualifies a right has to be read in the sentence
+    that states the right: the same words elsewhere in the document are about something else."""
+    return _SENTENCE_BREAK.split(ctx["t"])
+
+
+# One unfilled-field pattern for every scanner. Each used to carry its own copy, and two of the copies
+# missed a comma, a period and an apostrophe.
+UNFILLED_TOKEN = r"\[[A-Z][A-Z0-9 _/,.'&-]{2,40}\]"
+
+
+def unfilled_tokens(ctx):
+    """Unfilled [TOKEN] fields in the body, headers and footers (both print on every page)."""
+    return re.findall(UNFILLED_TOKEN, "\n".join((ctx["t"], header_footer_text(ctx["meta"]))))
+
+
+_UNITS = ("one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen "
+          "seventeen eighteen nineteen").split()
+_TENS = "twenty thirty forty fifty sixty seventy eighty ninety".split()
+_WORD_VALUE = {**{w: i for i, w in enumerate(_UNITS, 1)}, **{w: 10 * i for i, w in enumerate(_TENS, 2)}}
+_WORD = "(?:" + "|".join([*_UNITS, *_TENS, "hundred", "thousand"]) + ")"
+_PERIOD = re.compile(
+    rf"(?:\b(?P<words>{_WORD}(?:(?:[ -]|\s+and\s+){_WORD}){{0,7}})[\s-]*(?:\(\s*(?P<digits>\d{{1,4}})\s*\))?"
+    rf"|(?<![\d.,$])(?P<num>\d{{1,3}}(?:,\d{{3}})+|\d{{1,4}}(?:\.\d+)?)\s*(?:\(\s*[a-z -]{{1,40}}\))?)"
+    r"[\s-]*(?:or (?:more|less|fewer)\s+)?(?:(?:full|consecutive|calendar|business|banking|working)\s+){0,3}"
+    r"(?P<unit>hour|day|week|month|year)s?\b", re.I)
+_LOWER_END = re.compile(rf"\b(?P<w>{_WORD})\s+(?:or|to)\s+$|\b(?:within|for|of|next|between)\s+(?P<d>\d{{1,4}})\s*(?:or|to|-)\s*$", re.I)
+_UNIT_DAYS = {"hour": 1 / 24, "day": 1, "week": 7, "month": 30, "year": 365}
+Period = collections.namedtuple("Period", "days start end")
+
+
+def periods(text):
+    """Every stated length of time in `text`, in days, whether written in digits or words."""
+    out = []
+    for m in _PERIOD.finditer(text):
+        n = None
+        if m["words"]:
+            n = total = 0
+            for w in re.findall(r"[a-z]+", m["words"].lower()):
+                if w == "thousand":
+                    total, n = total + max(n, 1) * 1000, 0
+                else:
+                    n = max(n, 1) * 100 if w == "hundred" else n + _WORD_VALUE.get(w, 0)
+            n += total
+        low = _LOWER_END.search(text, max(0, m.start() - 20), m.start())  # "one or two years": the shorter one
+        low = (_WORD_VALUE.get(low["w"].lower()) if low["w"] else int(low["d"])) if low else None
+        given = [v for v in (n, low, *(float(d.replace(",", "")) for d in (m["digits"], m["num"]) if d)) if v]
+        if given:  # words and digits that disagree: the shorter one is the risk
+            out.append(Period(min(given) * _UNIT_DAYS[m["unit"].lower()], m.start(), m.end()))
+    return out
+
+
 # ------------------------------------------------------------ check registry
 
 def new_registry():
@@ -245,16 +311,11 @@ def bool_check(cid, sev, title, test, pos=None):
 
 
 def unfilled_token_check(cid="TOK", sev="BLOCK", title="Unfilled template tokens remain",
-                          pos=None, pattern=r"\[[A-Z][A-Z0-9 _/,.'&-]{2,40}\]",
+                          pos=None, pattern=UNFILLED_TOKEN,
                           template_marker="_TEMPLATE"):
-    """Shared token-gate check. pma-qc's P5, listing-agreement-qc's L9, and
-    lease-form-qc's T1 are all this same rule — but as of 2026-08-17 none of
-    the three actually call this helper; each is still a locally hand-written
-    check (pma_qc.py's _p5, listing_qc.py's _l9, lease_qc.py's _t1) that
-    duplicates the pattern rather than sharing this implementation of it. T1
-    also reads footer text, and P5 and L9 read headers and footers through
-    header_footer_text(). This helper reads only ctx["raw"], the body, so it
-    would need the same before any of them could use it.
+    """Shared token-gate check, body only. pma-qc's P5 and listing-agreement-qc's L9 call
+    unfilled_tokens() above, which also reads headers and footers; lease-form-qc's T1 has its own
+    wider patterns.
     Register it into a tool's own registry with:
         CHECKS.append(unfilled_token_check())
     or, to keep the tool's existing check ID/title, pass those explicitly."""

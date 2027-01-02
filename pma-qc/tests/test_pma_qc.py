@@ -94,6 +94,68 @@ class PmaQcTests(unittest.TestCase):
                 f.write_text(body + f"The Owner is {token} here.", encoding="utf-8")
                 self.assertIn("P5", failed_ids(run(f)), token)
 
+    FILL = "The Manager shall manage the property for the Owner under this Agreement. " * 20
+
+    def ids_for(self, text):
+        with tempfile.TemporaryDirectory() as d:
+            f = Path(d) / "agreement.txt"
+            f.write_text(text + "\n" + self.FILL, encoding="utf-8")
+            return failed_ids(run(f))
+
+    def test_token_with_punctuation_blocks(self):
+        for token in ("[CITY, STATE]", "[OWNER'S NAME]", "[OWNER\u2019S NAME]", "[OWNER ENTITY, LLC]", "[NO. OF UNITS]"):
+            self.assertIn("P5", self.ids_for(f"The Owner is {token} here."), token)
+
+    SUE = "Agent may institute and prosecute actions and settle, compromise, and release such actions. "
+
+    def test_settlement_authority_needs_its_own_approval(self):
+        for extra in ("", "Agent shall not replace a roof without Owner's prior written approval.",
+                      "Agent shall not incur any expense or hire staff without Owner's prior written approval.",
+                      "Agent shall not institute any suit without Owner's prior written approval.",
+                      "Owner shall select counsel."):
+            self.assertIn("P6", self.ids_for(self.SUE + extra), extra)
+
+    def test_settlement_authority_with_approval_passes(self):
+        for extra in ("Agent shall not commence, settle, compromise or release any action without Owner's prior written approval.",
+                      "No settlement or release binds Owner without Owner's prior written approval."):
+            self.assertNotIn("P6", self.ids_for(self.SUE + extra), extra)
+        self.assertNotIn("P6", self.ids_for(
+            "Agent may sue for in the name of the Owner and recover rents. Agent shall not institute any suit "
+            "without Owner's prior written approval."))
+
+    def test_an_approval_on_another_subject_does_not_clear(self):
+        for extra in ("Agent shall not release any security deposit without Owner's prior written approval.",
+                      "Agent may settle, compromise, and release such actions without Owner's prior written approval."):
+            self.assertIn("P6", self.ids_for(self.SUE + extra), extra)
+        self.assertNotIn("P6", self.ids_for(
+            self.SUE + "Agent shall take none of the foregoing actions without Owner's prior written approval."))
+        self.assertNotIn("P6", self.ids_for("Agent may institute and prosecute actions for rent. Agent shall not file any "
+                                            "eviction without Owner's prior written approval."))
+        binds = "This Agreement binds the successors and assigns of the Agent. "
+        for extra in ("Personnel assigned to the Property shall not be changed without Owner's prior written consent.",
+                      "Agent may assign this Agreement without Owner's prior written consent.",
+                      "Agent shall not assign staff to the Property without Owner's prior written consent."):
+            self.assertIn("P15", self.ids_for(binds + extra), extra)
+        self.assertNotIn("P15", self.ids_for(
+            binds + "Agent shall not transfer this Agreement without Owner's prior written consent."))
+
+    def test_second_review_cases(self):
+        binds = "This Agreement binds the successors and assigns of the Agent. "
+        for extra in ("keys to tenants", "leases", "additional staff to the Property"):
+            self.assertIn("P15", self.ids_for(f"{binds}Agent shall not assign {extra}."), extra)
+        for extra in ("or transfer this Agreement", "its rights under this Agreement", "without consent"):
+            self.assertNotIn("P15", self.ids_for(f"{binds}Agent shall not assign {extra}."), extra)
+        self.assertNotIn("P6", self.ids_for(
+            self.SUE + "Agent may not exercise this authority without Owner's prior written approval."))
+
+    def test_assignment_needs_its_own_consent(self):
+        binds = "This Agreement binds the successors and assigns of the Agent. "
+        self.assertIn("P15", self.ids_for(binds + "Agent shall not paint without Owner's prior written consent."))
+        self.assertIn("P15", self.ids_for(
+            "This Agreement binds the successors and assigns of the Agent and no sign is hung without Owner's prior written consent."))
+        self.assertNotIn("P15", self.ids_for(binds + "No assignment is valid without Owner's prior written consent."))
+        self.assertNotIn("P15", self.ids_for(binds + "Agent may not assign this Agreement."))
+
     def test_missing_file_is_an_error_not_clean(self):
         self.assertEqual(run(HERE / "does_not_exist.txt").returncode, 2)
 

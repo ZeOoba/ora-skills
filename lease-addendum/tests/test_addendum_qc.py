@@ -593,6 +593,118 @@ class TestPartyConsentUsesParsedName(TempDirCase):
         self.assertFalse(new["4"], "both released parties having their own signature block must clear")
 
 
+class TestPriorTenantConsent(TempDirCase):
+    """Check 4 read only "Tenant shall be X d/b/a". The skill's own builder writes "Prior Tenant", so a
+    substitution drafted here passed with no outgoing-party signature."""
+    SUB = ("Incoming Co LLC is substituted as the sole \u201cTenant\u201d under the Lease. Old Co LLC (collectively, "
+           "\u201cPrior Tenant\u201d) are released from the obligations of Tenant.")
+    SIGS = ["LANDLORD:", "Sample Landlord LLC", "By:\t__________ (Seal)", "TENANT:", "Incoming Co LLC", "By:\t__________ (Seal)"]
+    PRIOR = ["PRIOR TENANT:", "Old Co LLC", "By:\t__________ (Seal)"]
+
+    def fires(self, paras):
+        return _new_verdicts(make_docx(self.tmp / "s.docx", paras), m3b=True)["4"]
+
+    def test_prior_tenant_without_a_signature_block_blocks(self):
+        self.assertTrue(self.fires([self.SUB, *self.SIGS]))
+        self.assertTrue(self.fires([self.SUB, "Prior Tenant: 1 Sample Road, Columbus, Ohio", *self.SIGS]))
+        self.assertTrue(self.fires([self.SUB, "Prior Tenant consents to this release.", *self.SIGS]))
+
+    def test_prior_tenant_with_a_signature_block_passes(self):
+        self.assertFalse(self.fires([self.SUB, *self.SIGS, *self.PRIOR]))
+
+    def test_every_released_party_must_be_in_the_block(self):
+        two = self.SUB.replace("Old Co LLC", "Old Co LLC and Second Co Inc.")
+        self.assertTrue(self.fires([two, *self.SIGS, *self.PRIOR]))
+        self.assertFalse(self.fires([two, *self.SIGS, "PRIOR TENANT:", "Old Co LLC and Second Co Inc.", "By:\t__________"]))
+
+    def test_other_ways_to_name_the_outgoing_party(self):
+        for text in ("WHEREAS, Landlord and Old Co LLC (\u201cOriginal Tenant\u201d) entered into the Lease.",
+                     "Old Co LLC, an Ohio limited liability company (\u201cPrior Tenant\u201d) is released.",
+                     "This Addendum is made by and among Sample Landlord LLC (\u201cLandlord\u201d), Old Co LLC "
+                     "(\u201cPrior Tenant\u201d), and Incoming Co LLC (\u201cTenant\u201d).",
+                     "As of the Substitution Date, Old Co LLC (\u201cPrior Tenant\u201d) is released.",
+                     "Old Co LLC (\u201cExisting Tenant\u201d) is released.",
+                     "Old Co LLC (\u201cAssignor\u201d) assigns the Lease to Incoming Co LLC (\u201cAssignee\u201d)."):
+            with self.subTest(text):
+                role = text.split("Old Co LLC")[1].split("\u201c")[1].split("\u201d")[0].upper()
+                self.assertTrue(self.fires([text, *self.SIGS]))
+                self.assertFalse(self.fires([text, *self.SIGS, role + ":", *self.PRIOR[1:]]))
+
+    def test_each_released_party_may_have_its_own_block(self):
+        two = self.SUB.replace("Old Co LLC", "Old Co LLC and Second Co Inc.")
+        second = ["PRIOR TENANT:", "Second Co Inc.", "By:\t__________"]
+        self.assertFalse(self.fires([two, *self.SIGS, *self.PRIOR, *second]))
+
+    def test_names_written_another_way_in_the_block(self):
+        for text, block in (("Incoming Co LLC is sole Tenant under the Lease. Jane Sample (collectively, \u201cPrior Tenant\u201d) is released.", "Jane Sample"),
+                            ("SAMPLE SUPPLY CORP. (\u201cPrior Tenant\u201d) is released.", "Sample Supply Corp."),
+                            ("Old Co, LLC (\u201cPrior Tenant\u201d) is released.", "Old Co LLC"),
+                            ("Old Co L.L.C. (\u201cPrior Tenant\u201d) is released.", "Old Co LLC"),
+                            ("This is among Sample Landlord LLC, Old Co LLC (\u201cPrior Tenant\u201d).", "Old Co LLC")):
+            with self.subTest(text):
+                self.assertTrue(self.fires([text, *self.SIGS]))
+                self.assertFalse(self.fires([text, *self.SIGS, "PRIOR TENANT:", block, "By:\t__________"]))
+
+    def test_an_address_or_date_line_is_not_a_signature(self):
+        for line in ("Prior Tenant: Old Co LLC, 1 Sample Road, Attn: ________",
+                     "Prior Tenant: Old Co LLC has not signed. Date: ________"):
+            self.assertTrue(self.fires([self.SUB, line, *self.SIGS]), line)
+        self.assertTrue(self.fires(["Tenant shall be Old Co LLC d/b/a Old. Landlord consents to this release.",
+                                     "All other terms of the Lease stay in effect. " * 8, *self.SIGS]))
+
+    def test_an_unidentified_outgoing_party_blocks(self):
+        self.assertTrue(self.fires(["The tenant under the Lease is changed to Incoming Co LLC.", *self.SIGS]))
+
+    def test_the_builders_own_substitution_passes_and_fails_without_the_block(self):
+        import build_addendum_docx
+        import docx
+        cfg = dict(TestRentScheduleCases.BUILD, m3b=True, rent=dict(TestRentScheduleCases.RENT, schedule=[TestRentScheduleCases.B1]),
+                   tenant_change={"incoming_entity": "Incoming Co LLC", "incoming_entity_full": "Incoming Co LLC",
+                                  "outgoing_entities": "Old Co LLC and Second Co Inc.", "outside_date": "December 31, 2026",
+                                  "guarantor_name": "Sample Guarantor"})
+        path = build_addendum_docx.build_addendum(cfg, str(self.tmp / "built.docx"))
+        self.assertFalse(_new_verdicts(path, m3b=True)["4"])
+        d = docx.Document(path)
+        [head] = [p for p in d.paragraphs if p.text.strip() == "PRIOR TENANT:"]
+        for _ in range(4):  # heading, entity, blank line, By: line
+            following = head._p.getnext()
+            head._p.getparent().remove(head._p)
+            head = type(head)(following, head._parent)
+        d.save(path)
+        self.assertTrue(_new_verdicts(path, m3b=True)["4"])
+
+
+class TestStateAndHeaderCoverage(TempDirCase):
+    def path(self, **kw):
+        return make_docx(self.tmp / "s.docx", ["This references the Prime Lease dated January 1, 2020.",
+                         "The term ends December 31, 2030."], **kw)
+
+    def test_an_unknown_state_is_an_error(self):
+        for state in ("ZZ", "_meta", "PA"):
+            rc, out = run_cli(self.path(), "--state", state)
+            self.assertEqual(rc, 2, out)
+            self.assertIn("no overlay", out)
+
+    def test_state_is_read_in_any_case_or_by_name(self):
+        for state in ("OH", "oh", "Ohio"):
+            rc, out = run_cli(self.path(), "--state", state)
+            self.assertIn("Cumulative term vs. state recordation threshold", out)
+
+    def test_no_state_is_reported_as_not_checked(self):
+        rc, out = run_cli(self.path())
+        self.assertIn("recordation threshold NOT checked", out)
+
+    def test_a_token_in_the_header_or_footer_blocks(self):
+        for part, tag in (("header1", "hdr"), ("footer1", "ftr")):
+            for text, fires in (("[TENANT NAME]", True), ("[DRAFT]", False)):
+                p = self.path()
+                with zipfile.ZipFile(p, "a") as z:
+                    z.writestr(f"word/{part}.xml", '<w:%s xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">'
+                               '<w:p><w:r><w:t>%s</w:t></w:r></w:p></w:%s>' % (tag, text, tag))
+                rc, out = run_cli(p)
+                self.assertEqual("Unfilled [TOKEN]" in out, fires, (part, text, out))
+
+
 class TestRentArithmeticUnparsedAndEscalation(TempDirCase):
     """M08: check 3 only tested annual = monthly x 12 within a row (never row-to-row
     escalation/compounding, despite its own label), and silently PASSED when a rent
